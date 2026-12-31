@@ -36,7 +36,7 @@ package struct MixedStepComposition {
 }
 
 extension MixedStepComposition {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Self>] {
         [.init("Complete", checking: [], deadlock: .violated)]
     }
 }

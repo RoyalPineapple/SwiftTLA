@@ -9,18 +9,18 @@ struct DictionaryConfigurationTests {
     @Test("The package's formal dictionary representation preserves all starts and the preferred start")
     func preferredFormalDictionaryStart() throws {
         typealias Model = PreferredFormalDictionarySurface
-        let starts = try Model.Machine.initialMachines()
+        let starts = try Model.initialMachines()
         let initialFlags: Model.Flags = [0: true, 2: false]
         #expect(starts.count == 2)
-        #expect(Set(starts.map(\.state.value)) == [1, 2])
-        #expect(starts.allSatisfy { $0.state.flags == initialFlags })
+        #expect(Set(starts.map(\.value)) == [1, 2])
+        #expect(starts.allSatisfy { $0.flags == initialFlags })
 
-        var preferred = try Model.Machine.makeMachine()
-        #expect(preferred.state == Model.initial)
+        var preferred = try Model(configuredWith: .init())
+        #expect(preferred == Model.initial)
         try preferred.send(.copyFlag)
-        let copied: Model.Flags = preferred.state.flags
+        let copied: Model.Flags = preferred.flags
         #expect(copied == [0: true, 2: true])
-        #expect(preferred.state.value == 2)
+        #expect(preferred.value == 2)
     }
 
     @Test("dictionary bindings preserve typed configuration, generated state, and complete graphs")
@@ -48,10 +48,10 @@ struct DictionaryConfigurationTests {
         }
         let configuration = ConfiguredDictionaryValues.Configuration(
             jugs: ["small", "big"], capacity: ["small": 3, "big": 5])
-        var machine = try ConfiguredDictionaryValues.Machine.makeMachine(configuration: configuration)
-        #expect(machine.state.contents == configuration.capacity)
+        var machine = try ConfiguredDictionaryValues(configuredWith: configuration)
+        #expect(machine.contents == configuration.capacity)
         try machine.send(.fill(jug: "small"))
-        #expect(machine.state.contents == ["small": 3, "big": 5])
+        #expect(machine.contents == ["small": 3, "big": 5])
     }
 
     @Test("the dictionary assumption rejects missing keys, extra keys, and invalid values", arguments: [
@@ -59,7 +59,7 @@ struct DictionaryConfigurationTests {
     ])
     func rejectsInvalidFunctions(_ capacity: [String: Int]) throws {
         let configuration = ConfiguredDictionaryValues.Configuration(jugs: ["small", "big"], capacity: capacity)
-        let machine = try ConfiguredDictionaryValues.Machine.makeMachine(configuration: configuration)
+        let machine = try ConfiguredDictionaryValues(configuredWith: configuration)
         #expect(try !machine.assumptionsHold())
     }
 }

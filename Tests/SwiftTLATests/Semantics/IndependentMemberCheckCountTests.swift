@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 import Testing
 
@@ -6,15 +7,15 @@ import Testing
 struct IndependentMemberCheckCountTests {
     @Test("A press flips the lamp and counts, or does neither: three states")
     func lampAndCounter() throws {
-        let report = try CheckRequest<LampAndCounter.Machine>("lamp and counter",
-            checking: Set(LampAndCounter.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<LampAndCounter>>("lamp and counter",
+            checking: Set(_CheckedSubject<LampAndCounter>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
         #expect(graph.states.count == 3, "\(report)")
     }
 
     @Test("A refused press changes nothing: it asks the counter before the lamp flips")
     func refusedPressRunsNoBody() throws {
-        var machine = try LampAndCounter.Machine.makeMachine()
+        var machine = try _CheckedSubject<LampAndCounter>(configuredWith: .init())
         _ = try machine.send(.press)
         _ = try machine.send(.press)
         let before = machine.snapshot
@@ -26,11 +27,11 @@ struct IndependentMemberCheckCountTests {
 
     @Test("A press that counts itself and then calls the counter tests the counter first: three states")
     func ownWriteBeforeARefusingMember() throws {
-        let report = try CheckRequest<CountedPress.Machine>("counted press",
-            checking: Set(CountedPress.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<CountedPress>>("counted press",
+            checking: Set(_CheckedSubject<CountedPress>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
         #expect(graph.states.count == 3, "\(report)")
-        var machine = try CountedPress.Machine.makeMachine()
+        var machine = try _CheckedSubject<CountedPress>(configuredWith: .init())
         _ = try machine.send(.press)
         _ = try machine.send(.press)
         let before = machine.snapshot

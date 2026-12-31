@@ -5,7 +5,7 @@ import SwiftTLACompiler
 struct AuthoredRunToCompletionTests {
     @Test("the process position drives the same steps as stepping each named step")
     func runsDependencyOrdering() throws {
-        let machine = try DependencyOrder.Machine.makeMachine(configuration: .init(dependencies: [[]]))
+        let machine = try DependencyOrder(configuredWith: .init(dependencies: [[]]))
         // Each named step, and the one step the process awaits after it; `.Terminating` once it has finished.
         let steps: [(DependencyOrder.Action, DependencyOrder.Action)] = [
             (.placeFirstReady, .placeFirstReady), (.placeFirstReady, .startCycle), (.startCycle, .Terminating)
@@ -20,7 +20,7 @@ struct AuthoredRunToCompletionTests {
         var run = machine
         #expect(try run.runToCompletion(maximumSteps: steps.count) == steps.count)
         #expect(run.snapshot == stepped.snapshot)
-        #expect(run.state.order == [1])
+        #expect(run.order == [1])
         #expect(try run.enabledActions() == [.Terminating])
         try run.step(.Terminating)
         #expect(run.snapshot == stepped.snapshot)

@@ -5,6 +5,17 @@ import Testing
 
 @MainActor
 struct DraftSaveClientTests {
+    @Test("Publishing a save leaves no pending output for the next command")
+    func committedOutputIsNotSentAgain() throws {
+        var draft = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
+        #expect(try draft.send(.edit).isEmpty)
+        #expect(try draft.send(.save) == [.write(request: 1, revision: 1)])
+        let saved = draft.snapshot
+        #expect(try draft.send(.edit).isEmpty)
+        #expect(try draft.send(.save) == [.write(request: 2, revision: 2)])
+        #expect(saved.firstRevision == 1 && saved.secondRequest == 0)
+    }
+
     @Test("Retired request IDs cannot complete a reused slot after cancellation or timeout")
     func retiresTheOriginalRequestBeforeRetry() throws {
         let transport = DraftSaveTransport()

@@ -7,12 +7,10 @@ Each part is a model of its own. To check them together, write one more model
 that holds them as members, and say in plain Swift what happens to each of
 their outputs.
 
-Tested copies of these models are in `Tests/SwiftTLATests/Semantics`
-(`WiredSystemFixtures.swift`, `NestedWiredModelFixtures.swift`,
-`OwnStateModelFixtures.swift`, `ProcessMemberModelFixtures.swift`,
-`LinkedMemberFixtures.swift`, `PendingDeliveriesAndIdleFixtures.swift` and
-`MemberCopiesFixtures.swift`) and `Tests/CheckFixtures/ChildProcessCheckFixtures.swift`,
-each with a `…Tests.swift` file beside it.
+The examples in `Tests/CheckFixtures` include `OwnedOutputFixtures.swift`,
+`OwnedMemberExportFixtures.swift`, `LinkedMemberFixtures.swift` and
+`ChildProcessCheckFixtures.swift`. Their behavior is exercised in
+`Tests/SwiftTLATests/Semantics` and `Tests/TestingTests`.
 
 ## Owned and linked members
 
@@ -85,11 +83,12 @@ An own action may call an owned member's actions in the same step. If the
 member refuses, the whole step is refused. A choice inside the member's action
 is a choice of the step. An own action may not call another own action.
 
-The model takes an input only when it is quiet: when none of its own inside
-steps can run. Its actor runs each input to quiet before it takes the next, so
-the check does the same. Two kinds of inside step do not count: the steps a
-linked member's actor takes, and the delivery of a linked member's output to
-the `@Outputs` method, because a linked member can send one at any time.
+The checker explores inputs alongside enabled process turns and message
+deliveries. A member can have work to do when the parent accepts an input.
+If an action must wait for a member to finish, express that condition with
+`#when` in the action. Its guard applies to every caller. An `@In` domain
+limits external inputs. A member call uses the actual argument supplied by
+its caller.
 
 ## Outputs: one @Outputs method for each member
 
@@ -111,24 +110,14 @@ dropped output waits nowhere and makes no step.
 
 Owned members must not answer each other without end. If `left`'s output makes
 the method call `right.hear()`, and `right`'s output makes it call
-`left.hear()` again, no step would ever finish. The check refuses such a model
-before it starts, and names each output in the loop and the line of the case
-that takes it. It reads output by output, so a request and its answer, which
-end, are fine. To keep a real back-and-forth, make one side `@Linked`: its
-answer is then a step of its own. A target built with the `SwiftTLAGate` build
-plugin gets the same refusal from the same rule at build time, as an error at
-that line.
+`left.hear()` again, no step would ever finish. The compiler rejects this cycle at the
+responsible output handler. It follows each output case separately, so a
+request and answer that come to an end are fine. To keep a back-and-forth,
+make one side `@Linked` so its answer is a separate step.
 
-A step that says no changes nothing, so its checks come before its writes. When
-an action calls owned members one after another, `try lamp.flip()` then
-`try counter.add()`, the later call's checks (its action's first
-`try #when` lines) run before the earlier calls' bodies. The gate allows this
-only when it changes nothing: the checks read no property an earlier call
-writes (a member is one property, and so is a linked member's queue), and no
-earlier call can trap after its checks. Otherwise the gate refuses the later
-call, at the call: call it first, or split the step. A debug build runs such an
-action both ways on every state it checks, and names the call if the two
-differ.
+Put checks that can refuse a step before writes and outputs. This includes
+checks inside a called member or its output handler. If the compiler flags
+a late refusal, move the check earlier or split the work into separate steps.
 
 For a **linked** member, retained outputs wait in its outbox, and the method
 runs later, as a step of its own. The inbox holds what `$chime.send` sends.
@@ -252,9 +241,9 @@ struct AlarmHome {
 A model with a `@Process` is a member like any other. The steps of its process
 are inside steps: the outer model takes them, and the outer model cannot call
 them. Its outputs go to its `@Outputs` method in the step that made them. The
-member's fairness marks keep their meaning inside the outer model. While a step
-of its process can run, the outer model takes no input: the process runs to a
-wait or to its end first.
+member's fairness marks keep their meaning inside the outer model.
+For example, the checker considers cancellation both before and after a
+worker's next step when the guard permits both orders.
 
 ## What waits, and idle
 
@@ -426,7 +415,7 @@ Name the door in both `@Outputs(of: \Self.$lights)` and
 `#check(LinkedHub.self, copies: [\.$lights: 2])`. The handler takes
 `from id: MemberID<HubLight>`, just as it does for owned copies.
 
-Each copy has its own actor, inbox and outbox. The capacity applies to
+Each copy has its own inbox and outbox. The capacity applies to
 each queue separately. Removing a copy discards its pending inputs and
 outputs. A parent can track the replies it receives for each id. In
 `pendingDeliveries`, `.sentTo_lights(id)` and `.lightsOutput(id)`
@@ -435,10 +424,10 @@ identify the copy whose queue holds the message.
 ### Copies with a process
 
 Each live copy starts its own `@Process` when you add it. Each turn belongs
-to that id. For an owned copy, the parent takes enabled turns before its
-next input and handles outputs in the turn that produced them. For a linked
-copy, the copy's actor takes its turns. The parent can take another input
-before the reply arrives. Removing the copy ends its process.
+to that id. For an owned copy, the parent handles outputs in the turn
+that produced them. For a linked copy, delivery takes a separate turn.
+In either case the parent can take another enabled input while the copy
+has work to do. Removing the copy ends its process.
 
 ## Checking the outer model
 
@@ -482,12 +471,12 @@ let steps = try #require(report.trace).steps
 Live machines and steps store no trace data. Normal sends and deliveries use
 their existing effect log and skip the checker’s observer.
 
-To explain an owned call, the checker runs the authored method again from
-the preceding state. It keeps the handler order for the first outcome that
-reaches the recorded state and queues. A refused attempt contributes no
-handlers. This work runs only when building a counterexample.
+The recorded turn identifies the selected occurrence and its handlers
+in delivery order. Even choices that reach the same state can run different
+handlers. A refused attempt contributes no handlers. Rendering the report
+reads this evidence without calling the action again.
 
-For a temporal violation, the trace shows the prefix and one closed loop. The
+For a repeating violation, the trace shows the prefix and one closed loop. The
 original check supplies the fairness finding. A schedule in a trace does not
 establish how often a normally scheduled actor will take it.
 
@@ -536,9 +525,9 @@ messages. Adding it again starts it with empty queues.
 
 A copy with a `@Process` keeps its position in its record. For example,
 `swifttla-export --copies workers=2` lets either worker take a turn, with
-a separate fairness condition for each id on a fair step. An enabled turn
-of an owned worker holds back the parent's next input. A linked worker can
-take its turn between inputs. Removing a worker also removes its position.
+a separate fairness condition for each id on a fair step. An enabled worker
+and the parent can take their steps in either order. Removing a worker also
+removes its position.
 If all the live workers have finished, the parent can still accept an input
 or take a queued reply. TLC reports a deadlock when a worker is unfinished
 and no step is possible.
@@ -554,7 +543,7 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 
 - A linked member's capacity comes from a literal, not from a configuration
   field.
-- Copies with temporal claims and copies that hold members of their own.
+- Copies with temporal claims.
 - TLA+ export of copies of a member with helpers.
 - The TLA+ export of a member made with values, a member's temporal claim about
   steps (`.alwaysStep`), or `#anyOf` in a linked member or a dictionary of copies.

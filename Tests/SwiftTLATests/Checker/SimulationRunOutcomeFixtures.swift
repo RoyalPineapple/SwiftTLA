@@ -27,7 +27,7 @@ struct ObservedSimulation<Machine: StateMachine> {
     var ending: SampledEnding? { result.map { sampledEnding($0) } }
 
     /// The states of the returned trace, from the initial state on.
-    var states: [Machine.Snapshot] {
+    var states: [Machine.Identity] {
         switch result {
         case .counterexample(let witness)?: return witness.trace.map { $0.state }
         case .temporalCounterexample(_, _, let trace)?: return trace.map { $0.state }

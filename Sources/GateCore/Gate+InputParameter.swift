@@ -1,5 +1,6 @@
 import SwiftSyntax
 import struct SwiftTLACheckedModel.Name
+import struct SwiftTLACheckedModel.Model
 
 extension Gate {
     /// Member accessors, storage and request routing must agree on which
@@ -132,6 +133,39 @@ extension Gate {
 }
 
 extension Gate.ModelHeader {
+    /// An imported specialization may need access to these private methods.
+    /// This is a declaration surface only. The client plan selects the calls.
+    package func steps(in model: StructDeclSyntax) -> [FunctionDeclSyntax] {
+        model.memberBlock.members.compactMap { item in
+            guard let method = item.decl.as(FunctionDeclSyntax.self), method.attributes.has(Vocabulary.step) else { return nil }
+            return method
+        }
+    }
+
+    /// The open Swift declaration can issue a holder-only refusal only for
+    /// an unmarked, bare payload parameter. The checked alias and its public
+    /// root must agree on exactly which parameters have this restriction.
+    package func payloadArgument(_ parameter: Gate.InputParameter) -> String? {
+        guard modelParameters.isEmpty, parameter.domain == nil else { return nil }
+        let name = parameter.type.trimmedDescription
+        return valueParameters.contains(name) ? name : nil
+    }
+
+    /// Match each checked holder-only argument against the unbound input
+    /// that carries the refusal into the client. A specialization must not
+    /// silently omit an unbounded concrete input from a standalone check.
+    func hasPayloadRefusal(for model: SwiftTLACheckedModel.Model) -> Bool {
+        guard !valueParameters.isEmpty, modelParameters.isEmpty else { return false }
+        for input in model.actions where input.parameters.contains(where: { $0.domain == .sentByHolder }) {
+            guard let action = inputs.actions.values.first(where: { $0.name == input.name }),
+                  action.parameters.count == input.parameters.count else { return false }
+            for (argument, formal) in zip(input.parameters, action.parameters) where argument.domain == .sentByHolder {
+                guard payloadArgument(formal) != nil else { return false }
+            }
+        }
+        return true
+    }
+
     package func action(of method: FunctionDeclSyntax, in model: StructDeclSyntax) -> Gate.ActionHeader? {
         inputs.actions[Gate.Inputs.key(method, in: model)]?.bound(to: method)
     }

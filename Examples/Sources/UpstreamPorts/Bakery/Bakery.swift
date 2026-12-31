@@ -39,14 +39,14 @@ package struct BakeryModel {
         while true {
             try await outside(id)
             try await beginChoosing(id)
-            let maximum = try await findMaximum(id)
-            try await chooseTicket(id, above: maximum)
+            while try await findMaximum(id) {}
+            while try await chooseTicket(id) {}
             try await finishChoosing(id)
             while let peer = try await selectPeer(id) {
                 try await waitForTicket(id, peer: peer)
             }
             try await criticalSection(id)
-            try await releaseTicket(id)
+            while try await releaseTicket(id) {}
         }
     }
 
@@ -70,31 +70,31 @@ package struct BakeryModel {
     }
 
     @TLAName("e2")
-    @Step private mutating func findMaximum(_ id: Int) throws -> Progress<Int> {
+    @Step private mutating func findMaximum(_ id: Int) throws -> Bool {
         if unchecked[id].isEmpty {
-            return .completed(maxima[id])
+            return false
         } else {
             let other = try #oneOf(unchecked[id])
             unchecked[id].remove(other)
             if numbers[other] > maxima[id] {
                 maxima[id] = numbers[other]
             }
-            return .pending
+            return true
         }
     }
 
     @TLAName("e3")
-    @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
-        // The write to num is non-atomic in the same way: a reader may see any number before it settles.
+    @Step private mutating func chooseTicket(_ id: Int) throws -> Bool {
+        // A write can repeat the current number. It still takes a turn, just as in exit.
         let flickers = try #oneOf([false, true])
         let ticket = try #oneOf(tickets)
         if flickers {
             numbers[id] = ticket
-            return .pending
+            return true
         } else {
-            try #when(ticket > maximum)
+            try #when(ticket > maxima[id])
             numbers[id] = ticket
-            return .completed()
+            return false
         }
     }
 
@@ -135,15 +135,15 @@ package struct BakeryModel {
     @Step private func criticalSection(_ id: Int) {}
 
     @TLAName("exit")
-    @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
+    @Step private mutating func releaseTicket(_ id: Int) throws -> Bool {
         let flickers = try #oneOf([false, true])
         if flickers {
             let ticket = try #oneOf(tickets)
             numbers[id] = ticket
-            return .pending
+            return true
         } else {
             numbers[id] = 0
-            return .completed()
+            return false
         }
     }
 

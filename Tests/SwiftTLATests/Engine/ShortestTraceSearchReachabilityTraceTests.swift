@@ -2,18 +2,25 @@ import SwiftTLA
 import Testing
 @testable import SwiftTLAEngineModels
 
-private func edgeListMachines(_ numbered: SearchGraph) throws -> [EdgeListWalk.Machine] {
+extension EdgeListWalk {
+    static func selected(node: Int, configuration: Configuration) throws -> Self {
+        try Self(validating: .init(stateCount: configuration.stateCount, offsets: configuration.offsets,
+                              targets: configuration.targets, node: node), configuredWith: configuration)
+    }
+}
+
+private func edgeListMachines(_ numbered: SearchGraph) throws -> [EdgeListWalk] {
     let search = numbered.configuration(goal: nil)
     let configuration = EdgeListWalk.Configuration(
         stateCount: search.stateCount, offsets: search.offsets, targets: search.targets)
     return try numbered.initial.map {
-        try EdgeListWalk.Machine.makeMachine(.init(node: $0 + 1), configuration: configuration)
+        try EdgeListWalk.selected(node: $0 + 1, configuration: configuration)
     }
 }
 
 private func expectReplay(
-    _ trace: [(action: EdgeListWalk.Action?, state: EdgeListWalk.Machine.Snapshot)],
-    from initial: EdgeListWalk.Machine, to target: EdgeListWalk.Machine.Snapshot, in numbered: SearchGraph,
+    _ trace: [(action: EdgeListWalk.Action?, state: EdgeListWalk)],
+    from initial: EdgeListWalk, to target: EdgeListWalk, in numbered: SearchGraph,
     _ comment: Comment
 ) throws {
     let first = try #require(trace.first, comment)
@@ -21,7 +28,7 @@ private func expectReplay(
     #expect(first.state == initial.snapshot, comment)
 
     let labels: [EdgeListWalk.Action] = [.followEdge1, .followEdge2, .followEdge3, .followEdge4]
-    var node = initial.state.node - 1
+    var node = initial.node - 1
     var machine = initial
     for step in trace.dropFirst() {
         let label = try #require(step.action, comment)
@@ -29,7 +36,7 @@ private func expectReplay(
         let row = numbered.successors[node]
         try #require(row.indices.contains(column), comment)
         node = row[column]
-        #expect(step.state.state.node == node + 1, comment)
+        #expect(step.state.node == node + 1, comment)
         try machine.send(label)
         #expect(machine.snapshot == step.state, comment)
     }
@@ -42,11 +49,11 @@ private func expectTiedTrace(
     let initial = try edgeListMachines(numbered)
     let first = try #require(states.first)
     let last = try #require(states.last)
-    let start = try #require(initial.first { $0.state.node == first + 1 })
-    let target = try EdgeListWalk.Machine.makeMachine(.init(node: last + 1), configuration: start.configuration).snapshot
+    let start = try #require(initial.first { $0.node == first + 1 })
+    let target = try EdgeListWalk.selected(node: last + 1, configuration: start.configuration).snapshot
     let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: numbered.successors.count + 1)
     let trace = try graph.trace(to: target)
-    try #require(trace.map { $0.state.state.node - 1 } == states, "\(numbered)")
+    try #require(trace.map { $0.state.node - 1 } == states, "\(numbered)")
     try #require(trace.map(\.action) == [nil] + labels.map(Optional.some), "\(numbered)")
     try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
 }
@@ -81,7 +88,7 @@ struct ShortestTraceSearchReachabilityTraceTests {
             for target in graph.transitions.keys {
                 let trace = try graph.trace(to: target)
                 let start = try #require(initial.first { $0.snapshot == trace.first?.state })
-                let distance = try #require(distances[target.state.node - 1])
+                let distance = try #require(distances[target.node - 1])
                 #expect(trace.count == distance + 1)
                 try expectReplay(trace, from: start, to: target, in: numbered, "\(numbered)")
             }
@@ -100,8 +107,7 @@ struct ShortestTraceSearchReachabilityTraceTests {
             let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: count + 1)
             for (goal, distance) in distances.enumerated() {
                 let comment: Comment = "\(numbered), goal \(goal)"
-                let target = try EdgeListWalk.Machine.makeMachine(
-                    .init(node: goal + 1), configuration: start.configuration).snapshot
+                let target = try EdgeListWalk.selected(node: goal + 1, configuration: start.configuration).snapshot
                 if let distance {
                     let trace = try graph.trace(to: target)
                     #expect(trace.count == distance + 1, comment)

@@ -168,3 +168,17 @@ struct UnorderedArgumentDomains {
     @Action mutating func lit(@In([Light.green, Light.red]) light chosen: Light) { light = chosen }
     @Action mutating func pick(light chosen: Light) { light = chosen }
 }
+
+@TLAModel
+struct MovingInputRange {
+    let lower: Int
+    private(set) var first = 1
+
+    var domain: ClosedRange<Int> { lower...4 }
+
+    @Action mutating func take(@In(\Self.domain) value: Int) throws {
+        try #when(value >= first)
+        first = value
+    }
+    @Action mutating func reset() { first = 1 }
+}

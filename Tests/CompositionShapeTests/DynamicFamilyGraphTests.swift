@@ -4,12 +4,12 @@ import Testing
 
 struct DynamicFamilyGraphTests {
     private typealias Worker = DynamicFamilyWorker
-    private typealias Root = DynamicFamilyDesk.Machine
+    private typealias Root = _CheckedSubject<DynamicFamilyDesk>
 
     // A worker's entry records its ordered Boolean history and its resume flag.
     // Check both counters before projecting: omitting one changes enabledness.
-    private func key(_ snapshot: SystemSnapshot) throws -> String {
-        let model = try #require(snapshot.owned?.value as? DynamicFamilyDesk)
+    private func key(_ snapshot: Root) throws -> String {
+        let model = try #require(snapshot.owned as? DynamicFamilyDesk)
         var parts = [model.opened ? "1" : "0"]
         for number in 1...2 {
             guard let worker = model.workers[MemberID<Worker>(number: number)] else {
@@ -29,7 +29,7 @@ struct DynamicFamilyGraphTests {
     @Test func checkerMatchesEveryBoundMoveOfTheTwoCopyDesk() throws {
         let starts = try Root.initialMachines(copies: ["workers": 2])
         let report = try CheckRequest<Root>("DynamicFamilyDesk", checking: [], deadlock: nil,
-            starts: { _ in starts }).checkReport(maximumStates: 128)
+            starts: { _ in starts }).checkReport(maximumStates: 162)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected an exhaustive dynamic family search")
             return
@@ -48,8 +48,10 @@ struct DynamicFamilyGraphTests {
         let held = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
         var rows = try graph.initialStates.map(key)
         let keys = try Dictionary(uniqueKeysWithValues: graph.states.map { ($0, try key($0)) })
-        #expect(Set(keys.values).count == 110)
-        #expect(graph.stateCount == 110 && graph.edgeCount == 230)
+        // Each ID can be absent, paused at one of three histories or resumed at
+        // one of five. Open is independent of both workers, even while they run.
+        #expect(Set(keys.values).count == 2 * 9 * 9)
+        #expect(graph.stateCount == 162 && graph.edgeCount == 702)
         for (from, edges) in graph.transitions {
             let source = try #require(keys[from])
             for edge in edges {
@@ -62,7 +64,7 @@ struct DynamicFamilyGraphTests {
     }
 
     @Test func sameTurnEditSurvivesBirthAndReusingAnIDStartsFresh() throws {
-        let starts = try DynamicFamilyLifetime.Machine.initialMachines(copies: ["workers": 1])
+        let starts = try _CheckedSubject<DynamicFamilyLifetime>.initialMachines(copies: ["workers": 1])
         var desk = try #require(starts.first)
         let id = MemberID<Worker>(number: 1)
         for first in [false, true] {
@@ -79,7 +81,7 @@ struct DynamicFamilyGraphTests {
     }
 
     @Test func insertingACopyWithAnEmptyDomainCreatesNoBinding() throws {
-        let starts = try DynamicEmptyDesk.Machine.initialMachines(copies: ["workers": 1])
+        let starts = try _CheckedSubject<DynamicEmptyDesk>.initialMachines(copies: ["workers": 1])
         var desk = try #require(starts.first)
         let id = MemberID<DynamicEmptyWorker>(number: 1)
         _ = try desk.send(.hire(id: id))

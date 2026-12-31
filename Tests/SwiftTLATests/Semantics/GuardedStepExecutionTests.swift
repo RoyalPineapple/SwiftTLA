@@ -13,15 +13,17 @@ struct GuardedStepExecutionTests {
         let turn = try #require(held._turnList.first { GuardedProcesses._ownedAction($0) == action })
         let script = ChoiceScript()
         script.start(pick.map { [$0] } ?? [])
-        return ChoiceScript.$current.withValue(script) { held._take(turn) }
+        return _stepInPlace {
+            try held._take(turn, includeStutters: false, services: nil, choices: script, assertions: nil)
+        } == true
     }
 
     /// The two nine-step traces in Frames.tla, with the first return in either order.
     @Test(arguments: GuardedProcesses.Node.allCases)
     func heldReturnsKeepEachFamilyFrameSeparate(_ node: GuardedProcesses.Node) throws {
         typealias Worker = GuardedProcesses
-        var native = try #require(try Worker.Machine.initialMachines().first {
-            $0.state.entryReady == 1 && $0.state.bodyReady == 1
+        var native = try #require(try Worker.initialMachines().first {
+            $0.entryReady == 1 && $0.bodyReady == 1
         })
         var held = try native._systemModelForStep()
         let sibling: Worker.Node = node == .first ? .second : .first
@@ -30,7 +32,7 @@ struct GuardedStepExecutionTests {
         let frame = TLAValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .int(0)])
 
         func check(_ pc: String, _ siblingPC: String, _ value: Int) throws {
-            let actual = try _heldFormal(Worker.Machine.self, held)
+            let actual = try _heldFormal(Worker.self, held)
             #expect(try actual == native.formalProjection(of: native.snapshot))
             let fields = Dictionary(uniqueKeysWithValues: actual.entries.map { ($0.token.description, $0.value) })
             let live = pc == "prepare" || pc == "body"
@@ -51,7 +53,7 @@ struct GuardedStepExecutionTests {
         func take(_ action: Worker.Action, pick: Int? = nil, to pc: String, _ siblingPC: String, _ value: Int) throws {
             let moved = try attempt(action, pick: pick, on: &held)
             #expect(moved)
-            native = try #require(try native.successors(for: action).first { $0.state.value == value })
+            native = try #require(try native.successors(for: action).first { $0.value == value })
             try check(pc, siblingPC, value)
         }
 
@@ -66,7 +68,7 @@ struct GuardedStepExecutionTests {
         try check("body", "prepare", 3)
         try take(body, pick: 2, to: "finish", "prepare", 2)
         // Restoring both callers would give two well-formed but incorrect finish positions.
-        held = try Worker.Machine._heldMachine(held)._systemModelForStep()
+        held = try Worker._ownedProjection(held, binding: .root)
         try check("finish", "prepare", 2)
         try take(.procedure_choose_prepare(process: sibling), to: "finish", "body", 2)
         try take(.procedure_choose_body(process: sibling), pick: 1, to: "finish", "finish", 1)
@@ -147,9 +149,9 @@ struct GuardedStepExecutionTests {
     @Test("The held family matches every labelled edge and blocked choice of the native graph")
     func heldFamilyGraph() throws {
         typealias Worker = GuardedProcesses
-        var queue = try Worker.Machine.initialMachines()
+        var queue = try Worker.initialMachines()
         #expect(queue.count == 4)
-        var seen = Set<Worker.Machine.Snapshot>()
+        var seen = Set<Worker>()
         let starts = try queue.map { try CanonicalState($0.formalProjection(of: $0.snapshot)) }
         var states: [CanonicalState] = []
         var edges: [CanonicalEdge] = []
@@ -158,7 +160,7 @@ struct GuardedStepExecutionTests {
             guard seen.insert(native.snapshot).inserted else { continue }
             let start = try native._systemModelForStep()
             let source = try native.formalProjection(of: native.snapshot)
-            #expect(try _heldFormal(Worker.Machine.self, start) == source)
+            #expect(try _heldFormal(Worker.self, start) == source)
             let state = try CanonicalState(source)
             states.append(state)
             var remaining = try native.successors()
@@ -166,13 +168,13 @@ struct GuardedStepExecutionTests {
                 func check(_ action: Worker.Action, pick: Int? = nil) throws {
                     var copy = start
                     let moved = try attempt(action, pick: pick, on: &copy)
-                    let identity = try _heldFormal(Worker.Machine.self, copy)
+                    let identity = try _heldFormal(Worker.self, copy)
                     guard moved else {
                         #expect(identity == source)
                         return
                     }
                     let index = try #require(remaining.firstIndex {
-                        $0.action == action && (pick == nil || $0.machine.state.value == pick)
+                        $0.action == action && (pick == nil || $0.machine.value == pick)
                     })
                     let target = remaining.remove(at: index).machine
                     #expect(try identity == target.formalProjection(of: target.snapshot))
@@ -225,14 +227,14 @@ struct GuardedStepExecutionTests {
 
     @Test("The first matching arm wins, unreached predicates stay lazy, and the guard above the arms rejects the step")
     func prioritizedBranches() throws {
-        for var machine in try PrioritizedStep.Machine.initialMachines() {
+        for var machine in try PrioritizedStep.initialMachines() {
             let before = machine.snapshot
-            if machine.state.input == 3 {
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "input != 3 does not hold")) { try machine.step(.select) }
+            if machine.input == 3 {
+                #expect(throws: Refusal(reason: "input != 3 does not hold")) { try machine.step(.select) }
                 #expect(machine.snapshot == before)
             } else {
                 try machine.step(.select)
-                #expect(machine.state.value == (machine.state.input == 0 ? 10 : 20))
+                #expect(machine.value == (machine.input == 0 ? 10 : 20))
             }
         }
     }
@@ -240,12 +242,12 @@ struct GuardedStepExecutionTests {
     @Test("Process and procedure guards suppress failing bodies and discard only blocked choice updates",
         arguments: [0, 1], [0, 1])
     func guardsProcessAndProcedure(entryReady: Int, bodyReady: Int) throws {
-        let initial = try #require(try GuardedProcesses.Machine.initialMachines().first {
-            $0.state.entryReady == entryReady && $0.state.bodyReady == bodyReady
+        let initial = try #require(try GuardedProcesses.initialMachines().first {
+            $0.entryReady == entryReady && $0.bodyReady == bodyReady
         })
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 100)
         #expect(graph.deadlockedStates.isEmpty == (entryReady == 1 && bodyReady == 1))
-        #expect(graph.transitions.keys.filter { $0.state.value == 0 }.count == 1)
+        #expect(graph.transitions.keys.filter { $0.value == 0 }.count == 1)
         for node in GuardedProcesses.Node.allCases {
             var machine = initial
             let enter = GuardedProcesses.Action.enter(process: node)
@@ -257,7 +259,7 @@ struct GuardedStepExecutionTests {
                 continue
             }
             try machine.step(enter)
-            #expect(machine.state.value == 1)
+            #expect(machine.value == 1)
             let projection = try machine.formalProjection(of: machine.snapshot)
             let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
             let current = TLAValue.string(node.rawValue)
@@ -273,19 +275,19 @@ struct GuardedStepExecutionTests {
             }
             #expect(try machine.violatedInvariants(atLevel: 2).isEmpty)
             try machine.step(prepare)
-            #expect(machine.state.value == (bodyReady == 1 ? 3 : 1))
+            #expect(machine.value == (bodyReady == 1 ? 3 : 1))
             if bodyReady == 1 {
                 #expect(try machine.isEnabled(prepare))
                 #expect(try !machine.isEnabled(body))
                 #expect(try machine.violatedInvariants(atLevel: 3).isEmpty)
                 try machine.step(prepare)
-                #expect(machine.state.value == 3)
+                #expect(machine.value == 3)
             }
             #expect(try !machine.isEnabled(prepare))
             let before = machine.snapshot
             let successors = try machine.successors(for: body)
             #expect(try machine.isEnabled(body) == (bodyReady == 1))
-            #expect(Set(successors.map { $0.state.value }) == (bodyReady == 1 ? [1, 2] : []))
+            #expect(Set(successors.map { $0.value }) == (bodyReady == 1 ? [1, 2] : []))
             #expect(throws: bodyReady == 1 ? GeneratedMachineError.ambiguousAction : .noMatchingSuccessor(reason: "divisor > 0 && bodyReady == 1 does not hold")) {
                 try machine._step(body)
             }
@@ -343,12 +345,12 @@ struct GuardedStepExecutionTests {
 
     @Test("Whole-step guards precede body evaluation and preserve every enabled branch", arguments: [0, 1])
     func guardsAlgorithmExecution(ready: Int) throws {
-        var machine = try GuardedAlgorithm.Machine.makeMachine(.init(ready: ready, value: 0))
+        var machine = try GuardedAlgorithm(validating: .init(ready: ready, value: 0))
         let initial = machine.snapshot
         let successors = try machine.successors(for: .choose)
         #expect(try machine.isEnabled(.choose) == (ready == 1))
-        #expect(Set(successors.map { $0.state.value }) == (ready == 1 ? [1, 2] : []))
-        var visited: [GuardedAlgorithm.Machine.Snapshot] = []
+        #expect(Set(successors.map { $0.value }) == (ready == 1 ? [1, 2] : []))
+        var visited: [GuardedAlgorithm] = []
         #expect(try machine.visitSuccessors(for: .choose) {
             visited.append($0.snapshot)
             return true
@@ -366,21 +368,23 @@ struct GuardedStepExecutionTests {
         for var successor in successors {
             #expect(try !successor.isEnabled(.choose))
             #expect(try successor.isEnabled(.finish))
-            let state = successor.state
+            let state = successor
             try successor.step(.finish)
-            #expect(successor.state == state)
+            #expect(successor.ready == state.ready && successor.value == state.value)
+            #expect(successor.position == .finished && successor != state)
+            #expect(try !successor.isEnabled(.finish))
             #expect(try successor.isEnabled(.Terminating))
         }
     }
 
     @Test("A step guard that can overflow commits when it holds and keeps the exported evaluation check")
     func guardOverflowKeepsEvaluationCheck() throws {
-        var successful = try CheckedGuardOverflow.Machine.makeMachine(.init(count: 1))
-        let transitionBefore = successful.state
+        var successful = try CheckedGuardOverflow(validating: .init(count: 1))
+        let transitionBefore = successful
         try successful.step(.advance)
-        #expect(transitionBefore.count == 1 && successful.state.count == 0)
+        #expect(transitionBefore.count == 1 && successful.count == 0)
 
-        let rendered = try CheckedTurn(machine: CheckedGuardOverflow.Machine.self, in: "GuardedStepExecutionFixtures.swift")
+        let rendered = try CheckedTurn(machine: CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift")
         // TypeOK is always selected beside the evaluation check.
         #expect(Set(rendered.exported.checks.invariants.map(\.text)) == ["advance_defined", "TypeOK"])
         #expect(rendered.bundle.cfg.contains("INVARIANT advance_defined"))
@@ -394,8 +398,8 @@ extension GuardedStepExecutionTests {
     @Test("A step guard that overflows stops the process")
     func guardOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
-            guard machine.state.count == .max else { return }
+            let machine = try CheckedGuardOverflow(validating: .init(count: Int.max))
+            guard machine.count == .max else { return }
             try atTrap { try machine.successors(for: .advance) }
         })
     }

@@ -5,8 +5,8 @@
 ///
 /// A script with a `picker` is an application's run of a step: each choice point takes its values in an order the
 /// picker shuffles, so the first run that is not refused takes each value with the chance `randomElement()` gives it.
-@usableFromInline
-final class ChoiceScript: Sendable {
+@_documentation(visibility: internal)
+public final class ChoiceScript: Sendable {
     enum RecordedAttempt { case waiting, running, delivered, invalid }
 
     @usableFromInline
@@ -15,7 +15,6 @@ final class ChoiceScript: Sendable {
         var settling = false
         @usableFromInline var script: [Int] = []
         @usableFromInline var taken: [Int] = []
-        var consumedStarts = 0
         @usableFromInline var sizes: [Int] = []
         /// For each choice among values without an order of their own, the order this step gave them.
         @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
@@ -38,26 +37,8 @@ final class ChoiceScript: Sendable {
         }
     }
 
+    public let refusals: RefusalReasons?
     @usableFromInline let run = Locked(Run())
-    /// Present only on the short scope that transfers checked starts into Swift.
-    /// A child's property defaults can run inside its holder's initializer.
-    /// Even identical value types cannot spend another declaration's bindings.
-    let starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)?
-
-    func takeStart<Value>() -> Value {
-        let index = run.withLock {
-            let position = $0.consumedStarts
-            $0.consumedStarts += 1
-            return position
-        }
-        guard let values = starts?.values, values.indices.contains(index), let value = values[index].value as? Value else {
-            preconditionFailure("An authored #anyOf did not match its checked binding")
-        }
-        return value
-    }
-
-    /// Set only around a typed, single-action visit during checker replay.
-    @TaskLocal @usableFromInline static var selected: ChoiceScript?
     @usableFromInline let expectedSite: Int?
     @usableFromInline let expectedSizes: [Int]?
     @usableFromInline let expectedValues: [TLAValue]?
@@ -102,13 +83,22 @@ final class ChoiceScript: Sendable {
     /// several values refuses the step, before its first write.
     @usableFromInline let single: Bool
 
-    /// The script of the action that the current task is running, if a check or a machine is running one.
-    @TaskLocal @usableFromInline static var current: ChoiceScript?
+    /// A strict run only retains the width of the choice it refused.
+    @usableFromInline var ambiguous: Bool { single && run.withLock { !$0.sizes.isEmpty } }
+
+    // A nested isEnabled call may demand another binding on this source.
+    // Saved runs contain only the choice history, never this borrow.
+    let observation: _AuthoredEnabledness.Binding?
+    /// Only a symmetry search needs proof that each reached #choose was unique.
+    /// This covers refused attempts too and is independent of #oneOf's odometer.
+    @usableFromInline let multipleMatches: Locked<Bool>?
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
-                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil,
-                           starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)? = nil) {
-        self.starts = starts
+                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil, refusals: RefusalReasons? = nil,
+                           reading: _AuthoredEnabledness.Binding? = nil, multipleMatches: Locked<Bool>? = nil) {
+        self.multipleMatches = multipleMatches
+        observation = reading
+        self.refusals = refusals
         self.expectedValues = expectedValues
         self.expectedSite = expectedSite
         self.expectedSizes = expectedSizes
@@ -128,7 +118,8 @@ final class ChoiceScript: Sendable {
     @inlinable
     func choose(among count: Int, empty: StaticString = "A #oneOf has no value to choose") throws(Refusal) -> Int {
         guard Self.offersChoice(count: count) else { throw Refusal(reason: empty) }
-        if single, count > 1 {
+        if single {
+            if count == 1 { return 0 }
             run.withLock { $0.sizes.append(count) }
             throw Refusal(reason: "A step with several outcomes ran without a picker.")
         }
@@ -168,6 +159,7 @@ final class ChoiceScript: Sendable {
         var order = Array(values)
         if order.count > 1, let areInIncreasingOrder { order.sort(by: areInIncreasingOrder) }
         let index = try choose(among: order.count, empty: empty)
+        if single { return order[index] }
         let kept = _ChoiceOrder(order)
         // The same index in a rebuilt collection can name a different value. Verify
         // before returning to the action, which may trap on a different arm.
@@ -293,43 +285,32 @@ final class ChoicePicker: Sendable {
     }
 
     private let generator: Locked<SplitMix64>
-    /// False for `never`: the scope's steps take no pick.
-    @usableFromInline let picks: Bool
-
-    /// The picker of the run an application is taking in the current task, if any.
-    @TaskLocal @usableFromInline static var current: ChoicePicker?
-
-    /// A scope whose steps never pick: the checker's own runs, and the engine models a check runs. A step with several
-    /// outcomes there throws `GeneratedMachineError.ambiguousAction`, so a check gives the same report every time.
-    @usableFromInline static let never = ChoicePicker(state: 0, picks: false)
+    /// A trial can decline an otherwise successful choice after its handlers
+    /// settle. The enclosing operation ends the walk at its first legal move.
+    @usableFromInline enum Selection: Equatable, Sendable { case immediate, trial }
+    @usableFromInline let selection: Selection
 
     convenience init(using source: inout some RandomNumberGenerator) {
-        self.init(state: source.next(), picks: true)
+        self.init(state: source.next(), selection: .immediate)
     }
 
-    private init(state: UInt64, picks: Bool) {
+    private init(state: UInt64, selection: Selection) {
         generator = Locked(SplitMix64(state: state))
-        self.picks = picks
-    }
-
-    /// The picker a step in this scope takes its choices from: none in a check or under `never`.
-    @usableFromInline static var picking: ChoicePicker? {
-        guard let current, current.picks else { return nil }
-        return current
+        self.selection = selection
     }
 
     /// One drive tries its turns serially. Reuse its private picker, resetting it
     /// from the committed stream before each try. A refusal publishes no draw.
     struct Attempts {
         private let live: ChoicePicker
-        private let trial = ChoicePicker(state: 0, picks: true)
+        private let trial = ChoicePicker(state: 0, selection: .trial)
 
         init(_ picker: ChoicePicker) { live = picker }
 
-        func take(_ body: () throws -> Bool) rethrows -> Bool {
+        func take(_ body: (ChoicePicker) throws -> Bool) rethrows -> Bool {
             let start = live.generator.withLock { $0 }
             trial.generator.withLock { $0 = start }
-            guard try _picking(with: trial, body) else { return false }
+            guard try body(trial) else { return false }
             let selected = trial.generator.withLock { $0 }
             live.generator.withLock { $0 = selected }
             return true
@@ -348,40 +329,11 @@ final class ChoicePicker: Sendable {
     }
 }
 
-/// Runs `body`, the public `step(_:)` of a generated machine or a system, so that a step with several outcomes takes one
-/// at random, drawn from the system generator. In a scope that already says how to pick, such as `send(_:using:)` or
-/// the checker's `never`, that scope's word holds.
-@_documentation(visibility: internal)
-public func _pickingChoices<Result>(_ body: () throws -> Result) rethrows -> Result {
-    guard ChoicePicker.current == nil else { return try body() }
-    var generator = SystemRandomNumberGenerator()
-    return try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
-}
-
-/// Runs `body`, the `step(_:using:)` of a generated machine or a system, with its picks drawn from `generator`.
-@_documentation(visibility: internal)
-public func _pickingChoices<Result>(using generator: inout some RandomNumberGenerator,
-                                    _ body: () throws -> Result) rethrows -> Result {
-    try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
-}
-
-/// A picker for an application's run that was given no generator: a linked actor's.
+/// The default picker for a standalone authored step.
 @usableFromInline
 func _applicationPicker() -> ChoicePicker {
     var generator = SystemRandomNumberGenerator()
     return ChoicePicker(using: &generator)
-}
-
-/// Runs `body`, a linked actor's pass, so that its steps pick with `picker`, as an application's run does.
-@usableFromInline
-func _picking<Result>(with picker: ChoicePicker, _ body: () throws -> Result) rethrows -> Result {
-    try ChoicePicker.$current.withValue(picker, operation: body)
-}
-
-/// Runs `body` so that no step in it picks: a step with several outcomes throws `ambiguousAction`. The checker runs the
-/// machines it drives this way.
-func withoutPicking<Result>(_ body: () throws -> Result) rethrows -> Result {
-    try ChoicePicker.$current.withValue(ChoicePicker.never, operation: body)
 }
 
 /// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.
@@ -423,44 +375,21 @@ final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
     init(_ values: [Element]) { self.values = values }
 }
 
-/// The reasons the refused runs gave while one application step was being worked out. A check installs none, so
-/// its runs only pay for reading the task local when a `#when` with a reason says no.
-@usableFromInline
-final class RefusalReasons: Sendable {
-    @TaskLocal private static var current: RefusalReasons?
+/// Only an input requesting a refusal explanation supplies this set. A nested
+/// enabledness probe contributes to the same explanation with its own choices.
+@_documentation(visibility: internal)
+public final class RefusalReasons: Sendable {
     private let given = Locked<Set<String>>([])
 
-    private init() {}
-
-    /// Keeps `reason` while reasons are being collected.
-    @usableFromInline
-    static func note(_ reason: StaticString) {
-        current?.given.withLock { _ = $0.insert("\(reason)") }
+    public func record(_ reason: StaticString) {
+        given.withLock { _ = $0.insert("\(reason)") }
     }
 
-    /// An inside turn can refuse on every scheduling pass. Only an input
-    /// collecting a diagnostic needs to open the error and read its reason.
-    @usableFromInline
-    static func noteIfCollecting(_ error: any Error) {
-        if current != nil, let refusal = error as? Refusal { note(refusal.reason) }
+    /// The order of attempts depends on the picker.
+    var reason: String {
+        let reasons = given.withLock { $0.sorted() }
+        return reasons.isEmpty ? Self.unexplained : reasons.joined(separator: "; ")
     }
 
-    /// Runs `body` and gives its result with every distinct reason a run inside it gave, sorted and joined by "; ".
-    /// The runs of a `#oneOf` come in a random order in an application's run, so the first reason would vary.
-    @usableFromInline
-    static func collecting<Result>(_ body: () throws -> Result) rethrows -> (Result, reason: String) {
-        let reasons = RefusalReasons()
-        let result = try $current.withValue(reasons, operation: body)
-        let given = reasons.given.withLock { $0.sorted() }
-        return (result, given.isEmpty ? unexplained : given.joined(separator: "; "))
-    }
-
-    /// The reason when no run gave one.
     static let unexplained = "No step of this action can be taken in this state"
-}
-
-/// Notes why a generated machine found no step: a sent argument outside its `@In` values.
-@_documentation(visibility: internal)
-public func _noteRefusal(_ reason: StaticString) {
-    RefusalReasons.note(reason)
 }

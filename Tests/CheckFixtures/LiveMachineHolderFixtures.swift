@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Holders of owned members that SwiftTLATests runs (LiveMachineTests, LiveMachineReviewTests, SettleCheckTests):
-// a model that holds members needs the gate plugin's record, so they live in this target.
+// a model that holds members needs the whole target's checked operations, so they live in this target.
 
 /// A member that counts past a third of the step guard, then keeps writing the same value back: from there each turn
 /// is a stutter, no step, so its runs end.
@@ -218,7 +218,7 @@ struct ReviewUpDown {
     @Step private mutating func down() { x = 0 }
 }
 
-/// The check never lets `press` run, because the member is never idle.
+/// Even while the member cycles, accepting press must expose the failed invariant.
 @TLAModel
 struct ReviewPanel {
     @Owned private(set) var u = ReviewUpDown()

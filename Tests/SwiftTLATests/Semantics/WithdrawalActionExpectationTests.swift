@@ -2,11 +2,11 @@
 import Testing
 
 struct WithdrawalActionExpectationTests {
-    private typealias Machine = WithdrawalAccount.Machine
+    private typealias Machine = WithdrawalAccount
 
     private func scenario(shortDebit: Bool) -> CheckRequest<Machine> {
         let exactDebit = Machine.Expect("exactDebit", sending: .withdraw(amount: 10),
-            from: .init(balance: 20), toProduce: .init(balance: 10))
+            from: .init(shortDebit: shortDebit, balance: 20), toProduce: .init(shortDebit: shortDebit, balance: 10))
         let configuration = WithdrawalAccount.Configuration(shortDebit: shortDebit)
         return .init("Withdrawal", configuration: configuration, checking: [.nonNegativeBalance],
             deadlock: nil, interactions: .init([exactDebit], configuration: configuration))
@@ -16,9 +16,9 @@ struct WithdrawalActionExpectationTests {
           arguments: [false, true])
     func checksRequestedAmount(shortDebit: Bool) throws {
         let scenario = scenario(shortDebit: shortDebit)
-        var machine = try Machine.makeMachine(configuration: scenario.configuration)
+        var machine = try Machine(configuredWith: scenario.configuration)
         try machine.send(.withdraw(amount: 10))
-        #expect(machine.state.balance == (shortDebit ? 11 : 10))
+        #expect(machine.balance == (shortDebit ? 11 : 10))
 
         let report = try scenario.checkReport(maximumStates: 8)
         guard case .exhausted = report.outcome else {

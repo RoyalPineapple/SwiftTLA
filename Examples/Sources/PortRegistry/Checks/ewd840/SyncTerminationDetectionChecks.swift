@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SyncTerminationDetectionChecks {
-    package typealias Run = PortCheck<SyncTerminationDetectionModel.Machine>
+    package typealias Run = PortCheck<SyncTerminationDetectionModel>
 
     package static var syncTerminationDetection: Run {
         .init("SyncTerminationDetection",

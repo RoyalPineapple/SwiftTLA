@@ -66,8 +66,71 @@ struct ReadinessClaims {
 struct ReadinessQuestions {
     @Owned private(set) var worker = ReadinessWitness()
 
-    @Action mutating func arm(@In(0...2) failAt: Int) { worker.arm(failAt: failAt) }
+    // Fix the selected failing arm for the entire poll. An outside input can
+    // otherwise reconfigure the worker before exploration resumes its next choice.
+    @Action mutating func arm(@In(0...2) failAt: Int) throws {
+        try #when(!worker.armed)
+        worker.arm(failAt: failAt)
+    }
 
+    private var readyToPoll: Bool { isEnabled(.action(.poll)) }
+    @Eventually var canPoll: Bool { readyToPoll }
+    @LeadsTo(from: \Self.readyToPoll) var pollingWhileArmed: Bool { worker.armed }
     @Invariant var guarded: Bool { worker.failAt == 0 || isEnabled(.action(.poll)) }
     @Invariant var twice: Bool { isEnabled(.action(.poll)) && isEnabled(.action(.poll)) }
+}
+
+@TLAModel
+struct NestedReadinessQuestions {
+    @Owned private(set) var inner = ReadinessBranch()
+
+    @Action mutating func arm() { inner.arm(failAt: 1) }
+
+    @Invariant var twice: Bool {
+        !inner.witness.armed || (isEnabled(.action(.poll)) && isEnabled(.action(.poll)))
+    }
+}
+
+@TLAModel
+struct LastChoicePasses {
+    private(set) var accepted = -1
+
+    @Process private static func run() async throws {
+        try await poll()
+    }
+
+    @Step private mutating func poll() throws {
+        let branch = try #oneOf(0...2)
+        assert(branch == 2)
+        accepted = branch
+    }
+}
+
+@TLAModel
+struct HoldsLastChoice {
+    @Owned private(set) var worker = LastChoicePasses()
+}
+
+@TLAModel
+struct LinkedOwnerPoll {
+    @Linked var lamp = OS_OwnLamp()
+    private(set) var armed = false
+    private(set) var posted = false
+    private(set) var finished = false
+
+    @Action mutating func arm(post: Bool) throws {
+        try #when(!armed)
+        armed = true
+        if post { try $lamp.send(.toggle) }
+        posted = post
+    }
+
+    @Process private static func run() async throws {
+        while true { try await poll() }
+    }
+
+    @Step private mutating func poll() throws {
+        try #when(armed && !finished)
+        if posted { finished = true }
+    }
 }

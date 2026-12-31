@@ -32,11 +32,11 @@ struct SeveralProcessTests {
 
     @Test("Running the machine takes every process to its end")
     func runFinishesEveryProcess() throws {
-        var machine = try Commit.Machine.makeMachine()
-        var committed = 0
-        try MachineRun<Commit.Machine>.run(&machine, input: nil, committed: &committed) { _, _ in }
+        var machine = try Commit(configuredWith: .init())
+        var schedule = _TurnOrder()
+        try MachineRun<Commit>.run(&machine, input: nil, schedule: &schedule) { _, _ in }
         // Two prepares, the decision and two learns.
-        #expect(committed == 5)
+        #expect(schedule.execution.committed == 5)
         let model = try machine._systemModel()
         #expect(model.position.coordinator == .finished)
         #expect(model.position.participant == [0: .finished, 1: .finished])
@@ -122,19 +122,18 @@ struct SeveralProcessCombinationTests {
 
     @Test("Outputs from the steps of two processes all reach the app")
     func outputsFromTwoProcesses() throws {
-        var machine = try TwoDoors.Machine.makeMachine()
-        var committed = 0
+        var machine = try TwoDoors(configuredWith: .init())
+        var schedule = _TurnOrder()
         var doors: [Int] = []
-        try MachineRun<TwoDoors.Machine>.run(&machine, input: nil, committed: &committed) { outputs, _ in
+        try MachineRun<TwoDoors>.run(&machine, input: nil, schedule: &schedule) { outputs, _ in
             for case .rang(let door) in outputs { doors.append(door) }
         }
-        #expect(committed == 2)
+        #expect(schedule.execution.committed == 2)
         #expect(doors.sorted() == [0, 1])
     }
 
     @Test func aFamilyBindsEachMemberAtTheSameTurnSite() throws {
-        #expect(CommitHolder._holdsTurnState)
-        let holder = try CommitHolder.Machine.makeMachine()._systemModel()
+        let holder = try _CheckedSubject<CommitHolder>(configuredWith: .init())._systemModel()
         let turns = holder._turnList
         // Both prepare(id:) offers share one scheduling site, as do the two learns.
         try #require(turns.map(\.number) == [1, 1, 2, 2, 3])

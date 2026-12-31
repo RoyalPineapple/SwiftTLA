@@ -65,9 +65,15 @@ extension Model {
         return result
     }
 
-    private var heldTypes: [ModelType] {
-        fields.map(\.type) + settings.map(\.type) + constants.map(\.type)
-            + actions.flatMap { $0.parameters.map(\.type) } + locals.map(\.type)
+    fileprivate var heldTypes: [ModelType] {
+        var types = fields.map(\.type)
+        types.append(contentsOf: settings.lazy.map(\.type))
+        types.append(contentsOf: constants.lazy.map(\.type))
+        for group in [actions, memberOffers] {
+            for action in group { types.append(contentsOf: action.parameters.lazy.map(\.type)) }
+        }
+        types.append(contentsOf: locals.lazy.map(\.type))
+        return types
     }
 
     /// The plain enums in the types of the model's state, settings, constants, inputs and locals, in the order met.
@@ -155,6 +161,7 @@ private struct SymmetryReader {
     var otherTexts: Set<String> = []
     /// Helpers already read, so a recursive helper is read once.
     private var readHelpers: Set<Int> = []
+    private var readOffers: Set<MemberOfferID> = []
 
     init(model: Model, family: ModelType.Enumeration) {
         self.model = model
@@ -164,10 +171,8 @@ private struct SymmetryReader {
     /// The model's own code: every action, step, delivery, helper it calls, start, constraint and fairness projection.
     mutating func program() -> Bool {
         // A swap rewrites the case's formal text wherever it appears, so no other value may have the same text.
-        let types = model.fields.map(\.type) + model.settings.map(\.type) + model.constants.map(\.type)
-            + model.actions.flatMap { $0.parameters.map(\.type) } + model.locals.map(\.type)
         var others: Set<String> = []
-        for type in types {
+        for type in model.heldTypes {
             guard let texts = type.texts(otherThan: family) else { return false }
             others.formUnion(texts)
         }
@@ -181,10 +186,12 @@ private struct SymmetryReader {
         }
         var roots: [Expr] = []
         for action in model.actions {
-            roots += action.inputs
+            for parameter in action.parameters {
+                if case .members(let domain) = parameter.domain { roots.append(domain) }
+            }
+            if let result = action.result, !allowed(result, inAttempt: true) { return false }
             if let projection = action.fairnessProjection { roots.append(projection) }
         }
-        for take in model.takes { roots += take.body.flatMap(\.expressions) }
         for field in model.fields {
             switch field.start {
             case .value(let value), .anyOf(let value): roots.append(value)
@@ -210,32 +217,18 @@ private struct SymmetryReader {
         return roots.allSatisfy { allowed($0) }
     }
 
-    /// The cases a claim names, or nil when it tells the cases apart some other way. The program's named cases stay
-    /// as they were: a claim adds only its own.
-    mutating func claim(_ conditions: [Expr]) -> Set<Int>? {
-        let program = named
-        let programChooses = chooses
-        defer {
-            named = program
-            chooses = programChooses
-        }
-        named = []
-        chooses = false
-        guard conditions.allSatisfy({ allowed($0) }), !chooses else { return nil }
-        return named
+    /// Each claim can be selected alone, so it must visit even helpers already read for another claim or the program.
+    func claim(_ conditions: [Expr]) -> Set<Int>? {
+        var reader = SymmetryReader(model: model, family: family)
+        guard conditions.allSatisfy({ reader.allowed($0) }) else { return nil }
+        return reader.named
     }
 
     private mutating func statementAllowed(_ statement: Stmt) -> Bool {
-        switch statement {
-        case .branch(_, let yes, let no, _): return (yes + no).allSatisfy { statementAllowed($0) }
-        case .when, .assertion, .assign, .send, .pick, .local: return true
-        // A request's replies name every case, in the order written.
-        case .request(_, let replies?, _): return allowed(replies)
-        case .request: return true
-        }
+        statement.expressions.allSatisfy { allowed($0, inAttempt: true) }
     }
 
-    private mutating func allowed(_ expr: Expr) -> Bool {
+    private mutating func allowed(_ expr: Expr, inAttempt: Bool = false) -> Bool {
         let mentioned = expr.type.mentions(family)
         switch expr.kind {
         case .enumCase(let index, _) where expr.type == .enumeration(family):
@@ -251,7 +244,14 @@ private struct SymmetryReader {
         case .apply(let op, let parts):
             if parts.contains(where: { $0.type.mentions(family) }) || mentioned, !Self.keepsSymmetry(op) { return false }
         case .quantified(.choose, _, let over, _) where over.type.mentions(family):
+            // Only a choice in the attempted method has an occurrence to
+            // witness uniqueness. Starts, domains, claims and pure getters
+            // can run independently, including before the search begins.
+            guard inAttempt else { return false }
             chooses = true
+        case .memberEnabled(let id, _):
+            // A queried relation has no committed attempt of its own.
+            if readOffers.insert(id).inserted, !model.memberOffers[id.index].inputs.allSatisfy({ allowed($0) }) { return false }
         case .call(let id, _):
             if readHelpers.insert(id.index).inserted, !allowed(model.helpers[id.index].value) { return false }
         case .string:
@@ -262,7 +262,7 @@ private struct SymmetryReader {
         default:
             break
         }
-        return expr.children.allSatisfy { allowed($0) }
+        return expr.children.allSatisfy { allowed($0, inAttempt: inAttempt) }
     }
 
     /// Operations that treat every case alike: they move values around, or compare them only for equality.

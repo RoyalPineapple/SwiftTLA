@@ -41,14 +41,14 @@ struct GeneratedSkipFrameTests {
         #expect(frames == [variable.id])
         #expect(others == 0)
 
-        _ = try CheckedTurn(machine: GeneratedSkipFrameModel.Machine.self, in: "GeneratedSkipFrameFixtures.swift").bundle.tla
+        _ = try CheckedTurn(machine: GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").bundle.tla
 
-        let machine = try GeneratedSkipFrameModel.Machine.makeMachine()
+        let machine = try GeneratedSkipFrameModel(configuredWith: .init())
         let successors = try machine.successors(for: .stay)
         #expect(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(machine.state.value == 0)
-        #expect(successor.state.value == 0)
+        #expect(machine.value == 0)
+        #expect(successor.value == 0)
         #expect(try machine.formalCall(for: .stay).name == "stay")
     }
 }

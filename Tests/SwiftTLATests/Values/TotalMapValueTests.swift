@@ -104,6 +104,36 @@ struct TotalMapValueTests {
         #expect(throws: TLAStateProjectionDiagnostic.self) { try SwiftTLA._nativeCheckedProjection([entries]) as [TotalMap<Mode, Int>] }
     }
 
+    @Test("A rejected map projection leaves identity reflexive and preserves later fields")
+    func identitySurvivesRejectedProjection() {
+        // This handwritten boundary deliberately supplies a non-injective enum
+        // encoding. An ordinary checked declaration cannot use that encoding.
+        struct Storage: _HeldFields {
+            let map: TotalMap<Mode, Int>
+            let setting: Int
+
+            static func _heldFields<Visitor: _HeldFieldVisitor<Self>>(
+                into visitor: inout Visitor
+            ) throws(Visitor.Failure) {
+                try visitor.field(_nativeFormalProjectionToken(validating: "map")!, { $0.map }) { value, sink in
+                    let entries: [Mode: Int] = try _nativeCheckedProjection(value)
+                    try sink.projected(entries.tlaValue)
+                }
+                if visitor.finished { return }
+                visitor.setting { $0.setting }
+            }
+        }
+        let map = TotalMap<Mode, Int>([.on: 1, .alsoOn: 2])
+        let first = Storage(map: map, setting: 1)
+        let second = Storage(map: map, setting: 2)
+        let key = _HeldKey(first)
+        #expect(key == key)
+        #expect(Set([key, key, _HeldKey(second), key]).count == 2)
+        #expect(throws: TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: [Mode: Int].self))) {
+            try _heldFormal(Storage.self, first)
+        }
+    }
+
     @Test("Dictionary.all(from:to:) lists each map once, as nested loops over the keys do")
     func everyDictionaryByHand() {
         var expected = Set<[String: Int]>()

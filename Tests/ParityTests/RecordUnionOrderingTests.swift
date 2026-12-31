@@ -14,18 +14,18 @@ struct RecordUnionOrderingTests {
     @Test("guarded record union views support symbolic updates and sentinel transitions")
     func updatesSentinelUnion() throws {
         typealias Model = RecordUnionSentinelModel
-        var machine = try #require(Model.Machine.initialMachines().first { $0.state.value == .second(.noBlock) })
+        var machine = try #require(Model.initialMachines().first { $0.value == .second(.noBlock) })
         #expect(try machine.enabledActions() == [.create])
         try machine.send(.create)
         for balance in 1...3 {
             try machine.send(.advance)
-            #expect(machine.state.value == .first(.init(
+            #expect(machine.value == .first(.init(
                 block: .init(account: "NoBlock", balance: balance), signature: "NoBlock")))
         }
         #expect(try machine.enabledActions() == [.clear])
         try machine.send(.clear)
-        #expect(machine.state.value == .second(.noBlock))
-        let graph = try ReachabilityGraph(initialMachines: Model.Machine.initialMachines(), maximumStates: 100)
+        #expect(machine.value == .second(.noBlock))
+        let graph = try ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: 100)
         #expect(graph.transitions.count == 6)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 9)
     }
@@ -33,8 +33,8 @@ struct RecordUnionOrderingTests {
     @Test("model-value sentinel unions preserve native identity and reject string substitutes")
     func preservesSentinelIdentity() throws {
         typealias Model = RecordUnionSentinelModel
-        let machines = try Model.Machine.initialMachines()
-        let values = machines.map(\.state.value)
+        let machines = try Model.initialMachines()
+        let values = machines.map(\.value)
         #expect(values.count == 3)
         let valueToken = try #require(TLAStateProjection.Token(validating: "value"))
         let projectedValues = try machines.map { machine in
@@ -71,7 +71,7 @@ struct RecordUnionOrderingTests {
 
     @Test("same-field record unions retain disjoint value types and native ordering")
     func preservesFieldDomains() throws {
-        let values = try RecordUnionFieldDomainModel.Machine.initialMachines().map { $0.state.value }
+        let values = try RecordUnionFieldDomainModel.initialMachines().map { $0.value }
         #expect(values == [.first(.init(value: -1)), .first(.init(value: 0)),
                            .second(.init(value: false)), .second(.init(value: true))])
         for value in values {
@@ -82,8 +82,8 @@ struct RecordUnionOrderingTests {
 
     @Test("nested record unions use complete structural order in generated native initialization")
     func preservesStructuralOrder() throws {
-        let machines = try RecordUnionOrderingModel.Machine.initialMachines()
-        let values = machines.map { $0.state.value }
+        let machines = try RecordUnionOrderingModel.initialMachines()
+        let values = machines.map { $0.value }
         #expect(values.count == 6)
         let formal = values.map { CompiledValue(formal: $0.tlaValue) }
         #expect(formal == formal.sorted())
@@ -95,10 +95,10 @@ struct RecordUnionOrderingTests {
         #expect(values[4] == .second(.second(.init(a: [], c: false))))
         #expect(values[5] == .second(.second(.init(a: [1], c: true))))
         for var machine in machines {
-            let before = machine.state.value
+            let before = machine.value
             #expect(RecordUnionOrderingModel.Value(formalValue: before.tlaValue) == before)
             try machine.send(.finish)
-            #expect(machine.state.value == before)
+            #expect(machine.value == before)
         }
     }
 
@@ -114,8 +114,8 @@ struct RecordUnionOrderingTests {
     @Test("five signed-block record shapes and model-value sentinel retain exact values")
     func preservesSignedBlockAlternatives() throws {
         typealias Model = SignedBlockAlternativesModel
-        let machines = try Model.Machine.initialMachines()
-        let values = machines.map(\.state.value)
+        let machines = try Model.initialMachines()
+        let values = machines.map(\.value)
         #expect(values.count == 6)
         #expect(Set(values).count == 6)
         let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 12)
@@ -129,14 +129,14 @@ struct RecordUnionOrderingTests {
         let formal = projectedValues.map { CompiledValue(formal: $0) }
         #expect(formal == formal.sorted())
         for var machine in machines {
-            let before = machine.state.value
+            let before = machine.value
             let projected = try #require(try machine.formalProjection(of: machine.snapshot).value(for: valueToken))
             let decoded = try #require(Model.Value(formalValue: projected))
             #expect(decoded.tlaValue == projected)
-            #expect(machine.state.ledger == ["hash": .second(.value)])
-            #expect(machine.state.pending == [.second(.value)])
+            #expect(machine.ledger == ["hash": .second(.value)])
+            #expect(machine.pending == [.second(.value)])
             try machine.send(.finish)
-            #expect(machine.state.value == before)
+            #expect(machine.value == before)
         }
         #expect(Model.Value(formalValue: .record(["block": .record(["type": .string("genesis")])])) == nil)
     }

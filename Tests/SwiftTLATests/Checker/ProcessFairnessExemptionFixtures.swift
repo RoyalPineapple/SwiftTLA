@@ -72,7 +72,7 @@ struct ScenarioFairnessSelectionModel {
 }
 
 extension ScenarioFairnessSelectionModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("strict", checking: [.Entered], deadlock: nil),
             .init("relaxed", checking: [.Entered], expectingViolations: [.Entered], deadlock: nil, fairness: "mayWait"),
@@ -104,7 +104,7 @@ struct WaitingLockModel {
 }
 
 extension WaitingLockModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("weakGrant", checking: [.eventuallyOwns], deadlock: nil),
             .init("noFairness", checking: [.eventuallyOwns], deadlock: nil, fairness: "noGrantAssumption")

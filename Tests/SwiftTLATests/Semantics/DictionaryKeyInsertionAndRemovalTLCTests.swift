@@ -11,7 +11,7 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
     @Test("TLC checks the exported growing dictionary and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled))
     func tlcFindsTheStatesTheGeneratedMachineFinds() throws {
-        let report = try GrowingDictionary.Machine.makeMachine().checkReport(
+        let report = try GrowingDictionary(configuredWith: .init()).checkReport(
             properties: [.CountsKeys, .ValuesAreBits], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("the generated machine did not finish without a finding:\n\(report)")
@@ -20,7 +20,7 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
         // Each of three keys is absent, or maps to 0 or 1.
         #expect(graph.transitions.count == 27)
 
-        let scenario = CheckRequest<GrowingDictionary.Machine>("GrowingDictionary", checking: [.CountsKeys, .ValuesAreBits])
+        let scenario = CheckRequest<GrowingDictionary>("GrowingDictionary", checking: [.CountsKeys, .ValuesAreBits])
         let rendered = try checkedScenario(scenario, in: "DictionaryKeyInsertionAndRemovalFixtures.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "growing-dictionary",
             checking: ["CountsKeys", "ValuesAreBits"])
@@ -31,7 +31,7 @@ struct DictionaryKeyInsertionAndRemovalTLCTests {
     @Test("TLC agrees on dictionary insertion and replacement by subscript, including a dictionary in a record",
           .enabled(if: pinnedTLCIsInstalled))
     func dictionarySubscriptUpdates() throws {
-        typealias Machine = DictionarySubscriptUpdates.Machine
+        typealias Machine = DictionarySubscriptUpdates
         let scenario = CheckRequest<Machine>("dictionarySubscriptUpdates",
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "DictionaryKeyInsertionAndRemovalFixtures.swift")

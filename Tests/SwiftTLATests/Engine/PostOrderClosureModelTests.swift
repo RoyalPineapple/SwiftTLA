@@ -5,20 +5,20 @@ import Testing
 import UpstreamParity
 
 /// Runs the committed machine the product runs to its end.
-private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOrderClosure.State {
-    var machine = try PostOrderClosure.Machine.makeMachine(configuration: .init(successors: successors, roots: roots))
+private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOrderClosure {
+    var machine = try PostOrderClosure(configuredWith: .init(successors: successors, roots: roots))
     let bound = machine.configuration.stepBound
     let steps = try machine.runToCompletion(maximumSteps: bound)
     #expect(steps < bound, "\(successors), roots \(roots)")
     #expect(try machine.enabledActions() == [.Terminating])
-    return machine.state
+    return machine
 }
 
 /// What a checked run found: nil when it exhausted the graph with no violation and the run always ends.
 private func violation(_ successors: [[Int]], roots: [Int]) throws -> String? {
-    let report = try CheckRequest<PostOrderClosure.Machine>(
+    let report = try CheckRequest<PostOrderClosure>(
         "walk", configuration: .init(successors: successors, roots: roots),
-        checking: Set(PostOrderClosure.Machine.Property.allCases)).checkReport(maximumStates: 4_096)
+        checking: Set(PostOrderClosure.Property.allCases)).checkReport(maximumStates: 4_096)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }
@@ -34,13 +34,10 @@ struct PostOrderClosureModelTests {
     @Test("the cycle is the exact stack suffix closed by the last edge read")
     func rejectsWrongClosedCycle() throws {
         let configuration = PostOrderClosure.Configuration(successors: [[2], [3], [2]], roots: [1])
-        var machine = try PostOrderClosure.Machine.makeMachine(configuration: configuration)
+        var machine = try PostOrderClosure(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
-        #expect(machine.state.cycle == [2, 3, 2])
-        var wrong = machine.state
-        wrong.cycle = [3, 2, 3]
-        let corrupted = try PostOrderClosure.Machine._machineForRefinement(
-            wrong, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        #expect(machine.cycle == [2, 3, 2])
+        let corrupted = try machine.replacing(cycle: [3, 2, 3])
         #expect(try corrupted.violatedInvariants(checking: [.cycleIsClosingEdgeAndStackSuffix], atLevel: 1)
             == [.cycleIsClosingEdgeAndStackSuffix])
     }
@@ -95,9 +92,19 @@ struct PostOrderClosureModelTests {
         for configuration in [PostOrderClosure.Configuration(count: 1, offsets: [0, 1], targets: [2], roots: [1]),
                               PostOrderClosure.Configuration(count: 1, offsets: [0, 0], targets: [], roots: [2]),
                               PostOrderClosure.Configuration(count: 0, offsets: [0], targets: [], roots: [0])] {
-            let scenario = CheckRequest<PostOrderClosure.Machine>(
-                "malformed", configuration: configuration, checking: Set(PostOrderClosure.Machine.Property.allCases))
+            let scenario = CheckRequest<PostOrderClosure>(
+                "malformed", configuration: configuration, checking: Set(PostOrderClosure.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
+    }
+}
+
+private extension PostOrderClosure {
+    func replacing(cycle cycleValue: [Int]? = nil) throws -> Self {
+        let altered = Self(count: count, offsets: offsets, targets: targets, roots: roots,
+            discovered: discovered, onStack: onStack, cursor: cursor, foundBy: foundBy, stack: stack,
+            depth: depth, preorder: preorder, order: order, edges: edges, rootsRead: rootsRead,
+            candidate: candidate, copied: copied, cycle: cycleValue ?? cycle)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
     }
 }

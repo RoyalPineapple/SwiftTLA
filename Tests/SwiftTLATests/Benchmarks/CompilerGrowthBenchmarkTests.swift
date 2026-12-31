@@ -111,8 +111,8 @@ private struct GrowthSample: Sendable {
                     try time(actions)
                 }
 
-                static func start(_ value: Int, ready: Bool, branch: Bool) throws -> GrowthMachine.Machine {
-                    try GrowthMachine.Machine.makeMachine(.init(value: value, ready: ready\#(branchValues)))
+                static func start(_ value: Int, ready: Bool, branch: Bool) throws -> GrowthMachine {
+                    try GrowthMachine(validating: .init(value: value, ready: ready\#(branchValues)))
                 }
 
                 static func delta(branch: Bool) -> Int { \#(delta) }
@@ -125,14 +125,14 @@ private struct GrowthSample: Sendable {
                         let before = machine
                         let enabled = try actions.filter { try before.isEnabled($0) }
                         precondition(enabled == [action])
-                        var edges: [(GrowthMachine.Action, GrowthMachine.Machine.Snapshot)] = []
+                        var edges: [(GrowthMachine.Action, GrowthMachine)] = []
                         let found = try before.visitSuccessors { label, next in
                             edges.append((label, next.snapshot))
                             return true
                         }
                         try machine.step(action)
                         precondition(found && edges.count == 1 && edges[0].0 == action && edges[0].1 == machine.snapshot)
-                        precondition(machine.state.value == (index + 1) * delta(branch: branch) && machine.state.ready)
+                        precondition(machine.value == (index + 1) * delta(branch: branch) && machine.ready)
                     }
                     \#(terminalCheck)
 
@@ -141,7 +141,7 @@ private struct GrowthSample: Sendable {
                     let enabled = try disabled.isEnabled(first)
                     precondition(!enabled)
                     do {
-                        try disabled.step(first)
+                        try disabled._step(first)
                         preconditionFailure("the disabled guard must suppress overflow")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(disabled.snapshot == beforeDisabled)
@@ -158,7 +158,7 @@ private struct GrowthSample: Sendable {
                     let started = ContinuousClock.now
                     try sendGrowthActions(actions, through: &machines)
                     let elapsed = ContinuousClock.now - started
-                    let results = machines.map(\.state.value)
+                    let results = machines.map(\.value)
                     let expected = inputs.map { $0.value + actions.count * delta(branch: $0.branch) }
                     precondition(results == expected)
                     print("compiler-growth-runtime sends=\(runs * actions.count) wall=\(elapsed)"
@@ -173,7 +173,7 @@ private let growthWorkload = #"""
 import SwiftTLA
 
 @inline(never)
-func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inout [GrowthMachine.Machine]) throws {
+func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inout [GrowthMachine]) throws {
     for index in machines.indices {
         var machine = machines[index]
         for action in actions { try machine.step(action) }

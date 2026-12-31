@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum HourClockChecks {
-    package typealias Run = PortCheck<HourClockModel.Machine>
+    package typealias Run = PortCheck<HourClockModel>
 
     package static let upstream = Run("Upstream",
         checking: [.HCini])

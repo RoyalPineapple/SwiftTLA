@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum DisruptorMPMCChecks {
-    package typealias Run = PortCheck<DisruptorMPMCModel.Machine>
+    package typealias Run = PortCheck<DisruptorMPMCModel>
 
     package static let upstream = Run("Upstream",
         configuration: .init(writers: [.w1, .w2], readers: [.r1, .r2, .r3], bufferSize: 4, maxPublished: 10, emptySlot: .null),

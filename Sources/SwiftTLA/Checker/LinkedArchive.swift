@@ -41,19 +41,18 @@ struct LinkedArchive: Codable, Sendable {
 
     /// Reuse the relation validator with exact, interned archive identities. These
     /// integer tokens belong exclusively to this validation, never to a machine.
-    func validatedProjections() throws -> [TLAStateProjection] {
+    func validatedProjections() throws -> (keys: [TLAStateProjection], order: [Int]) {
         let projections = try projectedKeys()
         var identities: [Effect: Int] = [:]
-        _ = try restore { effect in
+        let order = try restore { effect in
             let id = identities[effect] ?? identities.count
             identities[effect] = id
             return TransitionEffectObservation(id, named: "archive", fields: [OutputField("identity", id)])
         }
-        return projections
+        return (projections, order)
     }
 
-    private func restore(effect bind: (Effect) throws -> TransitionEffectObservation) throws
-        -> (graph: LinkedGraph, relation: LinkedRelation) {
+    private func restore(effect bind: (Effect) throws -> TransitionEffectObservation) throws -> [Int] {
         let concrete = try rows.map { try $0.restore(effect: bind) }
         guard !concrete.isEmpty, !starts.isEmpty, Set(starts).count == starts.count,
               starts.allSatisfy(concrete.indices.contains),
@@ -76,7 +75,7 @@ struct LinkedArchive: Codable, Sendable {
         let relation = LinkedRelation(mapping: mapping, starts: Set(starts.map { mapping[$0] }),
                                       rows: (0..<classes.count).compactMap { witnesses[$0] })
         guard relation.defect(in: graph) == nil else { throw LinkedPlanError.invalid }
-        return (graph, relation)
+        return reachable
     }
 
     struct Field: Codable, Hashable, Sendable {

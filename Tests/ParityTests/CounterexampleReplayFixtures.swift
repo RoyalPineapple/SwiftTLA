@@ -25,6 +25,7 @@ struct CounterexampleReplayProbe: StateMachine {
     let snapshot: Snapshot
     let mode: Mode
     var attempts = Attempts()
+    var offPathAttempts: Int { attempts.offPath.withLock { $0 } }
     var issued: [Snapshot] { attempts.issued.withLock { $0 } }
 
     static let formalPropertyNames: [Property: String] = [:]
@@ -36,16 +37,17 @@ struct CounterexampleReplayProbe: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { mode == other.mode }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
         if snapshot == .outside { throw Failure.outsideFrontier }
         return true
     }
-    static var hasActionConstraint: Bool { true }
-    func satisfiesActionConstraint(to successor: Self) throws -> Bool {
-        mode != .constrained || (successor.snapshot != .side && successor.snapshot != .outside)
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? {
+        { source, successor, _ in
+            source.mode != .constrained || (successor.snapshot != .side && successor.snapshot != .outside)
+        }
     }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
@@ -59,7 +61,8 @@ struct CounterexampleReplayProbe: StateMachine {
     func actionCandidates() throws -> [Action] { throw Failure.unexpectedEvaluation }
     func successors() throws -> [(action: Action, machine: Self)] { throw Failure.unexpectedEvaluation }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let action: Action
         switch snapshot {
         case .root: action = .fork

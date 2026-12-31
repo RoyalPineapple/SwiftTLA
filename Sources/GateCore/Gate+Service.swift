@@ -330,6 +330,8 @@ extension Gate {
                     + "so a check can try every reply. `\(returned)` is none of these.", source: requirement)
             }
         }
+        var capability = "_calls"
+        while parameters.contains(where: { ($0.secondName ?? $0.firstName).text == capability }) { capability += "_" }
         let unfair = property.fair ? "" : "@Unfair "
         let call = "await (gateway as! any \(property.requirement)).\(awaited.name)(\(arguments.joined(separator: ", ")))"
         let site = String(reflecting: name)
@@ -349,19 +351,23 @@ extension Gate {
         switch (failureType, domain) {
         case (nil, let domain?):
             checkedBody = ["let answer = try #oneOf(\(domain))", "return answer"]
-            executableBody = "return try SwiftTLA._serviceAnswer(\(domain), site: \(site)) \(ask)"
+            executableBody = "return try SwiftTLA._serviceAnswer(\(domain), site: \(site), services: \(capability)) \(ask)"
         case (nil, nil):
-            executableBody = "try SwiftTLA._serviceReturn(site: \(site)) \(ask)"
+            executableBody = "try SwiftTLA._serviceReturn(site: \(site), services: \(capability)) \(ask)"
         case (_?, let domain?):
             checkedBody = ["let failed = try #oneOf([false, true])", "guard !failed else { return nil }",
                            "let answer = try #oneOf(\(domain))", "return answer"]
-            executableBody = "return try SwiftTLA._serviceAttempt(\(domain), site: \(site)) \(ask)"
+            executableBody = "return try SwiftTLA._serviceAttempt(\(domain), site: \(site), services: \(capability)) \(ask)"
         case (_?, nil):
             checkedBody = ["let failed = try #oneOf([false, true])", "return !failed"]
-            executableBody = "return try SwiftTLA._serviceAttemptReturn(site: \(site)) \(ask)"
+            executableBody = "return try SwiftTLA._serviceAttemptReturn(site: \(site), services: \(capability)) \(ask)"
         }
         let checkedSource = "\(head) {\n" + checkedBody.map { "    \($0)\n" }.joined() + "}"
-        let executableSource = "\(signature) {\n    \(executableBody)\n}"
+        let serviceParameters = parameters.map { $0.with(\.trailingComma, nil).trimmedDescription }
+        let bound = "(" + (serviceParameters + ["_swiftTLACalls \(capability): SwiftTLA.ServiceCalls?"]).joined(separator: ", ") + ")"
+        func bodySignature(_ name: String) -> String { "private mutating func \(name)\(bound) throws" }
+        let executableSignature = bodySignature(name) + (given.map { " -> \($0)" } ?? "")
+        let executableSource = "\(executableSignature) {\n    \(executableBody)\n}"
         func declaration(_ source: String) -> FunctionDeclSyntax? {
             Gate.parse(source).statements.first?.item.as(DeclSyntax.self)?.as(FunctionDeclSyntax.self)
         }
@@ -382,7 +388,7 @@ extension Gate {
                 "\(tuple)(" + zip(labels, values).map { "\($0): \($1)" }.joined(separator: ", ") + ")"
             }
             // The gate reads a `Pair` or `Triple`; the machine runs a Swift tuple of the same values.
-            let caughtSignature = parameters + " -> (" + parts.joined(separator: ", ") + ")"
+            let caughtSignature = bodySignature(caughtName) + " -> (" + parts.joined(separator: ", ") + ")"
             let caughtHead = "@TLAName(\(String(reflecting: label))) \(unfair)@Step " + parameters
                 + " -> \(tuple)<" + parts.joined(separator: ", ") + ">"
             let failures = try caseList(of: failureType, in: model, at: awaited.call)
@@ -396,8 +402,8 @@ extension Gate {
                                "let error = try #oneOf(\(failures))", "return \(made(["false", "error"]))"]
             }
             let caughtExecutable = reply == nil
-                ? "return try SwiftTLA._serviceAttemptReturn(\(failures), site: \(site)) \(ask)"
-                : "return try SwiftTLA._serviceAttempt(\(domain ?? ""), \(failures), site: \(site)) \(ask)"
+                ? "return try SwiftTLA._serviceAttemptReturn(\(failures), site: \(site), services: \(capability)) \(ask)"
+                : "return try SwiftTLA._serviceAttempt(\(domain ?? ""), \(failures), site: \(site), services: \(capability)) \(ask)"
             guard let checkedCaught = declaration("\(caughtHead) {\n" + caughtBody.map { "    \($0)\n" }.joined() + "}"),
                   let executableCaught = declaration("\(caughtSignature) {\n    \(caughtExecutable)\n}") else {
                 throw HeaderError(message: "The gate could not write the step for this service call.", source: awaited.call)

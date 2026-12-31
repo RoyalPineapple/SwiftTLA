@@ -19,11 +19,6 @@ struct ExprReader {
     /// field i. The model reader swaps the two states afterwards, so the claim reads like an action constraint.
     var readsPrevious = false
     var readsInitialChoices = false
-    /// The macro's one-declaration read can't see a type another file declares, such as a rules enum whose static
-    /// functions a step calls. For the facts that need only the shape of a step (`Gate.DeclarationResult.shapeModel`:
-    /// which fields it writes, where it can refuse), such a call without `try` reads as a placeholder of the type the
-    /// place expects. A call without `try` can't refuse, and its arguments write nothing.
-    var opaqueTypeCalls = false
     var declarationFiles: [SyntaxIdentifier: String] = [:]
     /// The requests on the model's `@Service` properties that the service answers in place, by property and name.
     var requests: [String: [String: Gate.InPlaceRequest]] = [:]
@@ -31,10 +26,14 @@ struct ExprReader {
     var enums: [String: EnumReader.Declared] = [:]
     /// A shared type with more than one visible declaration needs a diagnostic at its use.
     var ambiguousTypes: [String: [String]] = [:]
+    /// Called only after resolving a type, never on a speculative name lookup.
+    var recordType: ((String) -> Void)?
     /// The structs of stored properties that can be named.
     var records: [String: ModelType.Record] = [:]
     /// `typealias Name = Type` inside the model: another name for a type the subset has.
     var aliases: [String: ModelType] = [:]
+    /// Closed Model arguments, keyed by their formal name in the holder.
+    var receivers: [String: Member] = [:]
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(
@@ -87,7 +86,6 @@ struct ExprReader {
                     return try construct(family, member.declName.baseName.text, call, &scope)
                 }
             }
-            if let placeholder = opaqueTypeCall(call, scope, expecting: expecting) { return placeholder }
             return try self.call(call, &scope, expecting: expecting)
         }
         if let tuple = node.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first, only.label == nil {
@@ -171,6 +169,8 @@ struct ExprReader {
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
                 if reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id {
                     refusal.evidence = .missingName
+                } else {
+                    refusal.evidence = .targetName
                 }
                 throw refusal
             }
@@ -310,62 +310,6 @@ struct ExprReader {
         let value: Expr
     }
 
-    /// `Type.function(...)`, without `try`, on a type no visible declaration names, as a placeholder value of the
-    /// expected type, when `opaqueTypeCalls` (see there). Nil: read the call as usual.
-    private func opaqueTypeCall(_ call: FunctionCallExprSyntax, _ scope: Scope, expecting: ModelType?) -> Expr? {
-        guard opaqueTypeCalls, let callee = call.calledExpression.as(MemberAccessExprSyntax.self),
-              let base = callee.base?.as(DeclReferenceExprSyntax.self) else { return nil }
-        let name = base.baseName.text
-        guard name.first?.isUppercase == true, name != "Self", enums[name] == nil, records[name] == nil, aliases[name] == nil,
-              scope.reference(name, at: span(base)) == nil else { return nil }
-        var parent = call.parent
-        // A `try` around a `#when` or `#oneOf` marks the macro's refusal, not the call inside it.
-        while let node = parent, !node.is(CodeBlockItemSyntax.self), !node.is(MacroExpansionExprSyntax.self) {
-            if node.is(TryExprSyntax.self) { return nil }
-            parent = node.parent
-        }
-        switch expecting ?? Self.contextType(of: call) {
-        case .bool?: return .bool(false, at: span(call))
-        case .int?: return .int(0, at: span(call))
-        case .array(let element)?:
-            // Opaque arguments are not traversed. Require plain reads so a
-            // nested choice or enabledness query cannot be lost.
-            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                  call.arguments.allSatisfy({ $0.expression.is(DeclReferenceExprSyntax.self) }) else { return nil }
-            // Only the declaration shape uses this type witness. The module resolves the actual helper.
-            return try? Expr.arrayLiteral([], of: element, at: span(call))
-        default: return nil
-        }
-    }
-
-    /// The type a place gives the expression `node` by its syntax alone: a test is a `Bool`.
-    private static func contextType(of node: some SyntaxProtocol) -> ModelType? {
-        var current = Syntax(node)
-        // Parentheses around the call give the same place.
-        while let parent = current.parent,
-              parent.is(TupleExprSyntax.self) || parent.is(LabeledExprSyntax.self) && parent.parent?.parent?.is(TupleExprSyntax.self) == true {
-            current = parent
-        }
-        guard let parent = current.parent else { return nil }
-        if let prefix = parent.as(PrefixOperatorExprSyntax.self), prefix.operator.text == "!" { return .bool }
-        if let ternary = parent.as(TernaryExprSyntax.self), ternary.condition.id == current.id { return .bool }
-        if let ternary = parent.as(UnresolvedTernaryExprSyntax.self), ternary.id == current.id { return nil }
-        if parent.is(ConditionElementSyntax.self) { return .bool }
-        if let list = parent.as(ExprListSyntax.self) {
-            // Before operators are folded: `a ? b : c` and `a && b` are lists of elements and operators.
-            let items = Array(list)
-            guard let index = items.firstIndex(where: { $0.id == current.id }) else { return nil }
-            let next = index + 1 < items.count ? items[index + 1] : nil
-            let previous = index > 0 ? items[index - 1] : nil
-            if next?.is(UnresolvedTernaryExprSyntax.self) == true { return .bool }
-            for neighbour in [previous, next].compactMap({ $0?.as(BinaryOperatorExprSyntax.self) })
-            where ["&&", "||"].contains(neighbour.operator.text) { return .bool }
-        }
-        if let infix = parent.as(InfixOperatorExprSyntax.self), let op = infix.operator.as(BinaryOperatorExprSyntax.self),
-           ["&&", "||"].contains(op.operator.text) { return .bool }
-        return nil
-    }
-
     func output(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Output? {
         let at = span(call)
         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -415,7 +359,7 @@ struct ExprReader {
     }
 
     private func idleOnWires(_ node: some SyntaxProtocol, _ scope: inout Scope) throws(Refusal) -> Expr {
-        guard scope.onlyLocalDeliveries, let wires = scope.pendingDeliveryQueues else {
+        guard let turns = scope.idleTurns, let wires = scope.pendingDeliveryQueues else {
             throw refuse(node, "Checking isIdle here also requires the enabled process turns or nested queues.")
         }
         let at = span(node)
@@ -424,6 +368,13 @@ struct ExprReader {
             let count = try deliveryLength(wire.field, node, &scope)
             let empty = try apply(.equal, [count, .int(0, at: at)], node, at)
             idle = try apply(.and, [idle, empty], node, at)
+        }
+        // An empty wire cannot rule out work local to a linked actor. Its
+        // offered turn is independent of the enclosing outbox reservation.
+        scope.readsIdle = true
+        for turn in turns {
+            let disabled = try apply(.not, [.memberEnabled(turn, [], at: at)], node, at)
+            idle = try apply(.and, [idle, disabled], node, at)
         }
         return idle
     }
@@ -589,29 +540,53 @@ struct ExprReader {
         return scope.reference(name, at: span(node)) == nil
     }
 
-    /// `left.depth` or `self.left.depth`: a held member's setting is the fixed value its constructor gave, which the
-    /// holder already declared as one constant. A local or parameter of the same name keeps its own meaning.
-    private func memberSetting(_ base: ExprSyntax, _ name: String, _ scope: Scope, at: SourceSpan) -> Expr? {
+    /// Only resolve a carried setting or public getter through its actual member.
+    /// A local shadows the member unless the base is explicit self.
+    private func memberObservation(_ base: ExprSyntax, _ name: String, _ scope: Scope, at: SourceSpan) -> Expr? {
         var handle = base
-        if let access = base.as(MemberAccessExprSyntax.self),
-            access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
-            handle = ExprSyntax(DeclReferenceExprSyntax(baseName: access.declName.baseName))
+        var explicitSelf = false
+        var route = [name]
+        while let access = handle.as(MemberAccessExprSyntax.self), let parent = access.base,
+              access.declName.argumentNames == nil {
+            if parent.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                explicitSelf = true
+                handle = ExprSyntax(DeclReferenceExprSyntax(baseName: access.declName.baseName))
+                break
+            }
+            route.append(access.declName.baseName.text)
+            handle = parent
         }
         guard let reference = handle.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
-            case .field? = scope.reference(reference.baseName.text, at: at)?.kind else { return nil }
-        guard let value = scope.member("\(reference.baseName.text).\(name)", at: at), case .constant = value.kind else { return nil }
-        return value
+              let root = explicitSelf ? scope.member(reference.baseName.text, at: at) : scope.reference(reference.baseName.text, at: at),
+              case .field = root.kind else { return nil }
+        // Only traverse stored records visible on this value. A linked member's
+        // hidden door and a same-named local must never become setting paths.
+        var type = root.type
+        for property in route.reversed().dropLast() {
+            guard case .record(let record) = type,
+                  let field = record.fields.first(where: { $0.name == property }) else { return nil }
+            type = field.type
+        }
+        let path = ([reference.baseName.text] + route.reversed()).joined(separator: ".")
+        guard let value = scope.member(path, at: at) else { return nil }
+        switch value.kind {
+        case .constant, .setting: return value
+        case .call(let id, _) where scope.ownedProperties.contains(id): return value
+        default: return nil
+        }
     }
 
     private func member(_ access: MemberAccessExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
         let name = access.declName.baseName.text
+        if name == "toHolder", let bound = try outputPlan(access, scope: &scope) { return bound }
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
             guard let (field, type) = scope.field(name) else {
                 throw refuse(access, "Read a stored state property through `next`.")
             }
             return .parameter(ParameterID(field.index), type, at: span(access))
         }
-        if access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == Gate.previous, scope.reference(Gate.previous, at: span(access)) == nil {
+        if Gate.explicitPrevious(access.base) || (access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == Gate.previous
+            && scope.reference(Gate.previous, at: span(access)) == nil) {
             guard readsPrevious else { throw refuse(access, Gate.previousOnlyInChecks) }
             guard let (field, type) = scope.field(name) else {
                 throw refuse(access, "Read a stored state property through `previous`.")
@@ -641,6 +616,7 @@ struct ExprReader {
         }
         if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text],
             scope.reference(owner.baseName.text, at: span(owner)) == nil {
+            recordType?(owner.baseName.text)
             if name == "all", found.isFiniteDomain { return .allCases(found.type, at: span(access)) }
             if name == "allCases" {
                 guard found.isCaseIterable else { throw refuse(access, "`\(found.type.name)` is not `CaseIterable`.") }
@@ -664,7 +640,7 @@ struct ExprReader {
            scope.reference("position", at: span(base)) == nil, let read = Self.processPositions(scope) {
             throw refuse(access, "This model has no process named `\(name)`. Read one of \(read).")
         }
-        if let setting = memberSetting(base, name, scope, at: span(access)) { return setting }
+        if let value = memberObservation(base, name, scope, at: span(access)) { return value }
         if let owner = base.as(DeclReferenceExprSyntax.self), scope.reference(owner.baseName.text, at: span(owner)) == nil,
             let value = scope.member("\(owner.baseName.text).\(name)", at: span(access)), case .constant = value.kind {
             return value
@@ -770,13 +746,20 @@ struct ExprReader {
         }
         guard let candidates = Subset.infix[token.text] else { throw refuse(token, "The operator `\(token.text)` is not in the subset.") }
         // Each side may need the other to say its type (`.red == light`, `x == []`).
-        let left: Expr, right: Expr
+        var left: Expr
+        let right: Expr
         if Self.needsContext(node.leftOperand) {
             right = try read(node.rightOperand, &scope)
             left = try read(node.leftOperand, &scope, expecting: right.type)
         } else {
             left = try read(node.leftOperand, &scope)
             right = try read(node.rightOperand, &scope, expecting: left.type)
+        }
+        // A right-hand optional can supply context after the left operand
+        // has already been checked. Promote its value once, as read(_:_:expecting:) does.
+        if ["==", "!="].contains(token.text), case .optional(let payload) = right.type,
+           payload == left.type {
+            left = try apply(.optionalSome, [left], node.leftOperand, span(node.leftOperand))
         }
         for op in candidates where op.resultType(for: [left.type, right.type]) != nil {
             return try apply(op, [left, right], node, at)
@@ -838,6 +821,8 @@ struct ExprReader {
     }
 
     private func call(_ call: FunctionCallExprSyntax, _ scope: inout Scope, expecting: ModelType?) throws(Refusal) -> Expr {
+        if let amount = try publicationCount(call, &scope) { return amount }
+        if let tag = try outputCase(call, scope: &scope) { return tag }
         if recordsEvaluations, let member = call.calledExpression.as(MemberAccessExprSyntax.self),
             member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "TLCComparison",
             member.declName.baseName.text == "record", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
@@ -875,6 +860,7 @@ struct ExprReader {
             }
             if let owner = member.base?.as(DeclReferenceExprSyntax.self), let family = enums[owner.baseName.text],
                 scope.reference(owner.baseName.text, at: span(owner)) == nil {
+                recordType?(owner.baseName.text)
                 return try construct(family.type, name, call, &scope)
             }
         }
@@ -1013,6 +999,7 @@ struct ExprReader {
             constructor = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
         }
         if let constructor, let declared = records[constructor] {
+            recordType?(constructor)
             guard call.trailingClosure == nil, call.arguments.map({ $0.label.map { Name.unescaped($0.text) } }) == declared.fields.map(\.name) else {
                 let labels = declared.fields.map { "\($0.name):" }.joined(separator: " ")
                 throw refuse(call, "Write `\(declared.name)(\(labels))`, every property in order.")

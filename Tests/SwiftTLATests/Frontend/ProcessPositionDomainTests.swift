@@ -4,16 +4,16 @@ import Testing
 struct ProcessPositionDomainTests {
     @Test("The position domain is the generated function's complete key set, including finished members")
     func checksGeneratedPositionDomain() throws {
-        var machine = try ProcessPositionDomainFixture.Machine.makeMachine()
-        let expected = Set([ProcessPositionDomainFixture.Machine.Property.SmallerDomain, .OtherKey])
+        var machine = try ProcessPositionDomainFixture(configuredWith: .init())
+        let expected = Set([ProcessPositionDomainFixture.Property.SmallerDomain, .OtherKey])
         #expect(try Set(machine.violatedInvariants(atLevel: 1)) == expected)
         for id in 0..<2 {
             try machine.step(.mark(process: id))
             #expect(try Set(machine.violatedInvariants(atLevel: id + 2)) == expected)
         }
-        #expect(machine.state.observed == [0, 1])
+        #expect(machine.observed == [0, 1])
 
-        let checked = try CheckedTurn(machine: ProcessPositionDomainFixture.Machine.self, in: "ProcessPositionDomainFixtures.swift")
+        let checked = try CheckedTurn(machine: ProcessPositionDomainFixture.self, in: "ProcessPositionDomainFixtures.swift")
         for name in ["ExactDomain", "SmallerDomain", "OtherKey"] {
             let definition = try checked.definition(name)
             #expect(definition.firstMatch(of: #/DOMAIN\s+\(?position\b/#) != nil)
@@ -24,8 +24,8 @@ struct ProcessPositionDomainTests {
 extension ProcessPositionDomainTests {
     @Test("Position claims distinguish identical formal labels in separate procedure owners")
     func scopedPositionLabels() throws {
-        typealias Machine = ScopedProcessPositionFixture.Machine
-        var machine = try Machine.makeMachine()
+        typealias Machine = ScopedProcessPositionFixture
+        var machine = try Machine(configuredWith: .init())
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))
@@ -37,7 +37,7 @@ extension ProcessPositionDomainTests {
         ]
         for (index, row) in rows.enumerated() {
             #expect(try machine.enabledActions() == [row.action])
-            #expect(machine.state.value == row.value)
+            #expect(machine.value == row.value)
             #expect(try machine.violatedInvariants(atLevel: index + 1).isEmpty)
             #expect(try machine.matchedReachabilityProperties() == row.goals)
             let projection = try machine.formalProjection(of: machine.snapshot)
@@ -52,7 +52,7 @@ extension ProcessPositionDomainTests {
             }
             try machine.step(row.action)
         }
-        #expect(machine.state.value == 10)
+        #expect(machine.value == 10)
 
         let checked = try CheckedTurn(machine: Machine.self, in: "ProcessPositionDomainFixtures.swift")
         let process = try #require(checked.checked.processes.first)

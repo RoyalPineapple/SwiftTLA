@@ -9,19 +9,19 @@ import SwiftTLA
 @MainActor
 final class Camera {
     let media: CameraMedia
-    private let workflow: MachineSession<CameraWorkflow.Machine>
+    private let workflow: MachineSession<CameraWorkflow>
 
     init() throws {
         let media = try CameraMedia()
         let callbacks = CameraCallbacks()
         self.media = media
         let driver = CameraDriver(media: media, send: callbacks.send)
-        workflow = try CameraWorkflow.Machine.live()
+        workflow = try CameraWorkflow.live()
             .connect { effect, _ in driver.perform(effect) }
         callbacks.camera = self
     }
 
-    var phase: CameraWorkflow.Phase { workflow.machine.state.phase }
+    var phase: CameraWorkflow.Phase { workflow.machine.phase }
     func isEnabled(_ action: CameraWorkflow.Action) -> Bool { (try? workflow.machine.isEnabled(action)) == true }
     func send(_ action: CameraWorkflow.Action) throws { try workflow.send(action) }
 }

@@ -7,9 +7,9 @@ private typealias Scope = ModuleLinker.SymbolScope
 
 /// The configuration the product builds for `scopes`, for a checked run.
 private func violation(_ scopes: [Scope]) throws -> String? {
-    let report = try CheckRequest<VisibleSymbols.Machine>(
+    let report = try CheckRequest<VisibleSymbols>(
         "symbols", configuration: ModuleLinker.symbolConfiguration(scopes).configuration,
-        checking: Set(VisibleSymbols.Machine.Property.allCases)).checkReport(maximumStates: 100_000)
+        checking: Set(VisibleSymbols.Property.allCases)).checkReport(maximumStates: 100_000)
     guard case .exhausted(let reached) = report.outcome else { return report.description }
     return reached.temporalResults[.terminates]?.status == .satisfied ? nil : "the run does not always end"
 }
@@ -115,14 +115,14 @@ struct VisibleSymbolsModelTests {
             Scope(locals: ["x"], relationships: []),
             Scope(locals: ["y"], relationships: [(1, "a")])
         ]).configuration
-        var machine = try VisibleSymbols.Machine.makeMachine(configuration: configuration)
+        var machine = try VisibleSymbols(configuredWith: configuration)
         _ = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var missing = machine.state
-        missing.members.removeLast()
-        missing.start[missing.module] -= 1
-        let missingSymbol = try VisibleSymbols.Machine._machineForRefinement(
-            missing, carrying: machine.snapshot._swiftTLACarried, configuration: configuration)
+        var missingMembers = machine.members
+        missingMembers.removeLast()
+        var missingStart = machine.start
+        missingStart[machine.module] -= 1
+        let missingSymbol = try machine.replacing(start: missingStart, members: missingMembers)
         #expect(try missingSymbol.violatedInvariants(checking: [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols], atLevel: 1)
             == [.foldedModuleShowsExactlyItsLocalsAndRelatedSymbols])
 
@@ -130,13 +130,10 @@ struct VisibleSymbolsModelTests {
             Scope(locals: ["x"], relationships: []),
             Scope(locals: ["y", "a!x"], relationships: [(1, "a")])
         ]).configuration
-        var conflict = try VisibleSymbols.Machine.makeMachine(configuration: clashing)
+        var conflict = try VisibleSymbols(configuredWith: clashing)
         _ = try conflict.runToCompletion(maximumSteps: clashing.stepBound)
         #expect(try conflict.violatedInvariants(atLevel: 1).isEmpty)
-        var wrongOrigin = conflict.state
-        wrongOrigin.fromEdge = false
-        let wrongClash = try VisibleSymbols.Machine._machineForRefinement(
-            wrongOrigin, carrying: conflict.snapshot._swiftTLACarried, configuration: clashing)
+        let wrongClash = try conflict.replacing(fromEdge: false)
         #expect(try wrongClash.violatedInvariants(checking: [.clashIsFirstDuplicate], atLevel: 1)
             == [.clashIsFirstDuplicate])
     }
@@ -147,8 +144,8 @@ struct VisibleSymbolsModelTests {
             VisibleSymbols.Configuration(atomCount: 1, chains: [[], [1]], locals: [[2], []], edges: [[(2, 1)], []]),
             VisibleSymbols.Configuration(atomCount: 1, chains: [[]], locals: [[1]], edges: [[]])
         ] {
-            let scenario = CheckRequest<VisibleSymbols.Machine>(
-                "malformed", configuration: configuration, checking: Set(VisibleSymbols.Machine.Property.allCases))
+            let scenario = CheckRequest<VisibleSymbols>(
+                "malformed", configuration: configuration, checking: Set(VisibleSymbols.Property.allCases))
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
     }
@@ -157,7 +154,7 @@ struct VisibleSymbolsModelTests {
     func refusesOffsetsThatGoBack() throws {
         let configuration = VisibleSymbols.Configuration(atomCount: 0, chainOffsets: [0], chainAtoms: [],
             moduleCount: 2, localOffsets: [0, 0, 0], locals: [], edgeOffsets: [0, 5, 0], edgeTargets: [], edgeChains: [])
-        #expect(try !VisibleSymbols.Machine.makeMachine(configuration: configuration).assumptionsHold())
+        #expect(try !VisibleSymbols(configuredWith: configuration).assumptionsHold())
     }
 
     @Test("the step bound stops at Int.max when doubled relationships show more symbols than an Int counts")
@@ -167,5 +164,18 @@ struct VisibleSymbolsModelTests {
             locals: [[1]] + Array(repeating: [], count: modules - 1),
             edges: [[]] + (2...modules).map { module in [(module: module - 1, chain: 1), (module: module - 1, chain: 1)] })
         #expect(configuration.stepBound == .max)
+    }
+}
+
+private extension VisibleSymbols {
+    func replacing(start startValue: [Int]? = nil, members membersValue: [Int]? = nil,
+        fromEdge fromEdgeValue: Bool? = nil) throws -> Self {
+        let altered = Self(atomCount: atomCount, chainOffsets: chainOffsets, chainAtoms: chainAtoms,
+            moduleCount: moduleCount, localOffsets: localOffsets, locals: locals, edgeOffsets: edgeOffsets,
+            edgeTargets: edgeTargets, edgeChains: edgeChains, start: startValue ?? start,
+            members: membersValue ?? members, pairAtoms: pairAtoms, pairSymbols: pairSymbols, module: module,
+            local: local, edge: edge, member: member, fromEdge: fromEdgeValue ?? fromEdge, value: value,
+            high: high, low: low, clash: clash)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
     }
 }

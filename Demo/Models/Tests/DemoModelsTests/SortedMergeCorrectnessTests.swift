@@ -3,8 +3,8 @@ import SwiftTLA
 import XCTest
 
 final class SortedMergeCorrectnessTests: XCTestCase {
-    private func start(_ left: [Int], _ right: [Int]) throws -> SortedMerge.Machine {
-        try SortedMerge.Machine.makeMachine(configuration: .init(left: left, right: right))
+    private func start(_ left: [Int], _ right: [Int]) throws -> SortedMerge {
+        try SortedMerge(configuredWith: .init(left: left, right: right))
     }
 
     /// Runs the generated merge to its end and compares it with plain Swift.
@@ -13,9 +13,9 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         XCTAssertTrue(try machine.assumptionsHold(), line: line)
         let steps = try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         let expected = Set(left).union(right).sorted()
-        XCTAssertEqual(machine.state.merged, expected, "left \(left) right \(right)", line: line)
-        XCTAssertEqual(machine.state.leftTaken, left.count, line: line)
-        XCTAssertEqual(machine.state.rightTaken, right.count, line: line)
+        XCTAssertEqual(machine.merged, expected, "left \(left) right \(right)", line: line)
+        XCTAssertEqual(machine.leftTaken, left.count, line: line)
+        XCTAssertEqual(machine.rightTaken, right.count, line: line)
         // One pick for each input element, one append for each distinct value, the pick that leaves
         // the loop, and finish.
         XCTAssertEqual(steps, left.count + right.count + expected.count + 2, line: line)
@@ -69,8 +69,8 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         XCTAssertEqual(sent, [.pick, .append, .pick, .append, .pick, .pick, .finish])
         XCTAssertEqual(sent.count, steps)
         XCTAssertEqual(stepped.snapshot, run.snapshot)
-        XCTAssertEqual(stepped.state.merged, [1, 3])
-        XCTAssertEqual(stepped.state.candidate, 3)
+        XCTAssertEqual(stepped.merged, [1, 3])
+        XCTAssertEqual(stepped.candidate, 3)
     }
 
     func testStepLimitStopsTheRunAndKeepsItsCompletedSteps() throws {
@@ -79,18 +79,18 @@ final class SortedMergeCorrectnessTests: XCTestCase {
         XCTAssertThrowsError(try machine.runToCompletion(maximumSteps: 3)) { error in
             XCTAssertEqual(error as? RunToCompletionError, .stepLimitExceeded(limit: 3, location: "append"))
         }
-        XCTAssertEqual(machine.state.merged, [1])
-        XCTAssertEqual(machine.state.candidate, 2)
-        XCTAssertEqual(machine.state.leftTaken, 2)
+        XCTAssertEqual(machine.merged, [1])
+        XCTAssertEqual(machine.candidate, 2)
+        XCTAssertEqual(machine.leftTaken, 2)
 
         // The run continues from the kept state: append 2, the pick that leaves the loop, finish.
         XCTAssertEqual(try machine.runToCompletion(maximumSteps: 3), 3)
-        XCTAssertEqual(machine.state.merged, [1, 2])
+        XCTAssertEqual(machine.merged, [1, 2])
     }
 
     func testCancelledTaskTakesNoStep() async throws {
         let initial = try start([1, 2, 3], [2, 4])
-        let after = await Task { () -> SortedMerge.Machine.Snapshot? in
+        let after = await Task { () -> SortedMerge? in
             withUnsafeCurrentTask { $0?.cancel() }
             var machine = initial
             do {
@@ -112,15 +112,15 @@ final class SortedMergeCorrectnessTests: XCTestCase {
     }
 
     func testMergeThatDropsTheRestOfTheLongerInputStopsShortOfTheEnd() throws {
-        typealias Machine = TailDroppingMerge.Machine
+        typealias Machine = TailDroppingMerge
         // 1 is merged, the left input is used up, and the defective loop stops before 2. The check of this defect is
         // in `SortedMergeChecks`; this takes the same steps by hand.
         let configuration = TailDroppingMerge.Configuration(left: [1], right: [2])
-        var machine = try Machine.makeMachine(configuration: configuration)
+        var machine = try Machine(configuredWith: configuration)
         for action: Machine.Action in [.pick, .append, .pick, .finish] { try machine.step(action) }
-        XCTAssertEqual(machine.state.merged, [1])
-        XCTAssertEqual(machine.state.leftTaken, 1)
-        XCTAssertEqual(machine.state.rightTaken, 0)
+        XCTAssertEqual(machine.merged, [1])
+        XCTAssertEqual(machine.leftTaken, 1)
+        XCTAssertEqual(machine.rightTaken, 0)
         XCTAssertEqual(try machine.enabledActions(), [.Terminating])
     }
 }

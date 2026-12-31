@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 struct PublishedRowsSelfCheckTests {
-    private typealias Machine = PublishedRowsSelfCheck.Machine
+    private typealias Machine = _CheckedSubject<PublishedRowsSelfCheck>
 
     private func request(_ forge: Bool, _ lie: Bool) -> CheckRequest<Machine> {
         CheckRequest<Machine>("rows", configuration: .init(forge: forge, lie: lie),
@@ -15,7 +15,7 @@ struct PublishedRowsSelfCheckTests {
     @Test("The graph alone accepts a forged endpoint only with a lying confirmation",
           arguments: [false, true], [false, true])
     func independentlyCommitted(forge: Bool, lie: Bool) throws {
-        let start = try Machine.makeMachine(configuration: .init(forge: forge, lie: lie))
+        let start = try Machine(configuredWith: .init(forge: forge, lie: lie))
         let local: Set<Machine.Property> = [.expectedProtocol, .checker(.confirmationMatchesGraph)]
         let report = try start.checkReport(properties: local, checkDeadlock: false, maximumStates: 32)
         guard case .exhausted(let graph) = report.outcome else {
@@ -54,16 +54,17 @@ struct PublishedRowsSelfCheckTests {
     @Test("Pinned TLC sees storage corruption at publication and the false trace only after the lying answer",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true], [false, true])
     func externalPublication(forge: Bool, lie: Bool) throws {
-        let imports = ["EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
-                       "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker"]
+        let imports = CheckerTerminationTLCTests.imports
         let subject = "SelfChecks/PublishedRowsSelfCheck"
         let id = "published-rows-\(forge)-\(lie)"
         // In the shipped module the five prefix assertions are unconditional action safety
         // checks. Only the diagnostic export gives each site a separate selection name.
-        let siteNames = Set((0..<5).map { "checker_paths___step_assert_prefix_\($0)" })
+        typealias Paths = SwiftTLAEngineModels.PathSearch
+        let siteNames = Set((0..<5).map { "__step_assert_prefix_\($0)" })
+        let sites = Set(Paths.Property.allCases).subtracting(Paths.claimSwiftNames.keys)
+        try #require(Set(sites.compactMap { Paths.formalPropertyNames[$0] }) == siteNames)
         let scenario = request(forge, lie)
-        let sites = Set(Machine.Property.allCases).subtracting(scenario.checking.properties)
-        try #require(Set(sites.compactMap { Machine.formalPropertyNames[$0] }) == siteNames)
+        try #require(Set(Machine.Property.allCases) == scenario.checking.properties)
         let spec = try checkedScenario(scenario, in: "../../Sources/EngineModels/\(subject).swift",
                                        importing: imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         let controls = spec.checkNames.subtracting(["storedAsAdmitted", "noPublishedLie"])

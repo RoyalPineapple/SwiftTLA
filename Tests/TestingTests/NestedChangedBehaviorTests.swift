@@ -6,28 +6,71 @@ import SwiftTLAMacros
 import Testing
 
 struct NestedChangedBehaviorTests {
-    private typealias Machine = ConfiguredBoundaryRoot.Machine
-    private typealias Relay = ConfiguredBoundaryRelay.Machine
+    private typealias Machine = _CheckedSubject<ConfiguredBoundaryRoot>
+    private typealias Relay = _CheckedSubject<ConfiguredBoundaryRelay>
 
     /// The enclosing executable and its configuration are identical in all runs.
     /// Install a separately generated initial leaf with a new configuration at the
     /// existing physical member position. All scheduling and delivery remain real.
     private func start(debugLimit: Int, reply: Int) throws -> Machine {
-        let root = try Machine.makeMachine()
+        let root = try Machine(configuredWith: .init())
         let relayIndex = try #require(ConfiguredBoundaryRoot._SwiftTLASystem.members.firstIndex { $0.role == "relay" })
         let relay = try root.snapshot.members[relayIndex].machine(as: Relay.self)
         let chimeIndex = try #require(ConfiguredBoundaryRelay._SwiftTLASystem.members.firstIndex { $0.role == "chime" })
-        let chime = try ConfiguredBoundaryChime.Machine.makeMachine(configuration: .init(debugLimit: debugLimit, reply: reply))
+        let chime = try ConfiguredBoundaryChime(configuredWith: .init(debugLimit: debugLimit, reply: reply))
         var installed = relay
-        installed.snapshot.members[chimeIndex] = SystemMemberState(chime)
+        var receivers = installed.snapshot.members
+        receivers[chimeIndex] = SystemMemberState(chime)
+        try installed.install(receivers)
         var changed = root
-        changed.snapshot.members[relayIndex] = SystemMemberState(installed)
+        var members = changed.snapshot.members
+        members[relayIndex] = SystemMemberState(installed)
+        try changed.install(members)
         return changed
+    }
+
+    @Test("Restoring a bound relay preserves the nested FIFO and its installed receiver")
+    func boundRelay() throws {
+        let root = try start(debugLimit: 2, reply: 2)
+        let beginnings = try root.steps()
+        try #require(beginnings.count == 1)
+        let sent = try beginnings[0].successor.steps()
+        try #require(sent.count == 2)
+        var choices: Set<Int> = []
+        for step in sent {
+            let model = try step.successor._systemModelForStep()
+            guard case .bound(let relay, _) = model.$relay.binding,
+                  case .bound(let chime, _) = relay.receiver.$chime.binding else {
+                Issue.record("The nested receiver lost its installed driver")
+                return
+            }
+            choices.insert(relay.receiver.debug)
+            #expect(chime.receiver.debugLimit == 2 && chime.receiver.reply == 2)
+            try #require(chime.inbox.pending.count == 1)
+            let request = chime.inbox.pending[0]
+            #expect(request.input == .ring)
+            let restored = try step.successor._systemStored(model)
+            #expect(restored.snapshot == step.successor.snapshot)
+            let chimes = try restored.steps()
+            try #require(chimes.count == 3)
+            for chime in chimes {
+                let forwarded = try chime.successor.steps()
+                try #require(forwarded.count == 1)
+                let received = try forwarded[0].successor.steps()
+                try #require(received.count == 1)
+                let finished = received[0].successor
+                #expect(try finished._systemModelForStep().answer == 2)
+                #expect(try finished.steps().isEmpty)
+            }
+        }
+        #expect(choices == [0, 1])
     }
 
     private func check(_ root: Machine, plan: LinkedSearch, request: CheckRequest<Machine>, expected: Int) throws {
         let concrete = try request.checkReport(initial: [root], maximumStates: 500)
         let reduced = try request.checkReport(initial: [root], maximumStates: 500, plan: plan)
+        let selection = try ClaimSelection<Machine>(model: request.name, selection: [])
+        let report = try SwiftTLATesting.CheckReport(model: request.name, search: reduced, describedBy: root, claims: selection)
         guard case .exhausted(let full) = concrete.outcome,
               case .exhausted(let small) = reduced.outcome else {
             Issue.record("Both root searches must exhaust")
@@ -48,19 +91,12 @@ struct NestedChangedBehaviorTests {
                     continue
                 }
                 let trace = try small.trace(to: snapshot)
-                // Use the ordinary replay control and actual generated outcome dispatch
-                // with the supplied typed start. SystemReplay's public initializer
-                // reconstructs only declared scenario starts.
-                var replayed = root
-                try replayed.replaySteps(configuration: root, count: trace.count, hasCommand: { $0 > 0 },
-                    action: { _, index in trace[index].action }, applying: { machine, action, index in
-                        let outcomes = try machine.turnOutcomes(action, inputOnly: false)
-                        let matches = outcomes.filter { $0.machine.snapshot == trace[index].state }
-                        let outcome = try MachineRun<Machine>.only(matches)
-                        machine = outcome.machine
-                    }, matches: { machine, _, _, index in machine.snapshot == trace[index].state })
-                let matched = try replayed.matchedReachabilityProperties(checking: [goal])
-                #expect(matched.contains(goal))
+                // This child can have a different reply from the one declared by the root.
+                // Replay the captured choices against the actual installed receiver.
+                let witness = try #require(report.witnesses[ClaimSelection<Machine>.name(goal)])
+                let turns = witness.steps.compactMap(\.turn)
+                try #require(turns.count == trace.count)
+                try request.verifyLinkedWitness(initial: [root], property: goal, turns: turns)
                 #expect(trace.count == 6)
             } else {
                 #expect(small.reachabilityResults[goal] == .unreachable)
@@ -90,6 +126,18 @@ struct NestedChangedBehaviorTests {
 
         let expanded = try start(debugLimit: 2, reply: 1)
         let privateChange = try request.linkedSearch(initial: [expanded], maximumStates: limit, storage: storage)
+        // A genuine child state in the larger domain must never pass the old table.
+        let first = try #require(expanded.steps().first)
+        let sent = try #require(first.successor.steps().first)
+        let replies = try sent.successor.steps()
+        try #require(replies.count == 3)
+        var outside = 0
+        for reply in replies {
+            let state = reply.successor.snapshot
+            _ = try privateChange.key(state)
+            do { _ = try cold.key(state) } catch LinkedPlanError.outsideDomain { outside += 1 }
+        }
+        #expect(outside == 1)
         let privateReceipts = privateChange.roles.compactMap(\.reduction)
         try #require(privateReceipts.count == 2)
         #expect(privateChange.analyses == 1 && privateChange.discoveryStates == 4)

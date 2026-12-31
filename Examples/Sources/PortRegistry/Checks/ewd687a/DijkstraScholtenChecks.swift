@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum DijkstraScholtenChecks {
-    package typealias Run = PortCheck<DijkstraScholtenModel.Machine>
+    package typealias Run = PortCheck<DijkstraScholtenModel>
 
     package static var counters: Run {
         get throws {

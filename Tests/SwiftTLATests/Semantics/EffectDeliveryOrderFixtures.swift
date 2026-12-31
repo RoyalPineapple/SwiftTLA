@@ -114,11 +114,11 @@ struct EffectDeliverySession {
     /// Connects a new `EnumEffectDelivery` machine. Its handler records each request in the log.
     static func connect() throws -> EffectDeliverySession {
         let log = DeliveryLog()
-        let session = try EnumEffectDelivery.Machine.makeMachine().connect { command, _ in log.record(command) }
+        let session = try EnumEffectDelivery(configuredWith: .init()).connect { command, _ in log.record(command) }
         return EffectDeliverySession(log: log, session: session)
     }
 
-    private init(log: DeliveryLog, session: MachineSession<EnumEffectDelivery.Machine>) {
+    private init(log: DeliveryLog, session: MachineSession<EnumEffectDelivery>) {
         let holder = SessionHolder(session)
         self.log = log
         send = { step in
@@ -130,11 +130,11 @@ struct EffectDeliverySession {
         }
         state = {
             guard let session = holder.session else { throw DeliveryFixtureError.released }
-            return DeliveryState(stage: session.machine.state.stage)
+            return DeliveryState(stage: session.machine.stage)
         }
         release = { holder.session = nil }
         close = { holder.session?.close() }
-        log.readStage = { holder.session?.machine.state.stage ?? -1 }
+        log.readStage = { holder.session?.machine.stage ?? -1 }
     }
 }
 

@@ -9,9 +9,10 @@ struct M_PON_Q {
     private(set) var asked = false
     private(set) var innerHeard = false
     @Owned private(set) var inner = Bell()
-    @Action mutating func ring() {
+    @Action mutating func ring() -> Bool {
         inner.ring()
         rung = true
+        return rung
     }
     @Action mutating func ask() -> Bool {
         asked = true

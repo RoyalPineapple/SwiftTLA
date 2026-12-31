@@ -198,55 +198,56 @@ package struct PostOrderClosure {
 
     // The stack is a path of edges from the root read last, each node on it once, at its position.
     @Invariant var stackIsAPathFromTheRoot: Bool {
-        (depth == 0 || stack[0] == roots[rootsRead - 1])
-            && (0..<depth).allSatisfy { slot in
-                onStack[stack[slot] - 1] == (slot + 1)
-                    && discovered[stack[slot] - 1] > 0
-            }
-            && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { slot in
-                foundBy[stack[slot - 1] - 1] > offsets[stack[slot - 2] - 1]
-                    && foundBy[stack[slot - 1] - 1] <= cursor[stack[slot - 2] - 1]
-                    && targets[foundBy[stack[slot - 1] - 1] - 1] == stack[slot - 1]
-            }
-            && (0..<count).allSatisfy { number in
-                onStack[number] == 0
-                    || (onStack[number] <= depth && stack[onStack[number] - 1] == (number + 1))
-            }
+        let rooted: Bool = depth == 0 || stack[0] == roots[rootsRead - 1]
+        let numbered: Bool = rooted && (0..<depth).allSatisfy { slot in
+            let node: Int = stack[slot] - 1
+            return onStack[node] == slot + 1 && discovered[node] > 0
+        }
+        let connected: Bool = numbered && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { slot in
+            let child: Int = stack[slot - 1]
+            let edge: Int = foundBy[child - 1]
+            let parent: Int = stack[slot - 2] - 1
+            return edge > offsets[parent] && edge <= cursor[parent] && targets[edge - 1] == child
+        }
+        return connected && (0..<count).allSatisfy { number in
+            let slot: Int = onStack[number]
+            return slot == 0 || (slot <= depth && stack[slot - 1] == number + 1)
+        }
     }
 
     // Each entered node is in the preorder once, at its position. It is a root read so far,
     // entered by no edge, or it was entered by an edge of a node entered before it.
     @Invariant var everyEnteredNodeIsARootOrFoundByAnEdge: Bool {
-        (0..<preorder.count).allSatisfy { slot in
-            discovered[preorder[slot] - 1] == (slot + 1)
-                && ((foundBy[preorder[slot] - 1] == 0
-                        && (0..<rootsRead).contains { root in
-                            roots[root] == preorder[slot]
-                        })
-                    || (foundBy[preorder[slot] - 1] > 0
-                        && targets[foundBy[preorder[slot] - 1] - 1] == preorder[slot]
-                        && (1..<(slot + 1)).contains { earlier in
-                            foundBy[preorder[slot] - 1] > offsets[preorder[earlier - 1] - 1]
-                                && foundBy[preorder[slot] - 1]
-                                    <= offsets[preorder[earlier - 1]]
-                        }))
+        let entered: Bool = (0..<preorder.count).allSatisfy { slot in
+            let node: Int = preorder[slot]
+            return discovered[node - 1] == slot + 1 && enteredFromRootOrEdge(node, at: slot)
         }
-        && (0..<count).allSatisfy { number in
-            discovered[number] >= 0 && discovered[number] <= preorder.count
-                && (discovered[number] == 0 || preorder[discovered[number] - 1] == number + 1)
+        return entered && (0..<count).allSatisfy { number in
+            let rank: Int = discovered[number]
+            return rank >= 0 && rank <= preorder.count && (rank == 0 || preorder[rank - 1] == number + 1)
         }
+    }
+
+    func enteredFromRootOrEdge(_ node: Int, at slot: Int) -> Bool {
+        let edge: Int = foundBy[node - 1]
+        let isRoot: Bool = edge == 0 && (0..<rootsRead).contains { root in roots[root] == node }
+        return isRoot || (edge > 0 && targets[edge - 1] == node
+            && (1..<(slot + 1)).contains { earlier in
+                let parent: Int = preorder[earlier - 1]
+                return edge > offsets[parent - 1] && edge <= offsets[parent]
+            })
     }
 
     // The edges read are the first edges of each entered node up to its cursor, each once.
     @Invariant var edgesHoldEachReadEdgeOnce: Bool {
-        (0..<edges.count).allSatisfy { slot in
-            edges.filter { edge in edge == edges[slot] }.count == 1
-                && (0..<count).contains { number in
-                    discovered[number] > 0 && edges[slot] > offsets[number]
-                        && edges[slot] <= cursor[number]
-                }
+        let readOnce: Bool = (0..<edges.count).allSatisfy { slot in
+            let read: Int = edges[slot]
+            let occurrences: Int = edges.filter { edge in edge == read }.count
+            return occurrences == 1 && (0..<count).contains { number in
+                discovered[number] > 0 && read > offsets[number] && read <= cursor[number]
+            }
         }
-        && (0..<count).allSatisfy { number in
+        return readOnce && (0..<count).allSatisfy { number in
             discovered[number] == 0
                 || (offsets[number]..<cursor[number]).allSatisfy { edge in
                     edges.contains((edge + 1))
@@ -258,9 +259,10 @@ package struct PostOrderClosure {
     // has leads to a node finished before it. Every entered node off the stack is finished.
     @TLAName("everyEdgeOfAFinishedNodeLeadsToAnEarlierOne") @Invariant var finishedEdgesLeadToEarlierNodes: Bool {
         (0..<order.count).allSatisfy { slot in
-            discovered[order[slot] - 1] > 0 && onStack[order[slot] - 1] == 0
-                && order.filter { number in number == order[slot] }.count == 1
-                && (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+            let node: Int = order[slot]
+            return discovered[node - 1] > 0 && onStack[node - 1] == 0
+                && order.filter { number in number == node }.count == 1
+                && (offsets[node - 1]..<offsets[node]).allSatisfy { edge in
                     (1..<(slot + 1)).contains { earlier in
                         order[earlier - 1] == targets[edge]
                     }
@@ -298,22 +300,26 @@ package struct PostOrderClosure {
 
     @Invariant var edgesFromEachNodeAreReadInOrder: Bool {
         (0..<edges.count).allSatisfy { slot in
-            (0..<count).allSatisfy { number in
-                edges[slot] <= offsets[number] + 1 || edges[slot] > offsets[number + 1]
-                    || (0..<slot).contains { previous in edges[previous] == edges[slot] - 1 }
+            let read: Int = edges[slot]
+            return (0..<count).allSatisfy { number in
+                let outsideRowOrFirst: Bool = read <= offsets[number] + 1 || read > offsets[number + 1]
+                return outsideRowOrFirst || (0..<slot).contains { previous in edges[previous] == read - 1 }
             }
         }
     }
 
     @Invariant var cycleIsClosingEdgeAndStackSuffix: Bool {
         position != .finished || cycle.isEmpty || (depth > 0 && candidate >= 1 && candidate <= count
-            && onStack[candidate - 1] > 0 && cycle.count == depth - onStack[candidate - 1] + 2
-            && cycle[cycle.count - 1] == candidate
-            && (0..<cycle.count - 1).allSatisfy { slot in
-                cycle[slot] == stack[onStack[candidate - 1] + slot - 1]
-            }
+            && matchesCycleSuffix(from: onStack[candidate - 1])
             && edges.count > 0 && edges[edges.count - 1] == cursor[stack[depth - 1] - 1]
             && targets[edges[edges.count - 1] - 1] == candidate)
+    }
+
+    func matchesCycleSuffix(from start: Int) -> Bool {
+        let closes: Bool = start > 0 && cycle.count == depth - start + 2 && cycle[cycle.count - 1] == candidate
+        return closes && (0..<cycle.count - 1).allSatisfy { slot in
+            cycle[slot] == stack[start + slot - 1]
+        }
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }

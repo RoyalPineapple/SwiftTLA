@@ -82,7 +82,7 @@ struct SwiftEmitter {
     }
 
     private func sharedFunction(_ prefix: String, signature: String) -> String {
-        "\(model.machineTypeName).\(sharedFunctionName(prefix, signature: signature))"
+        "\(model.typeName).\(sharedFunctionName(prefix, signature: signature))"
     }
 
     private func sharedFunctionName(_ prefix: String, signature: String, writer: Bool = false) -> String {
@@ -114,7 +114,7 @@ struct SwiftEmitter {
     }
 
     /// One set of typed sink functions for the model and its snapshot.
-    private var writerHome: String { model.surface.isOwnPart ? model.typeName : model.machineTypeName }
+    private var writerHome: String { model.typeName }
 
     private func appendWriter(_ declaration: String) {
         if model.surface.isOwnPart { shared.ownerWriters.append(declaration) } else { shared.declarations.append(declaration) }
@@ -152,7 +152,7 @@ struct SwiftEmitter {
     }
 
     func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {
-        shared.comparators[ComparedTypes(left: left, right: right)].map { "\(model.machineTypeName).\($0)" }
+        shared.comparators[ComparedTypes(left: left, right: right)].map { "\(model.typeName).\($0)" }
     }
 
     func crossOrdering(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
@@ -171,7 +171,7 @@ struct SwiftEmitter {
             (\(order))(lhs, rhs)
         }
         """)
-        return "\(model.machineTypeName).\(name)"
+        return "\(model.typeName).\(name)"
     }
 
     private var closedChoices: [IRExpr: Int] = [:]
@@ -248,6 +248,7 @@ struct SwiftEmitter {
     }
 
     func swiftType(_ type: CompiledValueType) throws -> String {
+        if let element = type.optionalScalar { return "Swift.Optional<\(try swiftType(element))>" }
         switch type {
         case .int: return nativeIntType
         case .bool: return nativeBoolType
@@ -264,7 +265,7 @@ struct SwiftEmitter {
         case .oneOf(let first, let second):
             if let name = typeDeclarations.names[type] { return name }
             return "OneOf<\(try swiftType(first)), \(try swiftType(second))>"
-        case .nominalRecord(let name, _): return typeDeclarations.names[type] ?? name
+        case .nominalRecord(let name, _): return model.surface.authoredRecords[type]?.swiftName ?? name
         case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
             let name = ["Pair", "Triple", "Quadruple", "Quintuple"][elements.count - 2]
             return "\(name)<\(try elements.map(swiftType).joined(separator: ", "))>"
@@ -348,6 +349,7 @@ struct SwiftEmitter {
     /// The Swift type `swiftType(type)` names, in the terms of an authored spelling. A type the
     /// emitter declares itself, which no author can spell, is `nil`.
     func computedSwiftType(_ type: CompiledValueType) -> AuthoredSwiftType? {
+        if let element = type.optionalScalar { return computedSwiftType(element).map(AuthoredSwiftType.optional) }
         switch type {
         case .int: return .int
         case .bool: return .bool
@@ -424,8 +426,7 @@ struct SwiftEmitter {
     }
 
     private func projectedField(_ id: VariableID, field: String, prefix: String) throws -> String {
-        let enclosingState = readsOwnedValue ? prefix : prefix + "state."
-        return try nativeStateValue(id, from: enclosingState + field)
+        try nativeStateValue(id, from: prefix + field)
     }
 
     /// The projected state variables one evaluation of one immutable snapshot reads.
@@ -536,7 +537,7 @@ struct SwiftEmitter {
 
     func authoredFieldStorage(_ type: CompiledValueType, index: Int) -> AuthoredFieldStorage? {
         guard case .nominalRecord(_, let fields) = type,
-              let authored = model.authoredRecordFields[type]?[fields[index].name] else { return nil }
+              let authored = model.surface.authoredRecords[type]?.fields[fields[index].name] else { return nil }
         let computed = computedSwiftType(fields[index].type)
         switch (authored, computed) {
         case (.swiftString, .formalString?): return .swiftString
@@ -566,7 +567,7 @@ struct SwiftEmitter {
     /// storages `authoredFieldStorage` reads and writes. Any other spelling has no generated form.
     func verifyAuthoredRecordFields() throws {
         for type in typeDeclarations.nominalRecords {
-            guard case .nominalRecord(let name, let fields) = type, let authored = model.authoredRecordFields[type] else { continue }
+            guard case .nominalRecord(let name, let fields) = type, let authored = model.surface.authoredRecords[type]?.fields else { continue }
             for (index, field) in fields.enumerated() {
                 guard let spelling = authored[field.name], authoredFieldStorage(type, index: index) == nil else { continue }
                 if case .builder = spelling { continue }
@@ -870,7 +871,7 @@ struct SwiftEmitter {
         case .named(let name) where program.enums.variants[name] != nil:
             body = "return SwiftTLA._nativeLess(lhs.tlaValue, rhs.tlaValue)"
         case .named(let name):
-            let rank = "\(model.machineTypeName).\(try enumRankName(name))"
+            let rank = "\(model.typeName).\(try enumRankName(name))"
             body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .array(let element):
             body = "return SwiftTLA._nativeLexicographicallyPrecedes(lhs, rhs, by: \(try ordering(element)))"
@@ -1000,7 +1001,7 @@ struct SwiftEmitter {
             var arguments = arguments + ["_nativeDepth"]
             arguments += try inputs.variables.sorted { $0.ordinal < $1.ordinal }.map { try stateValue($0, prefix: callerState) }
             if inputs.configuration { arguments.append("configuration") }
-            return "(try \(model.machineTypeName)._nativeOperatorBody\(id.ordinal)(\(arguments.joined(separator: ", "))))"
+            return "(try \(model.typeName)._nativeOperatorBody\(id.ordinal)(\(arguments.joined(separator: ", "))))"
         }
         let functionName = "_operator\(id.ordinal)"
         let call = "try \(functionName)(\(arguments.joined(separator: ", ")))"

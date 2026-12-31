@@ -48,7 +48,7 @@ struct TemporalSymmetryCheckTests {
     let generated = try generatedSymmetryConformance(scope: 2, maximumStates: 4)
     let native = generated.native
     let raw = try TemporalSymmetryCheck().checkedSymmetryGraph(native)
-    let initial = try #require(try Model.Machine.initialMachines().first)
+    let initial = try #require(try Model.initialMachines().first)
     let a: Model.Action = .choose(member: .m0)
     let b: Model.Action = .choose(member: .m1)
     let aLabel = try #require(native.rendered.actions.first { $0.arguments == [.constant("m0")] }).renderedName

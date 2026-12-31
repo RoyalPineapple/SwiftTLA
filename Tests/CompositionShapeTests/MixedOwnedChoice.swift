@@ -36,3 +36,12 @@ struct MixedHolder {
     @Action mutating func start(moving: Bool) { child.start(moving: moving) }
     @Action mutating func cancel() throws(Refusal) { try child.cancel() }
 }
+
+@TLAModel
+struct QueuedOffer {
+    @Linked(capacity: 1) var child = MixedOffer()
+
+    @Action mutating func begin(moving: Bool) throws {
+        try $child.send(.start(moving: moving))
+    }
+}

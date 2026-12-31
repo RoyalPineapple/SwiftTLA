@@ -13,14 +13,14 @@ struct RandomElementExpressionTests {
 
     @Test("Every member of the second choice is tried for every earlier choice")
     func authoredChoices() throws {
-        let machine = try AuthoredPairChoiceModel.Machine.makeMachine()
+        let machine = try AuthoredPairChoiceModel(configuredWith: .init())
         let successors = try machine.successors()
         #expect(successors.count == 20)
         for choice in 1...2 {
-            let matching = successors.filter { $0.machine.state.chosen == choice }
-            #expect(Set(matching.map(\.machine.state.drawn)) == Set(10...19))
+            let matching = successors.filter { $0.machine.chosen == choice }
+            #expect(Set(matching.map(\.machine.drawn)) == Set(10...19))
         }
-        let tla = try CheckedTurn(machine: AuthoredPairChoiceModel.Machine.self, in: "RandomElementFixtures.swift").bundle.tla
+        let tla = try CheckedTurn(machine: AuthoredPairChoiceModel.self, in: "RandomElementFixtures.swift").bundle.tla
         #expect(!tla.contains("RandomElement("))
         #expect(!tla.contains("PrintT("))
     }
@@ -28,10 +28,10 @@ struct RandomElementExpressionTests {
     @Test("A second domain can depend on the first choice")
     func dependentChoices() throws {
         var successors: [(low: Int, drawn: Int)] = []
-        try _forEachAuthoredSuccessor(of: (low: 0, drawn: 0), { model in
-            model.low = try SwiftTLA._oneOf([0, 100])
-            model.drawn = try SwiftTLA._oneOf(Set(model.low...(model.low + 9)))
-        }, { successors.append($0) })
+        try _forEachAuthoredSuccessor(of: (low: 0, drawn: 0), { model, choices, _ in
+            model.low = try SwiftTLA._oneOf([0, 100], choices: choices)
+            model.drawn = try SwiftTLA._oneOf(Set(model.low...(model.low + 9)), choices: choices)
+        }, { model, _ in successors.append(model) })
         #expect(successors.count == 20)
         #expect(Set(successors.map(\.drawn)) == Set(0...9).union(100...109))
         #expect(successors.allSatisfy { ($0.low...($0.low + 9)).contains($0.drawn) })

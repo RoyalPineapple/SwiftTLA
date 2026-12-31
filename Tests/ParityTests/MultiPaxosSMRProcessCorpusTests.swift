@@ -38,22 +38,28 @@ struct MultiPaxosSMRProcessCorpusTests {
         try advance(&machine, .s1) { $0.node[.s1].insts[1].cmd == .atom(.r1) }
         try advance(&machine, .s2) { $0.node[.s2].insts[1].cmd == .atom(.r1) }
         try advance(&machine, .s1) { $0.node[.s1].commitUpTo == 2 }
-        #expect(machine.state.pending.isEmpty)
-        #expect(machine.state.observed == [
+        #expect(machine.pending.isEmpty)
+        #expect(machine.observed == [
             .request(cmd: .w1), .ack(cmd: .w1, val: .noValue),
             .request(cmd: .r1), .ack(cmd: .r1, val: .atom(.w1))
         ])
 
-        let committed = machine.state
-        for replica in [MultiPaxosSMRModel.Atom.s1, .s2, .s3] {
+        let committed = machine
+        let replicas = [MultiPaxosSMRModel.Atom.s1, .s2, .s3]
+        var positions = Dictionary(uniqueKeysWithValues: replicas.map { ($0.tlaValue, TLAValue.string("rloop")) })
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: pc) == .function(positions))
+        for replica in replicas {
+            let before = machine
             try machine.step(.rloop(process: replica))
-            #expect(machine.state == committed)
+            #expect(machine != before)
+            #expect(machine.messages == committed.messages)
+            #expect(machine.node == committed.node)
+            #expect(machine.pending == committed.pending)
+            #expect(machine.observed == committed.observed)
+            positions[replica.tlaValue] = .string("Done")
+            let completed = try machine.formalProjection(of: machine.snapshot)
+            #expect(completed.value(for: pc) == .function(positions))
         }
-        let completed = try machine.formalProjection(of: machine.snapshot)
-        let expected = Dictionary(uniqueKeysWithValues: [MultiPaxosSMRModel.Atom.s1, .s2, .s3].map { replica in
-            (replica.tlaValue, TLAValue.string("Done"))
-        })
-        #expect(completed.value(for: pc) == .function(expected))
         let enabled = try machine.enabledActions()
         #expect(enabled.count == 1)
         let terminal = try #require(enabled.first)
@@ -64,11 +70,11 @@ struct MultiPaxosSMRProcessCorpusTests {
     }
 
     private func advance(
-        _ machine: inout MultiPaxosSMRModel.Machine,
+        _ machine: inout MultiPaxosSMRModel,
         _ replica: MultiPaxosSMRModel.Atom,
-        matching predicate: (MultiPaxosSMRModel.State) -> Bool
+        matching predicate: (MultiPaxosSMRModel) -> Bool
     ) throws {
-        let matched = try machine.successors().filter { $0.action == .rloop(process: replica) && predicate($0.machine.state) }
+        let matched = try machine.successors().filter { $0.action == .rloop(process: replica) && predicate($0.machine) }
         try #require(matched.count == 1)
         machine = try #require(matched.first).machine
     }

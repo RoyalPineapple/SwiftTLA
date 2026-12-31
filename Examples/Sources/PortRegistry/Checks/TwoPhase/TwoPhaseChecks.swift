@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TwoPhaseChecks {
-    package typealias Run = PortCheck<TwoPhaseModel.Machine>
+    package typealias Run = PortCheck<TwoPhaseModel>
 
     package static let mcTwoPhase = Run("MCTwoPhase",
         checking: [.Inv])

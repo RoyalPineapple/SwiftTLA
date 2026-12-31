@@ -16,41 +16,38 @@ struct FiniteDomainOperationsModelTests {
         let cardinality = FiniteDomainOperations.cardinality(dimensions: width, radix: radix, limit: Int.max)
         #expect(cardinality == expected.count)
         #expect(Set((0..<cardinality).map { FiniteDomainOperations.digits(rank: $0, dimensions: width, radix: radix) }) == expected)
-        let scenario = CheckRequest<FiniteDomainOperations.Machine>("product", configuration: .init(
+        let scenario = CheckRequest<FiniteDomainOperations>("product", configuration: .init(
             dimensions: width, radix: radix, bound: 100, requested: 0, sample: false),
-            checking: Set(FiniteDomainOperations.Machine.Property.allCases), deadlock: nil)
+            checking: Set(FiniteDomainOperations.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
-        let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
+        let terminal = graph.transitions.keys.filter { $0.phase == .done }
         #expect(terminal.count == 1 && terminal.first?.points == expected)
     }
 
     @Test("sampling never exceeds the requested distinct support; all points are taken when fewer are available", arguments: 0...5)
     func checksSampling(requested: Int) throws {
-        let scenario = CheckRequest<FiniteDomainOperations.Machine>("sample", configuration: .init(
+        let scenario = CheckRequest<FiniteDomainOperations>("sample", configuration: .init(
             dimensions: 2, radix: 2, bound: 100, requested: requested, sample: true),
-            checking: Set(FiniteDomainOperations.Machine.Property.allCases), deadlock: nil)
+            checking: Set(FiniteDomainOperations.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
-        let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
+        let terminal = graph.transitions.keys.filter { $0.phase == .done }
         #expect(!terminal.isEmpty && terminal.allSatisfy { $0.points.count + $0.picked.count == min(requested, 4) })
     }
 
     @Test("a premature enumeration or undersized completed sample violates its independent claim")
     func rejectsIncompleteSupport() throws {
         let configuration = FiniteDomainOperations.Configuration(dimensions: 2, radix: 2, bound: 100, requested: 0, sample: false)
-        var machine = try FiniteDomainOperations.Machine.makeMachine(configuration: configuration)
+        var machine = try FiniteDomainOperations(configuredWith: configuration)
         try machine.send(.begin)
         try machine.send(.enumerate)
-        var state = machine.state
-        state.phase = .done
-        let incomplete = FiniteDomainOperations.Machine._machineForRefinement(state, configuration: configuration)
+        let incomplete = machine.replacing(phase: .done)
         #expect(try incomplete.violatedInvariants(checking: [.completedEnumerationHasEveryPoint], atLevel: 1)
             == [.completedEnumerationHasEveryPoint])
         let sample = FiniteDomainOperations.Configuration(dimensions: 2, radix: 2, bound: 100, requested: 2, sample: true)
-        var empty = try FiniteDomainOperations.Machine.makeMachine(configuration: sample).state
-        empty.phase = .done
-        let undersized = FiniteDomainOperations.Machine._machineForRefinement(empty, configuration: sample)
+        let empty = try FiniteDomainOperations(configuredWith: sample)
+        let undersized = empty.replacing(phase: .done)
         #expect(try undersized.violatedInvariants(checking: [.sampleHasRequestedCardinality], atLevel: 1)
             == [.sampleHasRequestedCardinality])
     }
@@ -83,5 +80,12 @@ struct FiniteDomainOperationsModelTests {
         #expect(FiniteDomainOperations.rangeDisposition(lower: Int.min, upper: Int.min + 1, maximum: Int.max) == .finite)
         #expect(FiniteDomainOperations.rangeDisposition(lower: -1, upper: Int.max - 1, maximum: Int.max) == .overflow)
         #expect(FiniteDomainOperations.rangeDisposition(lower: -1, upper: Int.max - 2, maximum: Int.max) == .finite)
+    }
+}
+
+private extension FiniteDomainOperations {
+    func replacing(phase phaseValue: Phase? = nil) -> Self {
+        Self(dimensions: dimensions, radix: radix, bound: bound, requested: requested, sample: sample,
+            phase: phaseValue ?? phase, rank: rank, points: points, picked: picked)
     }
 }

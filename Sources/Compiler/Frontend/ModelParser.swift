@@ -1961,6 +1961,9 @@ package final class ParserSession {
         _ expression: ExprSyntax, scope: TypedFacadeScope, expectedEnumType: String?,
         expectedType: CompiledValueType?, requiresFormalResult: Bool
     ) -> StateExpr?? {
+        if expectedType?.optionalScalar != nil, expression.is(NilLiteralExprSyntax.self) {
+            return .value(.constant("None"))
+        }
         if let optional = expectedEnumType, optional.hasSuffix("?") {
             if expression.is(NilLiteralExprSyntax.self) { return .value(.string("none")) }
             let wrapped = String(optional.dropLast())

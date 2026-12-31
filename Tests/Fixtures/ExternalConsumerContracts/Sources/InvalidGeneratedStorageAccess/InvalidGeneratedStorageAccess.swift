@@ -15,9 +15,10 @@ struct GeneratedStorageAccess {
     }
 }
 
-let generatedMachine = try GeneratedStorageAccess.Machine.makeMachine()
-_ = generatedMachine._execution
+var model = try GeneratedStorageAccess(configuredWith: .init())
+model.snapshot = model
+model.position = .finished
 
-func inspect(_ actor: GeneratedStorageAccess.Machine.Actor) async {
-    _ = await actor.shared
+func inspect(_ actor: GeneratedStorageAccess.Actor) async {
+    _ = await actor.machine
 }

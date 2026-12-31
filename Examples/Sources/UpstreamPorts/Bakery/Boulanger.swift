@@ -36,16 +36,25 @@ package struct BoulangerModel {
     @TLAName("Boulanger") @Process
     private static func boulanger(@In(\Self.processes) id: Int) async throws {
         while true {
-            try await outside(id)
-            try await beginChoosing(id)
-            let maximum = try await findMaximum(id)
-            try await chooseTicket(id, above: maximum)
-            try await finishChoosing(id)
-            while let peer = try await selectPeer(id) {
-                guard try await waitForTicket(id, peer: peer) else { break }
-            }
+            try await waitToEnter(id)
             try await criticalSection(id)
-            try await releaseTicket(id)
+            while try await releaseTicket(id) {}
+        }
+    }
+
+    private func waitToEnter(_ id: Int) async throws {
+        try await outside(id)
+        try await beginChoosing(id)
+        while try await findMaximum(id) {}
+        while try await chooseTicket(id) {}
+        try await finishChoosing(id)
+        while try await selectPeer(id) {
+            while true {
+                // A missing decision repeats w2, even if the same ticket was observed again.
+                if let morePeers = try await waitForTicket(id) {
+                    if morePeers { break } else { return }
+                }
+            }
         }
     }
 
@@ -69,30 +78,30 @@ package struct BoulangerModel {
     }
 
     @TLAName("e2")
-    @Step private mutating func findMaximum(_ id: Int) throws -> Progress<Int> {
+    @Step private mutating func findMaximum(_ id: Int) throws -> Bool {
         if unchecked[id].isEmpty {
-            return .completed(maxima[id])
+            return false
         } else {
             let other = try #oneOf(unchecked[id])
             unchecked[id].remove(other)
             if numbers[other] > maxima[id] {
                 maxima[id] = numbers[other]
             }
-            return .pending
+            return true
         }
     }
 
     @TLAName("e3")
-    @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
+    @Step private mutating func chooseTicket(_ id: Int) throws -> Bool {
         // The write to num is non-atomic in the same way: a reader may see any number before it settles.
         let flickers = try #oneOf([false, true])
         if flickers {
             let ticket = try #oneOf(tickets)
             numbers[id] = ticket
-            return .pending
+            return true
         } else {
-            numbers[id] = maximum + 1
-            return .completed()
+            numbers[id] = maxima[id] + 1
+            return false
         }
     }
 
@@ -110,29 +119,30 @@ package struct BoulangerModel {
     }
 
     @TLAName("w1")
-    @Step private mutating func selectPeer(_ id: Int) throws -> Int? {
+    @Step private mutating func selectPeer(_ id: Int) throws -> Bool {
         if unchecked[id].isEmpty {
-            return nil
+            return false
         } else {
             let other = try #oneOf(unchecked[id])
             try #when(!choosing[other])
             nextMembers[id] = other
             previous[id] = -1
-            return nextMembers[id]
+            return true
         }
     }
 
     @TLAName("w2")
-    @Step private mutating func waitForTicket(_ id: Int, peer other: Int) -> Progress<Bool> {
+    @Step private mutating func waitForTicket(_ id: Int) -> Bool? {
+        let other = nextMembers[id]
         let mine = numbers[id]
         let theirs = numbers[other]
         let observed = previous[id]
         if theirs == 0 || mine < theirs || (mine == theirs && id < other) || (observed != -1 && theirs != observed) {
             unchecked[id].remove(other)
-            return .completed(!unchecked[id].isEmpty)
+            return !unchecked[id].isEmpty
         } else {
             previous[id] = theirs
-            return .pending
+            return nil
         }
     }
 
@@ -140,15 +150,15 @@ package struct BoulangerModel {
     @Step private func criticalSection(_ id: Int) {}
 
     @TLAName("exit")
-    @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
+    @Step private mutating func releaseTicket(_ id: Int) throws -> Bool {
         let flickers = try #oneOf([false, true])
         if flickers {
             let ticket = try #oneOf(tickets)
             numbers[id] = ticket
-            return .pending
+            return true
         } else {
             numbers[id] = 0
-            return .completed()
+            return false
         }
     }
 

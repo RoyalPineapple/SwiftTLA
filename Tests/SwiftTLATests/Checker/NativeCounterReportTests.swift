@@ -14,8 +14,8 @@ struct NativeCounterReportTests {
         let client = try runExternalGeneratedConsumer("@_spi(Checking) import SwiftTLA\n" + mutant + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let machine = try ConfiguredCounter.Machine.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
-                precondition(ConfiguredCounter.Machine.authoredBranchLocations.isEmpty)
+                let machine = try ConfiguredCounter(configuredWith: .init(limit: 2, stopAtLimit: true))
+                precondition(ConfiguredCounter.authoredBranchLocations.isEmpty)
                 var yields: [NativeBranchYield] = []
                 try machine.visitOutcomes(for: nil) { outcome in
                     if case .step(let move) = outcome, let branch = move.branch { yields.append(branch) }
@@ -35,7 +35,7 @@ struct NativeCounterReportTests {
                 let report = try machine.checkReport(properties: [.Bounded, .AtLimit], checkDeadlock: false, maximumStates: 10)
                 guard case .exhausted(let graph) = report.outcome, case .unreachable = report.goals[.AtLimit]
                     else { fatalError(report.description) }
-                precondition(Set(graph.transitions.keys.map { $0.state.value }) == [0, 1])
+                precondition(Set(graph.transitions.keys.map { $0.value }) == [0, 1])
                 print(report)
             }
         }

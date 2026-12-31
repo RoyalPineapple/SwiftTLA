@@ -66,20 +66,22 @@ struct LoopInvarianceCorpusCheckingTests {
 
     @Test("Quicksort removes a singleton before the process completes")
     func singletonQuicksortCompletes() throws {
-        var machine = try #require(try QuicksortChecks.mcQuicksort.request.initialMachines().first { $0.state.sequence == [2] })
+        var machine = try #require(try QuicksortChecks.mcQuicksort.request.initialMachines().first { $0.sequence == [2] })
         let partition = QuicksortModel.Action.partitionOrRemoveSingleton
         #expect(try machine.formalCall(for: partition).name == "a")
         #expect(try machine.enabledActions() == [partition])
-        #expect(machine.state.pendingRanges == [[1]])
+        #expect(machine.pendingRanges == [[1]])
 
         try machine.step(partition)
-        #expect(machine.state.pendingRanges.isEmpty)
-        #expect(machine.state.sequence == [2])
+        #expect(machine.pendingRanges.isEmpty)
+        #expect(machine.sequence == [2])
         #expect(try machine.enabledActions() == [partition])
 
         let beforeCompletion = machine.snapshot
         try machine.step(partition)
-        #expect(machine.state == beforeCompletion.state)
+        #expect(machine.sequence == beforeCompletion.sequence)
+        #expect(machine.originalSequence == beforeCompletion.originalSequence)
+        #expect(machine.pendingRanges == beforeCompletion.pendingRanges)
         #expect(machine.snapshot != beforeCompletion)
         let enabled = try machine.enabledActions()
         #expect(enabled.count == 1)
@@ -113,21 +115,21 @@ struct LoopInvarianceCorpusCheckingTests {
         let initial = try scenario.initialMachines()
         #expect(initial.count == 120)
         #expect(initial.allSatisfy { machine in
-            let state = machine.state
+            let state = machine
             return (1...4).contains(state.sequence.count) && state.sequence == state.originalSequence
                 && state.pendingRanges == Set([Set(1...state.sequence.count)])
                 && state.sequence.allSatisfy { (1...3).contains($0) }
         })
-        let machine = try #require(initial.first { $0.state.sequence == [2, 1, 2] })
+        let machine = try #require(initial.first { $0.sequence == [2, 1, 2] })
         let successors = try machine.successors()
         #expect(successors.count == 3)
-        #expect(successors.allSatisfy { $0.machine.state.originalSequence == [2, 1, 2] })
+        #expect(successors.allSatisfy { $0.machine.originalSequence == [2, 1, 2] })
         for (sequence, intervals) in [
             ([1, 2, 2], Set([Set([1]), Set([2, 3])])),
             ([1, 2, 2], Set([Set([1, 2]), Set([3])])),
             ([2, 1, 2], Set([Set([1, 2]), Set([3])]))
         ] {
-            #expect(successors.contains { $0.machine.state.sequence == sequence && $0.machine.state.pendingRanges == intervals })
+            #expect(successors.contains { $0.machine.sequence == sequence && $0.machine.pendingRanges == intervals })
         }
         let rendered = try renderCorpusValidation(scenario)
         #expect(Set(rendered.checkNames) == Set(["PCorrect", "TypeOK", "Inv", "Termination"]))
@@ -142,7 +144,7 @@ struct LoopInvarianceCorpusCheckingTests {
         let initial = try scenario.initialMachines()
         #expect(initial.count == 6_430)
         let validInputs = initial.allSatisfy { machine in
-            let state = machine.state
+            let state = machine
             let sequence = state.sortedValues
             let validLength = (1...8).contains(sequence.count)
             let validElements = sequence.allSatisfy { (1...5).contains($0) }

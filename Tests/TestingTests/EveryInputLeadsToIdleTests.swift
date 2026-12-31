@@ -25,6 +25,39 @@ struct EveryInputLeadsToIdleTests {
         #expect(trace.steps.last?.state == trace.steps[cycleStart].state)
     }
 
+    @Test("A linked private cycle keeps the owner busy after its last delivery")
+    func linkedPump() async throws {
+        var reports: [SwiftTLATesting.CheckReport] = []
+        try await withKnownIssue {
+            reports.append(try await #check(LinkedPumpStation.self))
+            reports.append(try await #check(LinkedPumpStation.self, maximumStates: 6))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("LinkedPumpStation never goes idle") }
+        }
+        try #require(reports.count == 2)
+        for report in reports {
+            #expect(report.outcome == .neverIdle)
+            #expect(report.distinctStates == 5 && report.transitions == 5)
+            #expect(report.claims["idleOnlyAtStart"] == .held)
+            #expect(report.claims["pumping"] == .reached)
+            let steps = try #require(report.witnesses["pumping"]?.steps)
+            try #require(steps.count == 3)
+            #expect(steps[1].turn?.events.pending.count == 1)
+            #expect(steps[2].turn?.events.pending.isEmpty == true)
+            #expect(steps[2].turn?.events.delivered.first?.receiver == "pump")
+            let trace = try #require(report.trace)
+            let start = try #require(trace.cycleStart)
+            #expect(trace.steps.count - 1 - start == 3)
+            #expect(trace.steps.last?.state == trace.steps[start].state)
+            #expect(report.reduction == nil)
+        }
+        #expect(reports[0].linkedRoles?.map(\.name) == ["pump"])
+        #expect(reports[0].linkedRoles?.first?.fallback == "process scheduling")
+        #expect(reports[0].reductionUnavailable == "linked member pump requires concrete states (process scheduling)")
+        #expect(reports[1].reductionUnavailable == "a state limit was given")
+        #expect(reports[0].witnesses["pumping"] == reports[1].witnesses["pumping"])
+    }
+
     @Test("A process that stops after each input holds, and the report gives its longest run")
     func meteredProcess() async throws {
         let report = try await #check(MeteredPump.self)
@@ -42,7 +75,14 @@ struct EveryInputLeadsToIdleTests {
             issue.comments.contains { $0.rawValue.hasPrefix("CoinFlipper never goes idle") }
         }
         #expect(report?.outcome == .neverIdle)
-        #expect(report?.trace?.cycleStart != nil)
+        let trace = try #require(report?.trace)
+        let anchor = try #require(trace.cycleStart)
+        let cycle = trace.steps.dropFirst(anchor + 1)
+        // The tick has fired. Only the two false tosses can return to
+        // this state without exiting the run and taking another input.
+        #expect(cycle.compactMap { $0.choice?.values } == [[.bool(false)], [.bool(false)]])
+        #expect(cycle.count == 2)
+        #expect(cycle.last?.state == trace.steps[anchor].state)
     }
 
     @Test("A model with members and no input is not judged, and the report says so rather than claiming it stops")
@@ -82,7 +122,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A turn that reads a service's answer is a step even when it changes nothing: the process asks again")
     func pollAsksAgain() async throws {
         let probe = ReadySecondTime()
-        let actor = try await ServicePoll.Machine.Actor(services: probe)
+        let actor = try await ServicePoll.Actor(services: probe)
         // The gateway answers on its own task: wait for it by time, not by a count of yields, which a busy machine
         // running other tests in parallel can use up first.
         let deadline = ContinuousClock.now + .seconds(30)
@@ -94,7 +134,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A fair probe can answer false forever")
     func serviceReplyMayChangeNothing() async throws {
         let report = try await #check(ServicePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
-        let replies = try serviceRefutation(report, claim: "eventuallyMarked", initial: ServicePoll.Machine.makeMachine(),
+        let replies = try serviceRefutation(report, claim: "eventuallyMarked", initial: ServicePoll(configuredWith: .init()),
                                             property: .eventuallyMarked)
         #expect(replies.map(\.values) == [[.bool(false)]])
     }
@@ -102,7 +142,7 @@ struct EveryInputLeadsToIdleTests {
     @Test("A repeating false answer is neither success with true nor a typed failure")
     func throwingServiceReplyMayChangeNothing() async throws {
         let report = try await #check(ThrowingPoll.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
-        let replies = try serviceRefutation(report, claim: "eventuallyDone", initial: ThrowingPoll.Machine.makeMachine(),
+        let replies = try serviceRefutation(report, claim: "eventuallyDone", initial: ThrowingPoll(configuredWith: .init()),
                                             property: .eventuallyDone)
         // The first choice selects the nonthrowing arm. The second selects false.
         #expect(replies.map(\.values) == [[.bool(false), .bool(false)]])

@@ -32,16 +32,18 @@ package struct DiningPhilosophersModel {
     @TLAName("DiningPhilosophers") @Process
     private static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
         while true {
-            if try await takeTurn(process) {
-                try await think(process)
-            } else {
-                try await eat(process)
+            if let thinking = try await takeTurn(process) {
+                if thinking {
+                    try await think(process)
+                } else {
+                    try await eat(process)
+                }
             }
         }
     }
 
     @TLAName("Loop")
-    @Step private mutating func takeTurn(_ process: Int) -> Progress<Bool> {
+    @Step private mutating func takeTurn(_ process: Int) -> Bool? {
         let left = process == 1 ? tableSize : process - 1
         let right = process == tableSize ? 1 : process + 1
         let leftFork = forks[process]
@@ -56,11 +58,12 @@ package struct DiningPhilosophersModel {
         }
 
         if !philosopher[process].hungry {
-            return .completed(true)
+            return true
         } else if canEatAtStart {
-            return .completed(false)
+            return false
         } else {
-            return .pending
+            // Loop completes even when no fork moved. The next turn is another Loop.
+            return nil
         }
     }
 

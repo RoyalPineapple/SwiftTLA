@@ -31,13 +31,12 @@ successors and evaluates the claims. Both run the author's own compiled
 method, with its guards, ordered assignments, choices and arithmetic. The checker runs in a child process, so a Swift trap in
 the author's code is a finding. There is no expression interpreter beside it.
 
-Decisions the runtime makes, such as which step of a model with members runs
-next, are engine models (below). The hand-written runtime only carries them out.
+The runtime binds the live members and their delivery sites. Engine models
+supply the scheduling, capacity and lifetime rules described below.
 
 An exploration key includes the complete execution state, including control
-locations. The application-facing `State` can omit those details; the
-generated `Snapshot` cannot. Equal application projections alone do not
-establish equal execution states.
+locations. Two values with the same visible fields can have different
+`snapshot` values if their processes are at different steps.
 
 ## Formal syntax ownership
 
@@ -49,11 +48,19 @@ never reads it.
 ## Engine models
 
 The runtime's decisions and some algorithms inside the compiler are SwiftTLA
-models. `SystemScheduling` decides every step of a model with members: which
-inside step may run, whether a message fits its wire, when the model is idle.
-`SystemMachine` keeps the members' states and the queues and carries out its
-answers. Other algorithms inside the compiler are SwiftTLA models too, and the compiler runs
-the Swift generated from them. Each model is in `Sources/EngineModels`;
+models. Each linked recipient holds a `Driver` with typed `Mailbox` values
+for requests and publications. Clients sharing that recipient share its
+queues. `ReplyEndpoint` keeps the caller's lease and continuation until
+the corresponding reply is consumed.
+
+For a holder, the checker uses a `SystemSnapshot<Spec>`. This value
+binds live role and copy IDs to delivery sites and serves as the graph
+identity. A collected turn can therefore be replayed from its stored
+source without constructing a new holder.
+`SystemScheduling` supplies the route precedence, turn order and idle rule.
+`LiveExecution` coordinates input and settlement. Applications and checks
+use the same authored operations. The compiler also runs Swift generated
+from engine models. Each model is in `Sources/EngineModels` and
 `scripts/generate-engine-machines.sh` expands it into `Sources/SwiftTLA/Engine`,
 where the runtime and the compiler call it.
 
@@ -81,7 +88,7 @@ These are the main engine models and their jobs.
 
 | Job | Models |
 | --- | --- |
-| Explore, sample, and replay states | `ExplorationControl`, `AdmissionPolicy`, `SimulationControl`, `GlobalFreezePolicy`, `ReplayControl` |
+| Explore, sample, and replay states | `ExplorationControl`, `AdmissionPolicy`, `SimulationControl`, `GlobalFreezePolicy`, `Replay` |
 | Enumerate finite values and choose results | `ChoiceEnumeration`, `FiniteDomainOperations`, `OrderedSelection`, `NumericFold`, `CandidateIndex` |
 | Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `GroupJudge`, `FairLoopSearch`, `FairCycleSearch`, `LassoSearch`, `PathSearch`, `BipartiteMatching` |
 | Check temporal and refinement claims | `TemporalJudge`, `TemporalObservations`, `RetainedClaims`, `ProjectionReview`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |
@@ -163,29 +170,14 @@ change, and run it again: the committed machines always build the compiler as
 long as the runtime API they call exists. Change that API in two steps: add the
 new API and regenerate, then remove the old one.
 
-## Linked models on actors
+## Linked delivery
 
-`Sources/SwiftTLA/Runtime/Links` runs linked models each on an actor of its
-own. A step that sends holds its system's publishing lock from its room check
-until it has put every message, so other actors see the step whole, as the
-check does. So every sender into a mailbox must be of the mailbox's system: a
-mailbox is made in one `LinkSystem`, and `LinkedActor.connect` stops on a
-mailbox of another system.
-
-A model's turns are those of its value now (`_LinkedModel._turns`): a holder
-of copies has turns for each copy it holds. The actor asks again before each
-pass and after each step, and keeps round robin by the value of the turn that
-ran last, so `SystemScheduling.roundRobinStep` still decides the order. When
-the turns did not change, asking costs a compare.
-
-Known limit: the publishing lock is not fair (an unfair lock on Apple
-platforms, `Mutex` elsewhere). An actor whose steps send in a loop can take
-the lock again and again, while another actor's one sending step waits. The
-check, under weak fairness, says that step runs. The runtime only promises it
-runs before the step budget stops the system with `stillRunning`. A probe on
-Linux (a self-ticking sender beside one that sends once) never hit the budget
-in 600 runs. Apple platforms are not measured. A fair lock would fix it, at a
-cost on every sending step.
+The public actor drives the same system subject as the checker. A request
+lands in the destination FIFO at commit. A later delivery consumes its head
+and publishes the receiver's outputs and directed reply in order. The
+reservation uses the room available before the operation. Removing a caller
+retires its outstanding leases. An old answer drains without resuming a new
+caller that reused the application key.
 
 ## Backstop
 

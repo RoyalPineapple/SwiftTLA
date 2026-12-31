@@ -90,7 +90,7 @@ public struct CameraWorkflow {
         outputs.stopWriter(attempt: currentAttempt)
     }
 
-    @Action mutating func writerFinished(@In(\Self.attempts) attempt: Int) throws {
+    @Action mutating func writerFinished(@SwiftTLA.In(\Self.attempts) attempt: Int) throws {
         try #when(attempt == currentAttempt, "This is not the current recording")
         try #when(phase == .recording || phase == .stopping || phase == .cancelling, "No recording is being written")
         if phase == .cancelling {
@@ -102,14 +102,14 @@ public struct CameraWorkflow {
         }
     }
 
-    @Action mutating func writerFailed(@In(\Self.attempts) attempt: Int) throws {
+    @Action mutating func writerFailed(@SwiftTLA.In(\Self.attempts) attempt: Int) throws {
         try #when(attempt == currentAttempt, "This is not the current recording")
         try #when(phase == .recording || phase == .stopping || phase == .cancelling, "No recording is being written")
         phase = .discarding
         outputs.discardClip(attempt: attempt)
     }
 
-    @Action mutating func saveCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
+    @Action mutating func saveCompleted(@SwiftTLA.In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
         try #when(attempt == currentAttempt, "This is not the current recording")
         try #when(phase == .saving, "Nothing is being saved")
         if outcome == .succeeded {
@@ -120,7 +120,7 @@ public struct CameraWorkflow {
         phase = .live
     }
 
-    @Action mutating func discardCompleted(@In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
+    @Action mutating func discardCompleted(@SwiftTLA.In(\Self.attempts) attempt: Int, outcome: Outcome) throws {
         try #when(attempt == currentAttempt, "This is not the current recording")
         try #when(phase == .discarding, "Nothing is being discarded")
         if outcome == .failed {
@@ -129,7 +129,7 @@ public struct CameraWorkflow {
         phase = .live
     }
 
-    @Action mutating func preview(@In(\Self.media) item: Int) throws {
+    @Action mutating func preview(@SwiftTLA.In(\Self.media) item: Int) throws {
         try #when(phase == .live, "The camera is busy")
         previewedItem = item
         phase = .reviewing
@@ -143,7 +143,7 @@ public struct CameraWorkflow {
         outputs.dismissPreview()
     }
 
-    @Action mutating func deleteItem(@In(\Self.media) item: Int) throws {
+    @Action mutating func deleteItem(@SwiftTLA.In(\Self.media) item: Int) throws {
         try #when(phase == .live || phase == .reviewing, "The camera is busy")
         if previewedItem == item {
             phase = .live

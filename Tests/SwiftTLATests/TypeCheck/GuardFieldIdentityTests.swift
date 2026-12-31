@@ -98,19 +98,19 @@ private enum FieldIdentityGuardFixture {
         @main struct Client {
             static func main() throws {
                 typealias Model = FieldIdentityGuardOrder
-                let machine = try Model.Machine.makeMachine()
+                let machine = try Model(configuredWith: .init())
                 let before = machine.snapshot
-                precondition(machine.state == .init(value: 0, prefix: 0, maximum: Int.max))
+                precondition(machine == .init(value: 0, prefix: 0, maximum: Int.max))
                 let successors = try machine.successors(for: .commit).map(\.snapshot)
 
                 var trial = machine
                 do {
-                    try trial.step(.blocked)
+                    try trial._step(.blocked)
                     preconditionFailure("The false guard allowed its suffix")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(trial.snapshot == before)
-                try trial.step(.commit)
-                precondition(trial.state == .init(value: 1, prefix: 31, maximum: Int.max))
+                try trial._step(.commit)
+                precondition(trial == .init(value: 1, prefix: 31, maximum: Int.max))
                 precondition(successors == [trial.snapshot])
                 print("one commit, one disabled guard")
             }

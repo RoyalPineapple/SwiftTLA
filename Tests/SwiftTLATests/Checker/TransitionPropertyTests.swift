@@ -13,7 +13,7 @@ struct TransitionPropertyTests {
             try run.validateExpectations()
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.transitions.count == limit + 1)
-            let satisfied: [TransitionPropertyClaims.Machine.Property] = [
+            let satisfied: [TransitionPropertyClaims.Property] = [
                 .increases, .preservesMarker, .composed, .reachesLimitFromZero, .selectedStuttering
             ]
             for property in satisfied {
@@ -23,7 +23,7 @@ struct TransitionPropertyTests {
             #expect(failure.status == .violated)
             let prefix = try #require(failure.safetyPrefix)
             #expect(failure.witness == nil)
-            let counts = prefix.states.map { $0.state.value.count }
+            let counts = prefix.states.map { $0.value.count }
             let changesParity = zip(counts, counts.dropFirst()).contains { pair in pair.0 % 2 != pair.1 % 2 }
             #expect(changesParity)
             guard case .violated(let trace) = run.native.checks.properties["preservesParity"] else {

@@ -25,10 +25,10 @@ struct ModelPropertyDiagnosticTests {
         let label = "A property label requires one nonempty string literal without interpolation"
         let boolean = "cannot be used as a boolean"
         let expressions = [
-            ("let foreign: First.Machine.Property = Second.Machine.Property.Safe",
-             "cannot convert value of type 'Second.Machine.Property'"),
-            (#"let string: First.Machine.Property = "Safe""#, "cannot convert value of type 'String'"),
-            ("let missing: First.Machine.Property = .Missing", "has no member 'Missing'"),
+            ("let foreign: First.Property = Second.Property.Safe",
+             "cannot convert value of type 'Second.Property'"),
+            (#"let string: First.Property = "Safe""#, "cannot convert value of type 'String'"),
+            ("let missing: First.Property = .Missing", "has no member 'Missing'"),
             ("let excess: TemporalProperty = .eventually(true, false)", "extra argument"),
             ("let absent: TemporalProperty = .leadsTo(true)", "missing argument"),
             ("let predicate: TemporalProperty = .eventually(1)", boolean),

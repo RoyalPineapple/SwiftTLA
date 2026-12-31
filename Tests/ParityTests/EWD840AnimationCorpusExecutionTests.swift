@@ -62,7 +62,7 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("A replay seed sees the same candidate positions across process hash seeds")
     func configuredRangeOrder() throws {
-        let starts = try EWD840AnimationModel.Machine.initialMachines(configuration: .init(nodeCount: 4))
+        let starts = try EWD840AnimationModel.initialMachines(configuration: .init(nodeCount: 4))
         let machine = try #require(starts.first)
         let actions = try machine.actionCandidates()
         #expect(actions == [
@@ -89,37 +89,37 @@ struct EWD840AnimationCorpusExecutionTests {
 
     @Test("animated steps preserve typed history, count the trace level, and render the level check")
     func generatedHistoryAndCheck() throws {
-        let configuration = EWD840AnimationModel.Machine.Configuration(nodeCount: 2)
-        let initial = try EWD840AnimationModel.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840AnimationModel.Configuration(nodeCount: 2)
+        let initial = try EWD840AnimationModel.initialMachines(configuration: configuration)
         #expect(initial.count == 16)
         var machine = try #require(initial.first {
-            $0.state.active[0] == true && $0.state.active[1] == false
+            $0.active[0] == true && $0.active[1] == false
         })
-        #expect(machine.state.tpos == 1)
-        #expect(machine.state.level == 1)
-        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(0), "action": .string("init")]))
+        #expect(machine.tpos == 1)
+        #expect(machine.level == 1)
+        #expect(machine.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(0), "action": .string("init")]))
 
         try machine.send(.animSendMsg(i: 0))
-        #expect(machine.state.active[1] == true)
-        #expect(machine.state.color[0] == .black)
-        #expect(machine.state.level == 2)
-        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("SendMsg")]))
+        #expect(machine.active[1] == true)
+        #expect(machine.color[0] == .black)
+        #expect(machine.level == 2)
+        #expect(machine.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("SendMsg")]))
 
         try machine.send(.animDeactivate(i: 1))
-        #expect(machine.state.active[1] == false)
-        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("Deactivate")]))
+        #expect(machine.active[1] == false)
+        #expect(machine.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("Deactivate")]))
 
         try machine.send(.animPassToken(i: 1))
-        #expect(machine.state.tpos == 0)
-        #expect(machine.state.history.action == .passToken)
-        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("PassToken")]))
+        #expect(machine.tpos == 0)
+        #expect(machine.history.action == .passToken)
+        #expect(machine.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("PassToken")]))
 
         try machine.send(.animInitiateProbe)
-        #expect(machine.state.tpos == 1)
-        #expect(machine.state.level == 5)
-        #expect(machine.state.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("InitiateProbe")]))
+        #expect(machine.tpos == 1)
+        #expect(machine.level == 5)
+        #expect(machine.history.tlaValue == .record(["lastSender": .int(0), "lastRecipient": .int(1), "action": .string("InitiateProbe")]))
 
-        let rendered = try renderCorpusValidation(CheckRequest<EWD840AnimationModel.Machine>(
+        let rendered = try renderCorpusValidation(CheckRequest<EWD840AnimationModel>(
             "TwoNodes", configuration: configuration, checking: [.AnimInv]))
         #expect(!rendered.tlaBundle.root.tla.contains("TLCGet("))
         #expect(rendered.checkNames.contains("AnimInv"))

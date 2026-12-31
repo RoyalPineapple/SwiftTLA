@@ -11,7 +11,7 @@ struct CoffeeCanCorpusStateGraphTests {
     @Test("CoffeeCan preserves its typed record, every action edge, and all temporal claims")
     func completeDiagnosticGraph() throws {
         let configuration = CoffeeCanModel.Configuration(maximumBeans: 5)
-        let initial = try CoffeeCanModel.Machine.initialMachines(configuration: configuration)
+        let initial = try CoffeeCanModel.initialMachines(configuration: configuration)
         #expect(initial.count == 20)
         let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 100)
         #expect(graph.transitions.count == 20)
@@ -26,12 +26,12 @@ struct CoffeeCanCorpusStateGraphTests {
             #expect(Set(enabled) == Set(checked.map(\.action)))
             for action in enabled {
                 var next = machine
-                let transitionBefore = next.state
+                let transitionBefore = next
                 try next.send(action)
-                #expect(transitionBefore == machine.state)
+                #expect(transitionBefore == machine)
                 #expect(checked.contains { $0.action == action && $0.target == next.snapshot })
-                let before = machine.state.can
-                let after = next.state.can
+                let before = machine.can
+                let after = next.can
                 #expect(before.white % 2 == after.white % 2)
                 if action == .termination {
                     #expect(before.black + before.white == 1)

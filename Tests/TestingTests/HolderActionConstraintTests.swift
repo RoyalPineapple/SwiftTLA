@@ -5,14 +5,14 @@ import Testing
 struct HolderActionConstraintTests {
     @Test("The declared method sees the same owned latch before and after the complete holder action")
     func ownerTransition() throws {
-        typealias Machine = HolderAdmission.Machine
-        let start = try Machine.makeMachine()
-        #expect(!HolderLatch.Machine.hasActionConstraint)
+        typealias Machine = _CheckedSubject<HolderAdmission>
+        let start = try Machine(configuredWith: .init())
+        #expect(!HolderLatch.hasActionConstraint)
         #expect(Machine.hasActionConstraint)
         #expect(Machine.actionConstraintNames == ["RaiseLatch"])
         let methods = HolderAdmission._SwiftTLASystem._actionConstraints
         #expect(methods.map(\.name) == ["RaiseLatch"])
-        #expect(methods.map(\.observesSystem) == [false])
+        #expect(methods.map(\.observesSystem) == [.fields])
 
         var touched = start
         try touched.step(.touch)

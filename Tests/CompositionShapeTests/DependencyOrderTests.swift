@@ -14,7 +14,7 @@ struct DependencyOrderTests {
 
     @Test("An outside action needs no probe when the only enabled site belongs to the holder")
     func inputFirst() throws {
-        let start = try OwnTick.Machine.makeMachine()
+        let start = try _CheckedSubject<OwnTick>(configuredWith: .init())
         let row = try raw(start)
         #expect(row.map(\.inside) == [nil, 1])
         #expect(row.map(\.action) == [.press, ._inside_self(.tick)])
@@ -22,19 +22,22 @@ struct DependencyOrderTests {
         #expect(try start.successors().map(\.action) == [.press, ._inside_self(.tick)])
     }
 
-    @Test("A silent turn keeps both slots. A later write at the same site blocks the input")
-    func quietDependsOnEveryBinding() throws {
-        typealias Machine = MixedHolder.Machine
+    @Test("Each choice keeps its physical slot after the inputs, whether silent or moving")
+    func retainsBothBindings() throws {
+        typealias Machine = _CheckedSubject<MixedHolder>
         var root = MixedHolder()
         root.start(moving: false)
-        let quiet = try Machine.makeMachine()._systemStored(root)
+        let quiet = try Machine(configuredWith: .init())._systemStored(root)
         let row = try raw(quiet)
-        try #require(row.count > 2)
-        #expect(row.prefix(2).map(\.inside) == [1, 1])
-        #expect(row.prefix(2).allSatisfy { $0.successor.snapshot == quiet.snapshot })
-        #expect(row.dropFirst(2).allSatisfy { $0.inside == nil })
-        #expect(row.contains { $0.action == .cancel })
-        #expect(try quiet.successors().map(\.action) == row.dropFirst(2).map(\.action))
+        let inputs = try quiet.inputCandidates()
+        let offset = inputs.count
+        try #require(!inputs.isEmpty && row.count == offset + 2)
+        #expect(row.suffix(2).map(\.inside) == [1, 1])
+        #expect(row.suffix(2).allSatisfy { $0.successor.snapshot == quiet.snapshot })
+        #expect(row.prefix(offset).allSatisfy { $0.inside == nil })
+        #expect(row.prefix(offset).map(\.action) == inputs)
+        #expect(inputs.contains(.cancel))
+        #expect(try quiet.successors().map(\.action) == inputs)
         #expect(try raw(quiet, for: .cancel).map(\.action) == [.cancel])
 
         let run = try CheckerRun.validate(initialMachines: [quiet], maximumStates: 16,
@@ -42,60 +45,67 @@ struct DependencyOrderTests {
             stopOnReachability: false, fairness: [], retaining: true, observe: { _ in })
         let graph = try #require(run.graph)
         #expect(graph.topology.offsets[1] == row.count)
-        #expect(Array(graph.topology.targets.prefix(2)) == [1, 1])
+        #expect(Array(graph.topology.targets.dropFirst(offset).prefix(2)) == [1, 1])
         var receipts: [ChoiceReceipt] = []
-        try quiet.visitOutcomes(for: nil) { event in
+        try quiet.visitOutcomes(for: nil, resuming: nil) { event in
             guard case .step(let move) = event else { return true }
-            let n = receipts.count + 1
-            let script = try #require(recordedChoice(inside: move.inside))
+            guard move.inside != nil else { return true }
+            let n = offset + receipts.count + 1
+            let script = try #require(move.recordedBinding().choice)
             receipts.append(.init(slot: n, visit: n, ordinal: n, script: script))
-            return n < 2
+            return receipts.count < 2
         }
         #expect(receipts.map(\.script.taken) == [[0], [1]])
         for i in [0, 1] {
             func matches(_ receipt: ChoiceReceipt) throws -> Bool {
                 var cursor = try ConcreteReplay(quiet)
-                return try cursor.confirm(from: quiet.snapshot, action: row[i].action, target: quiet.snapshot,
-                                          ordinal: i + 1, choice: receipt, at: (i + 1, i + 1))
+                let slot = offset + i + 1
+                return try cursor.confirm(from: quiet.snapshot, action: row[slot - 1].action, target: quiet.snapshot,
+                                          ordinal: slot, choice: receipt, at: (slot, slot))
             }
             #expect(try matches(receipts[i]))
             #expect(try !matches(receipts[1 - i]))
         }
 
         root.start(moving: true)
-        let busy = try Machine.makeMachine()._systemStored(root)
+        let busy = try Machine(configuredWith: .init())._systemStored(root)
         let alternatives = try raw(busy)
-        #expect(alternatives.map(\.inside) == [1, 1])
-        #expect(alternatives.map { $0.successor.snapshot == busy.snapshot } == [true, false])
-        #expect(try raw(busy, for: .cancel).isEmpty)
-        #expect(try !busy.isEnabled(.cancel))
-        #expect(try busy._liveInputOutcomes(.cancel).isEmpty)
+        #expect(alternatives.prefix(offset).map(\.action) == inputs)
+        #expect(alternatives.dropFirst(offset).map(\.inside) == [1, 1])
+        #expect(alternatives.dropFirst(offset).map { $0.successor.snapshot == busy.snapshot } == [true, false])
+        #expect(try raw(busy, for: .cancel).map(\.action) == [.cancel])
+        #expect(try busy.isEnabled(.cancel))
+        var offered = 0
+        try busy.visitLive(.cancel, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 1)
     }
 
-    @Test("A later holder can block an input without skipping the holder's own earlier turn")
+    @Test("The input precedes the local and held turns in both projections")
     func localTurnDoesNotDecideReadiness() throws {
-        let root = try OwnTickW.Machine.makeMachine()
+        let root = try _CheckedSubject<OwnTickW>(configuredWith: .init())
         let busy = try raw(root)
-        #expect(busy.map(\.inside) == [1, 2])
-        #expect(try raw(root, for: .press).isEmpty)
+        #expect(busy.map(\.inside) == [nil, 1, 2])
+        #expect(try raw(root, for: .press).map(\.action) == [.press])
         var settled = root
         try settled.step(._inside_w(.a))
         try settled.step(._inside_w(.b))
         let cleared = try raw(settled)
-        #expect(cleared.map(\.inside) == [1, nil])
-        #expect(cleared.map(\.action) == [._inside_self(.tick), .press])
-        var streaming: [OwnTickW.Machine.Action] = []
+        #expect(cleared.map(\.inside) == [nil, 1])
+        #expect(cleared.map(\.action) == [.press, ._inside_self(.tick)])
+        var streaming: [_CheckedSubject<OwnTickW>.Action] = []
         _ = try settled.visitSuccessors { action, _ in streaming.append(action); return true }
         #expect(streaming == cleared.map(\.action))
         #expect(try settled.successors().map(\.action) == [.press, ._inside_self(.tick)])
-        #expect(try settled._liveInputOutcomes(.press).count == 1)
+        var offered = 0
+        try settled.visitLive(.press, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 1)
     }
 
-    @Test("Holder evaluation fails before admission, and the next input cannot replace its action")
+    @Test("A failing second binding preserves the offered inputs and names the actual process turn")
     func earlierFault() throws {
         var tree = ReadinessTree()
         tree.arm(failAt: 1)
-        let start = try ReadinessTree.Machine.makeMachine()._systemStored(tree)
+        let start = try _CheckedSubject<ReadinessTree>(configuredWith: .init())._systemStored(tree)
         var sites: [Int?] = []
         do {
             try start.visitOutcomes(for: nil) { event in
@@ -103,15 +113,16 @@ struct DependencyOrderTests {
                 return true
             }
             Issue.record("Expected the second binding to fail")
-        } catch let failure as MachineActionEvaluationFailure<ReadinessTree.Machine.Action> {
+        } catch let failure as MachineActionEvaluationFailure<_CheckedSubject<ReadinessTree>.Action> {
             #expect(failure.action == ._inside_left(._inside_witness(.poll)))
             guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
         }
-        #expect(sites == [1])
-        #expect(try raw(start, limit: 1).map(\.inside) == [1])
-        let summary = try CheckerRun.run(initialMachines: [start], maximumStates: 2,
+        let prefix: [Int?] = [nil, nil, nil, nil, nil, 1]
+        #expect(sites == prefix)
+        #expect(try raw(start, limit: prefix.count).map(\.inside) == prefix)
+        let summary = try CheckerRun.run(initialMachines: [start], maximumStates: 6,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
-        #expect(summary.states == 1 && summary.edges == 1)
+        #expect(summary.states == 5 && summary.edges == 6)
         #expect(summary.firstEvaluationFailure != nil)
     }
 
@@ -125,14 +136,30 @@ struct DependencyOrderTests {
             #expect(run.violatedInvariants == [claim])
             #expect(run.firstEvaluationFailure == nil)
         }
-        try verify(EmptyDecision.Machine.makeMachine(), .enter, .closed)
-        try verify(FamilyDecision.Machine.makeMachine(), .enter, .closed)
+        try verify(_CheckedSubject<EmptyDecision>(configuredWith: .init()), .enter, .closed)
+        try verify(_CheckedSubject<FamilyDecision>(configuredWith: .init()), .enter, .closed)
+    }
+
+    @Test("A pending-delivery predicate needs no idle probe, even through a helper")
+    func pendingBeforeFault() throws {
+        typealias Machine = _CheckedSubject<PendingBeforeFault>
+        var start = try Machine(configuredWith: .init())
+        #expect(try start.violatedInvariants(checking: [.empty], atLevel: 0).isEmpty)
+        do {
+            _ = try start.isIdle
+            Issue.record("An idle observation should reach the failing poll")
+        } catch let failure as MachineActionEvaluationFailure<Machine.Action> {
+            #expect(failure.action == ._inside_self(.poll))
+            guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
+        }
+        try start.step(.submit)
+        #expect(try start.violatedInvariants(checking: [.empty], atLevel: 1) == [.empty])
     }
 
     @Test("The first input can settle the check before an independent process assertion")
     func decisiveInput() throws {
-        typealias Machine = DecisionBeforeFault.Machine
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<DecisionBeforeFault>
+        let start = try Machine(configuredWith: .init())
         let checks = ModelChecks<Machine.Property>(properties: [.closed], checkDeadlock: false)
         let decisive = try CheckerRun.run(initialMachines: [start], maximumStates: 2, checking: checks,
                                           stopOnViolation: true) { _ in }
@@ -159,66 +186,133 @@ struct DependencyOrderTests {
     }
 }
 
-// Four actual process sites with the same label. Only sites 1 and 3 hold
-// outside input. An input may pass immediately after 3, ahead of site 4.
-private enum AlternatingNetwork: AliasedSites {
-    typealias Model = ReadinessTree
+// Only the first member receives the holder's single external binding.
+private protocol ArmingSites: AliasedSites where OwnAction == ReadinessWitness.Action {}
+
+extension ArmingSites {
+    static func _isInput(_ action: Action) -> Bool { _ownAction(action) != nil }
+    static func _acceptsArguments(_ action: Action, on _: Model, refusals: RefusalReasons?) throws -> Bool { _isInput(action) }
+    static var _ownerInputs: [String: String] { ["arm": "arm"] }
+    static func _visitOwnerInputs(_: Model, pools _: MemberIDPools, _ visit: (Action) throws -> Void) throws {
+        try visit(.arm(failAt: 2))
+    }
+    static func _ownAction(_ action: Action) -> OwnAction? {
+        action == .arm(failAt: 2) ? action : nil
+    }
+    static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall {
+        try ReadinessWitness._systemFormalCall(for: action)
+    }
+    static func perform(_ action: OwnAction, on model: inout Model, choices _: ChoiceScript?,
+                        assertions _: _AuthoredAssertions?) throws -> TransitionEffectObservation? {
+        guard case .arm(let failAt) = action else { throw ModelCompositionError.unsupportedInput(Model.self, action) }
+        var members = model.members
+        var first = try members[0].machine(as: ReadinessWitness.self)
+        first.arm(failAt: failAt)
+        members[0] = SystemMemberState(first)
+        model = SerialSites(members)
+        return nil
+    }
+}
+
+// Four equal labels alternate between owned and linked members in declaration order.
+private enum AlternatingNetwork: ArmingSites {
+    typealias Model = SerialSites
+    @TaskLocal static var projections: Locked<Int>?
+
+    static func store(_ model: Model, into storage: SystemModels) throws -> [SystemMemberState] {
+        // Count source projections separately from installing the input result.
+        if storage.members.isEmpty { projections?.withLock { $0 += 1 } }
+        return model.members
+    }
+
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
         (1...4).map { number in
-            SystemMember(ReadinessWitness.Machine.self, role: "site\(number)", linked: number.isMultiple(of: 2),
+            SystemMember(ReadinessWitness.self, role: "site\(number)", linked: number.isMultiple(of: 2),
                          action: { $0 }, memberAction: { $0 }, property: { $0 })
         }
-    }
-    static var passthroughs: [SystemPassthrough<Self>] {
-        [.init(member: 0, ReadinessWitness.Machine.self, SystemAction<Action>(.arm(failAt: 2)),
-               written: "arm", name: "arm", action: { $0 }, memberAction: { $0 })]
     }
 }
 
 // A leaf machine owns the claim for its own poll assertion. The held call
 // through the generated branch instead raises the real evaluation error
 // already exercised by earlierFault. Only site 1 receives the input.
-private enum FailingNetwork: AliasedSites {
-    typealias Model = ReadinessTree
+private enum FailingNetwork: ArmingSites {
+    typealias Model = SerialSites
     static var _hasLinkedMembers: Bool { true }
     static var members: [SystemMember<Self>] {
-        let source = SystemMember<Self>(ReadinessWitness.Machine.self, role: "site1",
+        let source = SystemMember<Self>(ReadinessWitness.self, role: "site1",
                                        action: { $0 }, memberAction: { $0 }, property: { $0 })
         return [source] + (2...4).map { number in
-            SystemMember(ReadinessBranch.Machine.self, role: "site\(number)", linked: number.isMultiple(of: 2),
+            SystemMember(_CheckedSubject<ReadinessBranch>.self, role: "site\(number)", linked: number.isMultiple(of: 2),
                 action: { _ in .poll },
                 memberAction: { $0 == .poll ? ._inside_witness(.poll) : nil },
                 property: { switch $0 { case .witness(let property): return property } })
         }
     }
-    static var passthroughs: [SystemPassthrough<Self>] {
-        [.init(member: 0, ReadinessWitness.Machine.self, SystemAction<Action>(.arm(failAt: 2)),
-               written: "arm", name: "arm", action: { $0 }, memberAction: { $0 })]
-    }
 }
 
 extension DependencyOrderTests {
-    private func network() throws -> SystemMachine<AlternatingNetwork> {
+    private func network(armed: Bool = true) throws -> SystemSnapshot<AlternatingNetwork> {
         let members = try (1...4).map { _ in
-            var member = try ReadinessWitness.Machine.makeMachine()
-            try member.step(.arm(failAt: 2))
+            var member = try ReadinessWitness(configuredWith: .init())
+            if armed { try member.step(.arm(failAt: 2)) }
             return SystemMemberState(member)
         }
-        return .init(members: members, queues: [],
-                     configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(ReadinessTree()))
+        return .init(configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
     }
 
-    @Test("The outside offer follows exactly the last holding site, before the final runner")
-    func betweenSites() throws {
+    @Test("The same live roster supplies every input and turn in one visit")
+    func bindsTheSourceOnce() throws {
+        let source = try network()
+        let count = Locked(0)
+        var row: [Int?] = []
+        try AlternatingNetwork.$projections.withValue(count) {
+            try source.visitOutcomes(for: nil) { event in
+                if case .step(let step) = event { row.append(step.inside) }
+                return true
+            }
+        }
+        #expect(row == [nil, 1, 1, 2, 2, 3, 3, 4, 4])
+        #expect(count.withLock { $0 } == 1)
+    }
+
+    @Test("A quiet live sweep binds the source once for all four refused sites")
+    func bindsTheScheduleOnce() throws {
+        let source = try network(armed: false)
+        let count = Locked(0)
+        var order = _TurnOrder()
+        try order.execution.begin(inDomain: true)
+        let run = MachineRun<SystemSnapshot<AlternatingNetwork>>()
+        let taken = try AlternatingNetwork.$projections.withValue(count) {
+            try run.take(source, schedule: &order)
+        }
+        #expect(taken == nil)
+        #expect(order.execution.scheduler.order == [1, 2, 3, 4])
+        #expect(order.execution.committed == 0)
+        #expect(count.withLock { $0 } == 1)
+    }
+
+    @Test("The outside offer precedes all four sites, including when idle was already observed")
+    func beforeSites() throws {
         let source = try network()
         let row = try raw(source)
-        let order: [Int?] = [1, 1, 2, 2, 3, 3, nil, 4, 4]
+        let order: [Int?] = [nil, 1, 1, 2, 2, 3, 3, 4, 4]
         #expect(row.map(\.inside) == order)
         #expect(row.allSatisfy { $0.successor.snapshot == source.snapshot })
         #expect(try raw(source, for: .arm(failAt: 2)).map(\.inside) == [nil])
         for length in 1...order.count {
-            #expect(try raw(source, limit: length).map(\.inside) == Array(order.prefix(length)))
+            let prefix = Array(order.prefix(length))
+            #expect(try raw(source, limit: length).map(\.inside) == prefix)
+            let pending = PendingSource(source)
+            let idle = try source.isIdle(reading: pending.query)
+            #expect(!idle)
+            var seen: [Int?] = []
+            try pending.visit { event in
+                if case .step(let step) = event { seen.append(step.inside) }
+                return seen.count < length
+            }
+            #expect(seen == prefix)
         }
         let visible = try source.successors()
         #expect(visible.first?.action == .arm(failAt: 2))
@@ -232,20 +326,20 @@ extension DependencyOrderTests {
         #expect(graph.topology.targets == Array(repeating: 1, count: 9))
     }
 
-    @Test("A fault before the admission point blocks the input; a later runner cannot undo delivery")
+    @Test("A fault at any later site preserves the input and each preceding physical slot")
     func networkFaultBoundaries() throws {
-        typealias Network = SystemMachine<FailingNetwork>
+        typealias Network = SystemSnapshot<FailingNetwork>
         for site in [2, 3, 4] {
-            var witness = try ReadinessWitness.Machine.makeMachine()
+            var witness = try ReadinessWitness(configuredWith: .init())
             try witness.step(.arm(failAt: 2))
             let others = try (2...4).map { number in
                 var branch = ReadinessBranch()
                 branch.arm(failAt: site == number ? 0 : 2)
-                let stored = try ReadinessBranch.Machine.makeMachine()._systemStored(branch)
+                let stored = try _CheckedSubject<ReadinessBranch>(configuredWith: .init())._systemStored(branch)
                 return SystemMemberState(stored)
             }
-            let source = Network(members: [SystemMemberState(witness)] + others, queues: [],
-                                 configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(ReadinessTree()))
+            let members = [SystemMemberState(witness)] + others
+            let source = Network(configuration: .init(value: EmptyModelConfiguration()), owner: NetworkOwner(SerialSites(members)))
             var seen: [Int?] = []
             do {
                 try source.visitOutcomes(for: nil) { event in
@@ -257,8 +351,8 @@ extension DependencyOrderTests {
                 #expect(failure.action == .poll)
                 guard case .assertionFailed = failure.reason else { Issue.record("Wrong evaluation fault"); return }
             }
-            let prefix: [Int?] = [1, 1, 2, 2, 3, 3, nil]
-            #expect(seen == Array(prefix.prefix(site == 4 ? 7 : (site - 1) * 2)))
+            let prefix: [Int?] = [nil, 1, 1, 2, 2, 3, 3]
+            #expect(seen == Array(prefix.prefix(1 + (site - 1) * 2)))
             #expect(try raw(source, limit: seen.count).map(\.inside) == seen)
             let summary = try CheckerRun.run(initialMachines: [source], maximumStates: 1,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }

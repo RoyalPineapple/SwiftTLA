@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum MissionariesAndCannibalsChecks {
-    package typealias Run = PortCheck<MissionariesAndCannibalsModel.Machine>
+    package typealias Run = PortCheck<MissionariesAndCannibalsModel>
 
     package static let missionariesAndCannibals = run("MissionariesAndCannibals",
         missionaries: [.m1, .m2, .m3], cannibals: [.c1, .c2, .c3])

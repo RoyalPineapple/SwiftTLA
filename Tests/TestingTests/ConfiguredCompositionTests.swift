@@ -5,25 +5,23 @@ import Testing
 
 /// Settings of a model with a process, beside each kind of member it can hold.
 struct ConfiguredCompositionTests {
-    /// Every reachable machine, each rebuilt from its snapshot before it moves again.
+    /// Compare each reachable state with its round trip through the authored model.
     private static func explore<Spec: SystemSpecification>(
-        _ starts: [SystemMachine<Spec>], limit: Int = 200, visit: (SystemMachine<Spec>) throws -> Void
+        _ starts: [SystemSnapshot<Spec>], limit: Int = 200, visit: (SystemSnapshot<Spec>) throws -> Void
     ) throws -> (states: Int, edges: Int) {
-        typealias Machine = SystemMachine<Spec>
         try #require(starts.count == 1)
         var pending = starts
-        var seen = Set(starts.map(\.snapshot))
+        var seen = Set(starts)
         var edges = 0
         while let machine = pending.popLast() {
             try visit(machine)
             let stored = try machine._systemStored(machine._systemModel())
-            #expect(stored.snapshot == machine.snapshot)
-            let restored = Machine(snapshot: machine.snapshot)
+            #expect(stored == machine)
             let moves = try machine.successors().map(\.machine)
-            let again = try restored.successors().map(\.machine.snapshot)
-            #expect(again == moves.map(\.snapshot))
+            let again = try stored.successors().map(\.machine)
+            #expect(again == moves)
             edges += moves.count
-            for next in moves where seen.insert(next.snapshot).inserted {
+            for next in moves where seen.insert(next).inserted {
                 try #require(seen.count <= limit)
                 pending.append(next)
             }
@@ -31,21 +29,21 @@ struct ConfiguredCompositionTests {
         return (seen.count, edges)
     }
 
-    private func journal<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>, _ role: String) throws
-        -> BenchmarkProtocolJournal.Machine {
+    private func journal<Spec: SystemSpecification>(_ machine: SystemSnapshot<Spec>, _ role: String) throws
+        -> BenchmarkProtocolJournal {
         let index = try #require(Spec.members.firstIndex { $0.role == role })
-        return try machine.snapshot.members[index].machine(as: BenchmarkProtocolJournal.Machine.self)
+        return try machine.snapshot.members[index].machine(as: BenchmarkProtocolJournal.self)
     }
 
     @Test("Two constructed services keep their own settings through every restore")
     func twoServices() async throws {
         let settings = ConfiguredTwinWriter.Configuration(shallow: 1, deep: 2)
-        let size = try Self.explore(ConfiguredTwinWriter.Machine.initialMachines(configuration: settings)) { machine in
+        let size = try Self.explore(_CheckedSubject<ConfiguredTwinWriter>.initialMachines(configuration: settings)) { machine in
             let model = try machine._systemModel()
             #expect(model.shallow == 1 && model.deep == 2 && model.receiptsMatch)
             let near = try journal(machine, "near"), far = try journal(machine, "far")
             #expect(near.configuration.depth == 1 && far.configuration.depth == 2)
-            #expect(near.state.length <= far.state.length)
+            #expect(near.length <= far.length)
         }
         // Send, serve and return for each call. The second send is in the turn that
         // stores the first receipt, and one more turn stores the second.
@@ -58,7 +56,7 @@ struct ConfiguredCompositionTests {
     @Test("Nested configured processes interleave without sharing settings or services")
     func nested() async throws {
         let settings = ConfiguredNestedWriters.Configuration(depth: 2)
-        let size = try Self.explore(ConfiguredNestedWriters.Machine.initialMachines(configuration: settings)) { machine in
+        let size = try Self.explore(_CheckedSubject<ConfiguredNestedWriters>.initialMachines(configuration: settings)) { machine in
             let model = try machine._systemModel()
             #expect(model.settingsStayApart)
             #expect([0, 2].contains(model.left.first) && [0, 3].contains(model.right.first))
@@ -74,7 +72,7 @@ struct ConfiguredCompositionTests {
     func ownStateAndHandler(factor: Int) throws {
         let settings = ConfiguredMeterProcess.Configuration(factor: factor)
         var retained: Set<TLAValue> = []
-        let size = try Self.explore(ConfiguredMeterProcess.Machine.initialMachines(configuration: settings)) { (machine: ConfiguredMeterProcess.Machine) in
+        let size = try Self.explore(_CheckedSubject<ConfiguredMeterProcess>.initialMachines(configuration: settings)) { (machine: _CheckedSubject<ConfiguredMeterProcess>) in
             let model = try machine._systemModel()
             #expect(model.factor == factor && model.eventComesFirst)
             #expect(machine.configuration == settings)
@@ -89,9 +87,17 @@ struct ConfiguredCompositionTests {
                 return
             }
             let exported = Dictionary(uniqueKeysWithValues: record.fields.map { ($0.name, $0.value) })
+            guard case .record(let local) = model._linkedFormal else {
+                Issue.record("The authored value must expose its owned fields")
+                return
+            }
+            #expect(local.value(named: "lamp") == model.lamp._linkedFormal)
+            #expect(local.value(named: "service") == nil && local.value(named: "factor") == nil)
+            #expect(local.value(named: "position") == exported["position"])
+            #expect(model._finished == (model.answer == 3 * factor))
             let position = try #require(fields["pc"])
             #expect(exported["position"] == position)
-            #expect(exported["pc"] == nil)
+            #expect(exported["pc"] == nil && local.value(named: "pc") == nil)
             #expect(exported["lamp"] == model.lamp._linkedFormal)
             #expect(exported["service"] != nil && exported["factor"] == nil)
             #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
@@ -100,7 +106,8 @@ struct ConfiguredCompositionTests {
                 guard case .tuple(let values) = value else { continue }
                 let expected = values.first ?? TLAValue.constant("None")
                 #expect(exported[key] == expected)
-                #expect(exported[name] == nil)
+                #expect(local.value(named: key) == expected)
+                #expect(exported[name] == nil && local.value(named: name) == nil)
                 retained.insert(expected)
             }
         }
@@ -127,22 +134,21 @@ struct ConfiguredCompositionTests {
     @Test("Linked copies interleave with a configured process and follow the limit")
     func copies() async {
         await #expect(processExitsWith: .success) {
-            let starts = try ConfiguredLinkedCopies.Machine.initialMachines(configuration: .init(limit: 1), copies: ["lamps": 2])
+            let starts = try _CheckedSubject<ConfiguredLinkedCopies>.initialMachines(configuration: .init(limit: 1), copies: ["lamps": 2])
             let size = try ConfiguredCompositionTests.explore(starts) { machine in
                 let model = try machine._systemModel()
                 #expect(model.limit == 1 && model.withinLimit)
             }
-            // The writer is a chain of eight phases. An input waits while the process can run: at the
-            // start, after the first return and after the second. In the other five phases either id can
-            // be added. After the first send each phase has no lamp or one of two.
-            #expect(size == (1 + 7 * 3, 1 + 6 * 3 + 5 * 2))
+            // Either lamp can be paired at all eight writer phases. Each
+            // writer step preserves the unpaired state or the chosen lamp.
+            #expect(size == (8 * 3, 7 * 3 + 8 * 2))
         }
     }
 
     @Test("The running machine finishes with its own settings")
     func live() async throws {
-        let machine = try ConfiguredTwinWriter.Machine.makeMachine(configuration: .init(shallow: 1, deep: 2))
-        let actor = try await ConfiguredTwinWriter.Machine.Actor(machine: machine, handler: nil)
+        let machine = try _CheckedSubject<ConfiguredTwinWriter>(configuredWith: .init(shallow: 1, deep: 2))
+        let actor = try await ConfiguredTwinWriter.Actor(machine: machine, handler: nil)
         try await actor.settle()
         let model = try await actor.model
         #expect(model.shallow == 1 && model.deep == 2)

@@ -20,12 +20,19 @@ public func _ownedMemberAction<M: _LinkedComposable>(_: M.Type, _ turn: _OwnedTu
 
 @_documentation(visibility: internal)
 @_disfavoredOverload
-public func _ownedMemberAction<M: SystemMemberModel>(_: M.Type, _: _OwnedTurn) -> M.Machine.Action? { nil }
+public func _ownedMemberAction<M: SystemMemberModel>(_: M.Type, _: _OwnedTurn) -> _CheckedSubject<M>.Action? { nil }
 
 extension _OwnedTurn {
     @_documentation(visibility: internal)
-    public func _copyID<M>(_: M.Type) -> MemberID<M> {
+    public func _copy<M>(in copies: [MemberID<M>: M]) -> M? {
+        guard let copy else { return nil }
+        return copies[MemberID(number: copy)]
+    }
+
+    @_documentation(visibility: internal)
+    public func _copyAction<M, Action, Outer>(_ action: Action?, using lift: (MemberID<M>, Action) -> Outer) -> Outer? {
+        guard let action else { return nil }
         guard let copy else { preconditionFailure("An owned copy must identify its member.") }
-        return MemberID(number: copy)
+        return lift(MemberID(number: copy), action)
     }
 }

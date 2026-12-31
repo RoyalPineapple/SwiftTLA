@@ -2,7 +2,7 @@ import SwiftTLA
 import Testing
 
 struct EnabledStateViewTests {
-    private typealias Machine = EnabledStateViewFixture.Machine
+    private typealias Machine = EnabledStateViewFixture
 
     @Test(arguments: [("directReady", "DirectEnabled"), ("indirectReady", "IndirectEnabled")])
     func renamedViewReadsTheSelectedSnapshot(swiftName: String, formalName: String) throws {
@@ -12,12 +12,12 @@ struct EnabledStateViewTests {
         #expect(request.selectedViewName == swiftName)
         #expect(request.selectedViewOperator == formalName)
 
-        let original = try Machine.makeMachine()
+        let original = try Machine(configuredWith: .init())
         let start = original.snapshot
         var changed = original
         try changed.step(.consume)
         let used = changed.snapshot
-        #expect(start.state.ready && !used.state.ready)
+        #expect(start.ready && !used.ready)
         #expect(try original.isEnabled(.consume))
         #expect(try !changed.isEnabled(.consume))
 
@@ -32,6 +32,6 @@ struct EnabledStateViewTests {
 
         let graph = try request.explore(maximumStates: 3)
         #expect(graph.transitions.count == 2)
-        #expect(Set(graph.transitions.keys.map(\.state.ready)) == [true, false])
+        #expect(Set(graph.transitions.keys.map(\.ready)) == [true, false])
     }
 }

@@ -73,16 +73,39 @@ struct NestedInitialChoicePortTests {
         }
     }
 
-    @Test func independentStartsSurviveEvenWhenOneCanReachAnother() throws {
+    private func exportedFixture(_ name: String) throws -> TLAModuleBundle {
         let folder = packageRoot().appendingPathComponent("Tests/CompositionShapeTests")
         let inputs = try ["MultipleStartFixtures.swift", "InitialValueFixtures.swift"].map { file in
             let url = folder.appendingPathComponent(file)
             return (file: url.path, source: try String(contentsOf: url, encoding: .utf8))
         }
         let result = Gate.check(sources: inputs)
-        let model = try #require(result.models.first { $0.name.swift == "ChosenStore" }, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == name }, "\(result.diagnostics)")
         let exported = try model.exported()
-        let bundle = TLAModuleBundle.external(root: .init(name: "ChosenStore", tla: exported.tla, cfg: exported.configuration))
+        return .external(root: .init(name: name, tla: exported.tla, cfg: exported.configuration))
+    }
+
+    @Test func dependentMemberStartsRespectTheChosenBound() throws {
+        let bundle = try exportedFixture("OrderedChoicePair")
+        let actual = try observe(bundle)
+        var starts: [CanonicalState] = []
+        for (bound, value) in [(2, 0), (2, 1), (1, 0)] {
+            for left in 0...1 {
+                for right in 0...1 {
+                    starts.append(CanonicalState(bindings: [
+                        "selection": .record(["bound": .integer(bound), "value": .integer(value)]),
+                        "left": .record(["value": .integer(left)]),
+                        "right": .record(["value": .integer(right)])
+                    ]))
+                }
+            }
+        }
+        #expect(actual.graph.initialStateKeys == Set(starts.map(\.key)))
+        #expect(actual.graph.states.count == 12)
+    }
+
+    @Test func independentStartsSurviveEvenWhenOneCanReachAnother() throws {
+        let bundle = try exportedFixture("ChosenStore")
         let actual = try observe(bundle)
         let expected = try reference()
         let comparison = compareFiniteGraphs(tlc: actual, swift: expected)
@@ -103,7 +126,7 @@ struct NestedInitialChoicePortTests {
             """#
         let dropped = try observe(.external(root: .init(name: "MissingStart", tla: control,
             cfg: "INIT Fewer\nNEXT Next\nINVARIANT Settings\nCHECK_DEADLOCK FALSE\n"),
-            imports: [.init(name: "ChosenStore", tla: exported.tla)],
+            imports: [.init(name: "ChosenStore", tla: bundle.tla)],
             dependencies: [.init(importingModule: "MissingStart", importedModule: "ChosenStore", structuralPath: [])]))
         let missing = state(1, 1, 1, 1).key
         let reduced = graph.initialStateKeys.subtracting([missing])

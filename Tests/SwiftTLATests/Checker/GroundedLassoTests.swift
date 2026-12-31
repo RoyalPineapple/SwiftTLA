@@ -5,7 +5,7 @@ import UpstreamParity
 struct GroundedLassoTests {
     @Test("Native and exported witnesses retain the fair non-stuttering closing invocation")
     func replaysPrefixAndRejectsCrossedClosingArgument() throws {
-        typealias Machine = GroundedLasso.Machine
+        typealias Machine = GroundedLasso
         let scenario = CheckRequest<Machine>("groundedCycle", checking: [.Escapes], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = report.outcome else {
@@ -18,13 +18,13 @@ struct GroundedLassoTests {
         #expect(report.propertyResults[.Escapes]?.observed == .violated)
 
         let witness = try #require(analysis.witness)
-        #expect(witness.prefix.map(\.state.phase) == [0, 1])
+        #expect(witness.prefix.map(\.phase) == [0, 1])
         #expect(witness.prefixActions == [.enter])
-        #expect(witness.cycle.map(\.state.phase) == [1, 2, 1])
+        #expect(witness.cycle.map(\.phase) == [1, 2, 1])
         #expect(witness.cycleActions == [.move(from: 1), .move(from: 2)])
-        #expect((witness.prefix + witness.cycle).allSatisfy { $0.state.phase != 3 })
+        #expect((witness.prefix + witness.cycle).allSatisfy { $0.phase != 3 })
 
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         var replay = start
         let scope = try #require(try replay.fairnessConditions().first)
         #expect(!scope.isStrong)
@@ -51,7 +51,7 @@ struct GroundedLassoTests {
             }
             try replay.send(action)
             #expect(replay.snapshot == state)
-            #expect(replay.state.phase != before.state.phase)
+            #expect(replay.phase != before.phase)
             #expect(try scope.changes?(before, state) == true)
         }
         #expect(replay.snapshot == loopEntry)

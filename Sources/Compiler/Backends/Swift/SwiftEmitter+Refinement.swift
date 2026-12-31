@@ -26,12 +26,12 @@ extension SwiftEmitter {
             default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: pc.formalName)))
             }
         }
-        static func _machineForRefinement(_ state: State, position: [\(try swiftType(processType)): Position]) throws -> Self {
+        static func _machineForRefinement(_ state: Self, position: [\(try swiftType(processType)): Position]) throws -> Self {
             let places = try position.mapValues {
                 \(finished)
                 return try _location($0.rawValue)
             }
-            return Self(execution: Snapshot(state: state, \(variable(pc.id)): places))
+            return Self._binding(_value: state, \(variable(pc.id)): places)
         }
         """)
     }
@@ -153,7 +153,7 @@ extension SwiftEmitter {
                 return "\(binding.fieldName): { state in \(value) }"
             }.joined(separator: ", ")
             let arguments = inputs.isEmpty ? "" : ", " + inputs
-            let storage = model.carriesStorage ? "{ (source: Snapshot) in source._swiftTLACarried }" : "{ (_: Snapshot) in () }"
+            let storage = model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }" : "{ (_: Self) in () }"
             // A trailing closure can bind to an omitted field. Keep the checker inside the
             // argument list so Swift diagnoses the missing field by its label.
             checks.append("""

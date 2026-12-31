@@ -46,3 +46,45 @@ struct UnlabeledOutputGateTests {
         #expect(Set(result.diagnostics.map(\.message)) == ["Label all the values of a case, or leave them all unlabelled."])
     }
 }
+
+extension UnlabeledOutputGateTests {
+    @Test(arguments: [
+        "case sent(a: Bool), sent(b: Bool)",
+        "case sent(items: [Int])\ncase sent(note: String)"
+    ])
+    func overloadedOutputNames(_ cases: String) throws {
+        let source = """
+        @TLAModel struct Sender {
+            @Outputs enum Output: Sendable { \(cases) }
+            private(set) var stage = 0
+            @Action mutating func begin() { stage = 1 }
+        }
+        """
+        let result = Gate.check(source: source, file: "Sender.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.map(\.message) == [
+            "Give each @Outputs case a distinct name. Swift cannot match overloaded cases named `sent` by argument label."
+        ])
+        let diagnostic = try #require(result.diagnostics.first)
+        #expect(diagnostic.span.file == "Sender.swift")
+        let bytes = Array(source.utf8)
+        #expect(String(decoding: bytes[diagnostic.span.utf8], as: UTF8.self) == "sent")
+        #expect(String(decoding: bytes[..<diagnostic.span.utf8.lowerBound], as: UTF8.self).contains("sent("))
+    }
+
+    @Test func distinctOutputNamesWithIdenticalPayloadTypes() {
+        let result = Gate.check(source: """
+            @TLAModel struct Sender {
+                @Outputs enum Output: Sendable { case sent(a: Bool), received(b: Bool) }
+                private(set) var stage = 0
+                @Action mutating func begin() {
+                    outputs.sent(a: true)
+                    outputs.received(b: false)
+                    stage = 1
+                }
+            }
+            """, file: "Sender.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        #expect(result.models.count == 1)
+    }
+}

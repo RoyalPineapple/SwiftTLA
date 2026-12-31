@@ -18,7 +18,7 @@ extension Gate {
     }
 
     package struct ModelHeader: Sendable {
-        package let name: Name
+        package var name: Name
         package let output: OutputDeclaration?
         /// The model's processes in reading order.
         package let processes: [ProcessHeader]
@@ -28,17 +28,63 @@ extension Gate {
         let members: MemberDeclarations
         package var memberRoles: [Int: MemberRole] { members.roles }
         package var isSystem: Bool { members.isSystem }
+        package func suppliedType(at index: Int) -> IdentifierTypeSyntax? { members.supplied[index] }
         let inputs: Inputs
         package let nextFairness: Model.Fairness
-        /// While a sibling model is out of scope, the checked declaration
-        /// still supplies every local mark on a process-free holder. Groups
-        /// and projections need their resolved operations.
-        package var inputFairness: [(name: Name, fairness: Model.Fairness)]? {
-            guard processes.isEmpty, inputs.actions.values.allSatisfy({ $0.projection == nil }),
-                  checks.values.allSatisfy({ $0.fairness == nil }) else { return nil }
-            return inputs.actions.sorted { $0.key < $1.key }.map { ($0.value.name, $0.value.fairness) }
+        package let parameters: TypeParameters
+        package var modelParameters: [String] { parameters.models }
+
+        package func storedReceiverAssociatedTypes(in model: StructDeclSyntax) -> [String] {
+            projections(in: model, includingPayloads: false)
         }
-        package let keyParameters: [String]
+
+        // Payload bounds belong to their nested declaration. A concrete
+        // binding also needs witnesses for those held by a supplied child.
+        func projections(in model: StructDeclSyntax, includingPayloads: Bool) -> [String] {
+            guard !modelParameters.isEmpty else { return [] }
+            var stored: Set<String> = []
+            func read(_ type: TypeSyntax) {
+                for token in type.tokens(viewMode: .sourceAccurate) {
+                    if let member = token.parent?.as(MemberTypeSyntax.self), member.genericArgumentClause == nil {
+                        stored.insert(member.baseType.trimmedDescription + "." + member.name.text)
+                    }
+                }
+            }
+            func fields(_ items: MemberBlockItemListSyntax) {
+                for property in items.compactMap(Gate.StoredProperty.init) {
+                    if let type = property.binding.typeAnnotation?.type { read(type) }
+                }
+            }
+            fields(model.memberBlock.members)
+            if includingPayloads {
+                let supplied = Set(members.supplied.values.flatMap { child in
+                    (child.genericArgumentClause?.arguments ?? []).compactMap {
+                        $0.argument.as(IdentifierTypeSyntax.self)?.name.text
+                    }
+                })
+                for item in model.memberBlock.members {
+                    if let record = item.decl.as(StructDeclSyntax.self), supplied.contains(record.name.text) {
+                        fields(record.memberBlock.members)
+                    }
+                    if let variant = item.decl.as(EnumDeclSyntax.self), supplied.contains(variant.name.text) {
+                        for cases in variant.memberBlock.members.compactMap({ $0.decl.as(EnumCaseDeclSyntax.self) }) {
+                            for element in cases.elements {
+                                for parameter in element.parameterClause?.parameters ?? [] { read(parameter.type) }
+                            }
+                        }
+                    }
+                }
+            }
+            // Swift permits only the underlying associated types in a where clause.
+            return modelParameters.flatMap { name in
+                ["Input", "Reply", "Output"].compactMap { role in
+                    guard stored.contains(name + "." + role) else { return nil }
+                    return name + (role == "Output" ? "." : ".Step") + role
+                }
+            }
+        }
+        package var keyParameters: [String] { parameters.keys }
+        package var valueParameters: [String] { parameters.values }
     }
 
     /// The model's `@Outputs` enum, declared inside the model's struct.
@@ -60,11 +106,27 @@ extension Gate {
         }
     }
 
+    /// Swift selects the last case for a switch pattern even if its labels name an earlier overload.
+    /// The output observer must be able to recover the exact event from the enum value.
+    package static func checkOutputNames(in enumeration: EnumDeclSyntax) throws(HeaderError) {
+        var names: Set<String> = []
+        for member in enumeration.memberBlock.members {
+            guard let group = member.decl.as(EnumCaseDeclSyntax.self) else { continue }
+            for element in group.elements {
+                let name = Name.unescaped(element.name.text)
+                guard names.insert(name).inserted else {
+                    throw HeaderError(message: "Give each @Outputs case a distinct name. Swift cannot match overloaded "
+                        + "cases named `\(name)` by argument label.", source: element.name)
+                }
+            }
+        }
+    }
+
     /// The one `@Outputs` enum declared directly inside `model`, if any.
     package static func outputDeclaration(
-        in model: StructDeclSyntax, names: Set<String> = builtInModels
+        in model: StructDeclSyntax
     ) throws(HeaderError) -> OutputDeclaration? {
-        if let argument = modelAttribute(in: model, names: names)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
+        if let argument = modelAttribute(in: model)?.argumentList?.first(where: { $0.label?.text == "outputs" }) {
             throw HeaderError(message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.", source: argument)
         }
         var found: EnumDeclSyntax?
@@ -78,6 +140,7 @@ extension Gate {
             found = enumeration
         }
         guard let found else { return nil }
+        try checkOutputNames(in: found)
         for member in model.memberBlock.members {
             let named = member.decl.asProtocol(NamedDeclSyntax.self)?.name.identifier?.name
             let bindings = member.decl.as(VariableDeclSyntax.self)?.bindings
@@ -93,21 +156,26 @@ extension Gate {
     /// The module name and placement of transition marks are knowable even
     /// when a sibling type prevents the macro from reading the body.
     package static func modelHeader(
-        _ model: StructDeclSyntax, names: Set<String> = builtInModels
+        _ model: StructDeclSyntax
     ) throws(HeaderError) -> ModelHeader {
-        let name = try moduleName(model, names: names)
-        let output = try outputDeclaration(in: model, names: names)
+        let name = try moduleName(model)
+        let output = try outputDeclaration(in: model)
         var inputs = Inputs()
         let processes = try processHeaders(in: model, inputs: &inputs)
-        let checking = try checks(in: model, inputs: inputs)
+        let parameters = try typeParameters(model)
+        if !parameters.models.isEmpty, let output {
+            throw HeaderError(message: "A generic holder cannot declare its own @Outputs enum until its output type is bound.",
+                source: output.syntax)
+        }
+        let checking = try checks(in: model, inputs: inputs, parameters: parameters)
         try checkServices(in: model, processes: processes, holdsMembers: !checking.members.roles.isEmpty)
         return try ModelHeader(name: name, output: output, processes: processes, initializer: checking.initializer,
             checks: checking.checks, refinements: checking.refinements, members: checking.members, inputs: inputs,
-            nextFairness: modelFairness(model), keyParameters: keyParameters(model))
+            nextFairness: modelFairness(model), parameters: parameters)
     }
 
-    private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {
-        if let argument = modelAttribute(in: model, names: names)?.argumentList?.first(where: { $0.label?.text == "named" }) {
+    private static func moduleName(_ model: StructDeclSyntax) throws(HeaderError) -> Name {
+        if let argument = modelAttribute(in: model)?.argumentList?.first(where: { $0.label?.text == "named" }) {
             throw HeaderError(message: "Write `@TLAName(\"Name\") @TLAModel` to give the module another TLA+ name.", source: Syntax(argument))
         }
         var nonMethods = [model.attributes]

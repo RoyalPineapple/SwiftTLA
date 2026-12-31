@@ -13,9 +13,9 @@ struct ArrayValueTests {
     func searchesInOrder() throws {
         // `1 % -1` is zero too, so -1 matches and the search stops before the zero divisor after it.
         for (input, expected) in [([], false), ([2, 2], false), ([2, 1, 0], true), ([2, -1, 0, 1], true)] {
-            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try ArrayPredicateSearchMachine(configuredWith: .init(input: input))
             try machine.send(.search)
-            #expect(machine.state.found == expected)
+            #expect(machine.found == expected)
             let predicate = input.expr.contains { divisor in 1 % divisor == 0 }
             #expect(try compiledValue(predicate.stateExpr) == .bool(expected))
         }
@@ -31,11 +31,11 @@ struct ArrayValueTests {
             ([Int](), [Int](), [Bool]()),
             ([3, 1, 2, 1], [1, 1], [false, true, true])
         ] {
-            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try ArrayPredicateSearchMachine(configuredWith: .init(input: input))
             try machine.send(.filter)
             try machine.send(.map)
-            #expect(machine.state.kept == kept)
-            #expect(machine.state.matches == flags)
+            #expect(machine.kept == kept)
+            #expect(machine.matches == flags)
             let mapped = input.expr.filter { $0 != 2 }.map { 1 % $0 == 0 }
             #expect(try compiledValue(mapped.stateExpr) == .tuple(flags.map(TLAValue.bool)))
         }
@@ -95,17 +95,17 @@ struct ArrayValueTests {
         #expect(Set(scenarios.map(\.configuration.input)) == Set([[Int](), [2, 1, 2]]))
         for scenario in scenarios {
             var machine = try #require(scenario.initialMachines().first)
-            let choices: [ArrayValueMachine.Choice] = machine.state.choices
+            let choices: [ArrayValueMachine.Choice] = machine.choices
             #expect(choices == [.one, .two, .one])
             let expected = scenario.configuration.input + [3]
             try machine.send(.adopt)
-            #expect(machine.state.row == expected)
+            #expect(machine.row == expected)
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: row)
                 == .tuple(expected.map(TLAValue.int)))
             try machine.send(.remove)
-            #expect(machine.state.row == Array(expected.dropFirst()))
+            #expect(machine.row == Array(expected.dropFirst()))
             try machine.send(.select)
-            #expect(machine.state.row == expected.dropFirst().filter { $0 != 2 })
+            #expect(machine.row == expected.dropFirst().filter { $0 != 2 })
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.safetyViolations.isEmpty)
             #expect(graph.transitions.keys.contains(machine.snapshot))
@@ -115,16 +115,16 @@ struct ArrayValueTests {
 
     @Test("an appended sequence element can be read by a later generated step")
     func appendedElementRead() throws {
-        var machine = try ArrayAppendReadMachine.Machine.makeMachine()
-        #expect(machine.state.sequence.isEmpty)
-        #expect(machine.state.result == 0)
+        var machine = try ArrayAppendReadMachine(configuredWith: .init())
+        #expect(machine.sequence.isEmpty)
+        #expect(machine.result == 0)
         try machine.send(.push)
-        #expect(machine.state.sequence == [42])
+        #expect(machine.sequence == [42])
         try machine.send(.pop)
-        #expect(machine.state.result == 42)
+        #expect(machine.result == 42)
 
         let graph = try ReachabilityGraph(
-            initialMachines: ArrayAppendReadMachine.Machine.initialMachines(), maximumStates: 10)
+            initialMachines: ArrayAppendReadMachine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 3)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 3)
         #expect(graph.safetyViolations.isEmpty)
@@ -135,13 +135,13 @@ struct ArrayValueTests {
 
     @Test("sequence edits inside the array remove and keep the expected elements")
     func sequenceEditBounds() throws {
-        let machines = try SequenceEditBoundsMachine.Machine.initialMachines()
+        let machines = try SequenceEditBoundsMachine.initialMachines()
         #expect(machines.count == 2)
-        let valid = try #require(machines.first { $0.state.position == 1 })
+        let valid = try #require(machines.first { $0.position == 1 })
         let removed = try #require(valid.successors(for: .remove).first)
         let prefix = try #require(valid.successors(for: .prefix).first)
-        #expect(removed.state.row == [4])
-        #expect(prefix.state.row == [4, 5])
+        #expect(removed.row == [4])
+        #expect(prefix.row == [4, 5])
     }
 
     @Test("sequence reads use one-based indices and report the complete failure payload")
@@ -218,19 +218,19 @@ extension ArrayValueTests {
             let legacy = Fold(input.expr, startingWith: 10) { $0 - $1 }
             #expect(try compiledValue(legacy.stateExpr) == .int(right))
         }
-        var machine = try SequenceDirectionMachine.Machine.makeMachine()
+        var machine = try SequenceDirectionMachine(configuredWith: .init())
         try machine.send(.subtractLeft)
-        #expect(machine.state.result == 4)
+        #expect(machine.result == 4)
         try machine.send(.subtractRight)
-        #expect(machine.state.result == -8)
+        #expect(machine.result == -8)
     }
 
     @Test("Reversing the inputs exchanges which fold succeeds", arguments: [false, true])
     func firstOverflowInSequenceOrder(reversed: Bool) throws {
-        var machine = try SequenceDirectionMachine.Machine.makeMachine()
+        var machine = try SequenceDirectionMachine(configuredWith: .init())
         try machine.send(reversed ? .prepareReversedOverflow : .prepareOverflow)
         try machine.send(reversed ? .sumLeft : .sumRight)
-        #expect(machine.state.result == Int.max)
+        #expect(machine.result == Int.max)
     }
 }
 
@@ -239,20 +239,20 @@ extension ArrayValueTests {
     @Test("reading or editing outside an array stops the process")
     func outsideArrayStops() async {
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ArrayReadOutsideDomainMachine.Machine.makeMachine()
-            guard machine.state.sequence.isEmpty else { return }
+            var machine = try ArrayReadOutsideDomainMachine(configuredWith: .init())
+            guard machine.sequence.isEmpty else { return }
             try atTrap { try machine.send(.read) }
         })
         expectTrap(.index, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            guard let invalid = try SequenceEditBoundsMachine.Machine.initialMachines()
-                .first(where: { $0.state.position == 2 }) else { return }
-            guard invalid.state.row.count == 2 else { return }
+            guard let invalid = try SequenceEditBoundsMachine.initialMachines()
+                .first(where: { $0.position == 2 }) else { return }
+            guard invalid.row.count == 2 else { return }
             try atTrap { try invalid.successors(for: .remove) }
         })
         expectTrap(.prefix, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            guard let invalid = try SequenceEditBoundsMachine.Machine.initialMachines()
-                .first(where: { $0.state.position == 2 }) else { return }
-            guard invalid.state.row.count == 2 else { return }
+            guard let invalid = try SequenceEditBoundsMachine.initialMachines()
+                .first(where: { $0.position == 2 }) else { return }
+            guard invalid.row.count == 2 else { return }
             try atTrap { try invalid.successors(for: .prefix) }
         })
     }
@@ -260,15 +260,15 @@ extension ArrayValueTests {
     @Test("a predicate that divides by a zero element stops the process")
     func zeroDivisorStops() async {
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [2, 0, -1, 1]))
+            var machine = try ArrayPredicateSearchMachine(configuredWith: .init(input: [2, 0, -1, 1]))
             try atTrap { try machine.send(.search) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
+            var machine = try ArrayPredicateSearchMachine(configuredWith: .init(input: [1, 0, -1]))
             try atTrap { try machine.send(.filter) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ArrayPredicateSearchMachine.Machine.makeMachine(configuration: .init(input: [1, 0, -1]))
+            var machine = try ArrayPredicateSearchMachine(configuredWith: .init(input: [1, 0, -1]))
             try atTrap { try machine.send(.map) }
         })
     }
@@ -276,15 +276,15 @@ extension ArrayValueTests {
     @Test("a fold that overflows in its own traversal order stops the process")
     func foldOverflowStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SequenceDirectionMachine.Machine.makeMachine()
+            var machine = try SequenceDirectionMachine(configuredWith: .init())
             _ = try machine.send(.prepareOverflow)
-            guard machine.state.values == [Int.max, 1, -1] else { return }
+            guard machine.values == [Int.max, 1, -1] else { return }
             try atTrap { try machine.send(.sumLeft) }
         })
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SequenceDirectionMachine.Machine.makeMachine()
+            var machine = try SequenceDirectionMachine(configuredWith: .init())
             _ = try machine.send(.prepareReversedOverflow)
-            guard machine.state.values == [-1, 1, Int.max] else { return }
+            guard machine.values == [-1, 1, Int.max] else { return }
             try atTrap { try machine.send(.sumRight) }
         })
     }

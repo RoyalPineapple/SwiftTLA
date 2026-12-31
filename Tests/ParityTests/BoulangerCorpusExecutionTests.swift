@@ -6,7 +6,7 @@ import Testing
 import UpstreamParity
 
 struct BoulangerCorpusExecutionTests {
-    private typealias Machine = BoulangerModel.Machine
+    private typealias Machine = BoulangerModel
 
     @Test("configured Boulanger dispatch retains all process and ambiguous successors")
     func nativeProcessControl() throws {
@@ -14,10 +14,10 @@ struct BoulangerCorpusExecutionTests {
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
         var machine = try #require(initial.first)
-        #expect(machine.state.numbers == TotalMap([1: 0, 2: 0, 3: 0]))
-        #expect(machine.state.choosing == TotalMap([1: false, 2: false, 3: false]))
+        #expect(machine.numbers == TotalMap([1: 0, 2: 0, 3: 0]))
+        #expect(machine.choosing == TotalMap([1: false, 2: false, 3: false]))
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(Set(BoulangerModel.Machine.Property.allCases) == [.TypeOK, .Inv, .MutualExclusion])
+        #expect(Set(BoulangerModel.Property.allCases) == [.TypeOK, .Inv, .MutualExclusion])
         #expect(try Set(machine.enabledActions()) == [
             .outside(process: 1), .outside(process: 2), .outside(process: 3)
         ])
@@ -37,7 +37,7 @@ struct BoulangerCorpusExecutionTests {
         #expect(try machine.formalCall(for: begin) == FormalActionCall(name: "e1", arguments: [.int(1)]))
         let choices = try machine.successors().filter { $0.action == begin }
         #expect(Set(choices.map { $0.machine.snapshot }).count == 2)
-        var streamed: [BoulangerModel.Machine.Snapshot] = []
+        var streamed: [BoulangerModel] = []
         let found = try machine.visitSuccessors { action, successor in
             if action == begin { streamed.append(successor.snapshot) }
             return true
@@ -49,7 +49,7 @@ struct BoulangerCorpusExecutionTests {
         }
         let before = machine.snapshot
         do {
-            try machine.step(begin)
+            try machine._step(begin)
             Issue.record("Distinct control successors must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
         #expect(machine.snapshot == before)
@@ -72,7 +72,7 @@ struct BoulangerCorpusExecutionTests {
         machine = try successor(of: machine, after: scan, enabling: scan)
         try machine.step(scan)
         machine = try successor(of: machine, after: choose, enabling: finish)
-        #expect(machine.state.numbers[process] == 1)
+        #expect(machine.numbers[process] == 1)
         machine = try successor(of: machine, after: finish, enabling: select)
         machine = try successor(of: machine, after: select, enabling: wait)
         try machine.step(wait)
@@ -84,6 +84,57 @@ struct BoulangerCorpusExecutionTests {
             #expect(try machine.isEnabled(select))
             #expect(try !machine.isEnabled(critical))
         }
+    }
+
+    @Test("Equal ticket writes and repeated observations remain physical turns")
+    func unchangedTicketTurns() throws {
+        var machine = try #require(try BoulangerChecks.mcBoulanger.request.initialMachines().first)
+        // Both readers see a maximum of zero before either publishes a ticket.
+        for id in 1...2 {
+            let scan = Machine.Action.findMaximum(process: id)
+            try machine.step(.outside(process: id))
+            machine = try successor(of: machine, after: .beginChoosing(process: id), enabling: scan)
+            for _ in 0..<2 { machine = try successor(of: machine, after: scan, enabling: scan) }
+            try machine.step(scan)
+        }
+        for id in 1...2 {
+            let finish = Machine.Action.finishChoosing(process: id)
+            machine = try writeTicket(on: machine, process: id, action: .chooseTicket(process: id),
+                                      settled: 1, enabling: finish)
+            machine = try successor(of: machine, after: finish, enabling: .selectPeer(process: id))
+        }
+
+        // Ticket 1 wins the tie for process 1. Process 2 records it once, then may reread it unchanged.
+        try machine.step(.selectPeer(process: 2))
+        let wait = Machine.Action.waitForTicket(process: 2)
+        let unread = machine.snapshot
+        try machine.step(wait)
+        #expect(machine.snapshot != unread)
+        let observed = machine.snapshot
+        try machine.step(wait)
+        #expect(machine.snapshot == observed)
+        try machine.step(.selectPeer(process: 1))
+        try machine.step(.criticalSection(process: 1))
+        machine = try writeTicket(on: machine, process: 1, action: .releaseTicket(process: 1),
+                                  settled: 0, enabling: .outside(process: 1))
+        try machine.step(wait)
+        #expect(try machine.isEnabled(.criticalSection(process: 2)))
+    }
+
+    private func writeTicket(on machine: Machine, process: Int, action: Machine.Action,
+                             settled: Int, enabling next: Machine.Action) throws -> Machine {
+        var writes: [Machine] = []
+        try machine.visitOutcomes(for: action, resuming: nil) { outcome in
+            if case .step(let step) = outcome { writes.append(step.successor) }
+            return true
+        }
+        // Raw visits include the boundary value 3, which the state constraint will exclude.
+        #expect(writes.map { $0.numbers[process] } == [settled, 0, 1, 2, 3])
+        #expect(writes.filter { $0.snapshot == machine.snapshot }.count == 1)
+        let successor = try #require(writes.first)
+        #expect(try successor.isEnabled(next))
+        for retry in writes.dropFirst() { #expect(try retry.isEnabled(action)) }
+        return successor
     }
 
     private func successor(of machine: Machine, after action: Machine.Action, enabling next: Machine.Action) throws -> Machine {

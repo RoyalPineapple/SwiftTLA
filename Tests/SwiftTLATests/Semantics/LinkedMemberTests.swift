@@ -1,3 +1,4 @@
+import Foundation
 @testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
@@ -7,47 +8,78 @@ import Testing
 /// input does not deliver it; a `MachineActor` delivers it afterwards, and lets other inputs in between. The check
 /// takes every input at every state.
 struct LinkedMemberTests {
-    @Test("A linked member's actor takes the messages at its door and its own steps, at any depth; its outputs are the model's")
-    func linkedRunners() {
-        // The doorbell's wires: the chime's outputs (1), taken by the doorbell's own actor, and its door (2), taken by
+    @Test("A linked member defers its incoming messages and its own steps, at any depth")
+    func linkedRunners() throws {
+        // The doorbell's wires: the chime's outputs (1), taken by the doorbell, and its door (2), taken by
         // the chime's. The bell is owned: it has no wire.
-        #expect(LinkedDoorbell.Machine._liveLinkedRunners == [[2]])
-        #expect(OwnedDoorbell.Machine._liveLinkedRunners.isEmpty)
+        #expect(try _CheckedSubject<LinkedDoorbell>(configuredWith: .init()).layout.runners == [[2]])
+        #expect(try _CheckedSubject<OwnedDoorbell>(configuredWith: .init()).layout.runners.isEmpty)
         // The house has no wire of its own: its inside steps are its owned member's, numbered from 1.
-        #expect(LinkedDoorbellHouse.Machine._liveLinkedRunners == [[2]])
+        #expect(try _CheckedSubject<LinkedDoorbellHouse>(configuredWith: .init()).layout.runners == [[2]])
     }
 
     @Test("The run of an input leaves a message to a linked member at its door; an owned one hears it in the step")
     func runHoldsInFlight() throws {
-        var peer = try LinkedDoorbell.Machine.makeMachine()
-        var committed = 0
-        try MachineRun.run(&peer, input: .press, committed: &committed,
-                           holding: Set(LinkedDoorbell.Machine._liveLinkedRunners.joined())) { _, _ in }
-        // One step: the press, with the bell's output taken by the doorbell inside it. The ring waits at the door.
-        #expect(committed == 1)
-        #expect(peer.snapshot.queues.map(\.count) == [0, 1])
+        typealias Peer = _CheckedSubject<LinkedDoorbell>
+        var order = _TurnOrder()
+        try order.execution.begin(inDomain: true)
+        let run = MachineRun<Peer>()
+        let peer = try run.input(.press, to: Peer(configuredWith: .init())).machine
+        try order.execution.commitInput()
+        let waiting = try run.take(peer, schedule: &order, actorAdmission: true)
+        #expect(waiting == nil && order.execution.committed == 0)
+        #expect(try peer._liveState.bell.rings == 1)
+        #expect(peer.snapshot.queues.map(\.pending.count) == [0, 1])
         #expect(try peer._liveState.$chime.member.heard == 0)
 
-        var child = try OwnedDoorbell.Machine.makeMachine()
+        var child = try _CheckedSubject<OwnedDoorbell>(configuredWith: .init())
         let outputs = try child.send(.press)
         #expect(outputs == [.chimed(count: 1)])
         #expect(try child._liveState.chime.heard == 1)
         // Two walls in, the press reaches the doorbell's bell, and its ring waits at the door inside the doorbell.
-        var house = try LinkedDoorbellHouse.Machine.makeMachine()
+        var house = try _CheckedSubject<LinkedDoorbellHouse>(configuredWith: .init())
         #expect(try house.send(.press) == [.chimed(count: 1)])
+    }
+
+    @Test("The parent can take a queued reply on an actor admission while the next linked request waits")
+    func parentTakesOnlyReply() throws {
+        typealias Peer = _CheckedSubject<LinkedDoorbell>
+        var machine = try Peer(configuredWith: .init())
+        try machine.step(.press)
+        try machine.step(.deliver_self__send_chime)
+        #expect(machine.snapshot.queues.map(\.pending.count) == [1, 0])
+
+        var order = _TurnOrder()
+        var queues: [[Int]] = []
+        var heard: [Peer.Output] = []
+        try MachineRun.run(&machine, input: .press, schedule: &order, admitted: true, everyStep: true) { outputs, after in
+            queues.append(after.snapshot.queues.map(\.pending.count))
+            heard += outputs
+        }
+        #expect(queues == [[1, 1], [0, 1]])
+        #expect(heard == [.chimed(count: 1)])
+        #expect(order.execution.committed == 1)
+
+        try MachineRun.run(&machine, input: nil, schedule: &order, entry: .drain, everyStep: true) { outputs, after in
+            queues.append(after.snapshot.queues.map(\.pending.count))
+            heard += outputs
+        }
+        #expect(queues == [[1, 1], [0, 1], [1, 0], [0, 0]])
+        #expect(heard == [.chimed(count: 1), .chimed(count: 2)])
+        #expect(order.execution.committed == 2)
     }
 
     @Test("A value's send takes the steps in flight too: it has no one else to take them")
     func valueSendDrains() throws {
-        var machine = try LinkedDoorbell.Machine.makeMachine()
+        var machine = try _CheckedSubject<LinkedDoorbell>(configuredWith: .init())
         #expect(try machine.send(.press) == [.chimed(count: 1)])
         #expect(try machine._liveState.confirmed == 1)
     }
 
     @Test("The check takes a second press while the first ring is still in flight")
     func checkInterleaves() throws {
-        let report = try CheckRequest<LinkedDoorbell.Machine>("peer",
-            checking: Set(LinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<LinkedDoorbell>>("peer",
+            checking: Set(_CheckedSubject<LinkedDoorbell>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -63,8 +95,8 @@ struct LinkedMemberTests {
 
     @Test("@Linked(capacity: 2) gives the inbox and the outbox two places each: ten states, as TLC counts them")
     func capacityTwo() throws {
-        let report = try CheckRequest<RoomyLinkedDoorbell.Machine>("roomy",
-            checking: Set(RoomyLinkedDoorbell.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<RoomyLinkedDoorbell>>("roomy",
+            checking: Set(_CheckedSubject<RoomyLinkedDoorbell>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -73,17 +105,17 @@ struct LinkedMemberTests {
         // capacity 1 held back. TLC finds 10 distinct states for the same model (project files
         // composed-export/Doorbell.tla, ChimeCapacity == 2); with ChimeCapacity == 1 it finds the 8 above.
         #expect(graph.transitions.count == 10, "\(report)")
-        #expect(RoomyLinkedDoorbell.Machine.capacities == [2, 2])
-        #expect(LinkedDoorbell.Machine.capacities == [1, 1])
+        #expect(_CheckedSubject<RoomyLinkedDoorbell>.capacities == [2, 2])
+        #expect(_CheckedSubject<LinkedDoorbell>.capacities == [1, 1])
     }
 
     @Test("An actor delivers what is in flight after the run, hands the peer's outputs to the handler, and settles")
     func actorDelivers() async throws {
         let heard = Locked<[Int]>([])
-        let actor = try await LinkedDoorbell.Machine.Actor { output, _, _ in
+        let actor = try await LinkedDoorbell.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
-        // The chime runs on an actor of its own, so the second press waits until the first ring has left the door:
+        // Delivery runs later, so the second press waits until the first ring has left the door:
         // a press while it still waits there is no step (the door holds one).
         try await actor.send(.press)
         try await actor.settle()
@@ -94,10 +126,99 @@ struct LinkedMemberTests {
         #expect(try await actor.model.bell.rings == 2)
     }
 
+    @Test("Two arrivals on one actor turn join the same drain before it can park")
+    func arrivalsBeforePark() async throws {
+        typealias Machine = _CheckedSubject<RoomyLinkedDoorbell>
+        func pressTwice(_ actor: isolated Machine.Actor) throws -> Int {
+            try actor.send(.press)
+            try actor.send(.press)
+            return try actor.model.confirmed
+        }
+
+        let record = Locked<[CommittedStep<Machine>]>([])
+        let actor = try await Machine.Actor(machine: Machine(configuredWith: .init()), observing: { step in
+            record.withLock { $0.append(step) }
+        }, handler: nil)
+        try await actor.settle()
+        let confirmed = try await pressTwice(actor)
+        #expect(confirmed == 0)
+        try await actor.settle()
+        let path = record.withLock { $0 }
+        #expect(path.map(\.input) == [.press, .press, nil, nil, nil, nil])
+        #expect(try await actor.model.confirmed == 2)
+        #expect(try await actor.model.deliveries == 2)
+    }
+
+    @available(macOS 26, iOS 26, *)
+    @Test("An inbox send launched by the final output waits through park and wakes a new drain")
+    func arrivalFromLastHandler() async throws {
+        typealias Machine = _CheckedSubject<RoomyLinkedDoorbell>
+        enum Event { case input, inside, submitted, leaving }
+        let events = Locked<[Event]>([])
+        let reply = Locked<Task<Void, any Error>?>(nil)
+        let actor = try await Machine.Actor(machine: Machine(configuredWith: .init()), observing: { step in
+            events.withLock { $0.append(step.input == nil ? .inside : .input) }
+        }, handler: { output, _, inbox in
+            guard case .chimed(1) = output else { return }
+            // Run synchronously to the first suspension. The final handler
+            // still owns this actor, so the input cannot commit before park.
+            let task = Task.immediateDetached {
+                events.withLock { $0.append(.submitted) }
+                try await inbox.send(.press)
+            }
+            reply.withLock { $0 = task }
+            events.withLock { $0.append(.leaving) }
+        })
+        try await actor.settle()
+        try await actor.send(.press)
+        try await actor.settle()
+        let submitted = try #require(reply.withLock { $0 })
+        try await submitted.value
+        try await actor.settle()
+        let sequence = events.withLock { $0 }
+        #expect(sequence == [.input, .inside, .inside, .submitted, .leaving, .input, .inside, .inside])
+        let final = try await actor.model
+        #expect(final.confirmed == 2 && final.deliveries == 2 && final.bell.rings == 2)
+    }
+
+    @Test("An arrival racing settlement leaves one checked path and no stranded messages")
+    func arrivalDuringSettlement() async throws {
+        typealias Machine = _CheckedSubject<RoomyLinkedDoorbell>
+        let start = try Machine(configuredWith: .init())
+        let record = Locked<[CommittedStep<Machine>]>([])
+        let actor = try await Machine.Actor(machine: start, observing: { step in
+            record.withLock { $0.append(step) }
+        }, handler: nil)
+        try await actor.settle()
+        try await actor.send(.press)
+        // The second input can arrive while a delivery is scheduled or after the first park.
+        // Two places let either order commit. Multiple waiters must see the same completion.
+        async let first: Void = actor.settle()
+        async let second: Void = actor.settle()
+        try await actor.send(.press)
+        _ = try await (first, second)
+        try await actor.settle()
+
+        let path = record.withLock { $0 }
+        #expect(path.compactMap(\.input) == [.press, .press])
+        #expect(path.count == 6)
+        var at = start
+        for step in path {
+            #expect(step.before == at.snapshot)
+            let next = try at.successors().first { move in
+                move.machine.snapshot == step.after && (step.input == nil ? !Machine._isInput(move.action) : step.input == move.action)
+            }
+            at = try #require(next).machine
+        }
+        #expect(try at.isIdle)
+        #expect(try await actor.model.confirmed == 2)
+        #expect(try await actor.model.deliveries == 2)
+    }
+
     @Test("Presses sent as fast as they come are each taken or refused as the check allows, never lost")
     func actorUnderLoad() async throws {
         let heard = Locked<[Int]>([])
-        let actor = try await RoomyLinkedDoorbell.Machine.Actor { output, _, _ in
+        let actor = try await RoomyLinkedDoorbell.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
         var taken = 0
@@ -167,7 +288,7 @@ struct LinkedMemberTests {
         let message = diagnostic(own)
         #expect(message?.contains("is a @Linked") != true, "\(message ?? "compiled")")
         let expected = "`CompiledModel` returns one native program. Check the composed system "
-            + "through its generated `Door.Machine`. For TLA+ export, use the module gate through `swifttla-export`."
+            + "through its authored model value. For TLA+ export, use the module gate through `swifttla-export`."
         #expect(message?.contains(expected) == true, "\(message ?? "compiled")")
     }
 
@@ -214,7 +335,7 @@ struct LinkedMemberTests {
         }
     }
 
-    @Test("Checked by Swift: a model held in an unmarked stored property is refused at the author's line")
+    @Test("The gate refuses a model held in an unmarked stored property at the author's line")
     func unmarkedModelProperty() throws {
         let chime = """
             @_spi(Checking) import SwiftTLA
@@ -237,14 +358,16 @@ struct LinkedMemberTests {
                 @Action mutating func poke() { count += 1 }
             }
             """
-        let result = try runExternalGeneratedConsumer(files: [("Chime.swift", chime), ("Holder.swift", holder),
-            ("main.swift", "")], run: false)
+        let marked = holder.replacingOccurrences(of: "private(set) var chime:", with: "@Owned private(set) var chime:")
+        let accepted = try runGateOnly(files: [("Chime.swift", chime), ("Holder.swift", marked)])
+        try #require(accepted.status == 0, "\(accepted.output)")
+
+        let result = try runGateOnly(files: [("Chime.swift", chime), ("Holder.swift", holder)])
         #expect(result.status != 0, "\(result.output)")
         let declaration = try #require(holder.split(separator: "\n", omittingEmptySubsequences: false)
             .firstIndex { $0.contains("var chime:") })
         #expect(result.output.split(separator: "\n").contains {
-            $0.contains("Holder.swift:\(declaration + 1):") && $0.contains(": error:")
-                && $0.contains("If `HeldChime` is a model, mark the property that holds it @Owned or @Linked")
+            $0.contains("Holder.swift:\(declaration + 1):") && $0.contains(": error: The type `HeldChime` is not in the subset.")
         }, "\(result.output)")
     }
 }

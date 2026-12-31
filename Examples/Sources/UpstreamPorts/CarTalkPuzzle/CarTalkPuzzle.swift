@@ -10,18 +10,6 @@ package struct CarTalkPuzzleModel {
     @TLAName("P") package let pieceCount: Int
     package let findSolutions: Bool
 
-    /// The printed solutions, after upstream's marker.
-    struct SolutionsPrintout: Hashable {
-        let marker: String
-        let solutions: Set<[Int]>
-    }
-
-    /// The printed arithmetic check, after upstream's marker.
-    struct ArithmeticPrintout: Hashable {
-        let marker: String
-        let weights: [Int]
-    }
-
     static func isSorted(_ pieces: TotalMap<Int, Int>, _ pieceCount: Int) -> Bool {
         // Upstream's `(i+1)..P` is empty for the last piece; a closed Swift range there would trap.
         (1...pieceCount).allSatisfy { i in
@@ -53,7 +41,7 @@ package struct CarTalkPuzzleModel {
     @Assumption var printedSolution: Bool {
         let marker = "$!@$!@$!@$!@$!"
         let threeToTheFourth = 3 * 3 * 3 * 3
-        return findSolutions ? TLCComparison.record(SolutionsPrintout(marker: marker, solutions: Self.allSolutions(totalWeight, pieceCount)))
-            : TLCComparison.record(ArithmeticPrintout(marker: marker, weights: [threeToTheFourth * 3 - 1, 40 + threeToTheFourth]))
+        return findSolutions ? TLCComparison.record(Pair(first: marker, second: Self.allSolutions(totalWeight, pieceCount)))
+            : TLCComparison.record(Pair(first: marker, second: [threeToTheFourth * 3 - 1, 40 + threeToTheFourth]))
     }
 }

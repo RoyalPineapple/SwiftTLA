@@ -3,7 +3,7 @@
 import Testing
 
 struct ConfiguredWriterTests {
-    private typealias Machine = BenchmarkProtocolRoot.Machine
+    private typealias Machine = _CheckedSubject<BenchmarkProtocolRoot>
 
     private struct Taken {
         let machine: Machine
@@ -23,9 +23,9 @@ struct ConfiguredWriterTests {
         return try #require(matches.first)
     }
 
-    private func journal(_ machine: Machine) throws -> BenchmarkProtocolJournal.Machine {
+    private func journal(_ machine: Machine) throws -> BenchmarkProtocolJournal {
         let index = try #require(BenchmarkProtocolRoot._SwiftTLASystem.members.firstIndex { $0.role == "journal" })
-        return try machine.snapshot.members[index].machine(as: BenchmarkProtocolJournal.Machine.self)
+        return try machine.snapshot.members[index].machine(as: BenchmarkProtocolJournal.self)
     }
 
     private func expectWriters(_ machine: Machine, left: Int, right: Int) throws {
@@ -54,7 +54,7 @@ struct ConfiguredWriterTests {
         #expect(reply.arguments == [.int(history)])
         #expect(reply.address == request.address)
         let stock = try journal(serviced.machine)
-        #expect(stock.state.history == history)
+        #expect(stock.history == history)
         return serviced
     }
 
@@ -69,7 +69,7 @@ struct ConfiguredWriterTests {
         try expectWriters(root, left: 0, right: 0)
         let initialJournal = try journal(root)
         #expect(initialJournal.configuration.depth == 6)
-        #expect(initialJournal.state.history == 1 && initialJournal.state.length == 0)
+        #expect(initialJournal.history == 1 && initialJournal.length == 0)
 
         let first = rightFirst ? "right" : "left"
         let second = rightFirst ? "left" : "right"
@@ -91,7 +91,7 @@ struct ConfiguredWriterTests {
         let secondReply = try #require(secondServiced.turn.events.queued.first)
         #expect(secondServiced.turn.events.pending == [firstReply, secondReply])
         let afterService = try journal(secondServiced.machine)
-        #expect(afterService.state.length == 2)
+        #expect(afterService.length == 2)
         try expectWriters(secondServiced.machine, left: 0, right: 0)
 
         let firstReturned = try take(secondServiced.machine) { $0.turn.events.delivered == [firstReply] }
@@ -120,6 +120,6 @@ struct ConfiguredWriterTests {
         }
         try expectWriters(rightResumed.machine, left: leftExpected, right: rightExpected)
         let retained = try journal(rightResumed.machine)
-        #expect(retained.state.history == secondHistory && retained.state.length == 2)
+        #expect(retained.history == secondHistory && retained.length == 2)
     }
 }

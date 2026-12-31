@@ -70,7 +70,12 @@ extension SwiftEmitter {
             let value = try formalValue(input, type: type)
             return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(name))!, value: \(value))"
         }.joined(separator: ",\n")
-        let storedConfiguration = includeStoredConfiguration ? "public let configuration: Configuration\npublic var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }" : ""
+        let checks = !isAuthored || !model.constrainedConfigurationFields.isEmpty
+        let settings = parameters.map { "\($0.reference.name): self.`\($0.reference.name)`" }.joined(separator: ", ")
+        let storedConfiguration = includeStoredConfiguration ? """
+            public var configuration: Configuration { \(checks ? "try! " : "")Configuration(\(settings)) }
+            public var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }
+            """ : ""
         var body: [String] = []
         for parameter in parameters where !isAuthored || model.constrainedConfigurationFields.contains(parameter.reference.name) {
             let value = inputs[parameter.binder]!

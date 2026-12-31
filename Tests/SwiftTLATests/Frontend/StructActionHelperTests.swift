@@ -5,31 +5,31 @@ import SwiftTLA
 struct StructActionHelperTests {
     @Test("Repeated calls use the model scope and each reads the state left by earlier writes")
     func preservesCallOrderAndScope() throws {
-        var machine = try ActionHelperMachine.Machine.makeMachine()
+        var machine = try ActionHelperMachine(configuredWith: .init())
         try machine.send(.twice)
-        #expect(machine.state == .init(input: 3, output: 13))
+        #expect(machine == .init(input: 3, output: 13))
     }
 
     @Test("A helper's nondeterministic choice sees the action's preceding write")
     func preservesChoice() throws {
-        let machine = try ActionHelperMachine.Machine.makeMachine()
+        let machine = try ActionHelperMachine(configuredWith: .init())
         let successors = try machine.successors(for: .sample)
-        let expected: Set<ActionHelperMachine.State> = [.init(input: 1, output: 1), .init(input: 1, output: 2)]
-        #expect(Set(successors.map(\.state)) == expected)
+        let expected: Set<ActionHelperMachine> = [.init(input: 1, output: 1), .init(input: 1, output: 2)]
+        #expect(Set(successors) == expected)
     }
 
     @Test("Nested helpers retain distinct arguments captured after preceding writes and before helper writes")
     func capturesArgumentsAtTheCallSite() throws {
-        var machine = try ActionHelperMachine.Machine.makeMachine()
+        var machine = try ActionHelperMachine(configuredWith: .init())
         try machine.send(.relay)
-        #expect(machine.state == .init(input: 13, output: 313))
+        #expect(machine == .init(input: 13, output: 313))
     }
 
     @Test("A helper preserves a concrete union alternative and a distinct scalar argument")
     func capturesUnionArgument() throws {
-        var machine = try ActionHelperUnionMachine.Machine.makeMachine()
+        var machine = try ActionHelperUnionMachine(configuredWith: .init())
         try machine.send(.sign)
-        #expect(machine.state == .init(count: 3, block: .second(.init(amount: 1)), signer: 5))
+        #expect(machine == .init(count: 3, block: .second(.init(amount: 1)), signer: 5))
     }
 
     @Test("Cyclic, overloaded and shadowed helper calls are rejected", arguments: [

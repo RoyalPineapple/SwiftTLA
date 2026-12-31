@@ -206,7 +206,12 @@ private func actionKey(
             }
             switch expression {
             case .authoredTurn(let turn):
-                parts.append(typeKeyNode("authoredTurn", [String(turn.index), turn.method, turn.identity]))
+                switch turn.position {
+                case .input:
+                    parts.append(typeKeyNode("authoredInput", [turn.method, turn.identity]))
+                case .process(_, let index):
+                    parts.append(typeKeyNode("authoredTurn", [String(index), turn.method, turn.identity]))
+                }
             case .assign(let variable, let value):
                 parts.append("assign(\(variable),\(state(value)))")
             case .unchanged(let variable):

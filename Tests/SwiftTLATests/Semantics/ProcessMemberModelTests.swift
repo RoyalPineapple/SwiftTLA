@@ -26,37 +26,58 @@ struct ProcessMemberModelTests {
         try machine.actionCandidates().first { try machine.formalCall(for: $0).name == name }
     }
 
-    @Test("The process's turns are inside steps: the office takes a post only when the worker's turns have run")
+    /// Each triple (sent, jobs, done) identifies one position of this worker. At start jobs == sent,
+    /// after start jobs == sent - 1, and after finish done == 1.
+    private func moves<Machine: StateMachine>(
+        _ graph: ReachabilityGraph<Machine>, project: (Machine.Identity) throws -> [Int]
+    ) throws -> Set<[Int]> {
+        var result: Set<[Int]> = []
+        for (source, row) in graph.transitions {
+            let before = try project(source)
+            for edge in row where edge.target != source {
+                result.insert(before + (try project(edge.target)))
+            }
+        }
+        return result
+    }
+
+    @Test("The office can post before, between and after its worker's turns")
     func processMemberTakesInputsWhenQuiet() throws {
-        // The hand count. A post hands the worker its job inside the step, so a state is (posted s, where the process
-        // stands p). The office's actor takes an input only between two runs, when none of the worker's turns can run:
-        //   (0, start) --post--> (1, start) --start--> (1, finish) --finish--> (1, finished) --post--> (2, finished).
-        // At (0, start) `start` waits for a job, so the office is quiet. 5 states, 4 transitions.
-        #expect(Worker.Machine._systemInsideStepCount == 2)
-        #expect(Office.Interleaving._systemInsideStepCount == 2)
-        #expect(WorkDesk.Interleaving._systemInsideStepCount == 2)
-        #expect(NestedOffice.Interleaving._systemInsideStepCount == 2)
-        guard let office = try graph(Office.Interleaving.makeMachine()),
-              let nested = try graph(NestedOffice.Interleaving.makeMachine()),
-              let flat = try graph(FlatOffice.Machine.makeMachine()) else { return }
-        #expect(office.transitions.count == 5)
-        #expect(edges(office) == 4)
-        // The office written alone as one model takes a post at any point of its process: each of p = start, finish,
-        // finished with s = 1, 2 and (0, start), 7 states. Posts where s < 2: 2 at start, 1 at finish, 1 at finished;
-        // start where s > 0: 2; finish: 2; and the step that ends a finished process, which leaves the state as it is,
-        // at each of the two finished states: 10 edges. Every state and step of the office is one of the flat model's.
+        #expect(Worker._systemInsideStepCount == 2)
+        #expect(_CheckedSubject<Office>._systemInsideStepCount == 2)
+        #expect(_CheckedSubject<WorkDesk>._systemInsideStepCount == 2)
+        #expect(_CheckedSubject<NestedOffice>._systemInsideStepCount == 2)
+        guard let office = try graph(_CheckedSubject<Office>(configuredWith: .init())),
+              let nested = try graph(_CheckedSubject<NestedOffice>(configuredWith: .init())),
+              let flat = try graph(FlatOffice(configuredWith: .init())) else { return }
+        // A post is possible from the initial state and from each position with one job sent.
+        // Each of start and finish can run with either one or two jobs sent.
+        #expect(office.transitions.count == 7)
+        #expect(edges(office) == 8)
+        #expect(nested.transitions.count == 7)
+        #expect(edges(nested) == 8)
+        // The flat process also has a terminating self-loop in each of the two finished states.
         #expect(flat.transitions.count == 7)
         #expect(edges(flat) == 10)
         #expect(flat.transitions.reduce(0) { sum, entry in sum + entry.value.filter { $0.target == entry.key }.count } == 2)
-        // One wall further in, the worker adds no state and no step.
-        #expect(nested.transitions.count == 5)
-        #expect(edges(nested) == 4)
+        let expected = try moves(flat) { [$0.sent, $0.jobs, $0.done] }
+        #expect(expected.count == 8)
+        let direct = try moves(office) { snapshot in
+            let model = try snapshot._systemModelForStep()
+            return [model.dispatcher.sent, model.worker.jobs, model.worker.done]
+        }
+        let indirect = try moves(nested) { snapshot in
+            let model = try snapshot._systemModelForStep()
+            return [model.dispatcher.sent, model.desk.worker.jobs, model.desk.worker.done]
+        }
+        #expect(direct == expected)
+        #expect(indirect == expected)
     }
 
     @Test("A quiet system with finished processes is not stopped, also through nested members")
     func finishedProcessesDoNotStopTheSystem() throws {
-        let office = try Office.Interleaving.makeMachine()
-        let nested = try NestedOffice.Interleaving.makeMachine()
+        let office = try _CheckedSubject<Office>(configuredWith: .init())
+        let nested = try _CheckedSubject<NestedOffice>(configuredWith: .init())
         #expect(try office._hasUnfinishedProcess)
         #expect(try nested._hasUnfinishedProcess)
         let report = try office.checkReport(properties: [], checkDeadlock: true, maximumStates: 100)
@@ -71,7 +92,7 @@ struct ProcessMemberModelTests {
 
     @Test("A turn is an inside step under the member's role, and the member's own steps run it")
     func turnIsAnInsideStep() throws {
-        var office = try Office.Interleaving.makeMachine()
+        var office = try _CheckedSubject<Office>(configuredWith: .init())
         let start = try #require(try action(named: "worker_start", at: office))
         #expect(try !office.isEnabled(start))
         try office.step(.post)
@@ -90,17 +111,18 @@ struct ProcessMemberModelTests {
 
     @Test("A running office takes the input, then the two turns, round robin, until it is quiet")
     func runDrainsTheTurns() throws {
-        var run = MachineRun<Office.Interleaving>()
-        var office = try Office.Interleaving.makeMachine()
+        var order = _TurnOrder()
+        try order.execution.begin(inDomain: true)
+        let run = MachineRun<_CheckedSubject<Office>>()
+        var office = try _CheckedSubject<Office>(configuredWith: .init())
         let input = try run.input(.post, to: office)
+        try order.execution.commitInput()
         office = input.machine
         var outputs = input.requests
         var picks: [Int] = []
-        while let next = try run.take(&office) {
-            if case .copy(let outcome) = next.taken {
-                office = outcome.machine
-                outputs += outcome.requests
-            }
+        while let next = try run.take(office, schedule: &order) {
+            office = next.taken.machine
+            outputs += next.taken.requests
             picks.append(next.number)
             try #require(picks.count < 10, "the office does not become quiet")
         }
@@ -109,7 +131,7 @@ struct ProcessMemberModelTests {
         #expect(outputs.isEmpty)
 
         // `send(_:)` takes the same steps.
-        var sent = try Office.Interleaving.makeMachine()
+        var sent = try _CheckedSubject<Office>(configuredWith: .init())
         #expect(try sent.send(.post).isEmpty)
         #expect(sent.snapshot == office.snapshot)
         #expect(try sent._systemModel().worker.position == .finished)
@@ -119,14 +141,14 @@ struct ProcessMemberModelTests {
         #expect(sent.snapshot.queues.isEmpty)
 
         // One wall further in, the run is the same.
-        var nested = try NestedOffice.Interleaving.makeMachine()
+        var nested = try _CheckedSubject<NestedOffice>(configuredWith: .init())
         #expect(try nested.send(.post).isEmpty)
         #expect(try nested._systemModel().desk.worker.position == .finished)
     }
 
     @Test("The member's process is weakly fair by default in the system, at every depth")
     func processFairnessReachesTheSystem() throws {
-        let office = try Office.Interleaving.makeMachine()
+        let office = try _CheckedSubject<Office>(configuredWith: .init())
         let fairness = try office.fairnessConditions()
         let worker = fairness.filter { $0.name.hasPrefix("worker.") }
         #expect(!worker.isEmpty, "\(fairness.map(\.name))")
@@ -136,7 +158,7 @@ struct ProcessMemberModelTests {
         #expect(worker.contains { $0.matches(start) } && worker.contains { $0.matches(finish) })
         #expect(!worker.contains { $0.matches(.post) })
 
-        let nested = try NestedOffice.Interleaving.makeMachine()
+        let nested = try _CheckedSubject<NestedOffice>(configuredWith: .init())
         let inner = try nested.fairnessConditions().filter { $0.name.hasPrefix("desk.worker.") }
         #expect(!inner.isEmpty)
         let nestedStart = try #require(try action(named: "desk_worker_start", at: nested))
@@ -145,13 +167,13 @@ struct ProcessMemberModelTests {
 
     @Test("A claim of the office reads where the worker's process stands")
     func claimReadsThePosition() throws {
-        let report = try CheckRequest<Office.Machine>("office",
+        let report = try CheckRequest<_CheckedSubject<Office>>("office",
             checking: [.finishedOnlyWhenDone, .workerFinished], deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = report.outcome else {
             Issue.record("the office's claims did not hold:\n\(report)")
             return
         }
-        let nested = try CheckRequest<NestedOffice.Machine>("nested",
+        let nested = try CheckRequest<_CheckedSubject<NestedOffice>>("nested",
             checking: [.finishedOnlyWhenDone], deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = nested.outcome else {
             Issue.record("the nested office's claim did not hold:\n\(nested)")
@@ -163,8 +185,8 @@ struct ProcessMemberModelTests {
     /// linked member. TLC finds the same states and edges for the export in Tests/GateTests/HolderProcessTLCTests.swift.
     @Test("A holder's own process runs its turns in its body")
     func holderRunsItsOwnProcess() throws {
-        guard let own = try graph(HolderImplicitOwnField.Interleaving.makeMachine()),
-              let linked = try graph(HolderLinkedAwait.Interleaving.makeMachine()) else { return }
+        guard let own = try graph(_CheckedSubject<HolderImplicitOwnField>(configuredWith: .init())),
+              let linked = try graph(_CheckedSubject<HolderLinkedAwait>(configuredWith: .init())) else { return }
         #expect(own.transitions.count == 2 && edges(own) == 1)
         #expect(linked.transitions.count == 5 && edges(linked) == 4)
     }
@@ -173,7 +195,7 @@ struct ProcessMemberModelTests {
     /// twice and nothing calls the lamp, (0) -tick-> (1) -tock-> (2, finished): 3 states, 2 steps.
     @Test("A holder's own process takes its @Step turns beside an owned member")
     func holderTakesItsOwnSteps() throws {
-        guard let tally = try graph(TallyDesk.Interleaving.makeMachine()) else { return }
+        guard let tally = try graph(_CheckedSubject<TallyDesk>(configuredWith: .init())) else { return }
         #expect(tally.transitions.count == 3 && edges(tally) == 2)
     }
 
@@ -277,7 +299,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: name)
             Issue.record("\(name) compiled")
         } catch {
-            #expect(String(describing: error).contains("generated `\(name).Machine`"), "\(error)")
+            #expect(String(describing: error).contains("through its authored model value"), "\(error)")
         }
     }
 

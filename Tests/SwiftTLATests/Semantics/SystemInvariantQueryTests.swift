@@ -9,8 +9,8 @@ struct SystemInvariantQueryTests {
         var valid = 0
         for phase in ReviewOwner.Inspection.Phase.allCases {
             for pending in [false, true] {
-                let inspection = ReviewOwner.Inspection.State(phase: phase, probe: phase == .temporal)
-                let resolution = ReviewOwner.Resolution.State(pending: pending, finished: false)
+                let inspection = ReviewOwner.Inspection(phase: phase, probe: phase == .temporal)
+                let resolution = ReviewOwner.Resolution(pending: pending, finished: false)
                 let state = ReviewOwner.OwnedState(inspection: inspection, resolution: resolution)
                 let expected = pending == (phase != .idle)
                 #expect(inspection.satisfies(.probeWasRequested))
@@ -29,8 +29,8 @@ struct SystemInvariantQueryTests {
 
     @Test("The parent observes a settled step and the complete machine reports the failing child's role")
     func settledOwner() throws {
-        typealias Machine = ReviewOwner.Interleaving
-        var machine = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<ReviewOwner>
+        var machine = try Machine(configuredWith: .init())
         #expect(try machine.satisfiesAll)
         try machine.step(.begin)
         let state = try machine.ownedState
@@ -55,21 +55,31 @@ struct SystemInvariantQueryTests {
         #expect(machine.snapshot == snapshot)
     }
 
+    @Test("The linked till projects the original TotalMap before and after ordering")
+    func ownedMap() throws {
+        var till = try _CheckedSubject<CallingTill>(configuredWith: .init())
+        let saved: TotalMap<Int, CallingTill.Slot> = try till.ownedState.buzzers
+        try till.step(.order(buzzer: 2))
+        let current: TotalMap<Int, CallingTill.Slot> = try till.ownedState.buzzers
+        #expect(saved[1] == .onRack && saved[2] == .onRack)
+        #expect(current[1] == .onRack && current[2] == .out)
+    }
+
     @Test("The parent learns about a reply only on delivery")
     func inFlight() throws {
-        var machine = try ReplyOwner.Machine.makeMachine()
+        var machine = try _CheckedSubject<ReplyOwner>(configuredWith: .init())
         #expect(try !machine.satisfies(.awaitingReply))
         try machine.step(.send)
         for _ in 0..<2 {
             let before = machine.snapshot
             #expect(try machine.satisfies(.awaitingReply))
             #expect(try machine.satisfies(.replyRequiresSend))
-            #expect(try !machine.ownedState.own.confirmed)
+            #expect(try !machine.ownedState.confirmed)
             #expect(machine.snapshot == before)
-            let pending = try #require(before.queues.firstIndex { !$0.isEmpty })
+            let pending = try #require(before.queues.firstIndex { !$0.pending.isEmpty })
             try machine.step(machine.wires[pending].delivery)
         }
-        #expect(try machine.ownedState.own.confirmed)
+        #expect(try machine.ownedState.confirmed)
         #expect(try !machine.satisfies(.awaitingReply))
         #expect(try machine.satisfies(.replyRequiresSend))
     }
@@ -90,8 +100,8 @@ struct SystemInvariantQueryTests {
 
             @main struct Client {
                 static func main() throws {
-                    let owner = try ReviewOwner.Machine.makeMachine()
-                    let linked = try ReplyOwner.Machine.makeMachine()
+                    let owner = try _CheckedSubject<ReviewOwner>(configuredWith: .init())
+                    let linked = try _CheckedSubject<ReplyOwner>(configuredWith: .init())
                     let state = try linked.ownedState
             """
         let lines = setup.components(separatedBy: "\n")
@@ -107,18 +117,18 @@ struct SystemInvariantQueryTests {
 
     @Test("A dictionary of owned processes preserves its actual IDs")
     func copies() throws {
-        var machine = try #require(OwnedShift.Machine.initialMachines(copies: ["workers": 2]).first)
+        var machine = try #require(_CheckedSubject<OwnedShift>.initialMachines(copies: ["workers": 2]).first)
         let ids = MemberID<ShiftWorker>.pool(2)
         try machine.step(.hire(id: ids[1]))
         let projected = try machine.ownedState
         #expect(projected.workers[ids[0]] == nil)
         #expect(projected.workers[ids[1]]?.jobs == 1)
-        #expect(projected.own.finished == 0)
+        #expect(projected.finished == 0)
     }
 
     @Test("A second level of ownership keeps the role path")
     func recursiveProjection() throws {
-        var machine = try House.Machine.makeMachine()
+        var machine = try _CheckedSubject<House>(configuredWith: .init())
         try machine.step(.tap)
         let state = try machine.ownedState
         #expect(state.remote.button.presses == 1)

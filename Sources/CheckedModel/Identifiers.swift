@@ -2,7 +2,7 @@
 ///
 /// Names are resolved once, by the gate. After it, a reference is an ID, never a name string,
 /// and an ID of one kind cannot be used where another kind is expected.
-public struct ID<Kind>: Hashable, Sendable, Comparable {
+public struct ID<Kind>: Hashable, Sendable, Codable, Comparable {
     public let index: Int
 
     package init(_ index: Int) { self.index = index }
@@ -16,6 +16,7 @@ public enum ParameterKind {}
 public enum LocalKind {}
 public enum HelperKind {}
 public enum ActionKind {}
+public enum MemberOfferKind {}
 public enum SettingKind {}
 
 /// A stored `var` of the model: one TLA+ variable.
@@ -33,10 +34,12 @@ public typealias SettingID = ID<SettingKind>
 public typealias HelperID = ID<HelperKind>
 /// The action selected by an enabledness query.
 public typealias ActionID = ID<ActionKind>
+/// An operation queried within a member, independent of the holder’s action list.
+public typealias MemberOfferID = ID<MemberOfferKind>
 
 /// What something is called: the Swift name, and the TLA+ name if the author gave one with
 /// `@TLAName`. Choosing the exported identifier is the writer's job.
-public struct Name: Hashable, Sendable {
+public struct Name: Hashable, Sendable, Codable {
     public let swift: String
     public let tla: String?
 
@@ -71,5 +74,12 @@ public struct Name: Hashable, Sendable {
         self.swift = swift
         self.tla = tla
         self.displayLabel = displayLabel
+    }
+}
+extension ID: CodingKeyRepresentable {
+    public var codingKey: any CodingKey { index.codingKey }
+    public init?<Key: CodingKey>(codingKey: Key) {
+        guard let index = Int(codingKey: codingKey) else { return nil }
+        self.init(index)
     }
 }

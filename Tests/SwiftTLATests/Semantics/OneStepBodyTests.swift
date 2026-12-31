@@ -53,7 +53,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
 
             private static func exercise(delta: Int) throws {
                 let actions: [Counter.Action] = [\#(actionCases)]
-                let initial = try Counter.Machine.makeMachine(.init(value: 0, written: false))
+                let initial = try Counter(validating: .init(value: 0, written: false))
                 let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: actions.count + 2)
                 let edges = graph.transitions
                 precondition(edges.count == actions.count + 1, "The complete graph must reach every prefix")
@@ -66,7 +66,7 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                     let successors = edges[before] ?? []
                     precondition(successors.count == 1, "Expected exactly one enabled action at each prefix")
                     precondition(successors[0].action == action && successors[0].target == sent.snapshot)
-                    precondition(sent.state.value == (index + 1) * delta && sent.state.written)
+                    precondition(sent.value == (index + 1) * delta && sent.written)
                 }
                 var ran = initial
                 let completed = try ran.runToCompletion(maximumSteps: actions.count)
@@ -84,14 +84,14 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                 }
             }
 
-            private static func measure(_ path: String, sample: Int, initial: Counter.Machine, runs: Int,
-                                        steps: Int, delta: Int, body: (inout Counter.Machine) throws -> Void) rethrows {
+            private static func measure(_ path: String, sample: Int, initial: Counter, runs: Int,
+                                        steps: Int, delta: Int, body: (inout Counter) throws -> Void) rethrows {
                 let start = ContinuousClock.now
                 var total = 0
                 for _ in 0..<runs {
                     var machine = initial
                     try body(&machine)
-                    total += machine.state.value
+                    total += machine.value
                 }
                 let elapsed = ContinuousClock.now - start
                 precondition(total == steps * delta)
@@ -125,7 +125,7 @@ private struct MachineFunctions {
         self.functions = functions
     }
 
-    /// The machine struct nested in the model struct of a generated file.
+    /// The authored model and its emitted members in a generated file.
     ///
     /// SwiftSyntax's parser recurses once per nesting level, and a debug build of it overflows a Swift Testing worker
     /// thread (512 KB on macOS) on the engine machines' nested expressions. The compiler parses them on its own large
@@ -133,9 +133,7 @@ private struct MachineFunctions {
     init(file: String) async throws {
         let source = try await onGeneratorStack { Result { try MacroExpansionHost.parseEngineSource(file) } }.get()
         let model = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let machine = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "Machine" })
-        self.init(machine.memberBlock.members.map(\.decl))
+        self.init(model.memberBlock.members.map(\.decl))
     }
 
     /// Whether the body calls the given function, optionally with a particular first argument.
@@ -213,12 +211,14 @@ struct OneStepBodyTests {
             }
         }.get()
         let machine = try await MachineFunctions(file: expanded)
-        let apply = try #require(machine.functions["_heldApply"])
-        let turn = try #require(machine.functions["_authoredTurn"])
+        let apply = try #require(machine.functions["_apply"])
+        let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(apply, "_stepInput", on: "Checkout") == 1)
-        #expect(MachineFunctions.count(turn, "_pickInPlace", on: "SwiftTLA") > 0)
-        #expect(MachineFunctions.count(turn, "_systemInsideSteps", on: nil) == 0)
-        #expect(machine.functions["_heldStep"] == nil)
+        for method in ["`started`", "`finish`"] {
+            let calls = ["_model", "_candidate"].map { MachineFunctions.count(turn, method, on: $0) }
+            #expect(calls.reduce(0, +) == 1)
+        }
+        #expect(MachineFunctions.count(turn, "_authoredResult", on: "SwiftTLA") == 1)
     }
 
     @Test("A held guard asks the machine about the input and runs the process method once")
@@ -256,12 +256,8 @@ struct OneStepBodyTests {
             }
         }.get()
         let machine = try await MachineFunctions(file: expanded)
-        let take = try #require(machine.functions["_heldTake"])
-        let turn = try #require(machine.functions["_authoredTurn"])
-        let apply = try #require(machine.functions["_heldApply"])
-        #expect(MachineFunctions.count(take, "_authoredTurn", on: nil) == 1)
-        #expect(MachineFunctions.count(turn, "_withAuthoredEnablednessInPlace", on: "SwiftTLA") == 1)
-        #expect(MachineFunctions.count(turn, "_heldMachine", on: nil) == 1)
+        let turn = try #require(machine.functions["_heldTake"])
+        let apply = try #require(machine.functions["_apply"])
         #expect(MachineFunctions.count(turn, "`move`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`open`", on: "_model") == 0)
         #expect(MachineFunctions.count(apply, "_stepInput", on: "WaitsForOpening") == 1)
@@ -299,9 +295,7 @@ struct OneStepBodyTests {
             }
         }.get()
         let machine = try await MachineFunctions(file: expanded)
-        let take = try #require(machine.functions["_heldTake"])
-        let turn = try #require(machine.functions["_authoredTurn"])
-        #expect(MachineFunctions.count(take, "_authoredTurn", on: nil) == 1)
+        let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(turn, "`sample`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`record`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`write`", on: "_model") == (framed ? 1 : 0))
@@ -367,12 +361,12 @@ struct OneStepBodyTests {
         let expanded = try expand(early, in: valid)
         try #require(valid.diagnostics.isEmpty, "\(valid.diagnostics.map(\.message))")
         let machine = try await MachineFunctions(file: expanded)
-        #expect(machine.functions["_heldApply"] != nil)
+        #expect(machine.functions["_apply"] != nil)
 
         let invalid = BasicMacroExpansionContext()
         let refused = try? expand(late, in: invalid)
         #expect(invalid.diagnostics.contains { $0.message.contains(reason) })
-        #expect(refused?.contains("func _heldApply(") != true)
+        #expect(refused?.contains("func _apply(") != true)
     }
 
     @Test("A claim using a linked helper preserves in-place turns and rejects a refusal after a write")
@@ -416,7 +410,7 @@ struct OneStepBodyTests {
         let expanded = try expand(early, claim: claim, in: context)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
         let machine = try await MachineFunctions(file: expanded)
-        let turn = try #require(machine.functions["_authoredTurn"])
+        let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(turn, "`advance`", on: "_model") == 1)
 
         let late = BasicMacroExpansionContext()
@@ -452,8 +446,7 @@ struct OneStepBodyTests {
                 """
             let model = try CompiledModel(source: source, declarationNamed: "Counter")
             let members = try model.nativeMembers()
-            let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-            let machine = MachineFunctions(declaration.memberBlock.members.map(\.decl))
+            let machine = MachineFunctions(members)
             let actions = model.program.behavior.actions.filter { !$0.isTermination }
             try #require(actions.count == count)
             for (index, action) in actions.enumerated() {
@@ -462,18 +455,15 @@ struct OneStepBodyTests {
                     return
                 }
                 #expect(action.declaration.name == names[index])
-                #expect(turn.index == index)
+                #expect(turn.position == .process(0, turn: index))
                 #expect(turn.method == names[index])
             }
-            // `_step`, which `step` runs with a picker, reaches the successor functions through the one action
-            // router, as the checker does.
+            // Strict dispatch selects an occurrence from the same router as exploration.
             let step = try #require(machine.functions["_step"])
-            let apply = try #require(machine.functions["_applySelected"])
             let outcome = try #require(machine.functions["_sendOutcome"])
-            #expect(MachineFunctions.calls(step, "_applySelected", on: nil, firstArgument: ["action"]))
-            #expect(MachineFunctions.calls(apply, "_sendOutcome", on: nil, firstArgument: ["for", ":", "action"]))
+            #expect(MachineFunctions.calls(step, "_sendOutcome", on: nil, firstArgument: ["for", ":", "action"]))
             #expect(MachineFunctions.calls(outcome, "_visitOutcomes", on: nil, firstArgument: ["for", ":", "action"]))
-            let routers = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
+            let routers = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter {
                 $0.name.text == "_visitOutcomes" && $0.signature.parameterClause.parameters.first?.firstName.text == "for"
             }
             try #require(routers.count == 1)
@@ -489,13 +479,13 @@ struct OneStepBodyTests {
                 #expect(MachineFunctions.calls(routers[0], "_visitSuccessors\(ordinal)"), "\(action.declaration.name)")
             }
             var depth = 0, maximum = 0
-            for token in declaration.tokens(viewMode: .sourceAccurate) {
+            for token in members.lazy.flatMap({ $0.tokens(viewMode: .sourceAccurate) }) {
                 if token.tokenKind == .leftBrace { depth += 1 }
                 if token.tokenKind == .rightBrace { depth -= 1 }
                 maximum = max(maximum, depth)
             }
             depths.append(maximum)
-            let text = declaration.trimmedDescription
+            let text = members.map(\.trimmedDescription).joined(separator: "\n")
             print("machine-growth op=\(operation) route=inline actions=\(count) bytes=\(text.utf8.count) lines=\(text.split(separator: "\n").count) braces=\(maximum)")
         }
         #expect(depths[2] == depths[1])
@@ -518,7 +508,7 @@ struct OneStepBodyTests {
                 Issue.record("Expected an authored turn for advance")
                 return
             }
-            #expect(turn.index == 0)
+            #expect(turn.position == .process(0, turn: 0))
             #expect(turn.method == "advance")
         }
         do {
@@ -563,13 +553,15 @@ struct OneStepBodyTests {
         #expect(plan.assertionSites.count == assertions)
         #expect(plan.turns.flatMap(\.choiceArms).count == arms)
 
-        // The machine calls the author's method once per turn. A turn that asserts runs under the check's record of
-        // its asserts, so a false assertion removes only the path it is on; the invariant asks the same method.
-        let generated = try model.nativeMembers().map(\.description).joined().filter { !$0.isWhitespace }
-        #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2 + assertions)
-        #expect(generated.contains("_forEachAuthoredSuccessor(of:_model,sites:") == (assertions > 0))
-        #expect(!generated.contains("_swiftTLAAsserting"))
-        #expect(generated.contains("_assertionHolds") == (assertions > 0))
+        // A selected process assertion must not generate a second call of the step.
+        let machine = MachineFunctions(try model.nativeMembers())
+        let runner = try #require(machine.functions["_visitSuccessors\(action.id.ordinal)"])
+        #expect(MachineFunctions.count(runner, "_authoredStep", on: "SwiftTLA") == 1)
+        #expect(MachineFunctions.count(runner, "`advance`", on: "_attempt", firstArgument: [
+            "_swiftTLAChoices", ":", "_choices", ",", "_swiftTLAAssertions", ":", "_assertions"
+        ]) == 1)
+        let calls = machine.functions.values.map { MachineFunctions.count($0, "`advance`", on: "_attempt") }
+        #expect(calls.reduce(0, +) == 1)
     }
 
     @Test("Compile and execute matched generated action families at increasing sizes",
@@ -607,9 +599,7 @@ struct OneStepBodyTests {
     func fixtureMachines() throws {
         func check<Model>(_ model: Model.Type, in file: String) throws {
             let compiled = try compiledFixture(model, in: file)
-            let generated = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
-                .first { $0.name.text == "Machine" })
-            let machine = MachineFunctions(generated.memberBlock.members.map(\.decl))
+            let machine = try MachineFunctions(compiled.nativeMembers())
             let runners = machine.authoredStepRunners
             // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
             let actions = compiled.program.behavior.actions

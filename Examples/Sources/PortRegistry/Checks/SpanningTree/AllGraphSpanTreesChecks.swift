@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum AllGraphSpanTreesChecks {
-    package typealias Run = PortCheck<AllGraphSpanTreesModel.Machine>
+    package typealias Run = PortCheck<AllGraphSpanTreesModel>
 
     package static let upstream = Run("Upstream",
         configuration: .init(nodes: [.n1, .n2, .n3, .n4], root: .n1, maxCardinality: 5),

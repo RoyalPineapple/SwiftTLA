@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum DieHardestChecks {
-    package typealias Run = PortCheck<DieHardestModel.Machine>
+    package typealias Run = PortCheck<DieHardestModel>
 
     package static var mcDieHardest: Run {
         get throws {

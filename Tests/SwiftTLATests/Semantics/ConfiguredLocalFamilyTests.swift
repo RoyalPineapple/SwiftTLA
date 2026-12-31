@@ -8,7 +8,7 @@ struct ConfiguredLocalFamilyTests {
         for scenario in try ConfiguredLocalFamilyModel.scenarios() {
             let members = scenario.configuration.members
             var machine = try #require(scenario.initialMachines().first)
-            #expect(ConfiguredLocalFamilyModel.Machine.Property.allCases == [.Family])
+            #expect(ConfiguredLocalFamilyModel.Property.allCases == [.Family])
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for action in try machine.enabledActions() {
                 try machine.step(action)
@@ -26,8 +26,8 @@ struct ConfiguredLocalFamilyTests {
 }
 
 extension ConfiguredLocalFamilyModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    static func scenarios() throws -> [CheckRequest<Self>] {
+        let properties = Set(Self.Property.allCases)
         return [
             .init("empty", label: "Empty", configuration: .init(members: []), checking: properties),
             .init("one", label: "One", configuration: .init(members: [7]), checking: properties),

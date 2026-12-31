@@ -9,16 +9,20 @@ extension LinkedArchive {
         let data: Data
         let classes: [Int]
 
-        fileprivate init(_ archive: LinkedArchive) throws {
+        fileprivate init(_ archive: LinkedArchive, projections: [TLAStateProjection]) throws {
             self.archive = archive
-            projections = try archive.validatedProjections()
+            self.projections = projections
             let canonical = try archive.canonicalBehavior()
             data = canonical.data
             classes = canonical.classes
         }
     }
 
-    func validated() throws -> Validated { try Validated(self) }
+    /// Rebinding needs the reachable order only until every row is checked.
+    func validated() throws -> (evidence: Validated, order: [Int]) {
+        let (keys, order) = try validatedProjections()
+        return (try Validated(self, projections: keys), order)
+    }
 
     /// Canonical serialization of the already validated, minimal local quotient.
     /// Refinement here orders distinct rows. It never installs or changes a mapping.

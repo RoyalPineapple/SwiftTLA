@@ -50,9 +50,10 @@ struct ClaimInspection {
         }
     }
 
-    @Action mutating func probed() throws {
+    @Action mutating func probed(@In([false, true]) violation: Bool) throws {
         try #when(phase == .temporal)
         probeRan = true
+        failed = failed || violation
         phase = .idle
         outputs.complete(reached: reached, failed: failed)
     }

@@ -81,11 +81,15 @@ extension Gate {
             return result
         }
 
-        private static func signature(of step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
+        package static func signature(of step: FunctionDeclSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
             guard (step.name.identifier?.name ?? step.name.text) != "finished" else {
                 throw HeaderError(message: "`finished` is the position after the last step; name the step something else.", source: step.name)
             }
             guard let written = step.signature.returnClause?.type else { return .unit }
+            return try signature(of: written, in: model)
+        }
+
+        static func signature(of written: TypeSyntax, in model: StructDeclSyntax?) throws(HeaderError) -> Self {
             let type = try underlyingType(of: written, in: model)
             let arguments: GenericArgumentListSyntax?
             let qualified: Bool

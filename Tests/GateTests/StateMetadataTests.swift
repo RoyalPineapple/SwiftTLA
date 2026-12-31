@@ -8,7 +8,7 @@ struct StateMetadataTests {
             @TLAModel struct Levels {
                 private(set) var level: Int = #anyOf(0...2)
                 private(set) var enabled = false
-                static var initial: State { .init(level: 1) }
+                static var initial: Self { .init(level: 1) }
                 @TLAName("Projected") @StateView var view: Int { level }
                 @Action mutating func reset() { level = 0 }
             }
@@ -30,7 +30,7 @@ struct StateMetadataTests {
         let result = Gate.check(source: """
             @TLAModel struct M {
                 private(set) var level: Int = #anyOf(0...2)
-                static var initial: State { \(expression) }
+                static var initial: Self { \(expression) }
             }
             """, file: "Levels.swift")
         #expect(!result.diagnostics.isEmpty)

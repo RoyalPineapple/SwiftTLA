@@ -27,24 +27,30 @@ struct ChildOnlyTurnTests {
         #expect(live.structuralIdentity == raw.structuralIdentity)
     }
 
-    @Test func theRequestWaitsForTheOnlyMovingTurn() throws {
-        let machine = try ChildOnlyRoom.Machine.makeMachine()
+    @Test func theInputAndTheChildWriteAreBothAvailable() throws {
+        let machine = try _CheckedSubject<ChildOnlyRoom>(configuredWith: .init())
         let start = try machine._liveState
-        let turns = start._turnList.filter(ChildOnlyRoom._holdsActions)
+        let turns = start._turnList
         try #require(turns.count == 2)
-        let quiet = try _ModelRun(model: start).isQuiet(turns)
-        #expect(!quiet)
+        var schedule = _TurnOrder()
+        schedule.execution = LiveExecution(stepLimit: 1)
+        var settled = machine
+        try MachineRun.run(&settled, input: nil, schedule: &schedule) { _, _ in }
+        #expect(!schedule.execution.inputCommitted && schedule.execution.committed == 1)
         #expect(!start.worker.lamp.on)
-        #expect(try !machine.isEnabled(.accept))
+        #expect(try machine.isEnabled(.accept))
 
         let row = try machine.steps()
-        #expect(row.map(\.action) == [._inside_worker(._inside_self(.tick))])
-        let next = try #require(row.first?.machine)
+        #expect(row.map(\.action) == [.accept, ._inside_worker(._inside_self(.tick))])
+        let input = try #require(row.first?.successor)
+        let accepted = try input._liveState
+        #expect(accepted.accepted && !accepted.worker.lamp.on)
+        let next = try #require(row.last?.successor)
         let after = try next._liveState
         #expect(after.worker.lamp.on)
         #expect(!after.accepted)
         #expect(try next.isEnabled(.accept))
-        #expect(try _ModelRun(model: after).isQuiet(turns))
+        #expect(settled.snapshot == next.snapshot)
         var selected = start
         let tick = try #require(turns.first { ChildOnlyRoom._ownedAction($0) == ._inside_worker(._inside_self(.tick)) })
         let ran = selected._take(tick)
@@ -52,23 +58,24 @@ struct ChildOnlyTurnTests {
         #expect(selected.structuralIdentity == after.structuralIdentity)
     }
 
-    @Test func childWriteGetsItsOwnCommitBeforeTheInput() throws {
-        var machine = try ChildOnlyRoom.Machine.makeMachine()
-        var committed = 0
+    @Test func childWriteGetsItsOwnCommitAfterTheInput() throws {
+        var machine = try _CheckedSubject<ChildOnlyRoom>(configuredWith: .init())
+        var schedule = _TurnOrder()
         var trace: [[Bool]] = []
-        let ran = try machine._liveRunOnModel(.accept, everyStep: true, guarded: true, committed: &committed) { _, step in
+        try MachineRun.run(&machine, input: .accept, schedule: &schedule, everyStep: true) { _, step in
             let model = try step._liveState
             trace.append([model.worker.lamp.on, model.accepted])
         }
-        #expect(ran)
-        #expect(committed == 2)
-        #expect(trace == [[true, false], [true, true]])
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 1)
+        #expect(trace == [[false, true], [true, true]])
     }
 
     @Test func actorLabelsOnlyTheSecondCommitAsInput() async throws {
-        let start = try ChildOnlyRoom.Machine.makeMachine()
-        let log = StepLog<ChildOnlyRoom.Machine>()
+        let start = try _CheckedSubject<ChildOnlyRoom>(configuredWith: .init())
+        let log = StepLog<_CheckedSubject<ChildOnlyRoom>>()
         let actor = try await MachineActor(machine: start, observing: { log.append($0) }, handler: nil)
+        // Actor construction settles the existing model before any send.
+        #expect(log.all.count == 1)
         try await actor.send(.accept)
         let steps = log.all
         try #require(steps.count == 2)

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SlidingPuzzlesChecks {
-    package typealias Run = PortCheck<SlidingPuzzlesModel.Machine>
+    package typealias Run = PortCheck<SlidingPuzzlesModel>
 
     package static let upstream = Run("Upstream",
         checking: [.TypeOK],

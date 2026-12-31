@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum LockHSChecks {
-    package typealias Run = PortCheck<LockHSModel.Machine>
+    package typealias Run = PortCheck<LockHSModel>
 
     package static let published = Run("published",
         label: "LockHS",

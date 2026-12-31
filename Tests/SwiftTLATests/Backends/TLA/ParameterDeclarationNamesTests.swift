@@ -21,12 +21,12 @@ import Testing
         let configuration = UpstreamDeclarationNames.Configuration(writers: [1, 2])
         let scenario = try #require(UpstreamDeclarationNames.scenarios().first)
         #expect(scenario.configuration == configuration)
-        var machine = try UpstreamDeclarationNames.Machine.makeMachine(configuration: configuration)
+        var machine = try UpstreamDeclarationNames(configuredWith: configuration)
         #expect(machine.configuration.writers == [1, 2])
-        #expect(machine.state.published == -1)
+        #expect(machine.published == -1)
         try machine.send(.publish)
-        #expect(machine.state.published == 0)
-        #expect(machine.state.nextSequence == 1)
+        #expect(machine.published == 0)
+        #expect(machine.nextSequence == 1)
         let projection = try machine.formalProjection(of: machine.snapshot)
         let sequence = try #require(TLAStateProjection.Token(validating: "next_sequence"))
         #expect(projection.value(for: sequence) == .int(1))
@@ -77,8 +77,8 @@ import Testing
         for scenario in scenarios {
             let selected = scenario.configuration.leader
             let machine = try #require(scenario.initialMachines().first)
-            #expect(machine.state.fixed == .leader)
-            #expect(machine.state.selected == selected)
+            #expect(machine.fixed == .leader)
+            #expect(machine.selected == selected)
             let output = try checkedScenario(scenario, in: "ParameterDeclarationNamesFixtures.swift").tlaBundle
             #expect(output.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT Leader = ") } ==
                 ["CONSTANT Leader = \(selected == .leader ? "Leader" : "Other")"])

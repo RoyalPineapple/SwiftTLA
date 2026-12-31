@@ -4,7 +4,7 @@ import SwiftTLATesting
 import Testing
 
 struct ReducedInventoryTests {
-    private typealias Machine = ReducedInventoryStore.Machine
+    private typealias Machine = _CheckedSubject<ReducedInventoryStore>
     private static let selected: Set<Machine.Property> = [
         .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers, .checkoutWins, .warehouseWins
     ]
@@ -32,7 +32,7 @@ struct ReducedInventoryTests {
         }
         #expect(report.replayedLinkedWitnesses == true)
 
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         for (claim, winner, loser, firstOperation, secondOperation) in [
             ("checkoutWins", "checkout", "warehouse", "reserve", "remove"),
             ("warehouseWins", "warehouse", "checkout", "remove", "reserve")
@@ -49,10 +49,10 @@ struct ReducedInventoryTests {
             #expect(replies.map(\.receiver) == [winner, loser])
             #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(false)]])
             #expect(replies.compactMap { $0.address?.caller } == [winner, loser])
-            let property = try #require(Machine.Property.allCases.firstIndex {
+            let property = try #require(Machine.Property.allCases.first {
                 Machine.formalPropertyNames[$0] == claim
             })
-            try start.verify(turns, property: property)
+            try type(of: start).verify(initial: [start], property: property, turns: turns)
         }
     }
 
@@ -62,7 +62,7 @@ struct ReducedInventoryTests {
         let action: Machine.Action
         let events: RecordedTurn.Events
         let outputs: [TransitionEffectObservation]
-        let target: SystemSnapshot
+        let target: Machine
 
         // Events are Equatable. Keep their full comparison in synthesized equality.
         func hash(into hasher: inout Hasher) {
@@ -73,7 +73,7 @@ struct ReducedInventoryTests {
 
     private struct GraphEdge: Hashable {
         let action: Machine.Action
-        let target: SystemSnapshot
+        let target: Machine
     }
 
     @Test("Every concrete source row has exactly the representative's projected labeled successors")
@@ -102,9 +102,8 @@ struct ReducedInventoryTests {
         #expect(try Set(full.initialStates.map(plan.key)) == Set(reduced.initialStates.map(plan.key)))
         #expect(try Set(full.states.map(plan.key)) == Set(reduced.states.map(plan.key)))
 
-        func row(_ snapshot: SystemSnapshot, in graph: ReachabilityGraph<Machine>) throws -> Set<Edge> {
-            let machine = Machine(snapshot: snapshot)
-            let steps = try machine.observedTurns()
+        func row(_ snapshot: Machine, in graph: ReachabilityGraph<Machine>) throws -> Set<Edge> {
+            let steps = try snapshot.observedTurns()
             let actual = try Set(steps.map { GraphEdge(action: $0.action, target: try plan.key($0.machine.snapshot)) })
             let recorded = try Set((graph.transitions[snapshot] ?? []).map {
                 GraphEdge(action: $0.action, target: try plan.key($0.target))
@@ -119,7 +118,7 @@ struct ReducedInventoryTests {
             })
         }
 
-        var reducedRows: [SystemSnapshot: Set<Edge>] = [:]
+        var reducedRows: [Machine: Set<Edge>] = [:]
         for snapshot in reduced.states {
             let key = try plan.key(snapshot)
             let successors = try row(snapshot, in: reduced)
@@ -156,11 +155,11 @@ struct ReducedInventoryTests {
         let replies = witness.steps.compactMap(\.turn).flatMap(\.events.delivered).filter { $0.sender == "inventory" }
         #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
-        let start = try ObservableInventoryStore.Machine.makeMachine()
-        let property = try #require(ObservableInventoryStore.Machine.Property.allCases.firstIndex {
-            ObservableInventoryStore.Machine.formalPropertyNames[$0] == "bothWin"
+        let start = try _CheckedSubject<ObservableInventoryStore>(configuredWith: .init())
+        let property = try #require(_CheckedSubject<ObservableInventoryStore>.Property.allCases.first {
+            _CheckedSubject<ObservableInventoryStore>.formalPropertyNames[$0] == "bothWin"
         })
-        try start.verify(witness.steps.compactMap(\.turn), property: property)
+        try type(of: start).verify(initial: [start], property: property, turns: witness.steps.compactMap(\.turn))
     }
 }
 

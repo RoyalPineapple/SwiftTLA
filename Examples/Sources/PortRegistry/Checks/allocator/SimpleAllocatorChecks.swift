@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SimpleAllocatorChecks {
-    package typealias Run = PortCheck<SimpleAllocatorModel.Machine>
+    package typealias Run = PortCheck<SimpleAllocatorModel>
 
     package static var published: Run {
         get throws {

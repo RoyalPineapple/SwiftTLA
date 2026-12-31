@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
 
 private struct InvalidRequirement: Error, CustomStringConvertible {
     let description: String
@@ -23,6 +24,16 @@ extension EffectsExpansion {
         }
         guard enumeration.genericParameterClause == nil else {
             throw InvalidRequirement("an effects enum cannot have generic parameters")
+        }
+        do { try Gate.checkOutputNames(in: enumeration) } catch {
+            // The enclosing model diagnoses the offending case at its declaration.
+            if !context.lexicalContext.contains(where: {
+                guard let owner = $0.as(StructDeclSyntax.self) else { return false }
+                return Gate.modelAttribute(in: owner) != nil
+            }) {
+                throw InvalidRequirement(error.message)
+            }
+            return []
         }
         let name = enumeration.name.sourceIdentifierName
         let modifiers = enumeration.modifiers
@@ -56,12 +67,11 @@ extension EffectsExpansion {
             modifiers.contains { $0.name.text == "package" } ? "package " :
             modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
         var modelMethods: [String] = []
-        var signatures: Set<String> = []
         var observations: [String] = []
-        for (methodName, parameters) in operations {
+        var caseIndices: [String] = []
+        for (index, operation) in operations.enumerated() {
+            let (methodName, parameters) = operation
             let labels = parameters.map(\.label)
-            let signature = "\(methodName)(" + labels.map { ($0 ?? "_") + ":" }.joined() + ")"
-            guard signatures.insert(signature).inserted else { throw InvalidRequirement("duplicate effect \(signature)") }
             let inputs = parameters.enumerated().map { "\($0.element.label.map { "`\($0)`" } ?? "_") _arg\($0.offset): \($0.element.type)" }
             let values = labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + "_arg\($0.offset)" }
             let fields = labels.enumerated().map { ".init(\(String(reflecting: $0.element ?? "value\($0.offset)")), _arg\($0.offset))" }
@@ -71,42 +81,26 @@ extension EffectsExpansion {
                 _said.append(\(constructor))
             }
             """)
+            caseIndices.append("case \(caseBinding(name: methodName, labels: labels, binding: false)): return \(index)")
             observations.append("""
             case \(caseBinding(name: methodName, labels: labels)):
                 return SwiftTLA.TransitionEffectObservation(\(constructor), named: \(String(reflecting: methodName)),
                     fields: [\(fields.joined(separator: ", "))])
             """)
         }
-        // A wire names an effect by its base name. Two effects with one base name share the member, and the reader
-        // reports the wire that names it as ambiguous.
-        var wireNames: [String] = []
-        for (methodName, _) in operations where !wireNames.contains(methodName) { wireNames.append(methodName) }
-        // The types an effect carries, as a function that a system's generated wire passes beside the receiving action,
-        // so that Swift checks that the two take the same values. An ambiguous base name has none, and its wire fails.
-        // Any other name, such as an action that a wired model passes through, has `SystemNoPayload`.
-        let payloads = operations.filter { entry in operations.filter { $0.name == entry.name }.count == 1 }.map { entry in
-            "\(access)func `\(entry.name)`(\(entry.parameters.map { "_: " + $0.type }.joined(separator: ", "))) {}"
+        let groups = operations.enumerated().map { index, operation in
+            """
+            \(access)static var _case_\(operation.name): SwiftTLA._OutputCase<\(name)> {
+                .init(\(String(reflecting: operation.name)), index: \(index))
+            }
+            """
         }
         let generated = DeclSyntax(stringLiteral: """
-        nonisolated \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
+        nonisolated \(access)struct \(name)Requests {
             \(access)init() {}
-            /// The family's effects, as a wire of a system names one: `.name`.
-            \(access)struct Effect: Sendable {
-                private init() {}
-                \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
-            }
-            /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-            /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-            /// Swift names an effect the wiring leaves out.
+            /// A holder without an @Outputs handler has to conform without naming a case.
             \(access)protocol _EveryEffect {
-                \(wireNames.map { "associatedtype `\($0)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
-            }
-            /// The values each effect carries, in order, for the wires of a system.
-            @dynamicMemberLookup
-            \(access)struct _Payload {
-                \(access)init() {}
-                \(payloads.joined(separator: "\n"))
-                \(access)subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
+                \(operations.map { "associatedtype `\($0.name)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
             }
             \(access)typealias Declaration = \(name)
             /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
@@ -115,6 +109,12 @@ extension EffectsExpansion {
                 \(access)var _said: [\(name)] = []
                 \(access)init() {}
                 \(modelMethods.joined(separator: "\n"))
+                \(groups.joined(separator: "\n"))
+                \(access)static func _caseIndex(_ output: \(name)) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                    switch output {
+                    \(caseIndices.joined(separator: "\n"))
+                    }
+                }
                 \(access)static func _observation(_ output: \(name)) -> SwiftTLA.TransitionEffectObservation {
                     \(name)Requests._observation(output)
                 }
@@ -149,8 +149,8 @@ extension EffectsExpansion {
 struct OutputsEnum: EffectsExpansion {}
 
 /// The pattern of one case that binds each argument in order: `.name(label: let _arg0, ...)`. An unlabeled argument binds without a label.
-private func caseBinding(name: String, labels: [String?]) -> String {
+private func caseBinding(name: String, labels: [String?], binding: Bool = true) -> String {
     guard !labels.isEmpty else { return ".`\(name)`" }
-    return ".`\(name)`(" + labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + "let _arg\($0.offset)" }
+    return ".`\(name)`(" + labels.enumerated().map { ($0.element.map { "\($0): " } ?? "") + (binding ? "let _arg\($0.offset)" : "_") }
         .joined(separator: ", ") + ")"
 }

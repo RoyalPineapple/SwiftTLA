@@ -14,7 +14,7 @@ private struct PlainKeySteps: Equatable {
     var cursor: Int
     var stride: Int
 
-    init(_ state: DictionaryKeySteps.State) {
+    init(_ state: DictionaryKeySteps) {
         table = Dictionary(uniqueKeysWithValues: state.table.map { ($0.key, $0.value) })
         flags = Dictionary(uniqueKeysWithValues: state.flags.map { ($0.key, $0.value) })
         cursor = state.cursor
@@ -91,7 +91,7 @@ private var everyGrownDictionary: Set<[Int: Int]> {
 struct DictionaryKeyInsertionAndRemovalTests {
     @Test("inserting or removing one key steps like plain Swift on present and absent keys; send agrees with successors")
     func keySteps() throws {
-        typealias Machine = DictionaryKeySteps.Machine
+        typealias Machine = DictionaryKeySteps
         let witness = StepWitness<Machine, PlainKeySteps>(
             actions: DictionaryKeySteps.Action.allCases, plain: PlainKeySteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
@@ -100,25 +100,25 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("a dictionary grows and shrinks one key at a time and its key count follows the counter")
     func growsAndShrinks() throws {
-        let report = try GrowingDictionary.Machine.makeMachine().checkReport(
+        let report = try GrowingDictionary(configuredWith: .init()).checkReport(
             properties: [.CountsKeys, .ValuesAreBits], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
         let reached = graph.transitions.keys.map { snapshot in
-            Dictionary(uniqueKeysWithValues: snapshot.state.entries.map { ($0.key, $0.value) })
+            Dictionary(uniqueKeysWithValues: snapshot.entries.map { ($0.key, $0.value) })
         }
         #expect(reached.count == 27)
         #expect(Set(reached) == everyGrownDictionary)
-        #expect(graph.transitions.keys.allSatisfy { $0.state.count == $0.state.entries.count })
+        #expect(graph.transitions.keys.allSatisfy { $0.count == $0.entries.count })
     }
 
     @Test("a sequential algorithm that counts into a growing dictionary runs to completion like plain Swift",
           arguments: [[Int](), [1], [0, 1, 0, 2, 2, 0], [2, 2, 2], [0, 1, 2]])
     func talliesInput(input: [Int]) throws {
-        typealias Machine = SequentialTally.Machine
-        let start = try Machine.makeMachine(configuration: .init(input: input))
+        typealias Machine = SequentialTally
+        let start = try Machine(configuredWith: .init(input: input))
 
         var stepped = start
         // One `count` for each element and one more to leave the loop; one `prune` for each key and one more.
@@ -133,13 +133,13 @@ struct DictionaryKeyInsertionAndRemovalTests {
         var counts: [Int: Int] = [:]
         for value in input { counts[value, default: 0] += 1 }
         let expected = counts.filter { $0.value > 1 }
-        #expect(Dictionary(uniqueKeysWithValues: run.state.tally.map { ($0.key, $0.value) }) == expected)
-        #expect(run.state.pending.isEmpty)
+        #expect(Dictionary(uniqueKeysWithValues: run.tally.map { ($0.key, $0.value) }) == expected)
+        #expect(run.pending.isEmpty)
     }
 
     @Test("an insertion exports as a function over the domain with the key; a removal over the domain without it")
     func exportedFunctions() throws {
-        let turn = try CheckedTurn(machine: GrowingDictionary.Machine.self, in: fixtures)
+        let turn = try CheckedTurn(machine: GrowingDictionary.self, in: fixtures)
         #expect(try turn.definition("replace").contains("entries' = key :> value @@ entries"))
         #expect(try turn.definition("dropAbsent").contains("entries' = SwiftRemovingKey(entries, key)"))
         #expect(try turn.definition("SwiftRemovingKey") == #"[x \in DOMAIN d \ {k} |-> d[x]]"#)
@@ -148,26 +148,26 @@ struct DictionaryKeyInsertionAndRemovalTests {
 
     @Test("direct dictionary subscript writes export domain growth while arrays and records keep EXCEPT")
     func exportsDictionarySubscriptUpdates() throws {
-        let turn = try CheckedTurn(machine: DictionarySubscriptUpdates.Machine.self, in: fixtures)
+        let turn = try CheckedTurn(machine: DictionarySubscriptUpdates.self, in: fixtures)
         let insertion = try turn.definition("insert")
         #expect(insertion.contains("[box EXCEPT !.entries = <<1>> :> 20 @@ box.entries]"))
         #expect(insertion.contains("table' = 1 :> 20 @@ table"))
         #expect(insertion.contains("[row EXCEPT"))
         #expect(!insertion.contains("[table EXCEPT"))
-        var machine = try DictionarySubscriptUpdates.Machine.makeMachine()
+        var machine = try DictionarySubscriptUpdates(configuredWith: .init())
         try machine.send(.insert)
-        #expect(machine.state.box.entries[[1]] == 20)
-        #expect(machine.state.table[1] == 20)
+        #expect(machine.box.entries[[1]] == 20)
+        #expect(machine.table[1] == 20)
         try machine.send(.overwrite)
-        #expect(machine.state.box.entries[[0]] == 40)
-        #expect(machine.state.table[0] == 40)
-        #expect(machine.state.row == [40, 30])
+        #expect(machine.box.entries[[0]] == 40)
+        #expect(machine.table[0] == 40)
+        #expect(machine.row == [40, 30])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
     }
 
     @Test("a removal and an insertion in one expression export with different bound names")
     func chainedChangesBindDistinctNames() throws {
-        let turn = try CheckedTurn(machine: DictionaryKeySteps.Machine.self, in: fixtures)
+        let turn = try CheckedTurn(machine: DictionaryKeySteps.self, in: fixtures)
         let source = try turn.checked.exported().tla
         // The first write is named once rather than copied into the second.
         #expect(source.contains(#"LET value == table[cursor] IN \E __write \in {SwiftRemovingKey(table, cursor)} : table' = cursor + 1 :> value @@ __write"#))

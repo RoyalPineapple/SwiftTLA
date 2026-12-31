@@ -3,8 +3,8 @@ import Testing
 
 struct ActorInputBoundaryTests {
     @Test func processTurnsRemainInternalToTheActor() async throws {
-        typealias Machine = StartupWriter.Machine
-        var machine = try Machine.makeMachine()
+        typealias Machine = StartupWriter
+        var machine = try Machine(configuredWith: .init())
         let acceptsInput = try machine._acceptsArguments(.writerStarted)
         let acceptsTurn = try machine._acceptsArguments(.ask)
         #expect(acceptsInput)
@@ -12,11 +12,11 @@ struct ActorInputBoundaryTests {
         // Explicit checker/replay steps continue to expose the internal turns.
         try machine.step(.ask)
         try machine.step(.prepare)
-        #expect(machine.state.asked && machine.state.ready && !machine.state.started)
+        #expect(machine.asked && machine.ready && !machine.started)
 
         let actor = try await Machine.Actor { _, _, _ in }
         let afterStartup = await actor.state
-        #expect(afterStartup == machine.state)
+        #expect(afterStartup == machine)
         let internalTurns: [Machine.Action] = [.ask, .prepare, .Terminating]
         for turn in internalTurns {
             await #expect(throws: MachineActorError.outOfDomain) {

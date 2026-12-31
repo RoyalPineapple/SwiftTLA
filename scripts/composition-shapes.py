@@ -6,9 +6,7 @@ A shape is a holder (top, or wrapped in an owned or a linked model) x how it hol
 nothing, an owned Bell or a linked Bell, and a held link to Svc it sends to or (from its process)
 awaits. AW shapes: a parent process awaits an action of a linked member. 195 shapes.
 
-Every shape is plain Swift a developer could write, so every shape must either work, or be listed in
-Tests/CompositionShapeTests/shapes.json under a known gap. The test fails when a shape changes in
-either direction, so a fix updates the list.
+Every shape must agree with the complete graph of its export.
 
 Usage: scripts/composition-shapes.py   (rewrites Tests/CompositionShapeTests/Shapes)
 """
@@ -42,11 +40,15 @@ def member_src(p, i, k, q=False):
     if i == "L": L.append("    @Linked var inner = Bell()")
     if k != "N": L.append("    @Linked var svc: Svc")
     throws = " throws" if (i == "L" or k == "S") else ""
-    L.append(f"    @Action mutating func ring(){throws} {{")
+    # The waiting parent's second request acknowledges the actual ring.
+    confirming = q and p == "P"
+    result = " -> Bool" if confirming else ""
+    L.append(f"    @Action mutating func ring(){throws}{result} {{")
     if i == "O": L.append("        inner.ring()")
     if i == "L": L.append("        try $inner.send(.ring)")
     if k == "S": L.append("        try $svc.send(.ping)")
     L.append("        rung = true")
+    if confirming: L.append("        return rung")
     if p == "N" and i == "N": L.append("        outputs.done()")
     L.append("    }")
     if q: L.append("    @Action mutating func ask() -> Bool {\n        asked = true\n        return true\n    }")
@@ -192,14 +194,23 @@ def await_src(name, p, i, k, twin):
     if k != "N": L.append("    @Linked var svc = Svc()")
     L.append(f"    @Linked var m = {init}")
     L.append("    private(set) var got = false")
-    L.append("    @Process private mutating func go() async throws {\n        got = try await m.ask()\n    }")
+    if p == "P":
+        L.append("    private(set) var finished = false")
+        if k == "S": L.append("    private(set) var ponged = false")
+        L.append("    private(set) var rang = false")
+    L.append("    @Process private mutating func go() async throws {")
+    L.append("        got = try await m.ask()")
+    if p == "P": L.append("        rang = try await m.ring()")
+    L.append("    }")
     L.append("    @Outputs(of: \\Self.$m)")
-    L.append(f"    private mutating func memberSaid(_ output: {M}.Output) {{\n        switch output {{\n        case .done: break\n        }}\n    }}")
+    on_done = "finished = true" if p == "P" else "break"
+    L.append(f"    private mutating func memberSaid(_ output: {M}.Output) {{\n        switch output {{\n        case .done: {on_done}\n        }}\n    }}")
     if k != "N":
         L.append("    @Outputs(of: \\Self.$svc)")
-        L.append("    private mutating func svcSaid(_ output: Svc.Output) {\n        switch output {\n        case .pong: break\n        }\n    }")
-    L.append("    @Reachable var done: Bool { got }")
-    L.append("    @Eventually var settles: Bool { got }")
+        L.append("    private mutating func svcSaid(_ output: Svc.Output) {\n        switch output {\n        case .pong: " + ("ponged = true" if p == "P" and k == "S" else "break") + "\n        }\n    }")
+    done = "got" if p != "P" else "got && rang && finished" + (" && ponged" if k == "S" else "")
+    L.append(f"    @Reachable var done: Bool {{ {done} }}")
+    L.append(f"    @Eventually var settles: Bool {{ {done} }}")
     if twin: L.append("    @Invariant var neverDone: Bool { !done }")
     L.append("}")
     return "\n".join(L) + "\n"
@@ -213,32 +224,6 @@ def shapes():
                     yield dict(name=f"{kind}_{base}", kind=kind, mark=mark, count=count, p=p, i=i, k=k)
         yield dict(name=f"AW_{p}{i}{k}", kind="AW", mark="L", count="A", p=p, i=i, k=k)
 
-
-# Why a shape does not work yet. Each gap names the cause; see shapes.json.
-def gap(s):
-    member = s["p"] + s["i"] + s["k"]
-    if s["kind"] == "AW" and member not in ("NNN", "PNN"):
-        return "awaitsAMember"
-    if s["count"] == "C":
-        # Owned copies whose process awaits an answer on a link their holder gives them stay refused too: their holder
-        # would take an input before the copy's call is made (WL_OC_PNA gave 59 states, TLC 58).
-        # A supplied send-only link is supported when the copy has no linked child.
-        if s["mark"] == "O" and member not in ("NNN", "PNN", "NNS", "NOS", "PNS", "POS"):
-            return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
-        if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
-            return "copiesThatHoldMembers"
-    return None
-
-# An owned copy that holds or needs a link has no composer view. For an unwrapped holder
-# that supplies the link, the top itself is missing the view. Otherwise a member is missing it.
-def composer_gap(s):
-    if s["mark"] != "O" or s["count"] != "C":
-        return None
-    if s["k"] != "N":
-        return "notComposable" if s["kind"] == "T" else "memberNotComposable"
-    if s["i"] == "L":
-        return "memberNotComposable"
-    return None
 
 def copies_key(s):
     """The path `#check(copies:)` names the copies by: `ms`, or `p.ms` for copies the wrapped member holds."""
@@ -267,8 +252,7 @@ def main():
     manifest = []
     for s in all_shapes:
         M = mname(s["p"], s["i"], s["k"]) + ("_Q" if s["kind"] == "AW" else "")
-        g = gap(s)
-        entry = {"name": s["name"], "member": M, "copies": copies_key(s), "gap": g}
+        entry = {"name": s["name"], "member": M, "copies": copies_key(s)}
         manifest.append(entry)
         used.add(M)
         open(os.path.join(OUT, "Shapes", s["name"] + ".swift"), "w").write(IMPORTS + shape_source(s))
@@ -279,30 +263,17 @@ def main():
         open(os.path.join(OUT, "Shapes", M + ".swift"), "w").write(member_src(base[2], base[3], base[4], q))
     lines = ["// Written by scripts/composition-shapes.py. Do not edit; edit the script and rerun it.", "",
              "@testable import SwiftTLA", "",
-             "/// Every shape whose Swift compiles, with the machine the checker explores and the gap it has, if any.",
+             "/// Every shape whose Swift compiles, with the machine the checker explores.",
              "let compiledShapes: [CompiledShape] = ["]
     for e in manifest:
-        args = [f'{e["name"]}.Machine.self', f'"{e["name"]}"']
+        args = [f'_CheckedSubject<{e["name"]}>.self', f'"{e["name"]}"']
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
-        if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')
-    lines += ["]", "", "/// Every shape whose Swift compiles, as the new checker (the composer) explores it, with no system machine.",
-              "let composedShapes: [ComposedCase] = ["]
-    for s, e in zip(all_shapes, manifest):
-        n = e["name"]
-        g = composer_gap(s)
-        if e["copies"]:
-            # Copies are named by ids from a pool of two, as the TLC graphs' `#check(copies:)` bound has them.
-            inputs = f'MemberID<{e["member"]}>.pool(2).map {{ {n}.Machine.Action.add(id: $0) }}'
-        else:
-            inputs = "[]" if n.startswith("AW_") else f"[{n}.Machine.Action.ring]"
-        gap_arg = f", gap: .{g}" if g else ""
-        lines.append(f'    .init("{n}"{gap_arg}) {{ ({n}(), {inputs}) }},')
     lines += ["]", ""]
     open(os.path.join(OUT, "ShapeCatalog.swift"), "w").write("\n".join(lines))
     with open(os.path.join(OUT, "shapes.json"), "w") as f:
         json.dump(manifest, f, indent=1)
         f.write("\n")
-    print(f"{len(manifest)} shapes, {sum(1 for e in manifest if e['gap'] is None)} expected to work")
+    print(f"{len(manifest)} shapes")
 
 main()

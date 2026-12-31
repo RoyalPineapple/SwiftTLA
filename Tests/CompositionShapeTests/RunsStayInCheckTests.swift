@@ -50,11 +50,11 @@ final class StepLog<Machine: StateMachine>: Sendable {
 /// `#check`'s graph of one shape, as the confirmation reads it.
 struct CheckedGraph<Machine: StateMachine>: Sendable {
     struct Edge: Hashable, Sendable {
-        let source: Machine.Snapshot
-        let target: Machine.Snapshot
+        let source: Machine.Identity
+        let target: Machine.Identity
     }
 
-    let starts: Set<Machine.Snapshot>
+    let starts: Set<Machine.Identity>
     /// Each edge, with the actions that label it.
     let edges: [Edge: [Machine.Action]]
     /// Every action that labels an edge: what a run tries to send. A send of one that is not an input now is refused.
@@ -70,7 +70,7 @@ struct CheckedGraph<Machine: StateMachine>: Sendable {
     }
 
     /// Why `steps`, a run from `start`, is not a path of the graph; nil when it is.
-    func refuses(_ steps: [CommittedStep<Machine>], from start: Machine.Snapshot) -> String? {
+    func refuses(_ steps: [CommittedStep<Machine>], from start: Machine.Identity, requireTerminal: Bool) -> String? {
         guard starts.contains(start) else { return "the run starts outside the check's starts" }
         var at = start
         for (number, step) in steps.enumerated() {
@@ -82,6 +82,9 @@ struct CheckedGraph<Machine: StateMachine>: Sendable {
                 return "step \(number + 1) takes input \(input), but the check's edge is labelled \(actions)"
             }
             at = step.after
+        }
+        if requireTerminal && edges.keys.contains(where: { $0.source == at }) {
+            return "the actor settled with another step enabled"
         }
         return nil
     }
@@ -103,31 +106,38 @@ enum RunsStayInCheck {
 
     static let inputsPerRun = 24
 
-    static func confirm<Machine: ActorMachine>(
-        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], runtime: Runtime
+    static func confirm<Machine: ActorMachine & ScheduledSystem>(
+        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], runtime: Runtime, requireTerminal: Bool
+    ) async throws -> RunVerdict where Machine.Gateway == NoServices {
+        switch runtime {
+        case .machineActor:
+            try await confirm(graph, starts: starts, seeds: seeds, requireTerminal: requireTerminal, drive: runActor)
+        case .plantedStaleWrite:
+            try await confirm(graph, starts: starts, seeds: seeds, requireTerminal: requireTerminal, drive: staleRun)
+        }
+    }
+
+    fileprivate static func confirm<Machine: ActorMachine>(
+        _ graph: CheckedGraph<Machine>, starts: [Machine], seeds: [UInt64], requireTerminal: Bool,
+        drive: (Machine, [Machine.Action], StepLog<Machine>, inout SeededRandom, inout RunVerdict) async throws -> Void
     ) async throws -> RunVerdict where Machine.Gateway == NoServices {
         var verdict = RunVerdict()
         for seed in seeds {
             for start in starts {
                 var random = SeededRandom(seed: seed)
                 let log = StepLog<Machine>()
-                switch runtime {
-                case .machineActor:
-                    try await runActor(start, sending: graph.actions, log: log, random: &random, verdict: &verdict)
-                case .plantedStaleWrite:
-                    try staleRun(start, sending: graph.actions, log: log, random: &random, verdict: &verdict)
-                }
+                try await drive(start, graph.actions, log, &random, &verdict)
                 let steps = log.all
                 verdict.runs += 1
                 verdict.steps += steps.count
                 verdict.inputs += steps.filter { $0.input != nil }.count
-                if let why = graph.refuses(steps, from: start.snapshot) { verdict.outside.append("seed \(seed): \(why)") }
+                if let why = graph.refuses(steps, from: start.snapshot, requireTerminal: requireTerminal) { verdict.outside.append("seed \(seed): \(why)") }
             }
         }
         return verdict
     }
 
-    private static func runActor<Machine: ActorMachine>(
+    fileprivate static func runActor<Machine: ActorMachine>(
         _ start: Machine, sending actions: [Machine.Action], log: StepLog<Machine>, random: inout SeededRandom,
         verdict: inout RunVerdict
     ) async throws where Machine.Gateway == NoServices {
@@ -158,30 +168,45 @@ enum RunsStayInCheck {
     }
 
     /// The planted lost update: every step is computed from the machine before the last step.
-    private static func staleRun<Machine: ActorMachine>(
+    private static func staleRun<Machine: ActorMachine & ScheduledSystem>(
         _ start: Machine, sending actions: [Machine.Action], log: StepLog<Machine>, random: inout SeededRandom,
         verdict: inout RunVerdict
     ) throws {
         var generator = SeededRandom(seed: random.next())
-        var run = MachineRun<Machine>(picking: ChoicePicker(using: &generator))
+        var order = _TurnOrder()
+        let run = MachineRun<Machine>(picking: ChoicePicker(using: &generator))
         var (previous, machine) = (start, start)
         func commit(_ input: Machine.Action?, _ after: Machine) {
             log.append(CommittedStep(input: input, before: machine.snapshot, after: after.snapshot))
             (previous, machine) = (machine, after)
         }
-        for _ in 0..<inputsPerRun {
-            var stale = previous
-            if let taken = try run.take(&stale) {
-                if case .copy(let outcome) = taken.taken { stale = outcome.machine }
-                commit(nil, stale)
-                continue
+        // Use the actor's run boundaries and scheduler. Only the value read for each move is stale.
+        var remaining = inputsPerRun
+        func settle(_ active: inout _TurnOrder) throws {
+            while remaining > 0, let taken = try run.take(previous, schedule: &active) {
+                remaining -= 1
+                commit(nil, taken.taken.machine)
             }
-            guard let input = actions.randomElement(using: &random) else { break }
-            guard try previous._acceptsArguments(input), let outcome = try? run.input(input, to: previous) else {
+        }
+        try order.withRun(.actor, settle)
+        while remaining > 0, let input = actions.randomElement(using: &random) {
+            remaining -= 1
+            guard try previous._acceptsArguments(input) else {
                 verdict.refused += 1
                 continue
             }
-            commit(input, outcome.machine)
+            try order.withRun(.actor) { active in
+                let outcome: MachineRun<Machine>.Outcome
+                do {
+                    outcome = try run.input(input, to: previous, admitted: true)
+                } catch GeneratedMachineError.noMatchingSuccessor {
+                    verdict.refused += 1
+                    return
+                }
+                try active.execution.commitInput()
+                commit(input, outcome.machine)
+                try settle(&active)
+            }
         }
     }
 }
@@ -189,31 +214,37 @@ enum RunsStayInCheck {
 /// A model without members, as the members of the shapes are: a running model may take its run on its own struct.
 struct SingleModel: Sendable, CustomTestStringConvertible {
     let name: String
-    let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
+    let confirmRuns: @Sendable (_ seeds: [UInt64]) async throws -> RunVerdict
     var testDescription: String { name }
 
     init<Machine: ActorMachine>(_ name: String, starts: @escaping @Sendable () throws -> [Machine])
     where Machine.Property: CaseIterable, Machine.Gateway == NoServices {
         self.name = name
-        confirmRuns = { seeds, runtime in
+        confirmRuns = { seeds in
             let starts = try starts()
             let report = try CheckRequest<Machine>(name, checking: [], deadlock: nil,
                 starts: { _ in starts }).checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
-            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds,
+                                                      requireTerminal: false, drive: RunsStayInCheck.runActor)
         }
     }
 }
 
 let singleModels: [SingleModel] = [
-    .init("M_NNN") { try M_NNN.Machine.initialMachines() }, .init("M_PNN") { try M_PNN.Machine.initialMachines() }, .init("M_NNN_Q") { try M_NNN_Q.Machine.initialMachines() },
-    .init("M_PNN_Q") { try M_PNN_Q.Machine.initialMachines() }, .init("Bell") { try Bell.Machine.initialMachines() }, .init("Svc") { try Svc.Machine.initialMachines() }
+    .init("M_NNN") { try M_NNN.initialMachines() }, .init("M_PNN") { try M_PNN.initialMachines() }, .init("M_NNN_Q") { try M_NNN_Q.initialMachines() },
+    .init("M_PNN_Q") { try M_PNN_Q.initialMachines() }, .init("Bell") { try Bell.initialMachines() }, .init("Svc") { try Svc.initialMachines() }
 ]
 
 @Suite("A running model takes only steps its check took")
 struct RunsStayInCheckTests {
-    /// Every shape that works: its recorded runs are paths of its check.
-    @Test(arguments: compiledShapes.filter { $0.gap == nil })
+    /// Closed processes must finish at an actual sink of the checked graph.
+    @Test(arguments: compiledShapes.filter { $0.name.hasPrefix("AW_") })
+    func awaitedRunFinishes(_ shape: CompiledShape) async throws {
+        try await recordedRunsArePathsOfTheCheck(shape)
+    }
+
+    @Test(arguments: compiledShapes.filter { !$0.name.hasPrefix("AW_") })
     func recordedRunsArePathsOfTheCheck(_ shape: CompiledShape) async throws {
         let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .machineActor)
         #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty, "\(shape.name): \(verdict)")
@@ -223,14 +254,14 @@ struct RunsStayInCheckTests {
     /// Every model without members that the shapes hold, run on its own.
     @Test(arguments: singleModels)
     func recordedRunsOfSingleModelsArePathsOfTheCheck(_ model: SingleModel) async throws {
-        let verdict = try await model.confirmRuns(RunsStayInCheck.seeds, .machineActor)
+        let verdict = try await model.confirmRuns(RunsStayInCheck.seeds)
         #expect(verdict.outside.isEmpty && verdict.stopped.isEmpty, "\(model.name): \(verdict)")
         #expect(verdict.steps > 0, "\(model.name) took no step: the test confirmed nothing")
     }
 
     /// The test can fail: a runtime that loses an update, as two actors do without the machine's lock, is caught on
     /// every shape.
-    @Test(arguments: compiledShapes.filter { $0.gap == nil })
+    @Test(arguments: compiledShapes)
     func aRuntimeThatLosesAnUpdateIsCaught(_ shape: CompiledShape) async throws {
         let verdict = try await shape.confirmRuns(RunsStayInCheck.seeds, .plantedStaleWrite)
         #expect(!verdict.outside.isEmpty, "\(shape.name): the planted runtime was not caught: \(verdict)")

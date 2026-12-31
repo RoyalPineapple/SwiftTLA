@@ -187,7 +187,10 @@ struct AddingTally {
 
     @Action mutating func look() {}
 
-    @Invariant var addsOne: Bool { count == previous.count + 1 }
+    @Invariant var addsOne: Bool {
+        let previous = count
+        return previous == self.previous.count + 1
+    }
 }
 
 /// The counter only ever serves Ann. Bo may come in, and then he waits forever: Ann is out, waiting or fed, Bo is out

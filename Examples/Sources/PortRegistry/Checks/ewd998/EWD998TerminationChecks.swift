@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum EWD998TerminationChecks {
-    package typealias Run = PortCheck<EWD998TerminationModel.Machine>
+    package typealias Run = PortCheck<EWD998TerminationModel>
 
     package static var asyncTerminationDetection: Run {
         .init("AsyncTerminationDetection",

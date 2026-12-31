@@ -21,7 +21,7 @@ struct NativeReportOutcomeModel {
 }
 
 struct NativeReportOutcomeScenario: ModelValidationScenario {
-    typealias Machine = NativeReportOutcomeModel.Machine
+    typealias Machine = NativeReportOutcomeModel
     typealias Property = Machine.Property
 
     var allowsRun = true
@@ -40,6 +40,6 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
     }
 
     func initialMachines() throws -> [Machine] {
-        [try Machine.makeMachine(configuration: .init(allowsRun: allowsRun, safeThrough: safeThrough))]
+        [try Machine(configuredWith: .init(allowsRun: allowsRun, safeThrough: safeThrough))]
     }
 }

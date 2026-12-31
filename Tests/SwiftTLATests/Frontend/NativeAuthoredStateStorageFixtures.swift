@@ -9,7 +9,7 @@ struct SharedIdentityStateModel {
 
     private(set) var values: FormalDictionary<Key, Int> = [.first: 0, .second: 1]
     private(set) var members: FormalDictionary<Key, FormalSet<Key>> = [
-        Key.first: FormalSet<Key>([]), Key.second: FormalSet<Key>([Key.first]),
+        Key.first: [], Key.second: [Key.first],
     ]
 
     @Action mutating func shift() throws {

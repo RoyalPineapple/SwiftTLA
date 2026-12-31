@@ -15,7 +15,7 @@ struct MajorityCorpusStateGraphTests {
         #expect(initial.count == 1092)
         let native = try scenario.explore(maximumStates: 10_000)
         #expect(native.transitions.count == 2733)
-        let terminalStates = Set(native.transitions.keys.filter { $0.state.nextVote > $0.state.votes.count })
+        let terminalStates = Set(native.transitions.keys.filter { $0.nextVote > $0.votes.count })
         #expect(!terminalStates.isEmpty)
         #expect(native.safetyViolations.isEmpty)
         #expect(terminalStates.allSatisfy { native.transitions[$0]?.isEmpty == true })
@@ -33,15 +33,15 @@ struct MajorityCorpusStateGraphTests {
         #expect(rendered.tlaBundle.cfg.contains("CONSTANT Value = {A, B, C}"))
 
         struct Edge: Hashable {
-            let source: MajorityModel.Machine.Snapshot
-            let action: MajorityModel.Machine.Action
-            let target: MajorityModel.Machine.Snapshot
+            let source: MajorityModel
+            let action: MajorityModel.Action
+            let target: MajorityModel
         }
         let checkedEdges = Set(native.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = initial
-        var states: Set<MajorityModel.Machine.Snapshot> = []
+        var states: Set<MajorityModel> = []
         var edges: Set<Edge> = []
         while let machine = pending.popLast() {
             guard states.insert(machine.snapshot).inserted else { continue }
@@ -53,9 +53,9 @@ struct MajorityCorpusStateGraphTests {
                 #expect(next.snapshot == machine.snapshot)
             } else {
                 #expect(try machine.enabledActions() == [.next])
-                let transitionBefore = next.state
+                let transitionBefore = next
                 try next.send(.next)
-                #expect(transitionBefore == machine.state)
+                #expect(transitionBefore == machine)
                 edges.insert(Edge(source: machine.snapshot, action: .next, target: next.snapshot))
                 pending.append(next)
             }

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import struct SwiftTLACheckedModel.ComparisonArtifact
 import SwiftTLACompiler
 import Testing
 @testable import UpstreamParity
@@ -76,25 +77,61 @@ struct CheckedComparisonTests {
         }
     }
 
-    @Test func anEditedActionCannotReuseTheNativeMachinesIdentity() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let path = "Sources/UpstreamParity/ValidationModels/ActionReferencesModel.swift"
-        let file = root.appendingPathComponent(path)
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let source = try String(contentsOf: projectURL(path), encoding: .utf8)
-        try source.write(to: file, atomically: true, encoding: .utf8)
-        let scenarios = try #require(try modelValidationScenarios(for: "action-references"))
-        let scenario = try #require(scenarios.first)
-        var batch = CorpusRenderBatch(root: root)
-        _ = try batch.render(scenario)
-        try source.replacingOccurrences(of: "count = amount", with: "count = amount + 1")
-            .write(to: file, atomically: true, encoding: .utf8)
-        do {
-            _ = try batch.render(scenario)
-            Issue.record("The changed action passed the source identity check")
-        } catch let error as CompilationDiagnostic {
-            #expect(error.code == .compilationIdentityMismatch)
+    @Test func onlyTheArtifactPairedWithThisOwnerCanDriveComparison() throws {
+        let input = try #require(ActionReferencesModel._comparisonInput)
+        #expect(!input.path.hasPrefix("/"))
+        let inputs = try CorpusRenderBatch().comparisonInputs()
+        #expect(inputs[input.path] == input.digest)
+        let source = URL(fileURLWithPath: input.path)
+        let original = try ComparisonArtifact.read(input, declaration: "ActionReferencesModel",
+                                                   file: "ValidationModels/ActionReferencesModel.swift")
+        let manager = FileManager.default
+        let directory = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: directory) }
+        let file = directory.appendingPathComponent(source.lastPathComponent)
+        try manager.copyItem(at: source, to: file)
+        for name in original.outputs.keys {
+            let item = directory.appendingPathComponent(name)
+            try manager.createDirectory(at: item.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.copyItem(at: source.deletingLastPathComponent().appendingPathComponent(name), to: item)
         }
+        func read(_ name: String = "ActionReferencesModel", fileName: String = "ActionReferencesModel") throws -> ComparisonArtifact {
+            try ComparisonArtifact.read((file.lastPathComponent, input.digest), declaration: name,
+                                        file: "ValidationModels/\(fileName).swift", root: file.deletingLastPathComponent())
+        }
+        let checked = try read()
+        #expect(checked.digest == ActionReferencesModel._swiftTLADeclaration?.digest)
+        #expect(checked.inputs.count == 64)
+        for (name, source) in [("StringLiteralModel", "ActionReferencesModel"), ("ActionReferencesModel", "StringLiteralModel")] {
+            do {
+                _ = try read(name, fileName: source)
+                Issue.record("Accepted a different registration")
+            } catch let error as CompilationDiagnostic {
+                #expect(error.code == .unknownReference)
+            }
+        }
+        let other = try Data(contentsOf: URL(fileURLWithPath: #require(StringLiteralModel._comparisonInput).path))
+        func rejectChanges(to item: URL) throws {
+            let bytes = try Data(contentsOf: item)
+            for replacement: Data? in [bytes + Data([32]), other, nil] {
+                if let replacement {
+                    try replacement.write(to: item)
+                } else {
+                    try manager.removeItem(at: item)
+                }
+                do {
+                    _ = try read()
+                    Issue.record("A missing or changed file reused the compiled identity")
+                } catch let error as CompilationDiagnostic {
+                    #expect(error.code == .compilationIdentityMismatch)
+                }
+            }
+            try bytes.write(to: item)
+        }
+        try rejectChanges(to: file)
+        let names = try #require(checked.outputs.keys.first { $0.hasSuffix(".names.json") })
+        try rejectChanges(to: directory.appendingPathComponent(names))
+        _ = try read()
     }
 }

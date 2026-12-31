@@ -6,7 +6,7 @@ import Testing
 struct ConfigurationAdmissionTests {
     @Test("The leaf and the actual holder each ask their own fixed getter")
     func configuredOwners() throws {
-        typealias Machine = BoundedAdmissionHolder.Machine
+        typealias Machine = _CheckedSubject<BoundedAdmissionHolder>
         for rejected in [0, 3] {
             #expect(throws: ExplorationError.assumptionViolated) {
                 try Machine.initialMachines(configuration: .init(ceiling: rejected))
@@ -21,7 +21,7 @@ struct ConfigurationAdmissionTests {
 
     @Test("An empty start domain does not hide a disjoint member's false setting")
     func zeroProduct() throws {
-        typealias Machine = AdmissionWithEmptyPeer.Machine
+        typealias Machine = _CheckedSubject<AdmissionWithEmptyPeer>
         #expect(throws: ExplorationError.assumptionViolated) {
             try Machine.initialMachines(configuration: .init(ids: [], bound: 0))
         }
@@ -36,8 +36,8 @@ struct ConfigurationAdmissionTests {
 
     @Test("A fixed getter needs the real author value even when there are no starts")
     func noGetterReceiver() throws {
-        typealias Machine = AdmissionNeedsOwner.Machine
-        #expect(throws: SystemMachineError.noAssumptionReceiver(model: "AdmissionNeedsOwner", name: "ordered")) {
+        typealias Machine = _CheckedSubject<AdmissionNeedsOwner>
+        #expect(throws: ModelCompositionError.noAssumptionReceiver(model: "AdmissionNeedsOwner", name: "ordered")) {
             try Machine.initialMachines(configuration: .init(ids: []))
         }
         #expect(try Machine.initialMachines(configuration: .init(ids: [1, 2])).count == 2)
@@ -50,12 +50,12 @@ struct ConfigurationAdmissionTests {
 extension ConfigurationAdmissionTests {
     @Test("Network startup checks both declarations, while live startup does not ask a checker question")
     func linkedReceiver() throws {
-        typealias Machine = LinkedAdmissionGate.Machine
+        typealias Machine = _CheckedSubject<LinkedAdmissionGate>
         for rejected in [0, 3] {
             #expect(throws: ExplorationError.assumptionViolated) {
                 try Machine.initialMachines(configuration: .init(count: rejected))
             }
-            let app = try Machine.makeMachine(configuration: .init(count: rejected))
+            let app = try Machine(configuredWith: .init(count: rejected))
             #expect(try app._systemModelForStep().count == rejected)
         }
         let starts = try Machine.initialMachines(configuration: .init(count: 2))
@@ -66,25 +66,27 @@ extension ConfigurationAdmissionTests {
 extension ConfigurationAdmissionTests {
     @Test("An empty leaf cannot lend a receiver to its setting getter")
     func emptyLeaf() throws {
-        typealias Machine = StandaloneAdmission.Machine
+        typealias Machine = StandaloneAdmission
         for bound in [0, 1] {
             let check = CheckRequest<Machine>("Empty", configuration: .init(order: [], bound: bound),
                                                checking: [], deadlock: nil)
-            #expect(throws: SystemMachineError.noAssumptionReceiver(model: "StandaloneAdmission", name: "allowed")) {
+            #expect(throws: ModelCompositionError.noAssumptionReceiver(model: "StandaloneAdmission", name: "allowed")) {
                 try check.checkReport(maximumStates: 4)
             }
         }
-        let plain = CheckRequest<AdmissionAlternative.Machine>("Empty", configuration: .init(ids: []),
+        let plain = CheckRequest<AdmissionAlternative>("Empty", configuration: .init(ids: []),
                                                                 checking: [], deadlock: nil)
         #expect(throws: ExplorationError.noInitialStates) { try plain.checkReport(maximumStates: 4) }
     }
 
     @Test("An initializer failure wins over a false assumption, while an explicit choice stands alone")
     func leafFaultPrecedesAdmission() throws {
-        typealias Machine = StandaloneAdmission.Machine
+        typealias Machine = StandaloneAdmission
         let configuration = StandaloneAdmission.Configuration(order: [0, Int.max, -1], bound: 0)
-        let selected = try Machine.makeMachine(.init(prefix: 0, value: 2), configuration: configuration)
-        #expect(selected.state.value == 2)
+        let selected = try Machine(
+            validating: .init(order: configuration.order, bound: configuration.bound, prefix: 0, value: 2),
+            configuredWith: configuration)
+        #expect(selected.value == 2)
         #expect(try !selected.assumptionsHold())
         #expect(throws: ExplorationError.assumptionViolated) {
             try ReachabilityGraph(initialMachines: [selected], maximumStates: 4)
@@ -104,8 +106,8 @@ extension ConfigurationAdmissionTests {
         let good = try await #check(StandaloneAdmission.self, configuration: .init(order: [0, -1], bound: 1))
         #expect(good.outcome == .held)
         #expect(good.distinctStates == 4)
-        let different = try StandaloneAdmission.Machine.initialMachines(configuration: .init(order: [0, -1], bound: 2))
-        let rejected = try StandaloneAdmission.Machine.initialMachines(configuration: .init(order: [0, -1], bound: 0))
+        let different = try StandaloneAdmission.initialMachines(configuration: .init(order: [0, -1], bound: 2))
+        let rejected = try StandaloneAdmission.initialMachines(configuration: .init(order: [0, -1], bound: 0))
         #expect(throws: ExplorationError.configurationMismatch) {
             try ReachabilityGraph(initialMachines: [different[0], rejected[1]], maximumStates: 4)
         }

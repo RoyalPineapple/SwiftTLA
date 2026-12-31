@@ -4,6 +4,46 @@ import Testing
 struct FiniteArrivalTests {
     private let empty = FieldSet(members: [])
 
+    @Test("The authored owner checks the actual reply widths, even outside the open example domains")
+    func variableReplyDomains() throws {
+        var run = CheckerRun(configuration: .init(budget: 2, goals: 2, invariants: 2,
+            usesView: false, frozenFields: 2, shorterStops: false, stopOnViolation: false,
+            stopOnReachability: false, retainGraph: true, temporalClaims: 2))
+        let fields = FieldSet(members: [false, false])
+        let goals = GoalSet(members: [false, false])
+        let arrival = Checker.StepInput.arrive(changed: fields, containsGoal: fields, permitted: true)
+        func refused(_ reply: Checker.StepInput) {
+            let before = run.checker
+            #expect(throws: ComposedRefusal.self) { _ = try run.send(reply) }
+            #expect(run.checker._sameTurnState(as: before))
+            #expect(run.checker._said.isEmpty)
+        }
+        refused(.scopes(finite: .init(members: [true]), moves: .init(members: [false])))
+        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: .init(members: [false, false])))
+        _ = try run.send(.start)
+        refused(.arrive(changed: empty, containsGoal: fields, permitted: true))
+        refused(.arrive(changed: fields, containsGoal: empty, permitted: true))
+        _ = try run.send(arrival)
+        _ = try run.send(.constraint(holds: false))
+        refused(.observedGoals(found: .init(members: [true])))
+        _ = try run.send(.observedGoals(found: goals))
+        refused(.safety(broken: .init(members: [true])))
+        let pass = Checker.StepInput.safety(broken: .init(members: [false, false]))
+        #expect(try run.send(pass) == [.temporal])
+        refused(.observedBoundary(failed: [-1, 0], leading: goals))
+        refused(.observedBoundary(failed: [1], leading: .init(members: [true])))
+        refused(.observedBoundary(failed: [0, 1], leading: .init(members: [false, true])))
+        refused(.observedBoundary(failed: [0, 0], leading: .init(members: [true, false])))
+        refused(.observedBoundary(failed: [0, 0], leading: .init(members: [false])))
+        #expect(try run.send(.observedBoundary(failed: [0, 0], leading: goals)) == [.skipped])
+        for reply in [arrival, .constraint(holds: true), .observedGoals(found: goals), pass] {
+            _ = try run.send(reply)
+        }
+        refused(.identity(seen: -1, moved: false))
+        refused(.identity(seen: 1, moved: false))
+        #expect(try run.send(.identity(seen: 0, moved: false)) == [.admitted(state: .init(number: 1))])
+    }
+
     @Test("The first admitted representative closes a row once, including a partial row on budget exhaustion")
     func interruptedRow() throws {
         var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
@@ -116,9 +156,9 @@ struct FiniteArrivalTests {
         let pass = Checker.StepInput.safety(broken: .init(members: [false, false]))
         let stateFailure = Checker.StepInput.safety(broken: .init(members: [true, false]))
         #expect(throws: ComposedRefusal.self) {
-            _ = try run.send(.scopes(finite: .init(members: [false]), moves: true))
+            _ = try run.send(.scopes(finite: .init(members: [false]), moves: .init(members: [true])))
         }
-        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: true), .start, arrival,
+        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: .init(members: [true])), .start, arrival,
                       .constraint(holds: true), .observedGoals(found: .init(members: [])), pass,
                       .identity(seen: 0, moved: false), .initialsDone, arrival] {
             _ = try run.send(reply)
@@ -138,12 +178,12 @@ struct FiniteArrivalTests {
         #expect(run.exploredGraph == row)
     }
 
-    private func settleStarts(failed: Bool) throws -> CheckerRun {
+    private func settleStarts(failed: Bool, leading: Bool = true) throws -> CheckerRun {
         var run = CheckerRun(configuration: .init(budget: 3, goals: 1, invariants: 1,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let allowed = GoalSet(members: [true])
-        _ = try run.send(.scopes(finite: allowed, moves: false))
+        _ = try run.send(.scopes(finite: allowed, moves: .init(members: [false])))
         _ = try run.send(.start)
         _ = try run.send(.arrive(changed: empty, containsGoal: empty, permitted: true))
         let excluded = try run.send(.constraint(holds: false))
@@ -151,7 +191,7 @@ struct FiniteArrivalTests {
         _ = try run.send(.observedGoals(found: .init(members: [false])))
         let probing = try run.send(.safety(broken: .init(members: [false])))
         #expect(probing.last == .temporal)
-        _ = try run.send(.observedBoundary(failed: .init(members: [failed])))
+        _ = try run.send(.observedBoundary(failed: [failed ? 1 : 0], leading: .init(members: [failed && leading])))
         for input in [Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true),
                       .constraint(holds: true), .observedGoals(found: .init(members: [false])),
                       .safety(broken: .init(members: [false])), .identity(seen: 0, moved: false),
@@ -163,6 +203,50 @@ struct FiniteArrivalTests {
         let claims = try run.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]), projected: []))
         #expect(claims.last == .temporalClaim(number: .init(number: 1)))
         return run
+    }
+
+    @Test("The declared finite claim consumes one completed prefix before its independent confirmation")
+    func foldedPrefix() throws {
+        var run = try settleStarts(failed: false)
+        let input = TemporalGraph(graph: run.exploredGraph, fairness: .init(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1], actionRanks: [1])
+        let query = Checker.StepInput.analyze(input: input, formula: [.init(kind: .collected, children: 0)],
+                                             safetyPrefixes: true, fairnessAvailable: false)
+        let request = try run.send(query)
+        try #require(request == [.evaluate(index: 1, on: .init(members: []), safety: true)])
+        let prefix = Trace(path: [1], loop: [], edges: [])
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: prefix, boundary: 0)) }
+        let observation = Checker.StepInput.observedPrefix(prefix: prefix)
+        let result = try run.send(observation)
+        #expect(result == [.analysis(result: .init(status: .violated, trace: prefix, conjunct: 0,
+                                                   fair: [], rejected: [], reportsFairness: false))])
+        #expect(run.waitingClaim == 1 && run.checker.judge.paths.queue.isEmpty)
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(observation) }
+        let verdict = try run.send(.checkedPrefix(trace: prefix, boundary: 0))
+        #expect(verdict.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: prefix))
+    }
+
+    @Test("After an earlier fair violation the checker refuses another analysis or a replacement prefix")
+    func fairFindingCannotBeReplaced() throws {
+        var run = try settleStarts(failed: true, leading: false)
+        let input = TemporalGraph(graph: run.exploredGraph, fairness: .init(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1], actionRanks: [1])
+        let query = Checker.StepInput.analyze(input: input, formula: [.init(kind: .eventually, children: 0)],
+                                             safetyPrefixes: true, fairnessAvailable: true)
+        let request = try run.send(query)
+        guard case .evaluate(1, _, _) = request.first else { Issue.record("Missing fair predicate request"); return }
+        let answer = try run.send(.observedLeaf(node: .init(kind: .eventually, children: 0, states: [false], moves: [], trigger: [])))
+        let lasso = Trace(path: [1], loop: [1], edges: [0])
+        guard case .analysis(let result) = answer.first else { Issue.record("Missing analysis"); return }
+        try #require(result.status == .violated && result.trace == lasso)
+        let outside = Trace(path: [], loop: [], edges: [])
+        let root = Trace(path: [1], loop: [], edges: [])
+        for wrong in [query, .checkedPrefix(trace: outside, boundary: 1), .checkedPrefix(trace: root, boundary: 0),
+                      .judged(status: .satisfied, trace: outside)] {
+            #expect(throws: ComposedRefusal.self) { _ = try run.send(wrong) }
+        }
+        let verdict = try run.send(.judged(status: .violated, trace: lasso))
+        #expect(verdict.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: lasso))
     }
 
     @Test("An excluded start is observed without a fabricated graph state")
@@ -195,7 +279,7 @@ struct FiniteArrivalTests {
         var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 2))
-        _ = try run.send(.scopes(finite: .init(members: [false, true]), moves: false))
+        _ = try run.send(.scopes(finite: .init(members: [false, true]), moves: .init(members: [false, false])))
         _ = try run.send(.start)
         for failed in [false, true] {
             _ = try run.send(.arrive(changed: empty, containsGoal: empty, permitted: true))
@@ -203,9 +287,9 @@ struct FiniteArrivalTests {
             _ = try run.send(.observedGoals(found: .init(members: [false])))
             _ = try run.send(.safety(broken: .init(members: [false])))
             #expect(throws: ComposedRefusal.self) {
-                _ = try run.send(.observedBoundary(failed: .init(members: [true, false])))
+                _ = try run.send(.observedBoundary(failed: [1, 0], leading: .init(members: [true, false])))
             }
-            _ = try run.send(.observedBoundary(failed: .init(members: [false, failed])))
+            _ = try run.send(.observedBoundary(failed: [0, failed ? 1 : 0], leading: .init(members: [false, failed])))
         }
         let question = try run.send(.initialsDone)
         #expect(question == [.temporalClaim(number: .init(number: 2))])
@@ -236,7 +320,7 @@ struct FiniteArrivalTests {
             usesView: true, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: false), .start, arrival,
+        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: .init(members: [false])), .start, arrival,
                       .constraint(holds: true), .identity(seen: 0, moved: false),
                       .observedGoals(found: .init(members: [false])), .safety(broken: .init(members: [false])),
                       .initialsDone] {
@@ -250,7 +334,7 @@ struct FiniteArrivalTests {
             let answer = try run.send(.identity(seen: 1, moved: edge == projected))
             if edge == projected {
                 try #require(answer == [.probeTemporal])
-                let retained = try run.send(.observedBoundary(failed: .init(members: [false])))
+                let retained = try run.send(.observedBoundary(failed: [0], leading: .init(members: [false])))
                 try #require(retained == [.retained(state: .init(number: 1))])
             } else {
                 try #require(answer == [.retained(state: .init(number: 1))])
@@ -280,7 +364,7 @@ struct FiniteArrivalTests {
             usesView: true, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        _ = try run.send(.scopes(finite: .init(members: [true]), moves: false))
+        _ = try run.send(.scopes(finite: .init(members: [true]), moves: .init(members: [false])))
         _ = try run.send(.start)
         _ = try run.send(arrival)
         _ = try run.send(.constraint(holds: false))
@@ -290,7 +374,7 @@ struct FiniteArrivalTests {
         #expect(run.checkedVisit == 1)
         #expect(throws: ComposedRefusal.self) { _ = try run.send(arrival) }
         #expect(run.checkedVisit == 1)
-        _ = try run.send(.observedBoundary(failed: .init(members: [true])))
+        _ = try run.send(.observedBoundary(failed: [1], leading: .init(members: [true])))
         _ = try run.send(.initialsDone)
         let prefix = Trace(path: [], loop: [], edges: [])
         #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: prefix, boundary: 2)) }
@@ -305,7 +389,7 @@ struct FiniteArrivalTests {
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 2))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: false))
+        _ = try run.send(.scopes(finite: .init(members: [true, false]), moves: .init(members: [false, false])))
         _ = try run.send(.start)
         for admitted in [false, true] {
             _ = try run.send(arrival)
@@ -317,7 +401,7 @@ struct FiniteArrivalTests {
                 _ = try run.send(.identity(seen: 0, moved: false))
             } else {
                 try #require(review == [.temporal])
-                _ = try run.send(.observedBoundary(failed: .init(members: [true, false])))
+                _ = try run.send(.observedBoundary(failed: [1, 0], leading: .init(members: [true, false])))
             }
         }
         _ = try run.send(.initialsDone)
@@ -339,6 +423,12 @@ struct FiniteArrivalTests {
             .temporalVerdict(claim: .init(number: 1), status: .violated, trace: outside),
             .temporalClaim(number: .init(number: 2))
         ])
+        let input = TemporalGraph(graph: row, fairness: .init(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1], actionRanks: [2, 1])
+        #expect(throws: ComposedRefusal.self) {
+            _ = try run.send(.analyze(input: input, formula: [.init(kind: .collected, children: 0)],
+                                      safetyPrefixes: true, fairnessAvailable: true))
+        }
         let request = try run.send(.judged(status: .violated, trace: later))
         let retainedRoot = StateID(number: 1)
         try #require(request == [.confirm(from: retainedRoot, to: retainedRoot, edge: 1)])

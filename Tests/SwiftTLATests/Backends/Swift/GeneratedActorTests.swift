@@ -41,7 +41,7 @@ struct StartingCounter {
 struct GeneratedActorTests {
     @Test("A generated machine creates and executes its typed actor")
     func typedActionCommitsTypedState() async throws {
-        let actor = try await ActorCounter.Machine.Actor()
+        let actor = try await ActorCounter.Actor()
         let transitionBefore = await actor.state
         try await actor.send(.advance)
         let transitionAfter = await actor.state
@@ -51,7 +51,7 @@ struct GeneratedActorTests {
 
     @Test("A disabled typed action leaves the actor state unchanged")
     func typedRejectionPreservesState() async throws {
-        let actor = try await ActorCounter.Machine.Actor()
+        let actor = try await ActorCounter.Actor()
         try await actor.send(.advance)
 
         await #expect(throws: GeneratedMachineError.self) {
@@ -62,7 +62,7 @@ struct GeneratedActorTests {
 
     @Test("A typed initial state is preserved")
     func typedInitialStateIsPreserved() async throws {
-        let actor = try await ActorCounter.Machine.Actor(.init(count: 0))
+        let actor = try await ActorCounter.Actor(.init(count: 0))
 
         #expect(await actor.state == .init(count: 0))
         #expect(try await actor.isEnabled(.advance))
@@ -70,7 +70,9 @@ struct GeneratedActorTests {
 
     @Test("The actor runs a process's turns during startup, before it is returned")
     func startupRunsProcessTurns() async throws {
-        let actor = try await StartingCounter.Machine.Actor()
-        #expect(await actor.state == .init(count: 1))
+        let actor = try await StartingCounter.Actor()
+        let state = await actor.state
+        #expect(state.count == 1)
+        #expect(state.position == .finished)
     }
 }

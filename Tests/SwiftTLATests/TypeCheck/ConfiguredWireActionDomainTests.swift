@@ -8,7 +8,7 @@ extension ExecutableFieldIdentityTests {
     func configuredWireActionDomains() throws {
         try checkEmittedDomains()
 
-        let bundle = try CheckedTurn(machine: ParameterizedWrites.Machine.self, in: "ParameterizedWriteIdentityFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift").bundle
         try #require(bundle.usesConfiguredInt64)
         let zero = word(0, 0, 0, 0)
         let one = word(0, 0, 0, 1)

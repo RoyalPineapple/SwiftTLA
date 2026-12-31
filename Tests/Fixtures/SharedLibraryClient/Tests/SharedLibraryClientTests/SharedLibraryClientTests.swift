@@ -7,26 +7,26 @@ struct SharedLibraryClientTests {
     private typealias Phase = SharedPhaseLibrary.SharedPhase
 
     @Test func theDeclaredMacroChecksEveryModelInTheTarget() {
-        #expect(AdmissionGate._swiftTLAGateRecorded)
-        #expect(ReleaseGate._swiftTLAGateRecorded)
-        #expect(PolicyGate._swiftTLAGateRecorded)
+        #expect(AdmissionGate._swiftTLAValueSymmetry != nil)
+        #expect(ReleaseGate._swiftTLAValueSymmetry != nil)
+        #expect(PolicyGate._swiftTLAValueSymmetry != nil)
     }
 
     @Test func admissionConsumesSharedPhase() throws {
-        var machine = try AdmissionGate.Machine.makeMachine()
-        #expect(machine.state.phase == Phase.available)
+        var machine = try AdmissionGate(configuredWith: .init())
+        #expect(machine.phase == Phase.available)
         #expect(try machine.isEnabled(.admit))
         try machine.send(.admit)
-        #expect(machine.state.phase == Phase.occupied)
+        #expect(machine.phase == Phase.occupied)
         #expect(try !machine.isEnabled(.admit))
     }
 
     @Test func releaseConsumesTheSameSharedPhase() throws {
-        var machine = try ReleaseGate.Machine.makeMachine()
-        #expect(machine.state.phase == Phase.occupied)
+        var machine = try ReleaseGate(configuredWith: .init())
+        #expect(machine.phase == Phase.occupied)
         #expect(try machine.isEnabled(.release))
         try machine.send(.release)
-        #expect(machine.state.phase == Phase.available)
+        #expect(machine.phase == Phase.available)
         #expect(try !machine.isEnabled(.release))
     }
 
@@ -45,9 +45,9 @@ struct SharedLibraryClientTests {
             (ready: true, locked: true, admitted: false)
         ]
         for input in cases {
-            var machine = try PolicyGate.Machine.makeMachine(.init(ready: input.ready, locked: input.locked, admitted: false))
+            var machine = try PolicyGate(validating: .init(ready: input.ready, locked: input.locked, admitted: false))
             try machine.send(.evaluateAdmission)
-            #expect(machine.state == .init(ready: input.ready, locked: input.locked, admitted: input.admitted))
+            #expect(machine == .init(ready: input.ready, locked: input.locked, admitted: input.admitted))
         }
     }
 }

@@ -1,17 +1,16 @@
 # Generated machine surface
 
-`@TLAModel` compiles a Swift struct at build time and generates a nested
-`Machine`. Its initialization, guards, and transitions execute ordinary Swift
+`@TLAModel` makes a standalone Swift struct executable. Its initialization, guards, and transitions execute ordinary Swift
 without runtime specification compilation or interpretation. Declare independent
 inputs with `@Action` and ordered turns with a `@Process` that awaits `@Step`
 methods. The machine runs your own compiled methods.
 
 ## Generated types
 
-Each generated machine exposes these `Sendable` value types:
+Generic code can use `ModelDefinition` for standalone models and `CheckableModel` for generic checking.
 
-- `State`: the authored Swift value with its declared fields.
-- `Snapshot`: the complete execution state, including compiler-owned control.
+- Use the model value directly for both standalone and composed models.
+- `Identity` includes control state and is the type of the subject’s `snapshot`.
 - `Action`: a typed action identity and typed parameters.
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
 
@@ -28,21 +27,26 @@ the payload domain. In application code, `send(.acknowledged(request: 1))`
 selects one concrete action with its payload.
 [Draft Save model](../../../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
 
-## Direct generated-machine execution
+## Run the model value
 
-`Machine.makeMachine()` selects the preferred start or requires a unique legal
-start. Pass a typed `State` to `Machine.makeMachine(_:)` to select a legal start.
+For a configured model, `try Home(configuredWith: settings)` prepares a legal start.
+If the model has several starts, use `try Home(using: &rng)` to control the choice.
+Supply both with `try Home(configuredWith: settings, using: &rng)`.
+For a standalone model, `try Home(validating: value)` checks an explicit start.
 
-`send(_:)` applies one typed action. `isEnabled(_:)` reports whether one action
-is permitted in the current state. Both methods can throw. `state` exposes the
-current authored value. `snapshot` includes hidden control used during execution.
+A composed value retains its installed queues and pending replies across sends.
+An actor's `model` and the value passed to a session handler retain the queues as
+they were at that step. Copying that value lets you continue independently.
+
+`send(_:)` applies a typed input and runs inside steps. `isEnabled(_:)` reports whether one action
+is permitted in the current state. Both methods can throw. Read fields directly on the model. The checker includes hidden process control in state identity.
 
 A process with a terminal step can expose the generated `.Terminating`
 action. Include it in an exhaustive Swift switch when the generated enum has
-that case. When the machine finishes, sending the terminal action leaves its
+that case. When the machine finishes, stepping the terminal action leaves its
 snapshot unchanged.
 
-SwiftUI stores the generated machine directly in `@State`. A successful
+SwiftUI can store the model directly in `@State`. A successful
 `send(_:)` replaces the complete value with its next state.
 
 ## Generated actor
@@ -54,9 +58,9 @@ needs a handler, which gets each output with the state after its step and an
 inbox to send inputs back.
 
 ```swift
-let actor = try await IndependentCounter.Machine.Actor()
+let actor = try await IndependentCounter.Actor()
 try await actor.send(.advance)
-let seeded = try await IndependentCounter.Machine.Actor(.init(value: 0))
+let seeded = try await IndependentCounter.Actor(.init(value: 0))
 
 let actorState = await actor.state
 let seededState = await seeded.state

@@ -13,13 +13,13 @@ struct DieHarderCorpusStateGraphTests {
     func capacitiesCoverEveryJug() throws {
         for capacities: TotalMap<DieHarderModel.Jug, Int> in [TotalMap([:]), TotalMap([.flask: 7, .pot: 1])] {
             let configuration = DieHarderModel.Configuration(jugs: [.flask], capacities: capacities, goal: 7)
-            #expect(try !DieHarderModel.Machine.makeMachine(configuration: configuration).assumptionsHold())
+            #expect(try !DieHarderModel(configuredWith: configuration).assumptionsHold())
         }
         let configuration = DieHarderModel.Configuration(jugs: [.flask], capacities: TotalMap([.flask: 7]), goal: 7)
-        var machine = try DieHarderModel.Machine.makeMachine(configuration: configuration)
+        var machine = try DieHarderModel(configuredWith: configuration)
         #expect(try machine.assumptionsHold())
         try machine.send(.fillJug(j: .flask))
-        #expect(machine.state.contents == TotalMap([.flask: 7]))
+        #expect(machine.contents == TotalMap([.flask: 7]))
     }
 
     @Test("DieHarder reference declarations pin both original configurations and their shared module")
@@ -81,15 +81,15 @@ struct DieHarderCorpusStateGraphTests {
     @Test("pouring preserves the captured amount and uses generated typed arguments")
     func preservesOrderedPouring() throws {
         let scenario = try #require(DieHarderChecks.scenarios.map(\.request).first)
-        var machine = try DieHarderModel.Machine.makeMachine(configuration: scenario.configuration)
+        var machine = try DieHarderModel(configuredWith: scenario.configuration)
         try machine.send(.fillJug(j: .j2))
         try machine.send(.jugToJug(j: .j2, k: .j1))
-        #expect(machine.state.contents == TotalMap([.j1: 3, .j2: 2]))
+        #expect(machine.contents == TotalMap([.j1: 3, .j2: 2]))
         try machine.send(.emptyJug(j: .j1))
         try machine.send(.jugToJug(j: .j2, k: .j1))
-        #expect(machine.state.contents == TotalMap([.j1: 2, .j2: 0]))
+        #expect(machine.contents == TotalMap([.j1: 2, .j2: 0]))
         try machine.send(.fillJug(j: .j2))
         try machine.send(.jugToJug(j: .j2, k: .j1))
-        #expect(machine.state.contents == TotalMap([.j1: 3, .j2: 4]))
+        #expect(machine.contents == TotalMap([.j1: 3, .j2: 4]))
     }
 }

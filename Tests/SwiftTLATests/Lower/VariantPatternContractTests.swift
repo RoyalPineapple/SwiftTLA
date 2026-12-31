@@ -29,20 +29,20 @@ struct VariantPatternContractTests {
     /// compared payload value is bound instead (`voted` ignores the manager, so no second manager votes).
     @Test("the generated machine computes what the Swift helpers compute and reaches the hand-counted 10 states")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try Model.Machine.makeMachine()
+        var machine = try Model(configuredWith: .init())
         try machine.send(.promise(manager: .r1))
-        #expect(Model.replies(machine.state.msgs, .r1) == [Model.Reply(bal: 0, val: .prepared)])
-        #expect(Model.replies(machine.state.msgs, .r2).isEmpty)
+        #expect(Model.replies(machine.msgs, .r1) == [Model.Reply(bal: 0, val: .prepared)])
+        #expect(Model.replies(machine.msgs, .r2).isEmpty)
         try machine.send(.vote(manager: .r1))
-        #expect(Model.voted(machine.state.msgs, .r1, 0))
-        #expect(!Model.voted(machine.state.msgs, .r2, 0))
+        #expect(Model.voted(machine.msgs, .r1, 0))
+        #expect(!Model.voted(machine.msgs, .r2, 0))
         try machine.send(.promise(manager: .r2))
         try machine.send(.vote(manager: .r2))
         try machine.send(.decide)
-        #expect(machine.state.msgs.contains(.commit))
+        #expect(machine.msgs.contains(.commit))
 
-        let graph = try CheckRequest<Model.Machine>(
-            "patterns", checking: Set(Model.Machine.Property.allCases)).explore(maximumStates: 1_000)
+        let graph = try CheckRequest<Model>(
+            "patterns", checking: Set(Model.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 10)
     }

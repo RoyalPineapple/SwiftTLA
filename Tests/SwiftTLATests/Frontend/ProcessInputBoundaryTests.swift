@@ -3,14 +3,21 @@ import Testing
 
 struct ProcessInputBoundaryTests {
     @Test func processTurnsAndTerminationRemainReplayableButAreNotInputs() throws {
-        typealias Machine = SoloWorker.Machine
-        let start = try Machine.makeMachine()
+        typealias Machine = SoloWorker
+        let start = try Machine(configuredWith: .init())
         #expect(try Machine._systemFormalCall(for: .post) == FormalActionCall(name: "post", arguments: []))
-        let outcomes = try start._liveInputOutcomes(.post)
-        try #require(outcomes.count == 1)
-        let posted = try #require(outcomes.first?.machine)
-        #expect(posted.state.posted == 1)
-        #expect(!posted.state.done)
+        var live = start
+        var schedule = _TurnOrder()
+        var steps: [Machine] = []
+        try MachineRun.run(&live, input: .post, schedule: &schedule, everyStep: true) { _, step in
+            steps.append(step)
+        }
+        try #require(schedule.execution.inputCommitted && schedule.execution.committed == 1 && steps.count == 2)
+        var posted = steps[0]
+        let completed = steps[1]
+        #expect(live.snapshot == completed.snapshot)
+        #expect(posted.posted == 1)
+        #expect(!posted.done)
 
         let internalActions: [Machine.Action] = [.finish, .Terminating]
         for action in internalActions {
@@ -20,23 +27,22 @@ struct ProcessInputBoundaryTests {
         }
         #expect(try posted.isEnabled(.finish))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "finish is a step inside the model, not an input")) {
-            _ = try posted._liveInputOutcomes(.finish)
+            try posted.send(.finish)
         }
 
-        let inside = try posted._liveInsideOutcomes(1)
-        try #require(inside.count == 1)
-        let completed = try #require(inside.first?.machine)
+        #expect(posted.snapshot == steps[0].snapshot)
         var replay = start
         try replay.step(.post)
         #expect(replay.snapshot == posted.snapshot)
         try replay.step(.finish)
         #expect(replay.snapshot == completed.snapshot)
-        #expect(replay.state.done)
+        #expect(replay.done)
         #expect(try replay.isEnabled(.Terminating))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Terminating is a step inside the model, not an input")) {
-            _ = try replay._liveInputOutcomes(.Terminating)
+            try replay.send(.Terminating)
         }
 
+        #expect(replay.snapshot == completed.snapshot)
         let finished = replay.snapshot
         #expect(try replay.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []))
         #expect(try replay.successor(for: .Terminating, matching: finished)?.snapshot == finished)

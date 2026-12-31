@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ParallelReachableChecks {
-    package typealias Run = PortCheck<ParallelReachableModel.Machine>
+    package typealias Run = PortCheck<ParallelReachableModel>
 
     package static let upstream = Run("Upstream",
         configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1, workers: [.p1, .p2]),

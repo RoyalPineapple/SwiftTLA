@@ -28,13 +28,6 @@ public struct ValueSymmetryFacts<Property: Hashable & Sendable>: Sendable {
         self.isSymmetric = isSymmetric
         self.settings = settings
     }
-
-    /// The same facts with each claim as the model holding this one names it.
-    package func mapProperties<Other>(_ name: (Property) -> Other) -> ValueSymmetryFacts<Other> {
-        ValueSymmetryFacts<Other>(cases: cases, fixed: fixed,
-            claims: Dictionary(claims.map { (name($0.key), $0.value) }) { first, _ in first },
-            choosesAmong: choosesAmong, isSymmetric: isSymmetric, settings: settings)
-    }
 }
 
 /// Everything one model's compiler output says about swapping values: its plain enums, and every text a value of the
@@ -55,38 +48,9 @@ public struct ValueSymmetryModelFacts<Property: Hashable & Sendable>: Sendable {
 
     /// A model with nothing to swap and nothing a swap could meet.
     public static var none: Self { .init(enums: [], texts: []) }
-
-    package func mapProperties<Other>(_ name: (Property) -> Other) -> ValueSymmetryModelFacts<Other> {
-        .init(enums: enums.map { $0.mapProperties(name) }, texts: texts)
-    }
-
-    /// The facts of a model made of parts, such as a model and its members. One enum is the same enum in every part
-    /// that holds it: swapping it is allowed only where every part allows it.
-    package static func combining(_ parts: [Self], texts extra: Set<String> = []) -> Self {
-        var texts: Set<String>? = extra
-        var byCases: [[TLAValue]: [ValueSymmetryFacts<Property>]] = [:]
-        var order: [[TLAValue]] = []
-        for part in parts {
-            if let own = part.texts { texts?.formUnion(own) } else { texts = nil }
-            for facts in part.enums {
-                if byCases[facts.cases] == nil { order.append(facts.cases) }
-                byCases[facts.cases, default: []].append(facts)
-            }
-        }
-        let enums = order.map { cases -> ValueSymmetryFacts<Property> in
-            let all = byCases[cases]!
-            var claims: [Property: Set<Int>] = [:]
-            for facts in all { claims.merge(facts.claims) { $0.union($1) } }
-            return .init(cases: cases, fixed: all.reduce(into: Set<Int>()) { $0.formUnion($1.fixed) }, claims: claims,
-                         choosesAmong: all.contains(where: \.choosesAmong), isSymmetric: all.allSatisfy(\.isSymmetric),
-                         settings: all.flatMap(\.settings))
-        }
-        return .init(enums: enums, texts: texts)
-    }
 }
 
-/// The facts of one model as the SwiftTLAGate plugin writes them in its record of the module: claims and settings by
-/// their formal names. A machine reads them with its own claims and configuration.
+/// The checked owner's facts, with claim and setting names resolved against the concrete configuration.
 @_documentation(visibility: internal)
 public struct ValueSymmetryRecord: Sendable {
     public struct Enumeration: Sendable {
@@ -142,6 +106,9 @@ public struct ValueSymmetryRecord: Sendable {
     }
 }
 
+/// A quotient with an observed order-dependent choice cannot be published.
+package struct OrderDependentChoice: Error {}
+
 /// The swaps one search makes: every permutation of each enum's swappable cases, together.
 package struct ValueSymmetryGroup: Sendable, Equatable {
     /// For each enum swapped, the cases that move, in blocks: a swap moves a case only within its block.
@@ -154,7 +121,10 @@ package struct ValueSymmetryGroup: Sendable, Equatable {
     /// The most swaps a search makes for each state. A larger group costs more than it saves.
     package static let maximumPermutations = 720
 
-    package init?(blocks: [[TLAValue]]) {
+    let checksChoices: Bool
+
+    package init?(blocks: [[TLAValue]], checksChoices: Bool) {
+        self.checksChoices = checksChoices
         let blocks = blocks.filter { $0.count > 1 }
         var permutations: [[TLAValue: TLAValue]] = [[:]]
         for block in blocks {
@@ -196,7 +166,6 @@ package struct ValueSymmetryGroup: Sendable, Equatable {
         canonical(projection.entries.map(\.value))
     }
 
-    /// The same ordering for the composer, whose formal state is one record.
     func canonical(_ values: [TLAValue]) -> [TLAValue] {
         var held: Set<TLAValue> = []
         for value in values { Self.collect(value, of: moved, into: &held) }
@@ -301,8 +270,6 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
     package let searches: [Search]
     /// The claims checked without swaps: temporal claims, and claims that tell the cases apart.
     package let unswapped: Set<Property>
-    /// Whether some part of the model picks with `#choose` among values that hold a swapped case.
-    package let chooses: Bool
 
     /// Nil when no claim of `checking` can be searched with swaps. `safety` are the claims checked state by state:
     /// invariants and reachability.
@@ -327,6 +294,7 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
             }
             groups[kept.map { $0! }, default: []].insert(claim)
         }
+        let checksChoices = usable.contains(where: \.choosesAmong)
         var searches: [Search] = []
         for (kept, claims) in groups.sorted(by: { $0.value.count > $1.value.count }) {
             var blocks: [[TLAValue]] = []
@@ -348,7 +316,7 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
                 }
                 blocks += signatureOrder.map { signatures[$0]! }
             }
-            guard let group = ValueSymmetryGroup(blocks: blocks) else {
+            guard let group = ValueSymmetryGroup(blocks: blocks, checksChoices: checksChoices) else {
                 unswapped.formUnion(claims)
                 continue
             }
@@ -357,7 +325,6 @@ package struct ValueSymmetryPlan<Property: Hashable & Sendable>: Sendable {
         guard !searches.isEmpty else { return nil }
         self.searches = searches
         self.unswapped = unswapped
-        chooses = usable.contains(where: \.choosesAmong)
     }
 }
 
@@ -368,5 +335,16 @@ extension TLAValue {
         case .string(let text), .constant(let text): text
         default: nil
         }
+    }
+}
+
+extension SystemSnapshot {
+    /// Only the complete owner's proof covers its handlers, wires and claims together.
+    public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> {
+        guard let proof = Spec._valueSymmetry else { return .unknown }
+        let facts = proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames,
+                                settings: try configuration.formalParameters())
+        // A caller's address on a queue names a member's role as text.
+        return .init(enums: facts.enums, texts: facts.texts?.union(Spec.members.map(\.role)))
     }
 }

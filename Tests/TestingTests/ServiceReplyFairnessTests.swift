@@ -57,8 +57,8 @@ struct ServiceReplyFairnessTests {
     func independentPendingCalls() async throws {
         let report = try await #check(IndependentReplies.self, claims: \.eventuallyDone)
         #expect(report.claims == ["eventuallyDone": .held])
-        let start = try IndependentReplies.Machine.makeMachine()
-        var offers: [MachineStep<IndependentReplies.Machine>] = []
+        let start = try IndependentReplies(configuredWith: .init())
+        var offers: [MachineStep<IndependentReplies>] = []
         try start.visitOutcomes(for: nil) { outcome in
             if case .step(let move) = outcome { offers.append(move) }
             return true
@@ -79,11 +79,75 @@ struct ServiceReplyFairnessTests {
         #expect(report.claims == ["eventuallyDone": .held])
     }
 
+    @Test("An unrelated write survives a suspended service and the gateway runs once", .timeLimit(.minutes(1)))
+    func writeWhileSuspended() async throws {
+        struct Delayed: ReplyWithNoise.Services {
+            let entered: AsyncStream<CheckedContinuation<Void, Never>>.Continuation
+            let calls = Locked(0)
+
+            func wait() async {
+                let first = calls.withLock { count in
+                    count += 1
+                    return count == 1
+                }
+                if first {
+                    await withCheckedContinuation { ticket in _ = entered.yield(ticket) }
+                }
+            }
+        }
+
+        let (entered, signal) = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
+        let (completed, finish) = AsyncStream<Void>.makeStream()
+        let gateway = Delayed(entered: signal)
+        let actor = try await ReplyWithNoise.Actor(machine: ReplyWithNoise(configuredWith: .init()), gateway: gateway, observer: { step in
+            if step.after.finished { finish.yield(()) }
+        }, handler: nil)
+        var calls = entered.makeAsyncIterator()
+        let ticket = try #require(await calls.next())
+        do {
+            defer { ticket.resume() }
+            try await actor.send(.toggle)
+            let pending = try await actor.model
+            #expect(pending.noisy && !pending.finished)
+        }
+        var completions = completed.makeAsyncIterator()
+        try #require(await completions.next() != nil)
+        let final = try await actor.model
+        #expect(final.noisy && final.finished)
+        #expect(gateway.calls.withLock { $0 } == 1)
+    }
+
+    @Test("A stopped startup never dispatches its committed service request", .timeLimit(.minutes(1)))
+    func cannotLaunchAfterStop() async throws {
+        final class Gateway: UnsettledGateway.Services {
+            let calls: Locked<Int>
+            let released: AsyncStream<Void>.Continuation
+            init(_ calls: Locked<Int>, _ released: AsyncStream<Void>.Continuation) {
+                self.calls = calls
+                self.released = released
+            }
+            func wait() async { calls.withLock { $0 += 1 } }
+            deinit { released.yield(()) }
+        }
+        let (events, released) = AsyncStream<Void>.makeStream()
+        let calls = Locked(0)
+        do {
+            _ = try await UnsettledGateway.Actor(services: Gateway(calls, released))
+            Issue.record("expected stopped")
+        } catch let error as MachineActorError {
+            #expect(error == .stopped(.stillRunning(steps: SystemScheduling.maximumInsideSteps())))
+        }
+        // The final reference cannot disappear until every outstanding call has returned.
+        var completions = events.makeAsyncIterator()
+        try #require(await completions.next() != nil)
+        #expect(calls.withLock { $0 } == 0)
+    }
+
     @Test("An omitted finish cannot erase the retained negative cycle")
     func stateBoundary() async throws {
         let report = try await #check(ReplyStateBoundary.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
         #expect(report.constraintsApplied == ["onlyWaiting"])
-        try serviceRefutation(report, claim: "eventuallyDone", initial: ReplyStateBoundary.Machine.makeMachine(),
+        try serviceRefutation(report, claim: "eventuallyDone", initial: ReplyStateBoundary(configuredWith: .init()),
                               property: .eventuallyDone)
     }
 
@@ -98,7 +162,7 @@ struct ServiceReplyFairnessTests {
         #expect(report?.constraintsApplied == ["onlyFinish"])
         #expect(report?.claims == ["eventuallyDone": .undetermined])
         #expect(report?.trace == nil)
-        let initial = try ReplyActionBoundary.Machine.makeMachine()
+        let initial = try ReplyActionBoundary(configuredWith: .init())
         let result = try initial.checkReport(properties: [.eventuallyDone], checkDeadlock: false, maximumStates: 16)
         guard case .exhausted(let graph) = result.outcome else {
             Issue.record("Expected complete constrained exploration")
@@ -113,25 +177,108 @@ struct ServiceReplyFairnessTests {
         #expect(result.coverage.propertyResults[.eventuallyDone]?.observed == nil)
     }
 
+    @Test("A synchronous reply must still match its recorded domain and value before the step consumes it")
+    func inPlaceReplay() throws {
+        let start = try LibraryVisit(configuredWith: .init())
+        var choices: [RecordedChoice] = []
+        try start.visitOutcomes(for: .visit, resuming: nil) { outcome in
+            if case .step(let step) = outcome {
+                choices.append(try #require(step.recordedBinding().choice))
+            }
+            return true
+        }
+        // note(visit:) returns nothing. Only an open library asks for the shelf.
+        try #require(choices.map(\.taken) == [[0], [1, 0], [1, 1], [1, 2]])
+        let top = choices[1]
+        #expect(top.sizes == [2, 3])
+        #expect(top.values == [.bool(true), LibraryVisit.Shelf.top.tlaValue])
+        // ShelfVisit offers only top and missing. Carry its actual first reply into
+        // the wider library. The index and value still agree, but the width changed.
+        let limited = try #require(try ShelfVisit(configuredWith: .init()).successors(for: .visit).first)
+        var first: RecordedChoice?
+        try limited.visitOutcomes(for: .visit, resuming: nil) { event in
+            guard case .step(let step) = event else { return true }
+            first = step.recordedBinding().choice
+            return false
+        }
+        let shelf = try #require(first)
+        #expect(shelf.sizes == [2] && shelf.taken == [0] && shelf.values == [LibraryVisit.Shelf.top.tlaValue])
+        // The other shelf also sets found to true. Comparing endpoints cannot catch the swap.
+        let stale = [
+            RecordedChoice(taken: [1] + shelf.taken, sizes: [2] + shelf.sizes, values: [.bool(true)] + shelf.values),
+            RecordedChoice(taken: top.taken, sizes: top.sizes, values: choices[2].values),
+            RecordedChoice(taken: [1], sizes: [2], values: [.bool(true)])
+        ]
+        for script in stale {
+            #expect(throws: RecordedChoiceError.mismatch) {
+                try start.replayOccurrence(.visit, choice: script) { _ in
+                    Issue.record("A stale shelf binding reached the consumer")
+                    return false
+                }
+            }
+        }
+        var visits = 0
+        try start.replayOccurrence(.visit, choice: top) { step in
+            visits += 1
+            #expect(step.recordedBinding().choice == top)
+            #expect(step.successor.visits == 1 && step.successor.found && !step.successor.missed)
+            return true
+        }
+        #expect(visits == 1 && start.visits == 0)
+    }
+
+    @Test("A nonthrowing owned request rejects a stale Bool on its sender's script")
+    func inPlaceOwnedReplay() throws {
+        let start = try _CheckedSubject<PublicDoor>(configuredWith: .init())
+        var replies: [RecordedChoice] = []
+        try start.visitOutcomes(for: .press, resuming: nil) { event in
+            if case .step(let step) = event {
+                replies.append(try #require(step.recordedBinding().choice))
+            }
+            return true
+        }
+        try #require(replies.map(\.values) == [[.bool(false)], [.bool(true)]])
+        let reply = replies[1]
+        let stale = RecordedChoice(taken: reply.taken, sizes: reply.sizes, values: replies[0].values, inside: reply.inside)
+        #expect(throws: RecordedChoiceError.mismatch) {
+            try start.replayOccurrence(.press, choice: stale) { _ in
+                Issue.record("A stale owned reply reached the consumer")
+                return false
+            }
+        }
+        var rang: [Bool] = []
+        try start.replayOccurrence(.press, choice: reply) { step in
+            rang.append(try step.successor._systemModelForStep().bell.rang)
+            return true
+        }
+        #expect(rang == [true])
+    }
+
     @Test("Both answers at a single site remain real slots, even with identical actions and endpoints")
     func duplicateReplies() async throws {
         let report = try await #check(DuplicatePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
-        let start = try DuplicatePoll.Machine.makeMachine()
+        let start = try DuplicatePoll(configuredWith: .init())
         let choices = try serviceRefutation(report, claim: "eventuallyMarked", initial: start, property: .eventuallyMarked)
+        #expect(choices.map(\.taken) == [[0]])
+        #expect(choices.map(\.values) == [[.bool(false)]])
+        #expect(report.distinctStates == 1)
+        #expect(report.transitions == 2)
+        try replayBothSlots(start)
+    }
+
+    private func replayBothSlots(_ start: DuplicatePoll) throws {
+        var labels: [DuplicatePoll.Action] = []
+        var choices: [RecordedChoice] = []
+        try start.visitOutcomes(for: nil, resuming: nil) { outcome in
+            if case .step(let step) = outcome {
+                labels.append(step.action)
+                choices.append(try #require(step.recordedBinding().choice))
+            }
+            return true
+        }
         try #require(choices.count == 2)
         #expect(choices.map(\.taken) == [[0], [1]])
         #expect(choices.map(\.values) == [[.bool(false)], [.bool(true)]])
-        #expect(report.distinctStates == 1)
-        #expect(report.transitions == 2)
-        try replayBothSlots(start, choices: choices)
-    }
-
-    private func replayBothSlots(_ start: DuplicatePoll.Machine, choices: [RecordedChoice]) throws {
-        var labels: [DuplicatePoll.Machine.Action] = []
-        try start.visitOutcomes(for: nil) { outcome in
-            if case .step(let step) = outcome { labels.append(step.action) }
-            return true
-        }
         let call = try #require(labels.first)
         #expect(labels == [call, call])
         for (index, script) in choices.enumerated() {
@@ -150,8 +297,9 @@ struct ServiceReplyFairnessTests {
             // Retain the checked Bool but select the other binding on the same label.
             let altered = RecordedChoice(taken: [1 - index], sizes: script.sizes, values: script.values, inside: script.inside)
             #expect(throws: RecordedChoiceError.mismatch) {
-                try withRecordedChoice(altered) {
-                    try start.visitOutcomes(for: call) { _ in true }
+                try start.replayOccurrence(call, choice: altered) { _ in
+                    Issue.record("A stale service binding reached the consumer")
+                    return false
                 }
             }
         }
@@ -159,8 +307,8 @@ struct ServiceReplyFairnessTests {
 }
 
 /// Check the public trace against an exhaustive typed check of the same model.
-/// The retained action and both endpoints constrain the loop. A concrete visit
-/// then checks each binding independently, even when two answers look alike.
+/// Replay just the recorded reply. The action and both endpoints alone do not
+/// distinguish identical turns made by different answers.
 @discardableResult
 func serviceRefutation<M: StateMachine>(
     _ report: SwiftTLATesting.CheckReport, claim: String, initial: M, property: M.Property
@@ -190,6 +338,7 @@ func serviceRefutation<M: StateMachine>(
     let states = witness.prefix + Array(witness.cycle.dropFirst())
     let actions = witness.prefixActions + witness.cycleActions
     try #require(states.count == actions.count + 1)
+    try #require(trace.steps.count == states.count)
     var current = initial
     var replies: [RecordedChoice] = []
     for (index, action) in actions.enumerated() {
@@ -198,17 +347,19 @@ func serviceRefutation<M: StateMachine>(
         #expect(current.snapshot == states[index])
         let retained = try #require(graph.transitions[current.snapshot])
         #expect(retained.contains { $0.action == call && $0.target == successor })
-        var matches: [(M, RecordedChoice)] = []
-        try current.visitOutcomes(for: call) { outcome in
-            guard case .step(let step) = outcome, step.successor.snapshot == successor else { return true }
-            matches.append((step.successor, try #require(recordedChoice(inside: step.inside))))
-            return true
+        let reply = try #require(trace.steps[index + 1].choice)
+        var replayed: M?
+        try current.replayOccurrence(call, choice: reply) { step in
+            #expect(step.recordedReceipt()?.choice == reply)
+            replayed = step.successor
+            return false
         }
         if index >= witness.prefixActions.count {
             #expect(current.snapshot == successor)
-            replies += matches.map(\.1)
+            replies.append(reply)
         }
-        current = try #require(matches.first).0
+        current = try #require(replayed)
+        #expect(current.snapshot == successor)
     }
     #expect(!replies.isEmpty)
     return replies

@@ -18,7 +18,7 @@ package struct RecursiveStep {
 }
 
 extension RecursiveStep {
-    package static func scenarios() -> [CheckRequest<Machine>] {
-        [.init("Complete", checking: Set(Machine.Property.allCases), deadlock: .violated)]
+    package static func scenarios() -> [CheckRequest<Self>] {
+        [.init("Complete", checking: Set(Self.Property.allCases), deadlock: .violated)]
     }
 }

@@ -47,7 +47,7 @@ struct StepAssertionTests {
     @Test("An assertion reached through `self.helper()` is checked")
     func selfHelperAssert() async {
         await #expect(processExitsWith: .success) {
-            exit(counterexampleStatus({ try SelfHelperAssertionModel.Machine.initialMachines() },
+            exit(counterexampleStatus({ try SelfHelperAssertionModel.initialMachines() },
                 violating: .__pcal_assert_0, after: [nil]))
         }
     }

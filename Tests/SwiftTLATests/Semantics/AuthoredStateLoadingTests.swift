@@ -5,13 +5,20 @@ import Testing
 /// where the model starts.
 @Suite("Loading a state into the author's struct")
 struct AuthoredStateLoadingTests {
+    @Test("A nested deterministic choice in init selects one key for each enumerated start")
+    func choiceInStartRecord() throws {
+        let starts = try ChosenStartRecord.initialMachines(configuration: .init(keys: [4, 1, 3]))
+        #expect(starts.map(\.order) == [2, 1])
+        #expect(starts.map(\.entry.key) == [3, 3])
+    }
+
     @Test("The first checked domain failure stops the traversal and retains only its own prefix",
           arguments: [[1, 0], [0, 1], [1, 0, 2]])
     func firstOfferFault(order: [Int]) throws {
-        typealias Machine = CheckedOfferStart.Machine
+        typealias Machine = CheckedOfferStart
         let config = CheckedOfferStart.Configuration(order: order)
-        let selected = try Machine.makeMachine(.init(prefix: 0, value: Int.max), configuration: config)
-        #expect(selected.state == .init(prefix: 0, value: Int.max))
+        let selected = try Machine(validating: .init(order: order, prefix: 0, value: Int.max), configuredWith: config)
+        #expect(selected.prefix == 0 && selected.value == Int.max)
         do {
             _ = try Machine.initialMachines(configuration: config)
             Issue.record("Startup returned machines after an offer fault")
@@ -45,12 +52,12 @@ struct AuthoredStateLoadingTests {
     func suppliedValueSkipsDefault() async {
         await #expect(processExitsWith: .success) {
             for value in [17, -4] {
-                let state = MissingStartPair.MissingStartElement.State(value: value)
+                let state = MissingStartPair.MissingStartElement(value: value)
                 precondition(state.satisfies(.nonnegative) == (value >= 0))
-                var restored = MissingStartPair.MissingStartElement.Machine._ownedModel(state)
-                precondition(restored.value == value && restored.nonnegative == (value >= 0))
+                var restored = MissingStartPair.MissingStartElement._ownedModel(state)
+                precondition(restored.storedValue() == value && restored.nonnegative == (value >= 0))
                 restored.clear()
-                precondition(restored.value == 0 && restored.nonnegative)
+                precondition(restored.storedValue() == 0 && restored.nonnegative)
             }
         }
     }
@@ -59,10 +66,10 @@ struct AuthoredStateLoadingTests {
     func ownedValuesSkipDefaults() async {
         await #expect(processExitsWith: .success) {
             let state = MissingStartPair.OwnedState(first: .init(value: 17), second: .init(value: -4))
-            let restored = MissingStartPair.Machine._ownedModel(state)
-            precondition(restored.first.value == 17 && restored.second.value == -4)
-            let saved = MissingStartPair.Machine._ownedState(restored)
-            precondition(saved.first.value == 17 && saved.second.value == -4)
+            let restored = _CheckedSubject<MissingStartPair>._ownedModel(state)
+            precondition(restored.first.storedValue() == 17 && restored.second.storedValue() == -4)
+            let saved = _CheckedSubject<MissingStartPair>._ownedState(restored)
+            precondition(saved.first.storedValue() == 17 && saved.second.storedValue() == -4)
         }
     }
 
@@ -88,13 +95,13 @@ struct AuthoredStateLoadingTests {
     /// Steps from the good start and reads its claims. Any thrown error or wrong value stops the process.
     fileprivate static func stepFromDividingStart() {
         do {
-            let machineStart = try DividingStartModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
-            precondition(machineStart.state == .init(divisor: 1, quotient: 1, steps: 0))
+            let machineStart = try DividingStartModel(validating: .init(divisor: 1, quotient: 1, steps: 0))
+            precondition(machineStart == .init(divisor: 1, quotient: 1, steps: 0))
             var machine = machineStart
             let initial = try machine.violatedInvariants(atLevel: 1)
             precondition(initial.isEmpty)
             try machine.step(.step)
-            precondition(machine.state == .init(divisor: 1, quotient: 1, steps: 1))
+            precondition(machine == .init(divisor: 1, quotient: 1, steps: 1))
             let after = try machine.violatedInvariants(atLevel: 2)
             precondition(after.isEmpty)
         } catch {
@@ -105,13 +112,30 @@ struct AuthoredStateLoadingTests {
     /// Runs the process from the good start to its end and reads its claims at each state.
     fileprivate static func stepProcessFromDividingStart() {
         do {
-            let machineStart = try DividingStartProcessModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
-            precondition(machineStart.state == .init(divisor: 1, quotient: 1, visits: 0))
-            var machine = machineStart
+            let machineStart = try DividingStartProcessModel(validating: .init(divisor: 1, quotient: 1, visits: 0))
+            precondition(machineStart.divisor == 1 && machineStart.quotient == 1 && machineStart.visits == 0)
+            let saved = try machineStart.formalProjection(of: machineStart.snapshot)
+            guard var machine = try DividingStartProcessModel._recordedInitial(saved) else {
+                preconditionFailure("Missing selected process start")
+            }
+            precondition(machine.snapshot == machineStart.snapshot)
+            precondition(machine.position == .arrive)
             for (level, action) in [DividingStartProcessModel.Action.arrive, .depart].enumerated() {
                 let violated = try machine.violatedInvariants(atLevel: level + 1)
                 precondition(violated.isEmpty)
                 try machine.step(action)
+                precondition(machine.visits == level + 1)
+                precondition(machine.position == (level == 0 ? .depart : .finished))
+                if level == 0 {
+                    let advanced = try machine.formalProjection(of: machine.snapshot)
+                    // Same user-visible values as the legal start, but the wrong saved program counter.
+                    let stale = try TLAStateProjection(validating: advanced.entries.map { field in
+                        field.token.description == "visits" ? .init(token: field.token, value: .int(0)) : field
+                    })
+                    precondition(stale != saved && stale != advanced)
+                    let invalid = try DividingStartProcessModel._recordedInitial(stale)
+                    precondition(invalid == nil)
+                }
             }
             let finished = try machine.violatedInvariants(atLevel: 3)
             precondition(finished.isEmpty)

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) import SwiftTLA
 import Testing
 
@@ -5,7 +6,7 @@ struct SymmetricBoundaryTests {
     @Test("Actor exchange preserves checked and rejected arrivals and leaves VIEW refinement inconclusive")
     func preservesConstraintsAndRefinementAcrossActors() throws {
         typealias Model = SymmetricBoundary
-        typealias Run = CheckRequest<Model.Machine>
+        typealias Run = CheckRequest<Model>
         let checking: Set<Run.Property> = [.Nonnegative, .Reached, .ProgressMapping]
         let full = try Run("complete", checking: checking, deadlock: nil).checkReport(maximumStates: 4)
         let reduced = try Run("stageOnly", checking: checking, deadlock: nil, view: "stageOnly")
@@ -24,12 +25,12 @@ struct SymmetricBoundaryTests {
             Issue.record("Expected complete coverage of the four executable snapshots")
             return
         }
-        let starts = try Model.Machine.initialMachines()
-        #expect(Set(starts.map(\.state.owner)) == [.a, .b])
+        let starts = try Model.initialMachines()
+        #expect(Set(starts.map(\.owner)) == [.a, .b])
         #expect(graph.initialStates == Set(starts.map(\.snapshot)))
         #expect(graph.transitions.count == 4)
         for start in starts {
-            let mine = start.state.owner
+            let mine = start.owner
             let other: Model.Member = mine == .a ? .b : .a
             let advance: Model.Action = .advance(member: mine)
             #expect(try start.isEnabled(advance))
@@ -37,7 +38,7 @@ struct SymmetricBoundaryTests {
 
             var boundary = start
             try boundary.send(.outside(member: mine))
-            #expect(boundary.state.owner == mine && boundary.state.stage == 2)
+            #expect(boundary.owner == mine && boundary.stage == 2)
             #expect(try !boundary.satisfiesStateConstraint())
             #expect(graph.transitions[boundary.snapshot] == nil)
 
@@ -46,7 +47,7 @@ struct SymmetricBoundaryTests {
             let transition = try #require(graph.transitions[start.snapshot]?.first)
             #expect(graph.transitions[start.snapshot]?.count == 1)
             #expect(transition.action == advance && transition.target == admitted.snapshot)
-            #expect(admitted.state.owner == mine && admitted.state.stage == 1)
+            #expect(admitted.owner == mine && admitted.stage == 1)
             let fairness = try #require(try start.fairnessConditions().first)
             #expect(fairness.matches(advance))
             #expect(try fairness.changes?(start.snapshot, admitted.snapshot) == true)

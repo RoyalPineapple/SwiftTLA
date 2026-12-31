@@ -3,15 +3,15 @@ import Testing
 
 struct ProcedureDonePositionTests {
     @Test func aProcedureStepNamedDoneDoesNotFinishItsCaller() throws {
-        typealias Machine = DoneWorker.Machine
-        var machine = try Machine.makeMachine()
+        typealias Machine = DoneWorker
+        var machine = try Machine(configuredWith: .init())
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         var locations: Set<TLAValue> = []
 
         func check(position: DoneWorker.Position, value: Int, action: Machine.Action, depth: Int) throws {
             #expect(try machine._systemModel().position == position)
-            #expect(machine.state.value == value)
+            #expect(machine.value == value)
             #expect(machine._hasUnfinishedProcess == (position != .finished))
             #expect(try machine.enabledActions() == [action])
             let projection = try machine.formalProjection(of: machine.snapshot)

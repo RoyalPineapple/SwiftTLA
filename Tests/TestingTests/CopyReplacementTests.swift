@@ -6,22 +6,22 @@ import Testing
 /// A copy removed and opened again under the same id in one step starts fresh, as the export starts it.
 /// `CopyReplacementTLCTests` holds the export to the same goals.
 struct CopyReplacementTests {
-    private typealias Machine = TicketHall.Machine
+    private typealias Machine = _CheckedSubject<TicketHall>
 
-    private func client(_ machine: Machine) throws -> TicketClient.Machine {
+    private func client(_ machine: Machine) throws -> _CheckedSubject<TicketClient> {
         let copy = try #require(machine.snapshot.members.flatMap(\.copies).first)
-        return try #require(copy.machine as? TicketClient.Machine)
+        return try #require(copy.machine as? _CheckedSubject<TicketClient>)
     }
 
     private func requests(_ machine: Machine) -> Int {
-        machine.snapshot.queues.joined().filter { $0.address?.operation == "issue" && $0.baseName != "_return_issue" }.count
+        machine.snapshot.queues.flatMap(\.pending).filter { $0.address?.operation == "issue" && $0.baseName != "_return_issue" }.count
     }
 
     /// Takes inside steps until `done` holds, at most `limit` of them.
     private func run(_ machine: inout Machine, limit: Int = 8, until done: (Machine) throws -> Bool) throws {
         for _ in 0..<limit where try !done(machine) {
             let next = try (1...machine.layout.count).flatMap { try machine.insideStep($0) }
-            machine = try #require(next.first).machine
+            machine = try #require(next.first).successor
         }
         try #require(try done(machine))
     }
@@ -44,7 +44,7 @@ struct CopyReplacementTests {
 
     @Test("A copy reopened inside an outer model starts fresh too")
     func nestedReopenedCopyStartsFresh() throws {
-        typealias Outer = NestedTicketStore.Machine
+        typealias Outer = _CheckedSubject<NestedTicketStore>
         var frontier = try Outer.initialMachines(copies: ["hall.clients": 1])
         var seen = Set(frontier.map(\.snapshot))
         var early = false, late = false
@@ -52,8 +52,8 @@ struct CopyReplacementTests {
             let hall = try machine._systemModel().hall
             early = early || (hall.reopenedEarly && hall.servedAgain)
             late = late || (hall.reopenedLate && hall.servedAgain)
-            for step in try machine.steps() where seen.insert(step.machine.snapshot).inserted {
-                frontier.append(step.machine)
+            for step in try machine.steps() where seen.insert(step.successor.snapshot).inserted {
+                frontier.append(step.successor)
             }
         }
         #expect(early)
@@ -69,7 +69,7 @@ struct CopyReplacementTests {
 
     @Test("The holder's fair tick ignores the child's turn and a tick that only changes noise")
     func ownedFairnessProjection() throws {
-        let start = try #require(try ProjectedTicker.Machine.initialMachines().first)
+        let start = try #require(try _CheckedSubject<ProjectedTicker>.initialMachines().first)
         let conditions = try start.fairnessConditions().filter { $0.matches(.tick) }
         try #require(conditions.count == 1)
         let tick = conditions[0]
@@ -82,12 +82,22 @@ struct CopyReplacementTests {
         #expect(try !changes(start.snapshot, visit.machine.snapshot))
 
         let quiet = visit.machine
-        let alternatives = try quiet._liveInputOutcomes(.tick)
-        try #require(alternatives.count == 2)
-        let counted = try #require(try alternatives.first { try $0.machine._systemModel().count == 1 })
-        let noise = try #require(try alternatives.first { try $0.machine._systemModel().noise })
-        #expect(try changes(quiet.snapshot, counted.machine.snapshot))
-        #expect(try !changes(quiet.snapshot, noise.machine.snapshot))
+        var counted = 0
+        var noise = 0
+        try quiet.visitLive(.tick, inputOnly: true) { step in
+            let model = try step.successor._systemModel()
+            let changed = try changes(quiet.snapshot, step.successor.snapshot)
+            if model.count == 1 {
+                counted += 1
+                #expect(changed)
+            } else {
+                noise += 1
+                #expect(model.noise)
+                #expect(!changed)
+            }
+            return true
+        }
+        #expect(counted == 1 && noise == 1)
     }
 
     @Test("Fairness on a field next to an owned member with a process asks for a step that changes that field")

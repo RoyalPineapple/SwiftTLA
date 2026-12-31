@@ -63,8 +63,8 @@ identical in a snapshot. They differ when checking whether the system is stuck.
 
 Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
 
-1. **Declare the machine once.** Write a `@TLAModel` struct. `private(set) var` properties hold state and `let` properties without a value take configuration inputs. Declare inputs with `@Action`. When the order of steps matters, write a [process](#processes). To check several models together, hold them as `@Owned` or `@Linked` members of one model with an [`@Outputs` method](CheckingMachinesTogether.md) for each. SwiftTLA derives the `State`, `Action` and `Machine` types.
-2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
+1. **Declare the machine once.** Write a `@TLAModel` struct. `private(set) var` properties hold state and `let` properties without a value take configuration inputs. Declare inputs with `@Action`. When the order of steps matters, write a [process](#processes). To check several models together, hold them as `@Owned` or `@Linked` members of one model with an [`@Outputs` method](CheckingMachinesTogether.md) for each. SwiftTLA derives `Action` and the operations that drive the model.
+2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic checking code uses `CheckableModel` and the checked value’s `Identity` and `Action` types. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
 3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
 4. **Show the control flow that changes the graph.** One synchronous step body is atomic. Later statements see earlier writes. A false `#when` disables the current path. Each enabled choice contributes a possible successor. Preserve action arguments, fairness scope and trace labels.
 5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift).
@@ -172,7 +172,7 @@ can run.
 For a manual execution trace, commit one process turn at a time.
 
 ```swift
-var customer = try TypedCustomerTurn.Machine.makeMachine(.init(ticket: 7))
+var customer = try TypedCustomerTurn(validating: .init(ticket: 7))
 try customer.step(.collect)
 // receipt == 8, trail == 19
 try customer.step(.finish)
@@ -227,7 +227,7 @@ the protocols of every `@Service` property the model has:
 struct Backend: Checkout.Services {
     func charge(_ cents: Int) async -> Checkout.Receipt { ... }
 }
-let checkout = try await Checkout.Machine.Actor(services: Backend()) { output, state, inbox in ... }
+let checkout = try await Checkout.Actor(services: Backend()) { output, state, inbox in ... }
 ```
 
 Swift refuses a gateway that leaves out a call. The step waits until the
@@ -494,15 +494,12 @@ ones. `@Eventually` may instead read its ids from state and return
 its Bool true and an id that never shows up owes nothing. A failed claim names
 its id in the report: `everyoneEats[ann]`.
 
-A `@Temporal` property is one temporal formula: `.always`, `.eventually`,
-`.alwaysEventually`, `.eventuallyAlways`, `.leadsTo`, `.alwaysStep(on:)`,
-`.all` and `.conditional`. The compiler reads which words the formula uses, and
-in which nesting, once from the source. The checker then calls your property in
-each state it asks about and reads only the truth values of the formula's
-parts. So the words cannot depend on the state: write
-`.conditional(test, then: ..., else: ...)`, not `if`. All parts of the formula
-run each time, so a part that traps, such as a division by zero, is a finding
-even where another part decides the answer. A step part,
+A `@Temporal` property can use `.always`, `.eventually`, `.alwaysEventually`,
+`.eventuallyAlways`, `.leadsTo`, `.eventuallyIfEver`, `.alwaysStep(on:)`,
+`.all` and `.conditional`. The compiler reads the nesting from the source.
+Use `.conditional(test, then: ..., else: ...)` to select a branch at the start
+of each behavior. With `.eventuallyIfEver(p, q)`, if `p` ever holds, `q` must
+hold somewhere on that behavior, even if it held before `p`. A step part,
 `.alwaysStep(on: v) { before, after in ... }`, runs its closure only for a
 step that changes `v`. An `@Invariant` can read `lastOutputs`, what
 the move into its state said, in order: `lastOutputs == [.sent]`. Only the
@@ -557,10 +554,10 @@ An action has no fairness promise until you mark it. Weak fairness concerns
 steps that stay enabled. Strong fairness concerns steps that are enabled
 infinitely often.
 
-Linked models each run on their own actor. Their steps are weakly fair
-across actors: a step that stays possible runs. This rests on the
-executor's fairness, which the runtime assumes and does not check. Strong
-fairness holds only for a step whose chance to run depends on its own
+Linked members take separate turns on the composition’s actor.
+The checker assumes weak fairness for deliveries. A delivery that stays
+enabled eventually runs. Strong fairness holds only for a step whose
+chance to run depends on its own
 model. The last rule below says which steps that excludes.
 
 - The whole model: `@Fair` on the model struct, above `@TLAModel`, makes the
@@ -626,8 +623,8 @@ the app.
 
 ## 6. Checking
 
-Check a model in a Swift Testing test. Add the `SwiftTLATesting` product to the
-test target.
+Apply the [SwiftTLAGate build plugin](GettingStarted.md#try-it-in-swift) to
+the target that declares the model. Add `SwiftTLATesting` to the test target.
 
 ```swift
 @Test func cyclingCounterStaysBelowThree() async throws {
@@ -640,42 +637,46 @@ test target.
 `CyclingCounter` counts to 2 and resets to 0
 ([fixture](../Tests/CheckFixtures/ChildProcessCheckFixtures.swift)).
 
-`#check` starts from every legal start and checks every claim the model
-declares. It runs in a child process, so a trap in your code is a finding: the
-outcome `.crashed` names the action and its arguments, what Swift said and the
-line it named, with the trace to the state the action started from. Every
-finding records one issue at the `#check` with the report's text, so the test
-fails without an assertion, and the report still comes back.
+By default `#check` explores every legal start and checks every claim. It runs
+in a child process. A Swift trap produces a `.crashed` outcome. Unexpected
+findings record a Swift Testing issue at the call and the report still comes back.
 
-The arguments after the model come in this order, each optional:
-`configuration:` for a model with configuration inputs (one `#check` for each
-configuration), `claims:` and `maximumStates:`.
+Pass arguments in this order where applicable. Supply `configuration:` for
+a configured model and `copies:` to bound member IDs. Then list `claims:` and
+`failing:`. Where the overload accepts `fairness:`, use it to select a
+`@Fairness` group. Put `maximumStates:` last. Assumption-only models take
+just the model type and, if needed, its configuration.
 
 ```swift
-let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
-let report = try await #check(TicketOffice.self, maximumStates: 10_000)
+let report = try await #check(CyclingCounter.self, claims: \.belowThree, maximumStates: 10_000)
 ```
 
-`claims:` names the claims to check: a key path to a claim property
-(`\.noDoubleSale`, `\.phone.paired` for a claim of the member `phone`), or
-`TicketOffice.respondsToEveryone` for a `@Temporal func`. Swift rejects a name
-the model does not have; a member that is not a claim fails the check with
-"`x` is not a claim of TicketOffice". The claims left out are not evaluated at
-all. A reached state where some process has not finished and no step can run
+Name a claim by a key path to a property, such as `\.belowThree`, or a
+method reference for a `@Temporal func`, such as
+[`ClimbingCounter.returnsTo`](../Tests/CheckFixtures/AuthoredTemporalClaimFixtures.swift).
+Swift rejects a missing member. The checker rejects a member that isn’t a
+claim. When either list is present, the checker selects the union of
+`claims:` and `failing:` and skips unselected claims.
+
+Each claim in `failing:` must be violated, or unreached for a reachability
+goal. This expectation leaves the report unchanged. If the check stops early
+and another selected claim is undecided, Swift Testing still records an issue.
+See the [expected failure tests](../Tests/TestingTests/ExpectedFailureCoverageTests.swift).
+
+A reached state where some process has not finished and no step can run
 ends the check as `.stopped`; a model with no process never stops this way.
 `maximumStates:` is one million by default; the report
 names the limit it ran with. A model with members is checked as its system
 of members.
 
-The report is the full result: the outcome (`.held`, `.violated` with the
-claim's name, `.stopped`, `.crashed`, `.stateLimitReached` or
+The report includes the outcome (`.held`, `.violated` with the
+claim's name, `.stopped`, `.crashed`, `.neverIdle`, `.runsPastGuard`, `.stateLimitReached` or
 `.undetermined`), each checked claim with its result, the claims left out,
 the constraints that limited the search, the fairness it assumed, whether a
-stop was allowed, the state limit, the counts of the search, and for every
-finding the trace: the starting state, then each step's action with its
-arguments and the state after it, as field names and printed values. A failing
-`@Temporal` claim's trace ends in a cycle, and `cycleStart` marks where it
-starts. A reached `@Reachable` claim has its trace in `witnesses`.
+stop was allowed, the state limit, the counts of the search, and the trace when
+available. A finite safety violation can end at the offending step. For a
+repeating counterexample, `cycleStart` marks the first state of the loop.
+A reached `@Reachable` claim has its trace in `witnesses`.
 `print(report)` lays it out as text with only the fields each step changed;
 `report.verboseDescription` shows every field.
 [Getting started](GettingStarted.md#check-a-model-in-a-test)
@@ -709,14 +710,14 @@ formal identity even when computation uses a different backing representation.
 
 ### Authored collection types
 
-The generated machine accepts and returns the authored `State`, including
-collection fields written through type aliases. Computation can use a
+The model retains its Swift fields, including collections written through
+type aliases. Computation can use a
 different representation where formal identity requires it.
 
 The compiler diagnoses violations of these two rules at compile time.
 
 **One spelling of each collection type** (`mixedCollectionSpelling`). A model
-writes each collection type the same way everywhere in its `State`,
+writes each collection type the same way everywhere in its stored fields,
 `Configuration` and records. Models write Swift's `Set`, `Dictionary` and
 `String`; SwiftTLA's formal collection types are internal to the package. Use
 `ZeroBasedSequence` for contiguous offsets starting at zero and `Dictionary`
@@ -725,7 +726,7 @@ for sparse keys.
 **No hand-written equality in model state** (`customEqualityInModelState`).
 Model state compares every value by its formal identity: two values are equal
 exactly when TLA+ says they are. A struct or enum that writes its own `==` or
-`hash(into:)` says something else, so it cannot be stored in `State`,
+`hash(into:)` says something else, so it cannot be stored in model state,
 `Configuration`, an action payload or a record those hold. To fix the error,
 remove the hand-written members and let Swift derive them, or model the
 distinction the custom equality was hiding as a field. The static
@@ -743,9 +744,9 @@ snapshot when a send fails.
 
 ### Refinement mappings
 
-Declare a computed `@Refinement` property returning the target model's
-`State`. For a configured target, return a tuple with the target's
-`Configuration` and `State`. The Swift type checker validates every supplied
+Declare a computed `@Refinement` property returning the target model.
+Supply its configuration together with its fields, as in
+`Target(value: count, limit: bound + 1)`. The Swift type checker validates every supplied
 field. Use `formalProjection(value)` only where two corresponding fields
 need a structural conversion. The compiler constructs the destination
 record, enum or collection with its own Swift type.
@@ -828,49 +829,45 @@ public enum AdmissionPolicy {
 }
 ```
 
-Add a `.macro` target that depends on the library, `SwiftTLA`,
-`SwiftTLAModelExpansion`, and the `SwiftCompilerPlugin` and `SwiftSyntaxMacros`
-products from `swift-syntax`. List the library's type in the plugin.
+A holder can use a policy from a direct library dependency in its claims.
+The [accessory reset example](../Demo/Models/Sources/AccessoryReset/AccessoryResetPair.swift)
+imports `AccessoryPolicy` and uses the ordinary `@TLAModel` macro.
+The [target](../Demo/Models/Package.swift) applies `SwiftTLAGate` so the checker
+and TLA+ exporter can use the declaration of `ResetPolicy.accepts`.
+
+Add the library target as a direct dependency of the model target alongside
+`SwiftTLA` and `SwiftTLAMacros`. Apply `SwiftTLAGate` to the model target and
+import the library in the file that calls its functions.
 
 ```swift
-import PolicyLibrary
-import SwiftCompilerPlugin
-import SwiftSyntaxMacros
-import SwiftTLA
-import SwiftTLAModelExpansion
-
-@main @TLAModelPlugin(AdmissionPolicy.self)
-struct PolicyModelPlugin {}
-```
-
-The model's target depends on the library and plugin as well as `SwiftTLA` and
-`SwiftTLAMacros`. Import the library and declare the plugin's model macro once
-in that target.
-
-```swift
-import PolicyLibrary
+import SharedPhaseLibrary
 import SwiftTLA
 import SwiftTLAMacros
 
-@attached(member, names: arbitrary)
-@attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
-macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyModelPlugin.ModelMacro")
+@TLAModel
+struct PolicyGate {
+    private(set) var ready: Bool = #anyOf([false, true])
+    private(set) var locked: Bool = #anyOf([false, true])
+    private(set) var admitted = false
+
+    @Action mutating func evaluateAdmission() {
+        admitted = AdmissionPolicy.permits(ready, locked)
+    }
+}
 ```
 
-The extension role names the same conformances as `@TLAModel`. A model with
-members (`@Owned`, `@Linked`) gets its `SystemMemberModel` conformance from it. The
-[accessory reset example](../Demo/Models/Sources/AccessoryReset/AccessoryResetPair.swift)
-declares its plugin's macro that way.
+Swift calls the imported function directly. The compiler checks the same body
+and exports the definitions the model uses. Mark shared structs and enums
+with `@TLAShared`. The library and its clients use the standard SwiftTLA
+annotations. You do not need to declare a macro or register a list of types.
 
-Attach `@PolicyModel` to the model. Call the helper from an action or predicate using its Swift name, for example
-`admitted = AdmissionPolicy.permits(ready, locked)`.
-The same function is callable with ordinary Swift `Bool` arguments outside the
-model. During compilation, the linked declaration supplies the signature and
-body. The generated machine evaluates the reached helper, and a compatible
-TLA+ call such as this one uses the library operator through a named `INSTANCE`.
-The library target must build before the plugin. A missing link or two linked
-libraries with the same short name at the call produce a source diagnostic.
+A model that uses imported declarations must be at least `internal` so that
+Swift can extend it in the generated file. Its handlers can stay `private`.
+[The Infinite Deli](TheInfiniteDeli/Package.swift) shows several targets that
+import the same menu while keeping order handling inside each model.
+
+If two imported libraries supply
+the same unqualified name, the compiler diagnoses the ambiguity.
 
 The
 [SharedLibraryClient fixture](../Tests/Fixtures/SharedLibraryClient/README.md)

@@ -19,7 +19,7 @@ struct ConfiguredProcessTests {
             for action in actions {
                 try machine.step(action)
             }
-            #expect(machine.state.selected == population)
+            #expect(machine.selected == population)
             let finished = try machine.formalProjection(of: machine.snapshot)
             #expect(finished.value(for: visited) == .function(Dictionary(uniqueKeysWithValues: population.map { (.int($0), .bool(true)) })))
             #expect(try machine.enabledActions() == [.Terminating])
@@ -31,7 +31,7 @@ struct ConfiguredProcessTests {
                 Issue.record("Missing completed-population witness")
                 continue
             }
-            #expect(completed.state.selected == population)
+            #expect(completed.selected == population)
             var replay = try #require(scenario.initialMachines().first)
             let completionTrace = try graph.trace(to: completed)
             #expect(completionTrace.first?.state == replay.snapshot)
@@ -46,7 +46,7 @@ struct ConfiguredProcessTests {
                 let lasso = try #require(progress.witness)
                 #expect(!lasso.cycle.isEmpty)
                 #expect(lasso.cycle.first == lasso.cycle.last)
-                #expect(lasso.cycle.allSatisfy { $0.state.selected != population })
+                #expect(lasso.cycle.allSatisfy { $0.selected != population })
             }
             let rendered = try renderCorpusValidation(scenario)
             let visits = rendered.actions.filter { $0.sourceName == "visit" }

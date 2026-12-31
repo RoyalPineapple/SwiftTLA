@@ -1,11 +1,12 @@
-import SwiftTLA
+import Foundation
+@testable import SwiftTLA
 
-/// A stricter form of a shape's graph than `ShapeGraph`, for holding the composer to TLC.
+/// A stricter form of a shape's graph than `ShapeGraph`, for holding the checker to TLC.
 ///
-/// `ShapeGraph` compares unlabelled edges and drops copy ids: a composer that takes the wrong step, or delivers to the
+/// `ShapeGraph` compares unlabelled edges and drops copy ids: a checker that takes the wrong step, or delivers to the
 /// wrong copy, can still match. Here:
 /// - each edge keeps its label: the action's or step's name as the export spells it (`add`, `ms_receive`,
-///   `p_memberSaid`). The composer writes the same names. TLC's held graphs (Tests/Fixtures/CompositionShapes) record no
+///   `p_memberSaid`). TLC's held graphs (Tests/Fixtures/CompositionShapes) record no
 ///   arguments (the bridge writes only `Action.getName()`), so arguments are compared through the states they lead
 ///   to, which name every copy by its id;
 /// - each value keeps the ids of the copies it sits in (`rung[M_NNN1]=TRUE`), and values that hold ids keep them
@@ -54,18 +55,107 @@ struct StrictShapeGraph {
         }
     }
 
-    // MARK: The composer's graph
+    // MARK: Checked subject
 
-    init(composed records: [TLARecord], starts: Set<Int>, edges: [(from: Int, step: String, to: Int)], detail: Detail) {
-        var ids: Set<String> = []
-        states = records.map { record in
-            var found: [String] = []
-            for field in record.fields { Self.collect(HeldValue(field.value), named: field.name, in: [], detail, &found, &ids) }
-            return found.sorted()
+    /// A shape's native formal projection stores one field per wire, including a function of IDs for copies.
+    /// The held export uses one inbox and outbox per role. Keep the FIFO contents and every address.
+    init<Spec: SystemSpecification>(_ graph: ReachabilityGraph<SystemSnapshot<Spec>>, callerType: String? = nil) throws {
+        let snapshots = graph.states
+        let indices = Dictionary(uniqueKeysWithValues: snapshots.enumerated().map { ($1, $0) })
+        var foundIDs: Set<String> = []
+        states = try snapshots.map { state in
+            var fields: [String] = []
+            let entries = try state.exportedProjection(of: state).entries
+            let root = TLARecord(entries.map { .init($0.token.description, $0.value) })
+            let copyType = callerType ?? String(describing: Spec.Model.self).split(separator: "_").last.map { "M_" + $0 }
+            let record = try Self.canonical(root, rootWaits: root.value(named: "process_waiting") != nil, copyType: copyType)
+            for field in record.fields {
+                Self.collect(HeldValue(field.value), named: field.name, in: [], .contents, &fields, &foundIDs)
+            }
+            return fields.sorted()
         }
-        self.starts = starts
-        self.edges = Set(edges.map { Edge(from: $0.from, label: Self.name(of: $0.step), to: $0.to) })
-        self.ids = ids
+        let initial = graph.initialStates
+        starts = Set(snapshots.indices.filter { initial.contains(snapshots[$0]) })
+        ids = foundIDs
+        edges = []
+        try graph.forEachEdge { from, action, to in
+            guard let source = indices[from], let target = indices[to] else {
+                throw Unfinished(description: "Edge outside the checked graph")
+            }
+            let label = try from.formalCall(for: action).name
+            edges.insert(Edge(from: source, label: try Self.exportLabel(label), to: target))
+        }
+    }
+
+    /// The output methods of the common shape fixtures have stable names, even on a nested role.
+    private static func exportLabel(_ label: String) throws -> String {
+        if let range = label.range(of: "deliver_self__send_") {
+            return String(label[..<range.lowerBound]) + label[range.upperBound...] + "_receive"
+        }
+        guard let range = label.range(of: "deliver_"), label.hasSuffix("_outputs") else { return label }
+        let role = String(label[range.upperBound...].dropLast("_outputs".count))
+        let handlers = ["m": "memberSaid", "ms": "memberSaid", "inner": "innerSaid",
+                        "svc": "svcSaid", "p": "parentSaid", "desk": "desk_outputs"]
+        guard let handler = handlers[role] else { throw Unfinished(description: "Unknown delivery \(label)") }
+        return String(label[..<range.lowerBound]) + handler
+    }
+
+    private static func canonical(_ record: TLARecord, rootWaits: Bool, copyType: String?) throws -> TLARecord {
+        func nested(_ value: TLAValue) throws -> TLAValue {
+            switch value {
+            case .record(let child): return .record(try canonical(child, rootWaits: rootWaits, copyType: copyType))
+            case .function(let values): return .function(try values.mapValues(nested))
+            default: return value
+            }
+        }
+        func messages(_ value: TLAValue) throws -> TLAValue {
+            if case .function(let values) = value { return .function(try values.mapValues(messages)) }
+            guard case .tuple(let batch) = value else { throw Unfinished(description: "Invalid queue \(value)") }
+            return .tuple(try batch.map { message in
+                guard case .record(let outer) = message, outer.fields.count == 1 else {
+                    throw Unfinished(description: "Invalid message \(message)")
+                }
+                let field = outer.fields[0]
+                guard case .record(let fields) = field.value else { return message }
+                var operation = field.name
+                if field.name.hasPrefix("_send_"), case .string(let action)? = fields.value(named: "action") {
+                    operation = action
+                }
+                var payload: [TLARecord.Field] = []
+                for item in fields.fields where item.name != "action" {
+                    if item.name != "_caller" {
+                        // add(id:) is the only parameterized request in these fixtures.
+                        payload.append(.init(operation == "add" && item.name == "value1" ? "id" : item.name, item.value))
+                        continue
+                    }
+                    guard case .record(let address) = item.value,
+                          case .tuple(let hops)? = address.value(named: "path"),
+                          let site = address.value(named: "site"), let retired = address.value(named: "retired") else {
+                        throw Unfinished(description: "Malformed address \(item.value)")
+                    }
+                    var route: [TLARecord.Field] = [.init("site", site), .init("retired", retired)]
+                    for hop in hops {
+                        if case .record(let member) = hop, case .tuple(let ids)? = member.value(named: "copy"),
+                           case .int(let id)? = ids.first, let copyType {
+                            route.append(.init("copy", .constant(copyType + String(id))))
+                        }
+                    }
+                    let caller = rootWaits && !hops.isEmpty ? "caller1" : "caller0"
+                    payload.append(.init("_caller", .record(TLARecord([.init(caller, .record(TLARecord(route)))]))))
+                }
+                return .record(TLARecord([.init(operation, payload.isEmpty ? .tuple([]) : .record(TLARecord(payload)))]))
+            })
+        }
+        return try TLARecord(record.fields.map { field in
+            let name = field.name
+            if name.hasPrefix("_queue_self__send_") {
+                return .init(name.dropFirst("_queue_self__send_".count) + "_inbox", try messages(field.value))
+            }
+            if name.hasPrefix("_queue_"), name.hasSuffix("_outputs") {
+                return .init(name.dropFirst("_queue_".count).dropLast("_outputs".count) + "_outbox", try messages(field.value))
+            }
+            return .init(name, try nested(field.value))
+        })
     }
 
     init(states: [[String]], starts: Set<Int>, edges: Set<Edge>, ids: Set<String>) {
@@ -73,11 +163,6 @@ struct StrictShapeGraph {
         self.starts = starts
         self.edges = edges
         self.ids = ids
-    }
-
-    /// A step's name without any arguments the composer writes after it.
-    static func name(of step: String) -> String {
-        String(step.prefix { $0 != "(" && $0 != " " })
     }
 
     private static func collect(_ value: HeldValue, named name: String, in copies: [String], _ detail: Detail,
@@ -129,13 +214,13 @@ struct StrictShapeGraph {
 
     // MARK: Comparison
 
-    /// Why `self` (the composer's graph) is not `other` (TLC's) under any bijection of copy ids, or nil when it is.
+    /// Why `self` (the checker's graph) is not `other` (TLC's) under any bijection of copy ids, or nil when it is.
     func mismatch(with other: StrictShapeGraph) -> String? {
         if states.count != other.states.count { return "states \(states.count) vs \(other.states.count)" }
         if edges.count != other.edges.count { return "labelled edges \(edges.count) vs \(other.edges.count)" }
         let labels = Set(edges.map(\.label)), theirLabels = Set(other.edges.map(\.label))
         if labels != theirLabels {
-            return "labels only composer \(labels.subtracting(theirLabels).sorted()), only TLC \(theirLabels.subtracting(labels).sorted())"
+            return "labels only checker \(labels.subtracting(theirLabels).sorted()), only TLC \(theirLabels.subtracting(labels).sorted())"
         }
         if ids != other.ids { return "copy ids \(ids.sorted()) vs \(other.ids.sorted())" }
         for renaming in Self.renamings(of: ids) {
@@ -145,7 +230,7 @@ struct StrictShapeGraph {
         let mine = Set(states.map { $0.joined(separator: " ") }), theirs = Set(other.states.map { $0.joined(separator: " ") })
         if let only = theirs.subtracting(mine).sorted().first {
             let near = mine.subtracting(theirs).min { Self.distance($0, only) < Self.distance($1, only) } ?? "none"
-            return "no bijection of ids; e.g. only TLC has state \(only); the composer's nearest is \(near)"
+            return "no bijection of ids; e.g. only TLC has state \(only); the checker's nearest is \(near)"
         }
         return "no bijection of ids and states keeps every labelled edge"
     }

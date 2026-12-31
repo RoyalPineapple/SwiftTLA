@@ -12,9 +12,9 @@ import Musl
 package struct SharedDiscovery: ~Copyable {
     package typealias Entry = (source: Int?, slot: Int, occurrence: Int)
 
-    private static let magic: UInt64 = 0x5357_544c_4144_0002
+    private static let magic: UInt64 = 0x5357_544c_4144_0003
     private static let header = 24
-    private static let rowBytes = 40
+    private static let rowBytes = 48
     private static let maximum = 2_097_152
     private static let allowance = 8 * 1024 * 1024
     private static let name = "discovery"
@@ -93,9 +93,10 @@ package struct SharedDiscovery: ~Copyable {
         /// Move the page into an immutable value. The descriptor closes on return, including
         /// on failure. The parent still has permission to reopen the on-disk receipts.
         consuming func finish() throws -> Data {
-            guard writing, fchmod(fd, 0o400) == 0 else { throw ExplorationError.configurationMismatch }
+            guard writing else { throw DiscoveryError.readOnly }
+            guard fchmod(fd, 0o400) == 0 else { throw DiscoveryError.fileProtection(errno: errno) }
             guard let page = bytes else { return Data() }
-            guard mprotect(page, size, PROT_READ) == 0 else { throw ExplorationError.configurationMismatch }
+            guard mprotect(page, size, PROT_READ) == 0 else { throw DiscoveryError.memoryProtection(errno: errno) }
             bytes = nil
             return Data(bytesNoCopy: page, count: size, deallocator: .unmap)
         }
@@ -129,39 +130,6 @@ package struct SharedDiscovery: ~Copyable {
         }
     }
 
-    package init?(writing directory: URL, capacity: Int) {
-        self.init(directory, requested: capacity)
-    }
-
-    package init?(reading directory: URL) {
-        self.init(directory, requested: nil)
-    }
-
-    private init?(_ directory: URL, requested: Int?) {
-        guard let limit = Self.length(requested ?? Self.maximum) else { return nil }
-        let folder = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard folder >= 0 else { return nil }
-        defer { close(folder) }
-        var info = stat()
-        guard fstat(folder, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o077 == 0 else { return nil }
-        let writing = requested != nil
-        guard let records = Region.open(folder, name: Self.name, writing: writing, limit: limit, minimum: Self.header) else { return nil }
-        if let requested {
-            records.bytes.storeBytes(of: Self.magic, as: UInt64.self)
-            records.bytes.storeBytes(of: requested, toByteOffset: 8, as: Int.self)
-            records.bytes.storeBytes(of: Self.commit(0), toByteOffset: 16, as: UInt64.self)
-        }
-        let n = records.bytes.load(fromByteOffset: 8, as: Int.self)
-        let count = records.bytes.load(fromByteOffset: 16, as: UInt64.self)
-        let admitted = Int(UInt32(truncatingIfNeeded: count))
-        guard records.bytes.load(as: UInt64.self) == Self.magic, let bound = Self.length(n), records.size <= bound,
-              count == Self.commit(admitted), admitted <= n, Self.header + admitted * Self.rowBytes <= records.size else { return nil }
-        rows = consume records
-        receipts = Region.open(folder, name: Self.inputs, writing: writing, limit: Self.allowance, minimum: 0)
-        capacity = n
-        published = admitted
-    }
-
     private static func commit(_ value: Int) -> UInt64 {
         let word = UInt64(value)
         return (~word << 32) | word
@@ -192,8 +160,9 @@ package struct SharedDiscovery: ~Copyable {
     /// distinguishing empty data from lost evidence. The publication count moves last.
     package mutating func append(id: Int, source: Int?, slot: Int, occurrence: Int, receipt: Data?) throws {
         let parent = source ?? -1
-        guard rows.writing, id == published + suffix.count, source != -1,
-              Self.valid(id, parent, slot, occurrence) else { throw ExplorationError.configurationMismatch }
+        guard rows.writing else { throw DiscoveryError.readOnly }
+        guard id == published + suffix.count, source != -1,
+              Self.valid(id, parent, slot, occurrence) else { throw DiscoveryError.rejectedEntry }
         guard suffix.isEmpty, id < capacity, rows.reserve(Self.header + (id + 1) * Self.rowBytes) else {
             suffix.append((source, slot, occurrence))
             return
@@ -212,7 +181,10 @@ package struct SharedDiscovery: ~Copyable {
         record.storeBytes(of: slot, toByteOffset: 8, as: Int.self)
         record.storeBytes(of: occurrence, toByteOffset: 16, as: Int.self)
         record.storeBytes(of: descriptor, toByteOffset: 24, as: UInt64.self)
-        record.storeBytes(of: Self.seal(id, record, start, used - start, in: payload), toByteOffset: 32, as: UInt64.self)
+        // Authenticate the link separately. A damaged script cannot authorize its move,
+        // but the parent can still recover everything leading up to it.
+        record.storeBytes(of: Self.seal(id, record, 0, 0, in: payload), toByteOffset: 32, as: UInt64.self)
+        record.storeBytes(of: Self.seal(id, record, start, used - start, in: payload), toByteOffset: 40, as: UInt64.self)
         published += 1
         rows.bytes.storeBytes(of: Self.commit(published), toByteOffset: 16, as: UInt64.self)
     }
@@ -224,18 +196,30 @@ package struct SharedDiscovery: ~Copyable {
         }
     }
 
-    /// Validate the bounds before touching a single byte of a returned receipt.
-    private static func read(_ id: Int, _ record: UnsafeRawPointer, _ payload: UnsafeRawBufferPointer)
-        -> (entry: Entry, data: Range<Int>?)? {
+    func ancestry(_ id: Int) -> Entry? {
+        guard id >= 0, id < published else { return nil }
+        return Self.link(id, row(id), payload)
+    }
+
+    private static func link(_ id: Int, _ record: UnsafeRawPointer, _ payload: UnsafeRawBufferPointer) -> Entry? {
         let parent = record.load(as: Int.self)
         let slot = record.load(fromByteOffset: 8, as: Int.self)
         let occurrence = record.load(fromByteOffset: 16, as: Int.self)
+        guard Self.valid(id, parent, slot, occurrence),
+              record.load(fromByteOffset: 32, as: UInt64.self) == seal(id, record, 0, 0, in: payload) else { return nil }
+        return (parent < 0 ? nil : parent, slot, occurrence)
+    }
+
+    /// Validate the bounds before touching a single byte of a returned receipt.
+    private static func read(_ id: Int, _ record: UnsafeRawPointer, _ payload: UnsafeRawBufferPointer)
+        -> (entry: Entry, data: Range<Int>?)? {
+        guard let entry = link(id, record, payload) else { return nil }
         let descriptor = record.load(fromByteOffset: 24, as: UInt64.self)
         let start = Int(descriptor >> 32)
         let length = descriptor == 0 ? 0 : Int(UInt32(truncatingIfNeeded: descriptor)) - 1
-        guard Self.valid(id, parent, slot, occurrence), length >= 0, start <= payload.count - length,
-              record.load(fromByteOffset: 32, as: UInt64.self) == seal(id, record, start, length, in: payload) else { return nil }
-        return ((parent < 0 ? nil : parent, slot, occurrence), descriptor == 0 ? nil : start..<(start + length))
+        guard length >= 0, start <= payload.count - length,
+              record.load(fromByteOffset: 40, as: UInt64.self) == seal(id, record, start, length, in: payload) else { return nil }
+        return (entry, descriptor == 0 ? nil : start..<(start + length))
     }
 
     package func entry(_ id: Int) -> Entry? {
@@ -290,5 +274,41 @@ package struct SharedDiscovery: ~Copyable {
                 }
             }
         }
+    }
+}
+
+// Delegate only after validation so failure paths never destroy partially initialized
+// noncopyable storage. Swift 6.2 miscompiles that cleanup in the assigning initializer.
+extension SharedDiscovery {
+    package init?(writing directory: URL, capacity: Int) {
+        self.init(directory, requested: capacity)
+    }
+
+    package init?(reading directory: URL) {
+        self.init(directory, requested: nil)
+    }
+
+    private init?(_ directory: URL, requested: Int?) {
+        guard let limit = Self.length(requested ?? Self.maximum) else { return nil }
+        let folder = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard folder >= 0 else { return nil }
+        defer { close(folder) }
+        var info = stat()
+        guard fstat(folder, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o077 == 0 else { return nil }
+        let writing = requested != nil
+        guard let records = Region.open(folder, name: Self.name, writing: writing, limit: limit, minimum: Self.header) else { return nil }
+        if let requested {
+            records.bytes.storeBytes(of: Self.magic, as: UInt64.self)
+            records.bytes.storeBytes(of: requested, toByteOffset: 8, as: Int.self)
+            records.bytes.storeBytes(of: Self.commit(0), toByteOffset: 16, as: UInt64.self)
+        }
+        let n = records.bytes.load(fromByteOffset: 8, as: Int.self)
+        let count = records.bytes.load(fromByteOffset: 16, as: UInt64.self)
+        let admitted = Int(UInt32(truncatingIfNeeded: count))
+        guard records.bytes.load(as: UInt64.self) == Self.magic, let bound = Self.length(n), records.size <= bound,
+              count == Self.commit(admitted), admitted <= n, Self.header + admitted * Self.rowBytes <= records.size else { return nil }
+        self.init(capacity: n, rows: consume records,
+                  receipts: Region.open(folder, name: Self.inputs, writing: writing, limit: Self.allowance, minimum: 0),
+                  published: admitted)
     }
 }

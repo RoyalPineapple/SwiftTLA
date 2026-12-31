@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum AsynchronousByzantineAgreementChecks {
-    package typealias Run = PortCheck<AsynchronousByzantineAgreementModel.Machine>
+    package typealias Run = PortCheck<AsynchronousByzantineAgreementModel>
 
     package static let published = Run("aba_asyn_byz",
         configuration: .init(processCount: 4, tolerance: 1, faultLimit: 1),

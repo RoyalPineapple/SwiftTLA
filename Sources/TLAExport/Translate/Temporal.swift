@@ -21,7 +21,16 @@ extension Translator {
             let test = try expression(condition, scope)
             let first = try temporal(yes, scope, variables: variables)
             let second = try temporal(no, scope, variables: variables)
-            return Temporal(formula: .ifThenElse(test.tla, first.formula, second.formula),
+            // TLC accepts a boxed action at the property boundary, but not inside
+            // a temporal IF. Only its initial choice can be simplified here.
+            let selected: Bool?
+            switch (yes, no) {
+            case (.alwaysStep, _), (_, .alwaysStep): selected = initialTruth(condition)
+            default: selected = nil
+            }
+            let formula = selected.map { $0 ? first.formula : second.formula }
+                ?? .ifThenElse(test.tla, first.formula, second.formula)
+            return Temporal(formula: formula,
                 statesDefined: Defined.all([test.defined, first.statesDefined, second.statesDefined]),
                 stepsDefined: Defined.all([first.stepsDefined, second.stepsDefined]))
         case .alwaysStep(let selected, let before, let after, let predicate):
@@ -49,6 +58,27 @@ extension Translator {
         case .eventually(let predicate): return try stateProperty(predicate, scope) { .prefix(.eventually, $0) }
         case .alwaysEventually(let predicate): return try stateProperty(predicate, scope) { .prefix(.always, .prefix(.eventually, $0)) }
         case .eventuallyAlways(let predicate): return try stateProperty(predicate, scope) { .prefix(.eventually, .prefix(.always, $0)) }
+        }
+    }
+
+    /// Only substitute direct field starts. A preferred value for an initial
+    /// choice gives no information about the other allowed starts.
+    private func initialTruth(_ test: Expr) -> Bool? {
+        func start(_ expression: Expr) -> Expr {
+            guard case .field(let id) = expression.kind,
+                  case .value(let value) = model.fields[id.index].start else { return expression }
+            return value
+        }
+        switch test.kind {
+        case .apply(.not, let args):
+            guard case .bool(let value) = start(args[0]).kind else { return nil }
+            return !value
+        case .apply(let op, let args) where op == .equal || op == .notEqual:
+            guard let left = start(args[0]).writtenNumber, let right = start(args[1]).writtenNumber else { return nil }
+            return op == .equal ? left == right : left != right
+        default:
+            guard case .bool(let value) = start(test).kind else { return nil }
+            return value
         }
     }
 

@@ -5,10 +5,10 @@ import Testing
 /// A capacity-two FIFO admits either caller first. The first request takes the
 /// last unit. Returning a result and resuming its caller are separate transitions.
 struct DirectedScheduleTests {
-    private struct Edge<Action: Hashable>: Hashable {
-        let start: SystemSnapshot
-        let label: Action
-        let end: SystemSnapshot
+    private struct Edge<Spec: SystemSpecification>: Hashable {
+        let start: SystemSnapshot<Spec>
+        let label: Spec.Action
+        let end: SystemSnapshot<Spec>
     }
 
     private struct Client: Equatable {
@@ -23,24 +23,24 @@ struct DirectedScheduleTests {
 
     @Test("Every history preserves the requester's result even when the loser resumes first")
     func allOrders() throws {
-        try compare(Store.Machine.self, callers: ["checkout", "warehouse"]) {
+        try compare(_CheckedSubject<Store>.self, callers: ["checkout", "warehouse"]) {
             [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
         }
-        try compare(MixedStore.Machine.self, callers: ["checkout", "warehouse"]) {
+        try compare(_CheckedSubject<MixedStore>.self, callers: ["checkout", "warehouse"]) {
             [Client($0.checkout.answered, $0.checkout.reserved), Client($0.warehouse.answered, $0.warehouse.removed)]
         }
-        try compare(TwoCounters.Machine.self, callers: ["first", "second"]) {
+        try compare(_CheckedSubject<TwoCounters>.self, callers: ["first", "second"]) {
             [Client($0.first.answered, $0.first.reserved), Client($0.second.answered, $0.second.reserved)]
         }
     }
 
     private func compare<Spec: SystemSpecification>(
-        _ machine: SystemMachine<Spec>.Type, callers: [String], observe: (Spec.Model) -> [Client]
+        _ machine: SystemSnapshot<Spec>.Type, callers: [String], observe: (Spec.Model) -> [Client]
     ) throws where Spec.Configuration == EmptyModelConfiguration {
-        typealias M = SystemMachine<Spec>
-        let root = try M.makeMachine()
-        var states = Set<SystemSnapshot>()
-        var edges = Set<Edge<Spec.Action>>()
+        typealias M = SystemSnapshot<Spec>
+        let root = try M(configuredWith: .init())
+        var states = Set<M>()
+        var edges = Set<Edge<Spec>>()
         var histories = 0, loserFirst = 0
         var winners = Set<String>()
         func walk(_ current: M, _ accepted: [String], _ returned: [String], _ resumed: [String],

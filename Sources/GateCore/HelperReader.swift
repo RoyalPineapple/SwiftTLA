@@ -253,12 +253,11 @@ extension HelperReader {
             case .case(let label):
                 for item in label.caseItems.reversed() {
                     guard item.whereClause == nil else { throw expressions.refuse(item, "A `where` on a case is not in the subset.") }
-                    let (index, names) = try patterns.casePattern(item.pattern, family)
+                    let (index, names) = try patterns.casePattern(item.pattern, family, of: subject)
                     covered.insert(index)
                     let arm = try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
                         var bindings: [(LocalID, Expr)] = []
-                        for (position, name) in names {
-                            let field = try checked(item) { () throws(Expr.Malformed) in try Expr.caseField(subject, index, position, at: at) }
+                        for (field, name) in names {
                             bindings.append((inner.bind(name, field.type, at: at), field))
                         }
                         let answer = try value(of: clause.statements, &inner, giving: result, at: clause)

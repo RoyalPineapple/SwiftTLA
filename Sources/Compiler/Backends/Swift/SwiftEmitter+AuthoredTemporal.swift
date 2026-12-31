@@ -1,11 +1,12 @@
 import SwiftTLA
+import struct SwiftTLACheckedModel.Name
 
 extension SwiftEmitter {
     /// The compiler supplies the checked nesting and scope of each predicate.
     /// The author supplies the values in one Swift getter, including its enabledness context.
     mutating func authoredTemporalProperty(
         _ property: CompiledTemporal<CompiledStateQuery>, configurationParameters: String, arguments: String
-    ) throws -> (declaration: String, check: String, ids: String?) {
+    ) throws -> (declaration: String, check: String) {
         // The reader keys the claim by its declared name; the compiled name may carry a suffix that avoids a TLA+ name.
         let declared = program.layout.properties.first { $0.id == property.id }?.declaration.name
         guard let authored = model.surface.authoredStruct,
@@ -13,63 +14,102 @@ extension SwiftEmitter {
             throw unsupported("a temporal claim that is no property of the author's struct")
         }
         let function = "_temporal\(property.id.ordinal)"
+        let propertyCase = propertyCases[property.id]!
         let bound = property.bindings.map { binder($0.binder) }
-        let boundParameters = try property.bindings.map {
-            ", \(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
-        }.joined()
-        let boundArguments = bound.map { ", \($0): \($0)" }.joined()
-        var read = "_model.`\(name)`"
+        let inputs: String?
         if let labels = declared.flatMap({ authored.temporalLabels[$0] }) ?? authored.temporalLabels[property.name] {
             guard labels.count == bound.count else { throw unsupported("a temporal method whose parameters are not its domains") }
-            read += "(" + zip(labels, bound).map { label, value in label.map { "\($0): \(value)" } ?? value }
-                .joined(separator: ", ") + ")"
+            inputs = zip(labels, bound).map { label, value in label.map { "\($0): \(value)" } ?? value }
+                .joined(separator: ", ")
+        } else {
+            inputs = nil
         }
+        var read = authored.reads.expression(name, on: "_model", query: "query", arguments: inputs)
+        var needsQuery = authored.reads.contains(name)
+        let readsTurn = property.expression.predicates.contains { predicate in
+            model.insideTurnActions.contains { predicate.enabledActions.contains($0.compiledAction) }
+        }
+        let readiness = readsTurn ? ", needsReadiness: true" : ""
         // A property marked with a temporal word is the formula's Bool leaf.
         if let mark = declared.flatMap({ authored.temporalMarks[$0] }) ?? authored.temporalMarks[property.name] {
-            let source = mark.source.map { "_model.`\($0)`, " } ?? ""
-            // A claim per id reads the Bool of the one id the machine asks about.
-            if mark.perId, let id = bound.first {
-                if case .eventuallyIfEver = property.expression {
-                    // An id that ever shows up as a key is later a key whose Bool is true.
-                    read = "(\(read)[\(id)]).map { SwiftTLA.TemporalCondition.eventuallyIfEver(true, $0) } ?? .eventuallyIfEver(false, false)"
-                } else {
-                    read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read)[\(id)])"
+            let source = mark.source.map { source in
+                let getter = Name.unescaped(source)
+                if authored.reads.contains(getter) { needsQuery = true }
+                return authored.reads.expression(getter, on: "_model", query: "query") + ", "
+            } ?? ""
+            if mark.perId {
+                guard property.bindings.count == 1, let binding = property.bindings.first,
+                      let key = program.bindingTypes[binding.binder] else {
+                    throw unsupported("a per-id temporal mark without one bound domain")
                 }
+                // Both forms compute all IDs at once. Only the fixed map
+                // has a declared word. A changing domain also reports presence.
+                let keyType = try swiftType(key)
+                let resultType: String, word: String
+                if case .eventuallyIfEver = property.expression {
+                    resultType = "[\(keyType): \(nativeBoolType)]"
+                    word = ""
+                } else {
+                    resultType = "SwiftTLA.TotalMap<\(keyType), \(nativeBoolType)>"
+                    word = ", word: { .\(mark.word)($0) }"
+                }
+                let domain = try actionDomain(binding, state: "")
+                let bind = needsQuery ? "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: state, reading: query)\n" : ""
+                let captures = machineCaptures.isEmpty ? "" : "[\(machineCaptures.joined(separator: ", "))] "
+                let declaration = """
+                private static func \(function)(in state: Self\(configurationParameters),
+                    reading query: SwiftTLA._AuthoredCursor.Query) throws -> \(resultType) {
+                    \(bind)\(authoredModelRead(read))
+                }
+                """
+                let check = """
+                if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
+                    result[.\(propertyCase)] = SwiftTLA._TemporalPredicate<Self>.keyed(
+                        ids: \(domain)\(readiness)\(word)
+                    ) { \(captures)state, query in
+                        try Self.\(function)(in: state\(arguments), reading: query)
+                    }
+                }
+                """
+                return (declaration, check)
             } else {
                 read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read))"
             }
         }
-        let enabled = Set(property.expression.predicates.flatMap(\.enabledActions))
         // An `@Invariant` that reads `previous` is asked on each move, in the state after it, with the state before it
         // lent as `previous`.
         let moves = [declared, property.name].contains { $0.map(authored.moveClaims.contains) == true }
-        let body = authoredModelRead(read, needsEnabledness: !enabled.isEmpty, configurationArguments: arguments)
+        let body = authoredModelRead(read)
         let observation: String
-        let select = declared.flatMap({ authored.temporalSelections[$0] }) ?? authored.temporalSelections[property.name]
+        let move = declared.flatMap({ authored.temporalMoves[$0] }) ?? authored.temporalMoves[property.name]
         if moves {
             observation = """
-            .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { try Self._authoredModel($0\(arguments)) }) {
-                $0.`\(name)`
+            return .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { $0 }) {
+                $1._swiftTLAPrevious_\(name)($0, reading: query)
             })
             """
-        } else if let select {
-            let values = "_next.\(select)(\(bound.joined(separator: ", ")))"
+        } else if let move {
+            let inputs = (["nextState"] + bound + ["reading: query"]).joined(separator: ", ")
+            let step = authoredModelRead("_model.\(move)(\(inputs))")
             observation = """
             if state == nextState {
                 \(body)
             }
-            let _next = try Self._authoredModel(nextState\(arguments))
-            return try SwiftTLA._withTemporalSelections(\(values)) {
-                \(body)
-            }
+            \(step)
             """
         } else {
             observation = body
         }
+        let boundParameters = try property.bindings.map {
+            ", \(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
+        }.joined()
+        let boundArguments = bound.map { ", \($0): \($0)" }.joined()
+        let receiver = moves ? "nextState" : "state"
+        let bind = needsQuery ? "let query = SwiftTLA._AuthoredCursor.checkingTurns(on: \(receiver), reading: query)\n" : ""
         let declaration = """
-        private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) \
-        throws -> TemporalCondition<\(nativeBoolType)> {
-            \(observation)
+        private static func \(function)(in state: Self, nextState: Self\(configurationParameters)\(boundParameters),
+            reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<\(nativeBoolType)> {
+            \(bind)\(observation)
         }
         """
         let captures = machineCaptures + bound
@@ -79,38 +119,30 @@ extension SwiftEmitter {
             if case .stutteringStep = leaf.expression.computation.operation { return ".move" }
             return ".state"
         })
-        let condition = "SwiftTLA._TemporalPredicate<Snapshot>.bind(\(shape)) { \(captureList)state, nextState in "
-            + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }"
-        let propertyCase = propertyCases[property.id]!
+        let condition = "SwiftTLA._TemporalPredicate<Self>.bind(\(shape)\(readiness)) { \(captureList)state, nextState, query in "
+            + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments), reading: query) }"
         guard !property.bindings.isEmpty else {
-            return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = \(condition) }", nil)
+            return (declaration, "if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { result[.\(propertyCase)] = (\(condition), nil) }")
         }
         let members = "_temporalMembers\(property.id.ordinal)"
         let loops = try property.bindings.map { binding in
             "for \(binder(binding.binder)) in SwiftTLA._claimIds(\(try actionDomain(binding, state: ""))) {"
         }.joined(separator: "\n")
-        let check = """
-        if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
-        var \(members): [TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = []
-        \(loops)
-        \(members).append(\(condition))
-        \(String(repeating: "}\n", count: property.bindings.count))
-        result[.\(propertyCase)] = .all(\(members))
-        }
-        """
-        // The ids of the claim's members, in the order of its conjunction, so that a report names the one that fails.
         let id = bound.count == 1 ? "SwiftTLA._reportValue(\(bound[0]))"
             : "[" + bound.map { "SwiftTLA._reportValue(\($0))" }.joined(separator: ", ") + "].joined(separator: \", \")"
-        let ids = """
+        let labels = "_temporalLabels\(property.id.ordinal)"
+        let check = """
         if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
-        var _ids: [\(nativeStringType)] = []
+        var \(members): [TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = []
+        var \(labels): [\(nativeStringType)] = []
         \(loops)
-        _ids.append(\(id))
+        \(members).append(\(condition))
+        \(labels).append(\(id))
         \(String(repeating: "}\n", count: property.bindings.count))
-        result[.\(propertyCase)] = _ids
+        result[.\(propertyCase)] = (.all(\(members)), \(labels))
         }
         """
-        return (declaration, check, ids)
+        return (declaration, check)
     }
 
     /// The Swift source of a temporal formula whose leaves are already Swift source.

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum BPConProofChecks {
-    package typealias Run = PortCheck<BPConProofModel.Machine>
+    package typealias Run = PortCheck<BPConProofModel>
 
     /// The published BPConProof.cfg. Upstream publishes no result: the fake acceptor can forge 2,316 messages and
     /// `bmsgs` may hold any subset of them, so neither TLC nor this check is expected to finish.

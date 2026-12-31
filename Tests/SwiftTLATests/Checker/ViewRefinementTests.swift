@@ -1,9 +1,10 @@
+@testable import CheckFixtures
 @_spi(Checking) import SwiftTLA
 import Testing
 import UpstreamParity
 
 struct ViewRefinementTests {
-    private typealias Machine = RefinementViewWalk.Machine
+    private typealias Machine = RefinementViewWalk
     private typealias Run = CheckRequest<Machine>
 
     @Test("a redirected edge cannot establish refinement of the omitted concrete step")
@@ -19,12 +20,12 @@ struct ViewRefinementTests {
         var replay = initial
         try replay.send(.advance)
         #expect(replay.snapshot == source)
-        #expect(replay.state.history == 1)
+        #expect(replay.history == 1)
         try replay.send(action)
         #expect(action == .advance)
         #expect(replay.snapshot == target)
-        #expect(replay.state.history == 2)
-        #expect(replay.state.phase == initial.state.phase)
+        #expect(replay.history == 2)
+        #expect(replay.phase == initial.phase)
         try #require(fullReport.propertyResults[.History]?.observed == .violated)
         #expect(fullReport.selectionSummary == .failed)
 
@@ -60,7 +61,7 @@ struct ViewRefinementTests {
             Issue.record("Expected the complete check to reject the second start")
             return
         }
-        #expect(rejected.state.history == 2)
+        #expect(rejected.history == 2)
         #expect(full.propertyResults[.History]?.observed == .violated)
 
         let projected = try scenario(view: "phaseOnly", limit: 0, includeTerminalStart: true).checkReport(maximumStates: 4)
@@ -68,8 +69,8 @@ struct ViewRefinementTests {
             Issue.record("Expected the one-representative search to exhaust")
             return
         }
-        #expect(Set(projected.startingSnapshots.map(\.state.history)) == [0, 2])
-        #expect(graph.initialStates.map(\.state.history) == [0])
+        #expect(Set(projected.startingSnapshots.map(\.history)) == [0, 2])
+        #expect(graph.initialStates.map(\.history) == [0])
         #expect(graph.transitions.values.allSatisfy { $0.isEmpty })
         #expect(projected.propertyResults[.History]?.expected == .satisfied)
         #expect(projected.propertyResults[.History]?.observed == nil)
@@ -96,8 +97,8 @@ struct ViewRefinementTests {
             return
         }
         #expect(action == .advance)
-        #expect(source.state.history == 0)
-        #expect(target.state.history == 1)
+        #expect(source.history == 0)
+        #expect(target.history == 1)
         var replay = try #require(try scenario(view: "phaseOnly", property: .ScaledHistory).initialMachines().first)
         #expect(replay.snapshot == source)
         try replay.send(action)
@@ -106,7 +107,7 @@ struct ViewRefinementTests {
         #expect(redirect.target == source)
         #expect(try replay.successor(for: redirect.action, matching: source) == nil)
         try replay.send(redirect.action)
-        #expect(replay.state.history == 2)
+        #expect(replay.history == 2)
         #expect(replay.snapshot != source)
         #expect(bad.propertyResults[.ScaledHistory]?.observed == .violated)
         #expect(bad.selectionSummary == .failed)
@@ -116,20 +117,20 @@ struct ViewRefinementTests {
     func directQueryRejectsOmittedBehavior() throws {
         var graph = try scenario(view: "phaseOnly").explore(maximumStates: 4)
         let configuration = FairRefinementTarget.Configuration(N: 1)
-        let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
+        let initial = try FairRefinementTarget.initialMachines(configuration: configuration)
         let abstractStart = try #require(initial.first)
         var abstractNext = abstractStart
         try abstractNext.send(.advance)
         try #require(throws: ExplorationError.refinementUnavailable(.viewOmittedSnapshots)) {
             try graph.refinementFailure(initialMachines: initial, abstractBehavior: .initialAndNext) { snapshot in
-                snapshot.state.history == 0 ? abstractStart : abstractNext
+                snapshot.history == 0 ? abstractStart : abstractNext
             }
         }
         print("Semantic probe · view-omission · refinement=unavailable")
     }
 
     private func render(_ run: Run) throws -> any GraphSpecification {
-        try checkedScenario(run, in: "ViewRefinementFixtures.swift", importing: ["GeneratedRefinementBehaviorFixtures.swift"])
+        try checkedScenario(run, in: "../CheckFixtures/ViewRefinementFixtures.swift", importing: ["../CheckFixtures/GeneratedRefinementBehaviorFixtures.swift"])
     }
 
     @Test("the parity runner cannot turn an omitted refinement step into a pass")

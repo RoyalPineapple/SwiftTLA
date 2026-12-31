@@ -8,29 +8,29 @@ struct DuplicateSuccessorDeduplicationTests {
 
     @Test("Every arm retains its physical slot and endpoint, while application dispatch offers distinct results")
     func preservesEveryArmInOrder() throws {
-        let start = try Model.Machine.makeMachine()
+        let start = try Model(configuredWith: .init())
         let first: Slot = .first(Model.Mark(label: "a", weight: 1))
         let second: Slot = .first(Model.Mark(label: "b", weight: 2))
         let empty: Slot = .second(.none)
         let marks: FormalDictionary<Int, Slot> = [1: first, 2: second]
-        var reached: [Model.Machine] = []
+        var reached: [Model] = []
         var scripts: [RecordedChoice] = []
-        try start.visitOutcomes(for: .pick) { outcome in
+        try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
             guard case .step(let step) = outcome else { return true }
             #expect(step.action == .pick)
             #expect(step.branch != nil)
             reached.append(step.successor)
-            scripts.append(try #require(recordedChoice()))
+            scripts.append(try #require(step.recordedBinding().choice))
             return true
         }
         try #require(reached.count == 5)
         #expect(scripts.map(\.taken) == [[0], [1], [2], [3], [4]])
         #expect(scripts.allSatisfy { $0.sizes == [5] })
-        #expect(reached.map { $0.state.slot.tlaValue } == [first, second, first, empty, second].map(\.tlaValue))
-        #expect(reached[0].state.marks.tlaValue == marks.tlaValue)
+        #expect(reached.map { $0.slot.tlaValue } == [first, second, first, empty, second].map(\.tlaValue))
+        #expect(reached[0].marks.tlaValue == marks.tlaValue)
         #expect(reached[0].snapshot == reached[2].snapshot)
         #expect(reached[1].snapshot == reached[4].snapshot)
-        #expect(reached[1].state.marks.isEmpty && reached[3].state.marks.isEmpty)
+        #expect(reached[1].marks.isEmpty && reached[3].marks.isEmpty)
         #expect(reached[3].snapshot == start.snapshot)
         let distinct = try start.successors(for: .pick)
         #expect(distinct.map(\.snapshot) == [reached[0].snapshot, reached[1].snapshot, start.snapshot])
@@ -68,9 +68,9 @@ struct DuplicateSuccessorDeduplicationTests {
     func referenceIdentity() throws {
         // ObserverIdentity.tla, using the native production key directly. The visit's
         // script and arm are evidence and do not enter the key.
-        let start = try Model.Machine.makeMachine()
-        typealias Move = MachineStep<Model.Machine>
-        typealias Key = MachineStepKey<Model.Machine>
+        let start = try Model(configuredWith: .init())
+        typealias Move = MachineStep<Model>
+        typealias Key = MachineStepKey<Model>
         func effect(_ n: Int, copy: Int? = nil) -> TransitionEffectObservation {
             var value = TransitionEffectObservation(n, named: "event", fields: [.init("value", n)])
             value.copyNumber = copy
@@ -98,11 +98,11 @@ struct DuplicateSuccessorDeduplicationTests {
 
     @Test("A consumer stop leaves a physical prefix even when its last arm repeats the first")
     func stopsOnThirdArm() throws {
-        let start = try Model.Machine.makeMachine()
+        let start = try Model(configuredWith: .init())
         var choices: [[Int]] = []
-        try start.visitOutcomes(for: .pick) { outcome in
-            guard case .step = outcome else { return true }
-            choices.append(try #require(recordedChoice()).taken)
+        try start.visitOutcomes(for: .pick, resuming: nil) { outcome in
+            guard case .step(let step) = outcome else { return true }
+            choices.append(try #require(step.recordedBinding().choice).taken)
             return choices.count < 3
         }
         #expect(choices == [[0], [1], [2]])

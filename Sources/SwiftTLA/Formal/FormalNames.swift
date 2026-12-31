@@ -28,7 +28,8 @@ package func behaviorOperatorName(
 package enum CompilerAssertionName {
     package static func algorithm(ordinal: Int) -> String { "__pcal_assert_\(ordinal)" }
     package static func step(label: String, ordinal: Int) -> String { "__step_assert_\(label)_\(ordinal)" }
+    static func isStep(_ name: String) -> Bool { name.hasPrefix("__step_assert_") }
     package static func contains(_ name: String) -> Bool {
-        name.hasPrefix("__pcal_assert_") || name.hasPrefix("__step_assert_")
+        name.hasPrefix("__pcal_assert_") || isStep(name)
     }
 }

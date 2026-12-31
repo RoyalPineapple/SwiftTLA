@@ -8,9 +8,10 @@ struct M_PNS_Q {
     private(set) var rung = false
     private(set) var asked = false
     @Linked var svc: Svc
-    @Action mutating func ring() throws {
+    @Action mutating func ring() throws -> Bool {
         try $svc.send(.ping)
         rung = true
+        return rung
     }
     @Action mutating func ask() -> Bool {
         asked = true

@@ -9,6 +9,20 @@ private let receipt = "x"
 /// the author's code returns a report that names what was running and the trace to it.
 @Suite("A model check in a child process returns the full report")
 struct ChildProcessCheckTests {
+    @Test("nested Snapshot and Subject belong to the author throughout storage and projection")
+    func nestedRecord() async throws {
+        let selected = Notebook.Subject(edition: 1)
+        let type: Notebook.Type = Notebook._checkerSubject
+        var model = try type.init(configuredWith: .init())
+        try model.send(.add)
+        #expect(model.seen == [Notebook.Snapshot(id: selected.edition)])
+        let report = try await #check(Notebook.self)
+        #expect(report.outcome == .held)
+        #expect(report.claims == ["valid": .held])
+        #expect(report.distinctStates == 2)
+        #expect(report.transitions == 1)
+    }
+
     @Test("a model whose invariant holds passes and reports its three states")
     func holds() async throws {
         let report = try await #check(CyclingCounter.self)
@@ -55,7 +69,7 @@ struct ChildProcessCheckTests {
     func renamedFairness() async throws {
         let report = try await #check(RenamedFairnessProfile.self, fairness: \.noProgressAssumption)
         #expect(report.outcome == .held)
-        #expect(RenamedFairnessProfile.Machine._formalFairnessGroupNames == ["NoProgressAssumption"])
+        #expect(RenamedFairnessProfile._formalFairnessGroupNames == ["NoProgressAssumption"])
         #expect(report.fairnessAssumed == [])
     }
 
@@ -66,6 +80,48 @@ struct ChildProcessCheckTests {
         #expect(report.claims == ["belowThree": .held])
         #expect(report.claimsLeftOut == ["dividesEvenly"])
         #expect(report.distinctStates == 3)
+    }
+
+    @Test("The second selected invariant traps at its own declaration on the initial state")
+    func selectedInvariantTrap() async throws {
+        let site = try #require(DividingCounter.authoredInvariantLocations[.dividesEvenly])
+        #expect(site.fileID.hasSuffix("ChildProcessCheckFixtures.swift"))
+        #expect(site.line > 0 && site.column > 0)
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(DividingCounter.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("DividingCounter crashed in invariant dividesEvenly at ") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(crash.during == "invariant dividesEvenly at \(site)")
+        #expect(report?.trace == nil)
+        #expect(report?.claims["belowThree"] == .undetermined)
+        #expect(report?.claims["dividesEvenly"] == .undetermined)
+    }
+
+    @Test("A holder's invariant trap preserves the predecessor of the failing arrival")
+    func arrivalInvariantTrap() async throws {
+        let site = try #require(ArrivalInvariantTrap._checkerSubject.authoredInvariantLocations[.positiveShare])
+        #expect(site.fileID.hasSuffix("ChildProcessCheckFixtures.swift"))
+        #expect(site.line > 0 && site.column > 0)
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(ArrivalInvariantTrap.self, claims: \.positiveShare)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("ArrivalInvariantTrap crashed in invariant positiveShare at ") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(crash.during == "invariant positiveShare at \(site)")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "advance"])
+        #expect(report?.claims["positiveShare"] == .undetermined)
     }
 
     @Test("a member of the model that is not a claim fails the check with its name")
@@ -111,10 +167,10 @@ struct ChildProcessCheckTests {
     func finishedWiredProcess() async throws {
         let report = try await #check(FinishingVisitSystem.self)
         #expect(report.outcome == .held)
-        // The model takes an input only when quiet, as its actor does: the press waits until the visit's process has
-        // run to its end. The visit arrives (its arrival is dropped) and departs, then the press rings and lights the
-        // lamp inside its step: 4 states, not the 3 x 2 of a press at any point of the visit.
-        #expect(report.distinctStates == 4)
+        // A press can occur before arrival, between arrival and departure,
+        // or after departure. The visit drops its output in every ordering.
+        #expect(report.distinctStates == 6)
+        #expect(report.transitions == 7)
     }
 
     @Test("a wired model whose process cannot finish is stopped")
@@ -266,8 +322,25 @@ struct ChildProcessCheckTests {
         #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
         let path = try #require(report?.trace)
         #expect(path.steps.map { $0.state["value"] } == ["0"])
-        #expect(crash.during?.contains("action previous") == false)
-        #expect(crash.during?.contains("enumerating actions") == true || crash.during?.contains("select") == true)
+        #expect(crash.during == "enumerating actions")
+    }
+
+    @Test("An owner input domain trap after a successful binding still points at the expanding source")
+    func failingOwnerInputDomain() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(FailingOwnerInputDomain.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("FailingOwnerInputDomain crashed") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an invalid range on the second source")
+            return
+        }
+        #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
+        #expect(crash.during == "enumerating actions")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "advance"])
     }
 
     @Test("An arrival constraint trap retains the predecessor admitted in the original child")
@@ -291,12 +364,16 @@ struct ChildProcessCheckTests {
     @Test("a fault aborts startup even with valid choices before or after it")
     func firstFaultAtStart() async throws {
         for order in [[0, 1], [1, 0], [1, 0, 2]] {
-            let selected = try BranchingStart.Machine.makeMachine(
-                .init(divisor: 1, quotient: 1), configuration: .init(order: order))
-            #expect(selected.state.divisor == 1 && selected.state.quotient == 1)
+            let selected = try BranchingStart(
+                validating: .init(order: order, divisor: 1, quotient: 1), configuredWith: .init(order: order))
+            #expect(selected.divisor == 1 && selected.quotient == 1)
         }
-        let offered = try BranchingStart.Machine.initialMachines(configuration: .init(order: [2, 1, 2]))
-        #expect(offered.map(\.state.divisor) == [2, 1])
+        let offered = try BranchingStart.initialMachines(configuration: .init(order: [2, 1, 2]))
+        #expect(offered.map(\.divisor) == [2, 1])
+        let safe = try await #check(BranchingStart.self, configuration: .init(order: [2]))
+        #expect(safe.outcome == .held)
+        #expect(safe.claims["nonUnit"] == .held)
+        #expect(safe.distinctStates == 1 && safe.transitions == 0)
         try await expectStartupCrash("[0/2]") {
             try await #check(BranchingStart.self, configuration: .init(order: [0, 1]))
         }
@@ -320,6 +397,10 @@ struct ChildProcessCheckTests {
             return
         }
         #expect(crash.during == "building the initial states \(prefix)")
+        #expect(crash.signal == "SIGTRAP" || crash.signal == "SIGILL")
+        if _isDebugAssertConfiguration() || crash.message != nil {
+            #expect(crash.message?.lowercased().contains("division by zero") == true)
+        }
         #expect(report?.distinctStates == nil)
         #expect(report?.transitions == nil)
         #expect(report?.depth == nil)
@@ -329,8 +410,8 @@ struct ChildProcessCheckTests {
 
     @Test("a model whose own init traps is reported as a crash while building the starting states, not started")
     func trappingInit() async throws {
-        let start = try #require(TrappingStart.Machine.initialMachines(configuration: .init(length: 3)).first)
-        #expect(start.state.doubled == [2, 4, 6])
+        let start = try #require(TrappingStart.initialMachines(configuration: .init(length: 3)).first)
+        #expect(start.doubled == [2, 4, 6])
 
         var report: CheckReport?
         try await withKnownIssue {
@@ -343,6 +424,10 @@ struct ChildProcessCheckTests {
             return
         }
         #expect(crash.during == "building the initial states")
+        #expect(crash.signal == "SIGTRAP" || crash.signal == "SIGILL")
+        if _isDebugAssertConfiguration() || crash.message != nil {
+            #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
+        }
         #expect(report?.distinctStates == nil)
     }
 
@@ -378,6 +463,20 @@ struct ChildProcessCheckTests {
         #expect(selected.outcome == .held)
         #expect(selected.claims["litOnlyAfterPress"] == .held)
     }
+
+    #if compiler(>=6.3)
+    @Test("a test parameter supplies the configuration and state limit in each child", arguments: [1, 2])
+    func parameterized(_ cap: Int) async throws {
+        let leaf = try await #check(BoundedUnitCounter.self, configuration: .init(limit: cap), maximumStates: cap + 2)
+        #expect(leaf.outcome == .held)
+        #expect(leaf.maximumStates == cap + 2)
+        #expect(leaf.distinctStates == cap + 1)
+
+        let holder = try await #check(LimitedDoorbell.self, configuration: .init(presses: cap), claims: \.litNoMoreThanPressed)
+        #expect(holder.claims == ["litNoMoreThanPressed": .held])
+        #expect(holder.distinctStates == cap + 1)
+    }
+    #endif
 
     @Test("a model with members is checked with its own configuration")
     func configuredWiredModel() async throws {

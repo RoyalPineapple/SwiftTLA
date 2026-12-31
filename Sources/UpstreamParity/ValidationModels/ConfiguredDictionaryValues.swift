@@ -39,8 +39,8 @@ package struct ConfiguredDictionaryValues: Sendable {
 }
 
 extension ConfiguredDictionaryValues {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    package static func scenarios() throws -> [CheckRequest<Self>] {
+        let properties = Set(Self.Property.allCases)
         let empty = Configuration(jugs: [], capacity: [:])
         let typedEmpty = Configuration(jugs: [], capacity: Dictionary<String, Int>()) // swiftlint:disable:this syntactic_sugar
         let one = Configuration(jugs: ["small"], capacity: ["small": 3])

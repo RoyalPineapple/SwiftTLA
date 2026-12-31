@@ -5,12 +5,12 @@ import Foundation
 import Testing
 
 struct LinkedEventScopeTests {
-    private typealias Machine = ScopedDebugOwner.Machine
+    private typealias Machine = _CheckedSubject<ScopedDebugOwner>
 
     private struct Edge: Hashable {
-        let source: SystemSnapshot
+        let source: Machine
         let action: Machine.Action
-        let target: SystemSnapshot
+        let target: Machine
     }
 
     private func projectedEdges(_ graph: ReachabilityGraph<Machine>, plan: LinkedSearch) throws -> Set<Edge> {
@@ -72,12 +72,11 @@ struct LinkedEventScopeTests {
         var queued: Set<TLAValue> = []
         var delivered: Set<TLAValue> = []
         for (source, edges) in full.transitions {
-            let machine = Machine(snapshot: source)
-            let bindings = try machine.observedTurns()
+            let bindings = try source.observedTurns()
             try #require(bindings.count == edges.count)
             for (step, edge) in zip(bindings, edges) {
                 try #require(step.action == edge.action && step.machine.snapshot == edge.target)
-                let recorded = try machine._recordedTurn(step.action, from: source, to: step.machine.snapshot,
+                let recorded = try source._recordedTurn(step.action, from: source, to: step.machine.snapshot,
                                                         receipt: step.receipt)
                 let turn = try #require(recorded)
                 for message in turn.events.queued + turn.events.delivered where message.effect == "announced" {

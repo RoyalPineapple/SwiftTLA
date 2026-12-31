@@ -39,29 +39,29 @@ private func chainConfiguration<Key: TLAKey>(_ a: Key, _ b: Key, _ c: Key, empty
 }
 
 private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.Configuration) throws {
-    var machine = try KeyedChains<Key>.Machine.makeMachine(configuration: configuration)
-    #expect(machine.state.inputChains == configuration.chains)
-    #expect(machine.state.last.isEmpty && machine.state.seen.isEmpty && machine.state.visited == 0)
+    var machine = try KeyedChains<Key>(configuredWith: configuration)
+    #expect(machine.inputChains == configuration.chains)
+    #expect(machine.last.isEmpty && machine.seen.isEmpty && machine.visited == 0)
     for (index, expected) in configuration.expected.enumerated() {
         try machine.send(.qualify)
-        #expect(machine.state.visited == index + 1)
-        #expect(machine.state.last == expected)
-        #expect(machine.state.seen == Set(configuration.expected.prefix(index + 1)))
-        #expect(machine.state.inputChains == configuration.chains)
+        #expect(machine.visited == index + 1)
+        #expect(machine.last == expected)
+        #expect(machine.seen == Set(configuration.expected.prefix(index + 1)))
+        #expect(machine.inputChains == configuration.chains)
     }
-    #expect(machine.state.seen == configuration.expectedDistinct)
-    #expect(machine.state.seen.count == 4)
+    #expect(machine.seen == configuration.expectedDistinct)
+    #expect(machine.seen.count == 4)
     #expect(try machine.successors(for: .qualify).isEmpty)
 }
 
 private func visitExport(_ configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration) throws -> any GraphSpecification {
-    typealias Machine = KeyedVisit<SwiftTLA.ModelValue>.Machine
+    typealias Machine = KeyedVisit<SwiftTLA.ModelValue>
     let scenario = CheckRequest<Machine>("keys", configuration: configuration, checking: Set(Machine.Property.allCases), deadlock: nil)
     return try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
 }
 
 private func chainExport(_ configuration: KeyedChains<SwiftTLA.ModelValue>.Configuration) throws -> any GraphSpecification {
-    typealias Machine = KeyedChains<SwiftTLA.ModelValue>.Machine
+    typealias Machine = KeyedChains<SwiftTLA.ModelValue>
     let scenario = CheckRequest<Machine>("chains", configuration: configuration, checking: Set(Machine.Property.allCases), deadlock: nil)
     return try checkedScenario(scenario, in: "KeyTypeParameterFixtures.swift")
 }
@@ -88,7 +88,7 @@ struct KeyTypeParameterTests {
     func stateCountOverModelValues(count: Int) throws {
         // Each state is a sequence of distinct keys: over three keys 1 + 3 + 6 + 6.
         #expect(keyedVisitStateCount(keys: 3) == 16)
-        let machines = try KeyedVisit<SwiftTLA.ModelValue>.Machine.initialMachines(
+        let machines = try KeyedVisit<SwiftTLA.ModelValue>.initialMachines(
             configuration: .init(keys: Set(SwiftTLA.ModelValue.first(count))))
         let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 1_000)
         #expect(graph.transitions.count == keyedVisitStateCount(keys: count))
@@ -96,9 +96,9 @@ struct KeyTypeParameterTests {
 
     @Test("a check over model values finds no violation")
     func checkOverModelValues() throws {
-        let report = try CheckRequest<KeyedVisit<SwiftTLA.ModelValue>.Machine>(
+        let report = try CheckRequest<KeyedVisit<SwiftTLA.ModelValue>>(
             "three", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(3))),
-            checking: Set(KeyedVisit<SwiftTLA.ModelValue>.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+            checking: Set(KeyedVisit<SwiftTLA.ModelValue>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted = report.outcome else {
             Issue.record("\(report.description)")
             return
@@ -107,16 +107,16 @@ struct KeyTypeParameterTests {
 
     @Test("the product runs the same machine with String and Int keys")
     func runsWithStringAndIntKeys() throws {
-        var names = try KeyedVisit<String>.Machine.makeMachine(configuration: .init(keys: ["Root", "Leaf"]))
+        var names = try KeyedVisit<String>(configuredWith: .init(keys: ["Root", "Leaf"]))
         try names.send(.insert(key: "Leaf"))
         try names.send(.insert(key: "Root"))
-        #expect(names.state.last == ["Leaf", "Root"] && names.state.seen == ["Root", "Leaf"])
+        #expect(names.last == ["Leaf", "Root"] && names.seen == ["Root", "Leaf"])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!seen.contains(key) does not hold")) { try names.send(.insert(key: "Root")) }
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "key is not one of its @In values")) { try names.send(.insert(key: "Other")) }
 
-        var numbers = try KeyedVisit<Int>.Machine.makeMachine(configuration: .init(keys: [7, 9]))
+        var numbers = try KeyedVisit<Int>(configuredWith: .init(keys: [7, 9]))
         try numbers.send(.insert(key: 9))
-        #expect(numbers.state.last == [9])
+        #expect(numbers.last == [9])
         let graph = try ReachabilityGraph(initialMachines: [numbers], maximumStates: 100)
         #expect(graph.transitions.count == 2)
     }
@@ -126,9 +126,9 @@ struct KeyTypeParameterTests {
         let root = ModuleName(rawValue: "Root"), leaf = ModuleName(rawValue: "Leaf")
         #expect(root.tlaValue == .string("Root") && ModuleName(formalValue: .string("Leaf")) == leaf)
         #expect(ModuleName.defaultValue.rawValue.isEmpty && ModuleName.formalValueShape == .string)
-        var machine = try KeyedVisit<ModuleName>.Machine.makeMachine(configuration: .init(keys: [root, leaf]))
+        var machine = try KeyedVisit<ModuleName>(configuredWith: .init(keys: [root, leaf]))
         try machine.send(.insert(key: root))
-        #expect(machine.state.last == [root])
+        #expect(machine.last == [root])
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
         #expect(graph.transitions.count == 2)
     }
@@ -145,7 +145,7 @@ struct KeyTypeParameterTests {
 
     @Test("a negative key belongs to both the configured set and its type domain")
     func exportsSignedDomain() throws {
-        typealias Machine = KeyedVisit<Int>.Machine
+        typealias Machine = KeyedVisit<Int>
         let request = CheckRequest<Machine>("signed", configuration: .init(keys: [-8, 3]), checking: [], deadlock: nil)
         let bundle = try checkedScenario(request, in: "KeyTypeParameterFixtures.swift").tlaBundle
         for name in ["Key", "keys"] {
@@ -160,9 +160,9 @@ struct KeyTypeParameterTests {
     func exportsDirectiveNamedKey() throws {
         let key = SwiftTLA.ModelValue("NEXT")
         let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: [key])
-        var machine = try KeyedVisit<SwiftTLA.ModelValue>.Machine.makeMachine(configuration: configuration)
+        var machine = try KeyedVisit<SwiftTLA.ModelValue>(configuredWith: configuration)
         try machine.send(.insert(key: key))
-        #expect(machine.state.last == [key] && machine.state.seen == [key])
+        #expect(machine.last == [key] && machine.seen == [key])
 
         let bundle = try visitExport(configuration).tlaBundle
         #expect(bundle.cfg.contains("CONSTANT Key = {NEXT}\n"))

@@ -2,18 +2,16 @@
 import Testing
 
 struct OwnedTurnAmbiguityTests {
-    private typealias Machine = ReplaySignalHolder.Machine
+    private typealias Machine = _CheckedSubject<ReplaySignalHolder>
 
     /// Observe the real alternatives before the successor projection collapses equal arrivals.
     /// The empty handler leaves no state field from which a recorder could recover its input.
     private func record(_ action: Machine.Action, consumed: [String], escaped: [[String]] = [[], []]) throws -> RecordedTurn? {
-        let source = try Machine.makeMachine()
+        let source = try Machine(configuredWith: .init())
         var alternatives: [MachineStep<Machine>] = []
-        try TurnReceipt.recording(for: Machine.self) {
-            try source.visitOutcomes(for: action) { event in
-                if case .step(let step) = event { alternatives.append(step) }
-                return true
-            }
+        try source.visitOutcomes(for: action) { event in
+            if case .step(let step) = event { alternatives.append(step) }
+            return true
         }
         try #require(alternatives.count == 2)
         let arrival = alternatives[0].successor.snapshot

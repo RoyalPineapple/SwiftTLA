@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum MajorityChecks {
-    package typealias Run = PortCheck<MajorityModel.Machine>
+    package typealias Run = PortCheck<MajorityModel>
 
     package static let mcMajority = run("MCMajority", maximumLength: 5)
     package static let shortBallots = run("ShortBallots", maximumLength: 2)

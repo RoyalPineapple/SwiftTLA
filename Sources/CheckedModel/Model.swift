@@ -3,7 +3,7 @@
 ///
 /// A `Model` can only be made by `init(...)` below, which checks that the parts agree with each
 /// other. Code that holds a `Model` does no checking of its own.
-public struct Model: Hashable, Sendable {
+public struct Model: Hashable, Sendable, Codable {
     public let name: Name
     public let span: SourceSpan
     public let constants: [Constant]
@@ -35,7 +35,7 @@ public struct Model: Hashable, Sendable {
 
     /// The ids a check takes `MemberID<model>` over. `size` is what one export was told, as `#check` is told
     /// `copies: [\.lights: 3]`; `nil` leaves it to whoever runs the check.
-    public struct Pool: Hashable, Sendable {
+    public struct Pool: Hashable, Sendable, Codable {
         public let model: String, size: Int?
         public init(model: String, size: Int?) { self.model = model; self.size = size }
         /// The ids, as model values: `Light1`, `Light2`.
@@ -44,7 +44,7 @@ public struct Model: Hashable, Sendable {
 
     /// A value the model is made with (`let size: Int`, set by `init`). `value` is what one
     /// export was told to use for it, if anything; it reads no state and no other setting.
-    public struct Setting: Hashable, Sendable {
+    public struct Setting: Hashable, Sendable, Codable {
         public let name: Name, type: ModelType, value: Expr?, span: SourceSpan
         public let domain: Expr?
         public init(name: Name, type: ModelType, value: Expr?, span: SourceSpan, domain: Expr? = nil) {
@@ -56,14 +56,16 @@ public struct Model: Hashable, Sendable {
     public let locals: [Local]
     public let helpers: [Helper]
     public let actions: [Action]
+    /// Local enabledness relations only. They are never scheduled by the holder.
+    package let memberOffers: [Action]
     public let nextFairness: Fairness
     public let fairnessGroups: [FairnessGroup]
 
     /// A named promise, or a separately selectable specification that omits some promises.
-    public struct FairnessGroup: Hashable, Sendable {
+    public struct FairnessGroup: Hashable, Sendable, Codable {
         public let name: Name, strong: Bool, actions: [Int], span: SourceSpan
 
-        public enum Target: Hashable, Sendable {
+        public enum Target: Hashable, Sendable, Codable {
             case families
             case each(Parameter)
             case projected(parameter: Parameter?, on: Expr?, preserving: Expr?)
@@ -88,24 +90,21 @@ public struct Model: Hashable, Sendable {
 
     /// The step that takes the front message of a queue, as its receiver runs it. The queue is
     /// `field`, or a property inside it along `path`, for a queue of a member that is a record.
-    public struct Take: Hashable, Sendable {
+    public struct Take: Hashable, Sendable, Codable {
         public let name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan
         /// A copy's take receives the same id as the delivery whose enabledness it checks.
         public let address: Parameter?
-        /// What must hold before the receiver takes any message: a linked member takes none while one of its owned
-        /// members can take a turn. While it doesn't hold, the message waits; it is not refused.
-        public let idle: [Stmt]
         public init(
-            name: Name, field: FieldID, path: [Int], address: Parameter? = nil, idle: [Stmt] = [], body: [Stmt], span: SourceSpan
+            name: Name, field: FieldID, path: [Int], address: Parameter? = nil, body: [Stmt], span: SourceSpan
         ) {
-            self.address = address; self.idle = idle
+            self.address = address
             self.name = name; self.field = field; self.path = path; self.body = body; self.span = span
         }
     }
 
     /// A claim about each complete run. A parameter makes it one claim for every value.
-    public struct Temporal: Hashable, Sendable {
-        public enum Shape: Hashable, Sendable {
+    public struct Temporal: Hashable, Sendable, Codable {
+        public enum Shape: Hashable, Sendable, Codable {
             case always(Expr), eventually(Expr), alwaysEventually(Expr), eventuallyAlways(Expr)
             case leadsTo(Expr, Expr)
             case all([Shape])
@@ -118,13 +117,19 @@ public struct Model: Hashable, Sendable {
             case alwaysStep(on: Expr, before: LocalID, after: LocalID, predicate: Expr)
 
             /// The Boolean predicates, in the order the authored property evaluates them.
-            public var conditions: [Expr] {
+            public var conditions: [Expr] { expressions(includingSelections: false) }
+
+            /// Includes the selected value of a move, which need not be Boolean.
+            package var observations: [Expr] { expressions(includingSelections: true) }
+
+            private func expressions(includingSelections: Bool) -> [Expr] {
                 switch self {
                 case .always(let one), .eventually(let one), .alwaysEventually(let one), .eventuallyAlways(let one): [one]
                 case .leadsTo(let from, let to), .eventuallyIfEver(let from, let to): [from, to]
-                case .all(let claims): claims.flatMap(\.conditions)
-                case .conditional(let test, let yes, let no): [test] + yes.conditions + no.conditions
-                case .alwaysStep(_, _, _, let predicate): [predicate]
+                case .all(let claims): claims.flatMap { $0.expressions(includingSelections: includingSelections) }
+                case .conditional(let test, let yes, let no):
+                    [test] + yes.expressions(includingSelections: includingSelections) + no.expressions(includingSelections: includingSelections)
+                case .alwaysStep(let selected, _, _, let predicate): includingSelections ? [selected, predicate] : [predicate]
                 }
             }
         }
@@ -137,8 +142,8 @@ public struct Model: Hashable, Sendable {
     /// A value computed from the state and its parameters. It changes nothing. Inside its
     /// `value`, a `ParameterID` is a position in `parameters`. Self-calls need a finite path,
     /// checked by `recursion(at:)`.
-    public struct Helper: Hashable, Sendable {
-        public struct Parameter: Hashable, Sendable {
+    public struct Helper: Hashable, Sendable, Codable {
+        public struct Parameter: Hashable, Sendable, Codable {
             public let name: Name, type: ModelType
             public init(name: Name, type: ModelType) { self.name = name; self.type = type }
         }
@@ -151,15 +156,15 @@ public struct Model: Hashable, Sendable {
         }
     }
 
-    public struct Constant: Hashable, Sendable {
+    public struct Constant: Hashable, Sendable, Codable {
         public let name: Name, value: Expr, span: SourceSpan
         public var type: ModelType { value.type }
         public init(name: Name, value: Expr, span: SourceSpan) { self.name = name; self.value = value; self.span = span }
     }
 
-    public struct Field: Hashable, Sendable {
+    public struct Field: Hashable, Sendable, Codable {
         /// Kept through composition, where a child field becomes a record component.
-        package enum Storage: Hashable, Sendable {
+        package enum Storage: Hashable, Sendable, Codable {
             case state, position, carried, effects, queue, linked
             case owned([Storage])
         }
@@ -178,18 +183,18 @@ public struct Model: Hashable, Sendable {
     }
 
     /// How a field begins: one value, or any member of a collection (`#anyOf`).
-    public enum Start: Hashable, Sendable {
+    public enum Start: Hashable, Sendable, Codable {
         case value(Expr)
         case anyOf(Expr)
     }
 
-    public struct Local: Hashable, Sendable {
+    public struct Local: Hashable, Sendable, Codable {
         public let name: Name, type: ModelType, span: SourceSpan
         public init(name: Name, type: ModelType, span: SourceSpan) { self.name = name; self.type = type; self.span = span }
     }
 
     /// An `@In` parameter. Whoever calls the action picks the value; the checker tries each one.
-    public struct Parameter: Hashable, Sendable {
+    public struct Parameter: Hashable, Sendable, Codable {
         public let name: Name, type: ModelType, domain: Domain, span: SourceSpan
         public init(name: Name, type: ModelType, domain: Domain, span: SourceSpan) {
             self.name = name; self.type = type; self.domain = domain; self.span = span
@@ -202,7 +207,7 @@ public struct Model: Hashable, Sendable {
         actions.contains { $0.parameters.contains { $0.domain == .sentByHolder } }
     }
 
-    public enum Domain: Hashable, Sendable {
+    public enum Domain: Hashable, Sendable, Codable {
         /// Every value of the type, for a type with finitely many (`Bool`).
         case wholeType
         /// The members of a collection.
@@ -214,9 +219,9 @@ public struct Model: Hashable, Sendable {
 
     /// `weakEach` and `strongEach` make one promise for each value of the parameters, as a
     /// process family does for each of its members: `\A p \in D : WF_vars(A(p))`.
-    public enum Fairness: String, Hashable, Sendable { case none, weak, strong, weakEach, strongEach }
+    public enum Fairness: String, Hashable, Sendable, Codable { case none, weak, strong, weakEach, strongEach }
 
-    public struct Action: Hashable, Sendable {
+    public struct Action: Hashable, Sendable, Codable {
         public let name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan
         /// This checked process action consumes a service reply, including a silent one.
         package private(set) var isServiceReply = false
@@ -237,8 +242,8 @@ public struct Model: Hashable, Sendable {
         }
     }
 
-    public struct Claim: Hashable, Sendable {
-        package enum Origin: Hashable, Sendable {
+    public struct Claim: Hashable, Sendable, Codable {
+        package enum Origin: Hashable, Sendable, Codable {
             case authored, scheduler
             indirect case member(field: FieldID, owner: Name, claim: Int, origin: Origin)
         }
@@ -251,10 +256,13 @@ public struct Model: Hashable, Sendable {
         /// go on from; it says nothing about the app.
         /// `step` is an `@Invariant` that reads `previous`: a claim about every move. Like an `actionConstraint`, its
         /// condition reads the state before the move as fields and the state after it as parameters.
-        public enum Role: String, Hashable, Sendable {
+        public enum Role: String, Hashable, Sendable, Codable {
             case invariant, constraint, assumption, actionConstraint, reachable, step
 
             /// Whether the condition reads the state after a move as its parameters.
+            /// A move invariant is called on the arrival. Its arguments may read either endpoint.
+            /// An action constraint is called on the source with the arrival as its argument.
+            package var postStateReceiver: Bool { self == .step }
             public var readsMove: Bool { self == .actionConstraint || self == .step }
         }
         public let name: Name, role: Role, condition: Expr, span: SourceSpan
@@ -269,7 +277,7 @@ public struct Model: Hashable, Sendable {
 
     /// Candidate permutations. A run must explicitly select a symmetry.
     public let symmetries: [Symmetry]
-    public struct Symmetry: Hashable, Sendable {
+    public struct Symmetry: Hashable, Sendable, Codable {
         public let name: Name, domains: [Expr], span: SourceSpan
         package init(name: Name, domains: [Expr], span: SourceSpan) {
             self.name = name
@@ -278,11 +286,11 @@ public struct Model: Hashable, Sendable {
         }
     }
 
-    public struct Refinement: Hashable, Sendable {
+    public struct Refinement: Hashable, Sendable, Codable {
         /// The model refined, as it was read on its own.
         public let name: Name, target: Model
         /// What this model's state gives for each of `target`'s settings and fields, in order.
-        public enum Behavior: String, Hashable, Sendable { case specification, initialAndNext }
+        public enum Behavior: String, Hashable, Sendable, Codable { case specification, initialAndNext }
         public let behavior: Behavior
         public let settings: [Expr], fields: [Expr]
         public let span: SourceSpan
@@ -296,7 +304,7 @@ public struct Model: Hashable, Sendable {
     /// process waits for it; `position` is the field that says where that is.
     public let processes: [Process]
 
-    public struct Process: Hashable, Sendable {
+    public struct Process: Hashable, Sendable, Codable {
         /// The formal name of the position where the process has returned. No step or action takes it.
         package static let finished = "Done"
 
@@ -337,7 +345,8 @@ public struct Model: Hashable, Sendable {
         name: Name, span: SourceSpan, constants: [Constant], fields: [Field], locals: [Local], helpers: [Helper] = [],
         actions: [Action], claims: [Claim], temporals: [Temporal] = [], settings: [Setting] = [], takes: [Take] = [],
         processes: [Process] = [], refinements: [Refinement] = [], symmetries: [Symmetry] = [],
-        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = [], keyParameters: [String] = []
+        nextFairness: Fairness = .none, fairnessGroups: [FairnessGroup] = [], pools: [Pool] = [], keyParameters: [String] = [],
+        memberOffers: [Action] = []
     ) throws(Expr.Malformed) {
         self.nextFairness = nextFairness
         self.fairnessGroups = fairnessGroups
@@ -356,7 +365,28 @@ public struct Model: Hashable, Sendable {
         self.fields = fields
         self.locals = locals
         self.actions = actions
+        self.memberOffers = memberOffers
         self.claims = claims
         try checkAgreement()
+    }
+}
+
+extension Model {
+    /// Importing a compiled model goes through the same structural checks as
+    /// building one. Synthesis alone would bypass the checked initializer.
+    public init(from decoder: any Decoder) throws {
+        let data = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            name: data.decode(Name.self, forKey: .name), span: data.decode(SourceSpan.self, forKey: .span),
+            constants: data.decode([Constant].self, forKey: .constants), fields: data.decode([Field].self, forKey: .fields),
+            locals: data.decode([Local].self, forKey: .locals), helpers: data.decode([Helper].self, forKey: .helpers),
+            actions: data.decode([Action].self, forKey: .actions), claims: data.decode([Claim].self, forKey: .claims),
+            temporals: data.decode([Temporal].self, forKey: .temporals), settings: data.decode([Setting].self, forKey: .settings),
+            takes: data.decode([Take].self, forKey: .takes), processes: data.decode([Process].self, forKey: .processes),
+            refinements: data.decode([Refinement].self, forKey: .refinements), symmetries: data.decode([Symmetry].self, forKey: .symmetries),
+            nextFairness: data.decode(Fairness.self, forKey: .nextFairness),
+            fairnessGroups: data.decode([FairnessGroup].self, forKey: .fairnessGroups),
+            pools: data.decode([Pool].self, forKey: .pools), keyParameters: data.decode([String].self, forKey: .keyParameters),
+            memberOffers: data.decodeIfPresent([Action].self, forKey: .memberOffers) ?? [])
     }
 }

@@ -29,5 +29,5 @@ package struct OrderedCallModel {
 }
 
 package enum OrderedCallChecks {
-    package static let complete = CheckRequest<OrderedCallModel.Machine>("Complete", checking: [])
+    package static let complete = CheckRequest<OrderedCallModel>("Complete", checking: [])
 }

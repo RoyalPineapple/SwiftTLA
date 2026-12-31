@@ -46,7 +46,7 @@ struct EchoCorpusStateGraphTests {
         let configuredGraph = try #require(run.native.graph?.graph)
         #expect(configuredGraph.states.count == 75)
         let alternate = try ReachabilityGraph(
-            initialMachines: EchoModel.Machine.initialMachines(configuration: .init(
+            initialMachines: EchoModel.initialMachines(configuration: .init(
                 nodes: scenario.configuration.nodes, initiator: .b, edges: scenario.configuration.edges)),
             maximumStates: 1_000
         )
@@ -56,7 +56,7 @@ struct EchoCorpusStateGraphTests {
             .init(from: .a, to: .b), .init(from: .b, to: .a), .init(from: .b, to: .c), .init(from: .c, to: .b)
         ]
         let alternateRelation = try ReachabilityGraph(
-            initialMachines: EchoModel.Machine.initialMachines(configuration: .init(
+            initialMachines: EchoModel.initialMachines(configuration: .init(
                 nodes: scenario.configuration.nodes, initiator: .a, edges: chain)),
             maximumStates: 1_000
         )
@@ -68,7 +68,7 @@ struct EchoCorpusStateGraphTests {
     func receiveAndCompletionTurns() throws {
         let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
             edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
-        var machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
+        var machine = try #require(EchoModel.initialMachines(configuration: configuration).first)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         try machine.step(.startBroadcast(process: .b))
         #expect(try machine.enabledActions() == [.startBroadcast(process: .a)])
@@ -77,13 +77,13 @@ struct EchoCorpusStateGraphTests {
         try machine.step(.receiveUntilAllNeighborsReply(process: .b))
         let received = try machine.formalProjection(of: machine.snapshot)
         #expect(received.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n1")]))
-        #expect(machine.state.inbox[.b].isEmpty)
-        let inboxAfterReceive = machine.state.inbox
+        #expect(machine.inbox[.b].isEmpty)
+        let inboxAfterReceive = machine.inbox
 
         try machine.step(.receiveUntilAllNeighborsReply(process: .b))
         let readyToAcknowledge = try machine.formalProjection(of: machine.snapshot)
         #expect(readyToAcknowledge.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n2")]))
-        #expect(machine.state.inbox == inboxAfterReceive)
+        #expect(machine.inbox == inboxAfterReceive)
         try machine.step(.acknowledgeParent(process: .b))
         #expect(try machine.enabledActions() == [.receiveUntilAllNeighborsReply(process: .a)])
 
@@ -102,7 +102,7 @@ struct EchoCorpusStateGraphTests {
     @Test("Echo initial state preserves the upstream parent sentinel and neighbor domains")
     func initialStateMatchesUpstreamShape() throws {
         let scenario = try EchoChecks.mcEcho.request
-        let machine = try #require(EchoModel.Machine.initialMachines(configuration: scenario.configuration).first)
+        let machine = try #require(EchoModel.initialMachines(configuration: scenario.configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let parent = try #require(TLAStateProjection.Token(validating: "parent"))
         let rcvd = try #require(TLAStateProjection.Token(validating: "rcvd"))
@@ -126,7 +126,7 @@ struct EchoCorpusStateGraphTests {
     func configuredNodeDomain() throws {
         let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
             edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
-        let machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
+        let machine = try #require(EchoModel.initialMachines(configuration: configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let inbox = try #require(TLAStateProjection.Token(validating: "inbox"))
@@ -152,7 +152,7 @@ struct EchoCorpusStateGraphTests {
             let configuration = EchoModel.Configuration(nodes: scenario.configuration.nodes, initiator: .a, edges: edges)
             #expect(throws: ExplorationError.assumptionViolated) {
                 try ReachabilityGraph(
-                    initialMachines: EchoModel.Machine.initialMachines(configuration: configuration), maximumStates: 100
+                    initialMachines: EchoModel.initialMachines(configuration: configuration), maximumStates: 100
                 )
             }
         }

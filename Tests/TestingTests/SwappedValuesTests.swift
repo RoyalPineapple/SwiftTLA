@@ -1,6 +1,6 @@
 @testable import CheckFixtures
 import SwiftTLA
-import SwiftTLATesting
+@testable import SwiftTLATesting
 import Testing
 
 /// A check swaps values the compiler proved the model treats alike, and visits one state of each swapped family.
@@ -93,6 +93,58 @@ struct SwappedValuesTests {
         #expect(second < (try #require(searches.first?.states)))
     }
 
+    @Test("The deciding search supplies both its verdict and its own trace")
+    func mergingResults() {
+        typealias Report = SwiftTLATesting.CheckReport
+        func search(_ outcome: Report.Outcome, _ id: String) -> Report {
+            let start = Report.Step(action: nil, arguments: [:], state: ["search": id])
+            let path = Report.Trace(steps: [start], cycleStart: nil, alwaysPossible: [], repeatedlyPossible: [])
+            return Report(model: "Till", outcome: outcome, claims: [:], claimsLeftOut: [],
+                          constraintsApplied: [], fairnessAssumed: nil, maximumStates: 4, distinctStates: 1,
+                          transitions: 0, depth: 0, trace: path, witnesses: [:])
+        }
+        let missing = search(.undetermined("z"), "unresolved")
+        let limited = search(.stateLimitReached, "limited")
+        let stopped = search(.stopped, "stopped")
+        let failure = search(.violated("a"), "counterexample")
+        for prior in [missing, limited, stopped] {
+            let (outcome, trace) = Report.verdict([("b", .undetermined)], deadlock: .notSelected,
+                stateLimit: false, prior: prior) { _ in
+                Issue.record("A later undecided search cannot supply the earlier trace")
+                return nil
+            }
+            #expect(outcome == prior.outcome)
+            #expect(trace == prior.trace)
+        }
+        let (limit, limitTrace) = Report.verdict([], deadlock: .notSelected, stateLimit: true,
+            prior: missing) { _ in limited.trace }
+        #expect(limit == limited.outcome)
+        #expect(limitTrace == limited.trace)
+        let (stop, stopTrace) = Report.verdict([], deadlock: .present, stateLimit: true, prior: limited) { _ in stopped.trace }
+        #expect(stop == stopped.outcome)
+        #expect(stopTrace == stopped.trace)
+        let (winner, witness) = Report.verdict([("a", .violated)], deadlock: .notSelected, stateLimit: false,
+            prior: stopped) { _ in failure.trace }
+        #expect(winner == failure.outcome)
+        #expect(witness == failure.trace)
+    }
+
+    @Test("An earlier violation keeps the next swap group unvisited")
+    func stopsBeforeLaterGroup() async throws {
+        var checked: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            checked = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese, .reuben]),
+                claims: \.ticketsFit, \.noBLTCooked, failing: \.rackNeverEmpty)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("Not decided, and not named in `failing:`: noBLTCooked, ticketsFit.") }
+        }
+        let report = try #require(checked)
+        #expect(report.outcome == .violated("rackNeverEmpty"))
+        #expect(report.claims == ["rackNeverEmpty": .violated, "ticketsFit": .undetermined, "noBLTCooked": .undetermined])
+        #expect(report.swappedSearches?.map(\.claims) == [["rackNeverEmpty", "ticketsFit"]])
+        #expect(report.trace?.steps.count == 4)
+    }
+
     @Test("a filling the model's code names stays in place")
     func namedFillingStays() async throws {
         let report = try await #check(SwapFavouringTill.self, configuration: .init(menu: Set(SwapFavouringTill.Filling.allCases)))
@@ -135,7 +187,7 @@ struct SwappedValuesTests {
 
     /// Every state of the till without swaps, by its formal value.
     private static func projections(menu: Set<SwapTill.Filling>) throws -> [[TLAValue]] {
-        let initial = try SwapTill.Machine.initialMachines(configuration: .init(menu: menu))
+        let initial = try SwapTill.initialMachines(configuration: .init(menu: menu))
         let machine = try #require(initial.first)
         var states: [[TLAValue]] = []
         _ = try CheckerRun.run(initialMachines: initial, maximumStates: 1_000_000,

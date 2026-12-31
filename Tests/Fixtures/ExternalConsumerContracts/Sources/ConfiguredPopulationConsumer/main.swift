@@ -1,8 +1,8 @@
 import SwiftTLA
 
-private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> M.Machine
-    where M.Effects == Never, M.Machine: ConfiguredGeneratedModel {
-    guard let machine = try M.Machine.initialMachines(configuration: configuration).first else {
+private func initialMachine<M: ModelDefinition>(_ model: M.Type, configuration: M.Configuration) throws -> M
+    where M.Effects == Never, M: ConfiguredGeneratedModel {
+    guard let machine = try M.initialMachines(configuration: configuration).first else {
         throw FixtureError.invalidInitialState
     }
     return machine
@@ -15,12 +15,12 @@ do {
 }
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
 var machine = try initialMachine(DeviceContract.self, configuration: configuration)
-guard machine.state.phase == TotalMap([.east: 0, .west: 0]), try !machine.isEnabled(.Terminating),
+guard machine.phase == TotalMap([.east: 0, .west: 0]), try !machine.isEnabled(.Terminating),
       try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
 try machine.step(.advance(process: .east))
-guard machine.state.phase == TotalMap([.east: 1, .west: 0]) else {
+guard machine.phase == TotalMap([.east: 1, .west: 0]) else {
     throw FixtureError.invalidTransition
 }
 guard try machine.formalCall(for: .advance(process: .east)) ==
@@ -36,15 +36,15 @@ guard try machine.formalCall(for: .advance(process: .east)) ==
 // The devices' processes never wait, so the model never becomes quiet: the actor's startup run takes the step
 // budget and stops, and the actor is never handed out.
 do {
-    _ = try await DeviceContract.Machine.Actor(configuration: configuration)
+    _ = try await DeviceContract.Actor(configuration: configuration)
     throw FixtureError.invalidActorTransition
 } catch MachineActorError.stopped(.stillRunning) {
 }
 let singletonConfiguration = try DeviceContract.Configuration(devices: [.east])
-var singleton = try DeviceContract.Machine.makeMachine(configuration: singletonConfiguration)
-let otherSingleton = try DeviceContract.Machine.makeMachine(
-    configuration: .init(devices: [.west]))
-guard singleton.state.phase != otherSingleton.state.phase,
+var singleton = try DeviceContract(configuredWith: singletonConfiguration)
+let otherSingleton = try DeviceContract(
+    configuredWith: .init(devices: [.west]))
+guard singleton.phase != otherSingleton.phase,
       !singleton.hasSameConfiguration(as: otherSingleton) else {
     throw FixtureError.mergedDistinctPopulations
 }
@@ -58,7 +58,7 @@ do {
     try singleton.step(.advance(process: .west))
     throw FixtureError.acceptedAbsentMember
 } catch GeneratedMachineError.noMatchingSuccessor {
-    guard singleton.state.phase == TotalMap([.east: 0]) else {
+    guard singleton.phase == TotalMap([.east: 0]) else {
         throw FixtureError.invalidRejectedAction
     }
 }

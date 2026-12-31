@@ -12,6 +12,7 @@ Linked members
   kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
 
 Reached
-  Distinct states: 15889
-  Transitions: 46812
+  Distinct states: 14744
+  Transitions: 42803
   Depth: 44
+  Longest run after an input: 30 inside steps

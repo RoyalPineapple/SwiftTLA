@@ -3,13 +3,13 @@ import Testing
 
 struct SwiftActionSpellingTests {
     @Test func swiftSpellingsRetainDistinctActionsAndFormalNames() throws {
-        typealias Machine = SwiftActionSpellingModel.Machine
-        let initial = try Machine.makeMachine()
+        typealias Machine = SwiftActionSpellingModel
+        let initial = try Machine(configuredWith: .init())
         let successors = try initial.successors()
         let actions: [Machine.Action] = [.café, .caf_, .`switch`]
         #expect(Set(actions).count == 3)
         #expect(successors.map(\.action) == actions)
-        #expect(successors.map(\.machine.state.value) == [1, 2, 3])
+        #expect(successors.map(\.machine.value) == [1, 2, 3])
         let formal = try successors.map { try initial.formalCall(for: $0.action) }
         #expect(formal == [
             FormalActionCall(name: "Drink", arguments: []),
@@ -24,12 +24,12 @@ struct SwiftActionSpellingTests {
             try sent.send(successor.action)
             #expect(sent.snapshot == successor.machine.snapshot)
         }
-        #expect(initial.state.value == 0)
+        #expect(initial.value == 0)
     }
 
     @Test func eachSpellingFindsItsOwnCounterexample() throws {
-        typealias Machine = SwiftActionSpellingModel.Machine
-        let initial = try Machine.makeMachine()
+        typealias Machine = SwiftActionSpellingModel
+        let initial = try Machine(configuredWith: .init())
         let cases: [(Machine.Property, Machine.Action, Int)] = [
             (.NoDrink, .café, 1), (.NoOther, .caf_, 2), (.NoSwitch, .`switch`, 3)
         ]
@@ -41,7 +41,7 @@ struct SwiftActionSpellingTests {
             }
             #expect(witness.violations == [.invariant(property)])
             #expect(witness.trace.map(\.action) == [nil, action])
-            #expect(witness.trace.map(\.state.state.value) == [0, value])
+            #expect(witness.trace.map(\.state.value) == [0, value])
         }
     }
 }

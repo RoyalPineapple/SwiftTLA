@@ -5,7 +5,7 @@ import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAName("GermanControl") @PortModel
+@TLAName("GermanControl") @TLAModel
 package struct APGermanControlModel {
     package let nodes: Set<Node>
     package let noNode: Node

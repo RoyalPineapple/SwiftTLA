@@ -8,7 +8,7 @@ import Testing
 /// the step's first write; a holder tests a later member's condition at the top.
 struct IndependentMemberCheckTests {
     static let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("SwiftTLATests/Semantics/IndependentMemberCheckFixtures.swift")
+        .appendingPathComponent("CheckFixtures/IndependentMemberCheckFixtures.swift")
 
     static func read(replacing original: String = "", with mutant: String = "") throws -> Gate.Result {
         let source = try String(contentsOf: file, encoding: .utf8)

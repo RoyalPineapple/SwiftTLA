@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TowerOfHanoiChecks {
-    package typealias Run = PortCheck<TowerOfHanoiModel.Machine>
+    package typealias Run = PortCheck<TowerOfHanoiModel>
 
     package static var fiveDisks: Run {
         .init("FiveDisks",

@@ -8,7 +8,7 @@ import enum SwiftTLAGateCore.Gate
 @testable import SwiftTLA
 
 struct RenamedLinkedOperationTests {
-    private typealias Machine = RenamedLinkedOwner.Machine
+    private typealias Machine = _CheckedSubject<RenamedLinkedOwner>
     private static let fixture = testSourceFile("../CheckFixtures/RenamedLinkedOperationFixtures.swift")
 
     @Test func declarationRetainsTheTypedSourceOperationAndNamedContinuation() throws {
@@ -69,13 +69,13 @@ struct RenamedLinkedOperationTests {
         let steps = try machine.steps()
         try #require(steps.count == 1)
         let step = try #require(steps.first)
-        return step.machine
+        return step.successor
     }
 
     @Test func theCompiledClientReceivesTheRenamedOperationThroughItsBoundRole() throws {
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         let sent = try advance(start)
-        let request = try #require(sent.snapshot.queues.flatMap { $0 }.first)
+        let request = try #require(sent.snapshot.queues.flatMap(\.pending).first)
         let address = try #require(request.address)
         #expect(address.operation == "RecordSample")
         #expect(address.service == "endpoint")
@@ -84,13 +84,13 @@ struct RenamedLinkedOperationTests {
         #expect(address.hops.first?.requirement == "endpoint")
         #expect(address.site == 0)
         let served = try advance(sent)
-        let reply = try #require(served.snapshot.queues.flatMap { $0 }.first)
+        let reply = try #require(served.snapshot.queues.flatMap(\.pending).first)
         #expect(reply.baseName == "_return_RecordSample")
         #expect(reply.address == address)
         #expect(try reply.value(as: Int.self) == 6)
         #expect(try !served._systemModel().client.answered)
         let delivered = try advance(served)
-        let queuesEmpty = delivered.snapshot.queues.allSatisfy(\.isEmpty)
+        let queuesEmpty = delivered.snapshot.queues.allSatisfy(\.pending.isEmpty)
         #expect(queuesEmpty)
         #expect(try !delivered._systemModel().client.answered)
         #expect(try delivered._systemModel().client.recorded == 0)

@@ -33,28 +33,28 @@ func swiftRecordSource(target: String = "packet", replacement: String = "Packet(
         """
 }
 
-/// A step body is the author's own Swift, so `swiftc` refuses a bad write in it. Compiles each write in its own
-/// copy of the record model, all in one file so the compiler checks every copy, and returns the writes with no
-/// error on their own line.
-func writesSwiftAccepts(_ writes: [(target: String, replacement: String)], mutableFields: Bool = false) throws -> [String] {
-    var source = "import SwiftTLA\nimport SwiftTLAMacros\n"
-    var lines: [Int] = []
-    for (index, write) in writes.enumerated() {
-        var model = swiftRecordSource(target: write.target, replacement: write.replacement)
-            .replacingOccurrences(of: "struct RecordMachine", with: "struct RecordMachine\(index)")
-            .replacingOccurrences(of: "@TLAName(\"Records\")", with: "@TLAName(\"Records\(index)\")")
-            .replacingOccurrences(of: "@TLAName(\"records\")", with: "@TLAName(\"records\(index)\")")
-        if mutableFields {
-            model = model.replacingOccurrences(of: "let count: Int; let ready: Bool", with: "var count: Int; var ready: Bool")
+/// Compile a valid model first so a Gate refusal cannot stand in for a Swift diagnostic at a client write.
+func checkRecordWrites(model: String, setup: String, writes: [(String, [String])]) throws {
+    let source = """
+        import SwiftTLA
+
+        @main struct Client {
+            static func main() {
+                \(setup)
+                \(writes.map { $0.0 }.joined(separator: "\n        "))
+                print(packet)
+            }
         }
-        let before = source.split(separator: "\n", omittingEmptySubsequences: false).count - 1
-        let offset = model.split(separator: "\n", omittingEmptySubsequences: false)
-            .firstIndex { $0.contains("\(write.target) = \(write.replacement)") }
-        lines.append(offset.map { before + $0 + 1 } ?? 0)
-        source += model + "\n"
-    }
-    let build = try runExternalGeneratedConsumer(files: [("Writes.swift", source)], run: false)
-    return zip(writes, lines).compactMap { write, line in
-        build.status != 0 && build.output.contains("Writes.swift:\(line):") ? nil : "\(write.target) = \(write.replacement)"
+        """
+    let build = try runExternalGeneratedConsumer(files: [("Records.swift", model), ("Writes.swift", source)], run: false)
+    try #require(build.status != 0, "\(build.output)")
+    let errors = build.output.split(whereSeparator: \.isNewline).filter { $0.contains(": error:") }
+    let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+    for (write, reasons) in writes {
+        let line = try #require(lines.firstIndex { $0.contains(write) }) + 1
+        let matched = errors.contains { error in
+            error.contains("Writes.swift:\(line):") && reasons.allSatisfy { error.contains($0) }
+        }
+        #expect(matched, "\(write) — \(build.output)")
     }
 }

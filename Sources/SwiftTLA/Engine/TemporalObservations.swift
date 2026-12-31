@@ -4,8 +4,6 @@
 package enum GoalAbsence: String, CaseIterable, Hashable, Sendable {
     case unreachable, view, traversal
 
-    package static let _tlaSource: Swift.String = "enum GoalAbsence: String, CaseIterable, Hashable, Sendable {\n    case unreachable, view, traversal\n}"
-
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
         case .unreachable:
@@ -50,8 +48,6 @@ package enum GoalAbsence: String, CaseIterable, Hashable, Sendable {
 }
 package enum TemporalRequest: String, CaseIterable, Hashable, Sendable {
     case evaluate, safetyOnly, preserveBoundary, unavailable
-
-    package static let _tlaSource: Swift.String = "enum TemporalRequest: String, CaseIterable, Hashable, Sendable {\n    case evaluate, safetyOnly, preserveBoundary, unavailable\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -100,8 +96,6 @@ package enum TemporalRequest: String, CaseIterable, Hashable, Sendable {
 package enum TemporalDecision: String, CaseIterable, Hashable, Sendable {
     case retainBoundary, retainResult, viewOmitted, fingerprintOmitted
 
-    package static let _tlaSource: Swift.String = "enum TemporalDecision: String, CaseIterable, Hashable, Sendable {\n    case retainBoundary, retainResult, viewOmitted, fingerprintOmitted\n}"
-
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
         case .retainBoundary:
@@ -146,20 +140,23 @@ package enum TemporalDecision: String, CaseIterable, Hashable, Sendable {
         [.retainBoundary, .retainResult, .viewOmitted, .fingerprintOmitted]
     }
 }
+
 package enum TemporalObservations {
     package static func missingGoal(traversal: Bool, view: Bool, fingerprint: Bool) -> GoalAbsence {
         view ? .view : (traversal || fingerprint ? .traversal : .unreachable)
     }
 
-    /// The caller needs only evaluate safety predicates when an outside-graph finite witness already proves a
-    /// violation. If the behavior depends on traversal context, it cannot evaluate a retained temporal formula.
-    package static func request(traversal: Bool, hasBoundary: Bool) -> TemporalRequest {
-        traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)
+    /// A leading raw failure rules out any fair witness with higher priority.
+    /// Traversal-dependent evidence cannot support graph analysis.
+    package static func request(traversal: Bool, hasBoundary: Bool, leading: Bool) -> TemporalRequest {
+        traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary && leading ? .safetyOnly : .evaluate)
     }
 
-    package static func decision(hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int,
+    package static func decision(hasBoundary: Bool, boundaryLength: Int, leafDifference: Int,
+                                 earlierFairFailure: Bool, hasRetainedSafety: Bool, retainedLength: Int,
                                  satisfiedOrVacuous: Bool, view: Bool, fingerprint: Bool) -> TemporalDecision {
-        hasBoundary && (!hasRetainedSafety || retainedLength > boundaryLength) ? .retainBoundary
+        let earlier = leafDifference < 0 || (leafDifference == 0 && retainedLength <= boundaryLength)
+        return hasBoundary && !earlierFairFailure && (!hasRetainedSafety || !earlier) ? .retainBoundary
             : (satisfiedOrVacuous && view ? .viewOmitted
                 : (satisfiedOrVacuous && fingerprint ? .fingerprintOmitted : .retainResult))
     }
@@ -167,33 +164,9 @@ package enum TemporalObservations {
     package static func identityIsValid(required: Bool, available: Bool) -> Bool {
         !required || available
     }
-
-    private static let _tlaSource: Swift.String = "enum TemporalObservations {\n    package static func missingGoal(traversal: Bool, view: Bool, fingerprint: Bool) -> GoalAbsence {\n        view ? .view : (traversal || fingerprint ? .traversal : .unreachable)\n    }\n    package static func request(traversal: Bool, hasBoundary: Bool) -> TemporalRequest {\n        traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)\n    }\n    package static func decision(hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int, satisfiedOrVacuous: Bool, view: Bool, fingerprint: Bool) -> TemporalDecision {\n        hasBoundary && (!hasRetainedSafety || retainedLength > boundaryLength) ? .retainBoundary : (satisfiedOrVacuous && view ? .viewOmitted : (satisfiedOrVacuous && fingerprint ? .fingerprintOmitted : .retainResult))\n    }\n    package static func identityIsValid(required: Bool, available: Bool) -> Bool {\n        !required || available\n    }\n}"
-
-    @_disfavoredOverload
-    package static func missingGoal(traversal: some SwiftTLA.TypedExpression<Bool>, view: some SwiftTLA.TypedExpression<Bool>, fingerprint: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<GoalAbsence> {
-        SwiftTLA.Expr<GoalAbsence>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!missingGoal", arity: 3), [.value(traversal.stateExpr), .value(view.stateExpr), .value(fingerprint.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func request(traversal: some SwiftTLA.TypedExpression<Bool>, hasBoundary: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<TemporalRequest> {
-        SwiftTLA.Expr<TemporalRequest>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!request", arity: 2), [.value(traversal.stateExpr), .value(hasBoundary.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func decision(hasBoundary: some SwiftTLA.TypedExpression<Bool>, boundaryLength: some SwiftTLA.TypedExpression<Int>, hasRetainedSafety: some SwiftTLA.TypedExpression<Bool>, retainedLength: some SwiftTLA.TypedExpression<Int>, satisfiedOrVacuous: some SwiftTLA.TypedExpression<Bool>, view: some SwiftTLA.TypedExpression<Bool>, fingerprint: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<TemporalDecision> {
-        SwiftTLA.Expr<TemporalDecision>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!decision", arity: 7), [.value(hasBoundary.stateExpr), .value(boundaryLength.stateExpr), .value(hasRetainedSafety.stateExpr), .value(retainedLength.stateExpr), .value(satisfiedOrVacuous.stateExpr), .value(view.stateExpr), .value(fingerprint.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func identityIsValid(required: some SwiftTLA.TypedExpression<Bool>, available: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalObservations!identityIsValid", arity: 2), [.value(required.stateExpr), .value(available.stateExpr)]))
-    }
 }
 package enum ProjectionScope: String, CaseIterable, Hashable, Sendable {
     case full, traversal, view, fingerprint
-
-    package static let _tlaSource: Swift.String = "enum ProjectionScope: String, CaseIterable, Hashable, Sendable {\n    case full, traversal, view, fingerprint\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -246,28 +219,10 @@ extension GoalAbsence: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionE
 extension GoalAbsence: SwiftTLA.TLAValueType {
 }
 
-extension GoalAbsence: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "GoalAbsence"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension TemporalRequest: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension TemporalRequest: SwiftTLA.TLAValueType {
-}
-
-extension TemporalRequest: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalRequest"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension TemporalDecision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -276,35 +231,8 @@ extension TemporalDecision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollec
 extension TemporalDecision: SwiftTLA.TLAValueType {
 }
 
-extension TemporalDecision: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalDecision"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
-extension TemporalObservations: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalObservations"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .librarySource(_tlaSource)
-    }
-}
-
 extension ProjectionScope: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension ProjectionScope: SwiftTLA.TLAValueType {
-}
-
-extension ProjectionScope: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "ProjectionScope"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }

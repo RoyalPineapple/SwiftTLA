@@ -22,6 +22,8 @@ struct MoveRoom {
     @TLAName("SingleItem")
     @Invariant var consumesOne: Bool { previous.stock.left == stock.left + 1 }
     @Invariant var consumesTwo: Bool { previous.stock.left == stock.left + 2 }
+    private func tookOne(from before: Int) -> Bool { before == stock.left + 1 }
+    @Invariant var boundPair: Bool { tookOne(from: previous.stock.left) }
     @Reachable var emptied: Bool { stock.left == 0 }
 }
 
@@ -46,5 +48,47 @@ struct MoveReadinessProbe {
     @Step private mutating func finish() {
         assert(finished)
         finished = true
+    }
+}
+
+/// Posting changes only the wire. Comparing just the two visible owners would
+/// skip the move and incorrectly satisfy this claim.
+@TLAModel
+struct MixedMoveRoom {
+    @Owned private(set) var stock = MoveStock()
+    @Linked var sink = SingleSlotSink()
+
+    @Action mutating func post() throws { try $sink.send(.put) }
+
+    private func tookOne(from before: Int) -> Bool { before == stock.left + 1 }
+    @Invariant var consumed: Bool { tookOne(from: self.previous.stock.left) }
+}
+
+@TLAModel
+struct ShadowedReply {
+    enum Reply: Hashable, Sendable { case answer(items: [Int]), idle }
+
+    @Owned private(set) var stock = MoveStock()
+    private(set) var count = 0
+    private(set) var reply = Reply.idle
+
+    @Action mutating func answer() throws(Refusal) {
+        try stock.take()
+        count += 1
+        reply = .answer(items: [7])
+    }
+
+    @Invariant var oneAnswer: Bool {
+        if case .answer(let previous) = reply {
+            return previous.count == 1 && count == self.previous.count + 1
+        }
+        return false
+    }
+
+    @Temporal var neverEntersTwo: TemporalProperty {
+        .alwaysStep(on: [count].allSatisfy { item in
+            let count = item + 1
+            return count == 2
+        }) { before, after in before && !after }
     }
 }

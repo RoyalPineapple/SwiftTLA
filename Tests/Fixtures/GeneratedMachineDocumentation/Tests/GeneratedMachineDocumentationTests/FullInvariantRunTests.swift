@@ -43,8 +43,8 @@ struct FullInvariantRun<Machine: StateMachine> {
     }
 }
 
-func requireDraftSaveInvariants(_ report: CheckReport<DraftSave.Machine>,
-                                scope: FullInvariantRun<DraftSave.Machine>,
+func requireDraftSaveInvariants(_ report: CheckReport<DraftSave>,
+                                scope: FullInvariantRun<DraftSave>,
                                 sourceLocation: SourceLocation = #_sourceLocation) {
     guard let mismatch = scope.mismatch(in: report) else { return }
     var location = sourceLocation
@@ -57,8 +57,8 @@ func requireDraftSaveInvariants(_ report: CheckReport<DraftSave.Machine>,
                                       line: source.line, column: source.column)
         }
         if let arrival = witness.transitions.last {
-            let previous = arrival.before.state
-            let current = arrival.after.state
+            let previous = arrival.before
+            let current = arrival.after
             if previous.looksSaved != current.looksSaved {
                 message += " \(String(describing: arrival.action)) changed looksSaved from \(previous.looksSaved) to \(current.looksSaved)."
             }
@@ -70,8 +70,8 @@ func requireDraftSaveInvariants(_ report: CheckReport<DraftSave.Machine>,
 struct FullInvariantRunTests {
     @Test("An omitted rule or a capped search cannot satisfy a full-snapshot invariant assertion")
     func rejectsOmittedAndCappedRuns() throws {
-        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
-        let selected: Set<DraftSave.Machine.Property> = [.truthfulBadge]
+        let start = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
+        let selected: Set<DraftSave.Property> = [.truthfulBadge]
         let scope = FullInvariantRun(start: start, invariants: selected, maximumStates: 2_048)
         let omitted = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 2_048, stateComparison: .exact)
         #expect(scope.mismatch(in: omitted) == .selection)
@@ -84,8 +84,8 @@ struct FullInvariantRunTests {
 
     @Test("An otherwise matching full-snapshot fingerprint search cannot satisfy an exact invariant assertion")
     func rejectsFingerprintComparison() throws {
-        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
-        let selected: Set<DraftSave.Machine.Property> = [.truthfulBadge]
+        let start = try DraftSave(configuredWith: .init(acknowledgeEveryEdit: false))
+        let selected: Set<DraftSave.Property> = [.truthfulBadge]
         let limit = 2_048
         let scope = FullInvariantRun(start: start, invariants: selected, maximumStates: limit)
         let exact = try start.checkReport(properties: selected, checkDeadlock: false, maximumStates: limit, stateComparison: .exact)

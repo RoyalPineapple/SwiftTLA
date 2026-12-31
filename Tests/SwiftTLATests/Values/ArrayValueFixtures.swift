@@ -26,7 +26,7 @@ struct ArrayValueMachine {
 }
 
 extension ArrayValueMachine {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("empty", label: "Empty", configuration: .init(input: []), checking: [.Shape]),
             .init("repeated", label: "Repeated", configuration: .init(input: [2, 1, 2]), checking: [.Shape])

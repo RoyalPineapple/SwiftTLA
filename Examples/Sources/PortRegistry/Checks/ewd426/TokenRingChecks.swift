@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TokenRingChecks {
-    package typealias Run = PortCheck<TokenRingModel.Machine>
+    package typealias Run = PortCheck<TokenRingModel>
 
     package static let sixNodes: Run = .init("sixNodes",
                     configuration: .init(nodeCount: 6, counterModulus: 6),

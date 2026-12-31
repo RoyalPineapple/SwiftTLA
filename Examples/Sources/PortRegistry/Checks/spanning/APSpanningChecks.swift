@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum APSpanningChecks {
-    package typealias Run = PortCheck<APSpanningModel.Machine>
+    package typealias Run = PortCheck<APSpanningModel>
 
     package static var scenarios: [Run] {
         get throws {

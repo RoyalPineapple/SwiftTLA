@@ -15,7 +15,7 @@ struct RecursiveHelperContractTests {
 
     @Test("each recursive helper is one formal definition with its value parameters")
     func recursiveHelpersBecomeDefinitions() throws {
-        let helpers = try CheckedTurn(machine: Ledger.Machine.self, in: Self.fixture).checked.helpers
+        let helpers = try CheckedTurn(machine: Ledger.self, in: Self.fixture).checked.helpers
         let parameters = Dictionary(uniqueKeysWithValues: helpers.map { ($0.name.swift, $0.parameters) })
         for name in ["total", "length"] {
             #expect(parameters[name]?.map(\.name.swift) == ["values"])
@@ -35,36 +35,36 @@ struct RecursiveHelperContractTests {
     /// instead of the first element (the step fails outside the sequence's domain).
     @Test("the generated machine computes what the Swift helpers compute")
     func machineAgreesWithTheSwiftHelpers() throws {
-        var machine = try Ledger.Machine.makeMachine()
+        var machine = try Ledger(configuredWith: .init())
         try machine.send(.settle)
-        #expect(machine.state.balance == 3)
-        #expect(machine.state.balance == Ledger.total(machine.state.entries))
+        #expect(machine.balance == 3)
+        #expect(machine.balance == Ledger.total(machine.entries))
         try machine.send(.post)
         try machine.send(.settle)
-        #expect(machine.state.entries == [2, 1, 1])
-        #expect(machine.state.balance == Ledger.totalFrom(machine.state.entries, 0))
-        #expect(machine.state.balance == 4)
+        #expect(machine.entries == [2, 1, 1])
+        #expect(machine.balance == Ledger.totalFrom(machine.entries, 0))
+        #expect(machine.balance == 4)
         try machine.send(.post)
         try machine.send(.post)
         // The entries now total 6, so the guard `total(entries) < 6` is false.
-        #expect(Ledger.total(machine.state.entries) == 6)
+        #expect(Ledger.total(machine.entries) == 6)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Self.total(entries) < 6 does not hold")) { try machine.send(.post) }
-        #expect(Ledger.length(machine.state.entries) == 5)
+        #expect(Ledger.length(machine.entries) == 5)
     }
 
     /// The entries have two to five elements (totals 3 to 6). The balance is 0 or a total reached so far: two
     /// balances with two entries, three with three, four with four, five with five; 14 states.
     @Test("the checked graph has the hand-counted states and keeps both invariants")
     func checkedGraphKeepsTheInvariants() throws {
-        let graph = try CheckRequest<Ledger.Machine>(
-            "ledger", checking: Set(Ledger.Machine.Property.allCases)).explore(maximumStates: 1_000)
+        let graph = try CheckRequest<Ledger>(
+            "ledger", checking: Set(Ledger.Property.allCases)).explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 14)
     }
 
     @Test("the export declares the recursive helpers RECURSIVE and calls them by name")
     func exportDeclaresRecursiveHelpers() throws {
-        let source = try CheckedTurn(machine: Ledger.Machine.self, in: Self.fixture).bundle.tla
+        let source = try CheckedTurn(machine: Ledger.self, in: Self.fixture).bundle.tla
         let recursive = source.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
         for signature in ["total(_)", "totalFrom(_, _)", "length(_)", "isEven(_)", "isOdd(_)"] {
             #expect(recursive.contains("RECURSIVE " + signature), "\(signature) is missing from \(recursive)")
@@ -82,16 +82,16 @@ struct RecursiveHelperContractTests {
     @Test("a recursive helper over an index computes Swift's lexicographic order")
     func lexicographicOrderAgreesWithSwift() throws {
         typealias Order = LexicographicOrderHelper
-        var machine = try Order.Machine.makeMachine()
+        var machine = try Order(configuredWith: .init())
         try machine.send(.compare)
-        #expect(machine.state.ordered == Order.isLexLeq([1, 2], [1, 3, 0], 0))
-        #expect(machine.state.ordered)
+        #expect(machine.ordered == Order.isLexLeq([1, 2], [1, 3, 0], 0))
+        #expect(machine.ordered)
         try machine.send(.exchange)
         try machine.send(.compare)
-        #expect(machine.state.left == [1, 3, 0])
-        #expect(machine.state.right == [1, 2])
-        #expect(machine.state.ordered == Order.isLexLeq([1, 3, 0], [1, 2], 0))
-        #expect(!machine.state.ordered)
+        #expect(machine.left == [1, 3, 0])
+        #expect(machine.right == [1, 2])
+        #expect(machine.ordered == Order.isLexLeq([1, 3, 0], [1, 2], 0))
+        #expect(!machine.ordered)
     }
 
     // MARK: - The rules of a recursive helper

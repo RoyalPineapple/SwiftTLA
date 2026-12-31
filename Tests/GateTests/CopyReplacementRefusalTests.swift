@@ -91,37 +91,16 @@ struct CopyReplacementRefusalTests {
         #expect(found.map(\.message) == [Self.helper], "\(found)")
     }
 
-    /// An owned copy made with its required link: taking it out retires its outstanding calls, as for a linked copy.
-    /// `OwnedCallerHall` holds the export's graph to TLC's; the Swift checker is held to it once the one runtime runs
-    /// owned copies.
+    static func ownedCallerHall() throws -> String {
+        let source = CompositionShapeTLCTests.tests.appendingPathComponent("CompositionShapeTests/OwnedCallerHall.swift")
+        return try String(contentsOf: source, encoding: .utf8)
+    }
+
     @Test("An owned copy with a linked service is read, and taking it out retires its calls")
     func ownedCopyWithLinkedCallsRetires() throws {
-        let source = """
-            @TLAModel struct Desk {
-                private(set) var issued = 0
-                @Action mutating func issue() -> Int { issued = 1; return 1 }
-            }
-            @Fair @TLAModel struct Caller {
-                @Linked var desk: Desk
-                private(set) var got = 0
-                @Process private mutating func ask() async throws { got = try await desk.issue() }
-            }
-            @TLAModel struct Hall {
-                @Linked var desk = Desk()
-                @Owned private(set) var callers: [MemberID<Caller>: Caller] = [:]
-                @Action mutating func open(_ id: MemberID<Caller>) throws {
-                    try #when(callers[id] == nil)
-                    callers[id] = Caller(desk: \\Self.$desk)
-                }
-                @Action mutating func close(_ id: MemberID<Caller>) throws {
-                    try #when(callers[id] != nil)
-                    callers[id] = nil
-                }
-            }
-            """
-        let result = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1])
-        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
-        let hall = try #require(result.models.first { $0.name.swift == "Hall" })
+        let result = Gate.check(source: try Self.ownedCallerHall(), file: "Hall.swift", copies: ["callers": 1])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let hall = try #require(result.models.first { $0.name.swift == "OwnedCallerHall" })
         // Closing marks the caller's queued call and answer retired, so the answer goes to nobody.
         let tla = try hall.exported().tla
         let start = try #require(tla.range(of: "close(id) =="))
@@ -299,5 +278,99 @@ struct CopyRemovalElsewhereTests {
         let body = "try #when(workers[id] == nil)\n        workers[other]?.stop()\n        workers[id] = Worker()"
         let found = Self.diagnostics(Self.owner(body, handler: "heard = 1"))
         #expect(found.isEmpty, "\(found)")
+    }
+}
+
+extension CheckedOutputTLCTests {
+    @Test("A pending reply cannot cross into a reopened caller with the same key")
+    func ownedCallerCopiesRetireTheirCalls() throws {
+        let result = Gate.check(source: try CopyReplacementRefusalTests.ownedCallerHall(), file: "Hall.swift", copies: ["callers": 2])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let hall = try #require(result.models.first { $0.name.swift == "OwnedCallerHall" })
+        let found = try graph(hall, count: 122)
+        let expected = try composed("OwnedCallerHall", found)
+        // TLC assigns field order by first encounter. Compare every labelled
+        // edge with record keys sorted, keeping caller IDs and FIFO order.
+        let actualRows = Set(found.map(CompositionShapeTLCTests.sortingRecordFields))
+        let expectedRows = Set(expected.map(CompositionShapeTLCTests.sortingRecordFields))
+        try #require(expectedRows.count == 399)
+        #expect(actualRows == expectedRows)
+    }
+}
+
+struct CopyTransitionLifetimeTests {
+    private let latch = """
+        @TLAModel struct Latch {
+            private(set) var raised = false
+            @Action mutating func flip() { raised = !raised }
+            @ActionConstraint func rises(next: Self) -> Bool { !raised && next.raised }
+        }
+        """
+
+    @Test("An owned copy with a transition constraint must be born under a free id")
+    func ownedReplacement() {
+        let checked = Gate.check(source: latch + """
+
+            @TLAModel struct Bank {
+                @Owned private(set) var latches: [MemberID<Latch>: Latch] = [:]
+                @Action mutating func replace(_ id: MemberID<Latch>) throws {
+                    try #when(latches[id] != nil)
+                    latches[id] = Latch()
+                }
+            }
+            """, file: "Bank.swift", copies: ["latches": 1])
+        #expect(!checked.models.contains { $0.name.swift == "Bank" })
+        #expect(checked.diagnostics.contains { $0.message.contains("transition constraint") && $0.message.contains("latches[id] == nil") })
+    }
+
+    private let links = """
+
+        @TLAModel struct Bank {
+            @Linked var latches: [MemberID<Latch>: Latch] = [:]
+            @Action mutating func add(_ id: MemberID<Latch>) {
+                $latches.insert(Latch(), forKey: id)
+            }
+            @Action mutating func remove(_ id: MemberID<Latch>) {
+                $latches.removeValue(forKey: id)
+            }
+        }
+        """
+
+    @Test("A caller cannot pair a deleted copy with the next lifetime across two owned calls")
+    func nestedReplacement() {
+        let checked = Gate.check(source: latch + links + """
+
+            @TLAModel struct Desk {
+                @Owned private(set) var bank = Bank()
+                @Action mutating func cycle(_ id: MemberID<Latch>) {
+                    bank.remove(id)
+                    bank.add(id)
+                }
+            }
+            """, file: "Desk.swift", copies: ["latches": 1])
+        #expect(checked.models.contains { $0.name.swift == "Bank" })
+        #expect(!checked.models.contains { $0.name.swift == "Desk" })
+        #expect(checked.diagnostics.contains { $0.message.contains("retired copy") })
+    }
+
+    @Test("Duplicate linked insertion, mutually exclusive arms and separate roles preserve unambiguous endpoints")
+    func distinctLifetimes() throws {
+        let checked = Gate.check(source: latch + links + """
+
+            @TLAModel struct Desk {
+                @Owned private(set) var left = Bank()
+                @Owned private(set) var right = Bank()
+                @Action mutating func transfer(_ id: MemberID<Latch>, _ add: Bool) {
+                    if add { left.add(id) } else { left.remove(id) }
+                    right.add(id)
+                    right.add(id)
+                }
+            }
+            """, file: "Desk.swift", copies: ["latches": 1])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let desk = try #require(checked.models.first { $0.name.swift == "Desk" })
+        let exported = try desk.exported()
+        #expect(exported.configuration.contains("ACTION_CONSTRAINT left_latches_rises"))
+        #expect(exported.configuration.contains("ACTION_CONSTRAINT right_latches_rises"))
     }
 }

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum LockChecks {
-    package typealias Run = PortCheck<LockModel.Machine>
+    package typealias Run = PortCheck<LockModel>
 
     package static let twoProcess = Run("twoProcess",
         label: "Lock",

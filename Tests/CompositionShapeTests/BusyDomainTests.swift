@@ -6,38 +6,44 @@ struct BusyDomainTests {
     func guardUsesTheStateThatTakesTheInput(_ item: Int) throws {
         var pending = ShrinkingDomain()
         pending.begin()
-        let root = try ShrinkingDomain.Machine.makeMachine()
+        let root = try _CheckedSubject<ShrinkingDomain>(configuredWith: .init())
         var machine = try root._systemStored(pending)
-        let input = ShrinkingDomain.Machine.Action.choose(item: item)
-        var committed = 0
-        var seen: [Int] = []
-        func send() throws -> Bool {
-            try machine._liveRunOnModel(input, admitted: true, everyStep: true, guarded: true, committed: &committed) { _, step in
-                let model = try step._systemModelForStep()
-                #expect(model.available == [1])
-                seen.append(model.selected)
+        let input = _CheckedSubject<ShrinkingDomain>.Action.choose(item: item)
+        var schedule = _TurnOrder()
+        var seen: [ShrinkingDomain] = []
+        func send() throws {
+            try MachineRun.run(&machine, input: input, schedule: &schedule, admitted: true, everyStep: true) { _, step in
+                seen.append(try step._systemModelForStep())
             }
         }
-        if item == 2 {
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "no longer available")) { try send() }
-        } else {
-            let ran = try send()
-            #expect(ran)
-        }
+
+        // A pending owned turn does not preempt the input. The handler removes 2 only after selection.
+        try send()
+        try #require(seen.count == 2)
+        #expect(seen[0].search.pending && seen[0].available == [1, 2])
+        #expect(!seen[1].search.pending && seen[1].available == [1])
+        #expect(seen.map(\.selected) == [item, item])
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 1)
         let final = try machine._systemModelForStep()
         #expect(!final.search.pending)
         #expect(final.available == [1])
-        #expect(final.selected == (item == 2 ? 0 : 1))
-        #expect(seen == (item == 2 ? [0] : [0, 1]))
-        #expect(committed == seen.count)
+        #expect(final.selected == item)
+
+        if item == 2 {
+            let settled = machine.snapshot
+            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "no longer available")) { try send() }
+            #expect(machine.snapshot == settled)
+            #expect(!schedule.execution.hasCommitted)
+            #expect(seen.count == 2)
+        }
     }
 
     @Test func actorDrainsPendingTurnBeforeLabellingTheNextInput() async throws {
         var pending = ShrinkingDomain()
         pending.begin()
-        let root = try ShrinkingDomain.Machine.makeMachine()
+        let root = try _CheckedSubject<ShrinkingDomain>(configuredWith: .init())
         let machine = try root._systemStored(pending)
-        let log = StepLog<ShrinkingDomain.Machine>()
+        let log = StepLog<_CheckedSubject<ShrinkingDomain>>()
         let actor = try await MachineActor(machine: machine, observing: { log.append($0) }, handler: nil)
         let refusal = GeneratedMachineError.noMatchingSuccessor(reason: "no longer available")
         await #expect(throws: refusal) { try await actor.send(.choose(item: 2)) }

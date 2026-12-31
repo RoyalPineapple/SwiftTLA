@@ -27,45 +27,44 @@ struct SequenceIndexConversionTests {
 
     @Test("authored sequence aliases keep repeated elements through rotation and unrelated writes")
     func authoredSequenceAliasSurvivesRotation() throws {
-        var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
-        let input: AuthoredSequenceStorageModel.Offsets = machine.state.zero
+        var machine = try AuthoredSequenceStorageModel(configuredWith: .init())
+        let input: AuthoredSequenceStorageModel.Offsets = machine.zero
         #expect((0..<3).compactMap { input.element(at: $0) } == [3, 1, 3])
         try machine.send(.rotate)
-        let rotated = machine.state.zero
+        let rotated = machine.zero
         #expect((0..<3).compactMap { rotated.element(at: $0) } == [1, 3, 3])
-        #expect(machine.state.one == [3, 1, 3])
-        #expect(!machine.state.marked)
+        #expect(machine.one == [3, 1, 3])
+        #expect(!machine.marked)
         try machine.send(.mark)
-        #expect(machine.state.marked)
-        #expect(machine.state.zero == rotated)
-        #expect(machine.state.one == [3, 1, 3])
+        #expect(machine.marked)
+        #expect(machine.zero == rotated)
+        #expect(machine.one == [3, 1, 3])
     }
 
     @Test("a rotation by a negative shift wraps around the start")
     func typedRotationByNegativeShift() throws {
-        var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
+        var machine = try AuthoredSequenceStorageModel(configuredWith: .init())
         try machine.send(.reverse)
-        #expect((0..<3).map { machine.state.zero.element(at: $0) } == [3, 3, 1])
+        #expect((0..<3).map { machine.zero.element(at: $0) } == [3, 3, 1])
     }
 
     @Test("a preferred zero-based sequence alias preserves all legal starts")
     func preferredSequenceAliasPreservesAllLegalStarts() throws {
         typealias Model = AuthoredSequenceStorageModel
-        let starts = try Model.Machine.initialMachines()
+        let starts = try Model.initialMachines()
         #expect(starts.count == 2)
-        #expect(Set(starts.map(\.state.marked)) == [false, true])
+        #expect(Set(starts.map(\.marked)) == [false, true])
         for start in starts {
-            let sequence: Model.Offsets = start.state.zero
+            let sequence: Model.Offsets = start.zero
             #expect((0..<3).map { sequence.element(at: $0) } == [3, 1, 3])
             #expect(sequence.element(at: 3) == nil)
         }
 
-        let preferred = try Model.Machine.makeMachine()
-        #expect(preferred.state == Model.initial)
-        var other = Model.initial
-        other.marked = true
-        let selected = try Model.Machine.makeMachine(other)
-        #expect(selected.state == other)
+        let preferred = try Model(configuredWith: .init())
+        #expect(preferred == Model.initial)
+        let other = Model(zero: preferred.zero, one: preferred.one, marked: true)
+        let selected = try Model(validating: other)
+        #expect(selected == other)
     }
 
     @Test("a zero-based sequence field keeps its authored storage form")
@@ -90,8 +89,8 @@ extension SequenceIndexConversionTests {
     @Test("a rotation whose index sum overflows stops the process")
     func overflowingRotationStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
-            guard machine.state.zero[1] != nil else { return }
+            var machine = try AuthoredSequenceStorageModel(configuredWith: .init())
+            guard machine.zero[1] != nil else { return }
             try atTrap { try machine.send(.overflowingRotation) }
         })
     }

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import SwiftTLA
 import SwiftTLAMacros
@@ -10,11 +11,11 @@ import Testing
 struct StandardFoldLibraryTests {
     @Test("The linked fold chooses from the remaining set and evaluates each mapping before descending")
     func checkedFoldOrder() throws {
-        var machine = try StandardFoldLibraryModel.Machine.makeMachine()
+        var machine = try StandardFoldLibraryModel(configuredWith: .init())
         try machine.send(.fold)
-        #expect(machine.state.total == -35)
+        #expect(machine.total == -35)
         try machine.send(.empty)
-        #expect(machine.state.total == 5)
+        #expect(machine.total == 5)
     }
 
     @Test("Direct Swift uses the same choose, map and combine order")
@@ -91,25 +92,28 @@ struct StandardFoldLibraryTests {
 
     @Test("Local recursion shadows the member helper and uses its own value argument")
     func preservesLocalFoldShadowing() throws {
-        var machine = try LocalFoldShadowModel.Machine.makeMachine()
+        var machine = try LocalFoldShadowModel(configuredWith: .init())
         try machine.send(.fold)
-        #expect(machine.state.total == 6)
+        #expect(machine.total == 6)
 
-        let file = testSourceFile("LocalFoldShadowFixtures.swift")
+        let file = testSourceFile("../CheckFixtures/LocalFoldShadowFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
-        // The native trap above detects a wrong dispatch. The source reader checks even
-        // unreachable helpers, so exercise its diagnostic and a second, total sentinel.
-        let refusal = Gate.check(source: source, file: file.path)
-        #expect(refusal.diagnostics.contains { $0.message.contains("fatalError") })
-        let sentinel = #"fatalError("The member helper is hidden by the local declaration")"#
-        try #require(source.components(separatedBy: sentinel).count == 2)
-        let control = source.replacingOccurrences(of: sentinel, with: "return -99")
-        let module = try checkedModel(source: control, declaration: "LocalFoldShadowModel").exported()
+        let module = try checkedModel(source: source, declaration: "LocalFoldShadowModel").exported()
         #expect(module.tla.contains("iter(value) == -99"))
         #expect(module.tla.contains("RECURSIVE fold_iter(_, _)"))
         #expect(module.tla.contains("fold_iter(value - 1, value_captured)"))
         #expect(module.tla.contains("fold_(value) == fold_iter(value, value)"))
         #expect(module.tla.contains("total' = fold_(input)"))
+
+        // A hidden helper still has to be legal in the checked target.
+        let refused = Gate.check(source: """
+            @TLAModel struct Hidden {
+                private(set) var value = 0
+                private static func iter(_ x: Int) -> Int { fatalError("unreachable") }
+                @Action mutating func clear() { value = 0 }
+            }
+            """, file: "Hidden.swift")
+        #expect(refused.diagnostics.contains { $0.message.contains("fatalError") })
     }
 }
 
@@ -119,8 +123,8 @@ extension StandardFoldLibraryTests {
     @Test("a fold whose mapping overflows stops the process")
     func overflowingFoldStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try StandardFoldLibraryModel.Machine.makeMachine()
-            guard machine.state.elements == [1, 2, 3] else { return }
+            var machine = try StandardFoldLibraryModel(configuredWith: .init())
+            guard machine.elements == [1, 2, 3] else { return }
             try atTrap { try machine.send(.overflow) }
         })
     }

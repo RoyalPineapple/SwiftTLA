@@ -233,3 +233,23 @@ struct RetryAndCount {
     @Reachable var counted: Bool { answer == 1 }
     @Invariant var oneRequest: Bool { answer <= 1 }
 }
+
+@TLAModel
+struct IndexReader {
+    private(set) var value = 0
+
+    @Action mutating func read(@In(0...1) index: Int) {
+        value = [13][index]
+    }
+}
+
+@TLAModel
+struct SafeReaderFamily {
+    @Linked var readers: [MemberID<IndexReader>: IndexReader] = [:]
+
+    @Action mutating func add(_ id: MemberID<IndexReader>) throws {
+        try #when($readers[id] == nil)
+        $readers.insert(IndexReader(), forKey: id)
+        try $readers[id]?.send(.read(index: 0))
+    }
+}

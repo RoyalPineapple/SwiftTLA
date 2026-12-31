@@ -32,10 +32,10 @@ struct ProcessEffectTests {
         // Transitions: the start submits 2 jobs (2); each of the 6 states with a job in the inbox at take takes it (6);
         // ([], j, finish) submits 2 and finishes (6); ([k], j, finish) finishes (4); ([], nil, take, done(j)) submits
         // 2 jobs (4). 2 + 6 + 6 + 4 + 4 = 22.
-        guard let graph = try graph(JobWorker.Machine.makeMachine()) else { return }
+        guard let graph = try graph(JobWorker(configuredWith: .init())) else { return }
         #expect(graph.transitions.count == 15)
         #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 22)
-        let machine = try JobWorker.Machine.makeMachine()
+        let machine = try JobWorker(configuredWith: .init())
         for (_, edges) in graph.transitions {
             for edge in edges {
                 let requests = try machine.describeEffects(arrivingAt: edge.target)
@@ -52,7 +52,7 @@ struct ProcessEffectTests {
     @Test("A send runs the input, then the process's turns until none can run, and the handler gets each output then")
     func handlerReceivesTheStepRequest() throws {
         var received: [(output: JobWorker.Output, current: Int)] = []
-        let session = try JobWorker.Machine.makeMachine().connect { output, state in
+        let session = try JobWorker(configuredWith: .init()).connect { output, state in
             received.append((output: output, current: state.current))
         }
         // `submit`, then the turns `take` and `finish`; `take` cannot run again on an empty inbox.
@@ -60,12 +60,12 @@ struct ProcessEffectTests {
         #expect(received.map(\.output) == [.done(job: 2)])
         // The state is the state after `finish`, the step that made the output.
         #expect(received.map(\.current) == [0])
-        #expect(session.machine.state.current == 0 && session.machine.state.inbox.isEmpty)
+        #expect(session.machine.current == 0 && session.machine.inbox.isEmpty)
 
         // The machine alone takes the same steps and returns the output.
-        var machine = try JobWorker.Machine.makeMachine()
+        var machine = try JobWorker(configuredWith: .init())
         #expect(try machine.send(.submit(job: 1)) == [.done(job: 1)])
-        #expect(machine.state.inbox.isEmpty && machine.state.current == 0)
+        #expect(machine.inbox.isEmpty && machine.current == 0)
     }
 
     @Test("The TLA+ export assigns the requests of a process step")
@@ -75,7 +75,7 @@ struct ProcessEffectTests {
         }
         let result = Gate.check(sources: sources)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
-        let model = try #require(result.models.first { $0.name.swift == JobWorker.Machine._modelDeclarationName })
+        let model = try #require(result.models.first { $0.name.swift == JobWorker._modelDeclarationName })
         let text = try model.exported().tla
         let definitions = text.components(separatedBy: "\n\n")
         for (name, value) in [("submit(job)", "<<>>"), ("take", "<<>>"), ("finish", "Append(<<>>, [done |-> [job |-> current]])")] {
@@ -107,8 +107,8 @@ struct ProcessEffectTests {
 
     @Test("A member's process step makes an output, and the model's @Outputs method takes it in that step")
     func memberProcessRequestIsRouted() throws {
-        #expect(Shift.Interleaving._systemInsideStepCount == 2)
-        var shift = try Shift.Interleaving.makeMachine()
+        #expect(_CheckedSubject<Shift>._systemInsideStepCount == 2)
+        var shift = try _CheckedSubject<Shift>(configuredWith: .init())
         // The input, then the inside steps until the shift is quiet: `start`, then `finish`, whose output the tally
         // records inside it.
         #expect(try shift.send(.assign).isEmpty)

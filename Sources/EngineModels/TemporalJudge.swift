@@ -152,6 +152,9 @@ struct TemporalJudge {
             phase = .enter
         } else if clause.kind == .all && safety {
             finish(simple(.satisfied))
+        } else if clause.kind == .collected && safety {
+            // The complete arrival fold needs no further graph search or predicate region.
+            ask([])
         } else if !available && !(clause.kind == .always && safety) {
             skip(clause.children, returning: true)
             result = simple(.unavailable)
@@ -224,9 +227,27 @@ struct TemporalJudge {
         outputs.evaluate(index: current, on: StateSet(members: mask), safety: safety)
     }
 
+    /// Consume an arrival result only for the requested unfiltered safety leaf.
+    /// The enclosing Checker independently confirms the selected physical path.
+    @Action mutating func collected(prefix: Trace) throws {
+        try #when(phase == .reading && safety && formula[current - 1].kind == .collected)
+        try #when(prefix.loop.isEmpty && (prefix.path.isEmpty ? prefix.edges.isEmpty
+            : (prefix.path.count == prefix.edges.count + 1 && roots.contains(prefix.path[0]))))
+        finish(TemporalResult(status: prefix.path.isEmpty ? .satisfied : .violated, trace: prefix,
+            conjunct: 0, fair: [], rejected: [], reportsFairness: false))
+    }
+
     @Action mutating func evaluated(_ node: TemporalNode) throws {
         try #when(phase == .reading || phase == .readTrigger)
-        try #when(node.kind == formula[current - 1].kind)
+        try #when(node.kind != .collected && node.kind == formula[current - 1].kind)
+        try #when(node.children == formula[current - 1].children)
+        try #when(phase == .readTrigger || node.kind == .conditional || node.kind == .all
+                  || node.kind == .fairBehavior || node.states.count == input.graph.count)
+        try #when((node.kind != .always && node.kind != .weakPromise && node.kind != .strongPromise)
+                  || node.moves.count == input.graph.targets.count)
+        try #when((phase != .readTrigger && node.kind != .conditional && node.kind != .leadsTo
+                   && node.kind != .weakPromise && node.kind != .strongPromise)
+                  || node.trigger.count == input.graph.count)
         if phase == .readTrigger {
             after(node.trigger)
         } else if node.kind == .conditional {

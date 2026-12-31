@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum StaleShrinkChecks {
-    package typealias Run = PortCheck<StaleShrink.Machine>
+    package typealias Run = PortCheck<StaleShrink>
 
     private static func run(_ name: String, waitTicks: Int, rule: StaleShrink.Rule, losesSafety: Bool) -> Run {
         .init(name, configuration: .init(nodes: [1, 2, 3, 4], minimumHolders: 1, maximumLag: 2, waitTicks: waitTicks, rule: rule),

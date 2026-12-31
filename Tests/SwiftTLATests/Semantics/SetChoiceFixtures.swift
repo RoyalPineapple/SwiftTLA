@@ -13,7 +13,7 @@ struct SetChoiceMachine {
 }
 
 enum SetChoiceScenarios {
-    typealias Run = CheckRequest<SetChoiceMachine.Machine>
+    typealias Run = CheckRequest<SetChoiceMachine>
 
     static func all() throws -> [Run] {
         [

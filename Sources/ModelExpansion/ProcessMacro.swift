@@ -1,3 +1,4 @@
+import SwiftBasicFormat
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -88,7 +89,8 @@ extension ModelExpansion {
         let operations = ProtocolDeclSyntax(modifiers: [DeclModifierSyntax(name: .keyword(.public))],
             name: .identifier("_LinkedOperations"), memberBlock: MemberBlockSyntax(members: MemberBlockItemListSyntax(
                 signatures.map { MemberBlockItemSyntax(decl: $0, trailingTrivia: .newline) })))
-        return [DeclSyntax(operations)]
+        // The target writes this declaration directly, outside macro expansion.
+        return [operations.formatted().cast(DeclSyntax.self)]
     }
 
     static func serviceInterfaces(_ system: WiredSystemSyntax.System, for services: Set<String>) -> [DeclSyntax] {

@@ -17,16 +17,16 @@ private struct RequestedSeats {
 
 struct InvariantQueryHostTests {
     @Test func valuesBypassStartSelectionAndConstraints() throws {
-        let starts = try RequestedSeats.Machine.initialMachines()
-        #expect(Set(starts.map { $0.state.chosen }) == [1, 2])
-        #expect(RequestedSeats.State(chosen: 1).satisfies(.one))
-        #expect(!RequestedSeats.State(chosen: 0).satisfiesAll)
-        #expect(!RequestedSeats.State(chosen: 2).satisfies(.one))
+        let starts = try RequestedSeats.initialMachines()
+        #expect(Set(starts.map { $0.chosen }) == [1, 2])
+        #expect(RequestedSeats(chosen: 1).satisfies(.one))
+        #expect(!RequestedSeats(chosen: 0).satisfiesAll)
+        #expect(!RequestedSeats(chosen: 2).satisfies(.one))
     }
 
     @Test func recursivePredicateReadsTheSuppliedValue() {
-        let valid = RecursiveHelperLedger.State(entries: [2, 1], balance: 3)
-        let invalid = RecursiveHelperLedger.State(entries: [2, 1], balance: 4)
+        let valid = RecursiveHelperLedger(entries: [2, 1], balance: 3)
+        let invalid = RecursiveHelperLedger(entries: [2, 1], balance: 4)
         #expect(valid.satisfies(.balanceNeverExceedsTheEntries))
         #expect(valid.satisfiesAll)
         #expect(!invalid.satisfies(.balanceNeverExceedsTheEntries))
@@ -74,13 +74,13 @@ struct InvariantQueryHostTests {
             private var canPress: Bool { isEnabled(.action(.press)) }
             @Invariant var ready: Bool { seen || isEnabled(.action(.ring)) }
             """)
-        #expect(source.contains("try Machine._ownedEnabled(_selected, on: _model)"))
-        #expect(source.contains("try Machine._ownedEnabled(_selected, on: self)"))
+        #expect(source.contains("._ownedEnabled(_selected, on: _model, query: query)"))
+        #expect(source.contains("._ownedEnabled(_selected, on: self, query: query)"))
         #expect(source.contains("_operation.selected"))
-        #expect(!source.contains("Machine._ownedProjection("))
+        #expect(!source.contains("._ownedProjection("))
 
         let fields = try expand("@Constraint var admitted: Bool { !rack.clock.rang }")
-        #expect(!fields.contains("Machine._ownedEnabled("))
+        #expect(!fields.contains("._ownedEnabled("))
     }
 
     @Test func standaloneHostSharesOneGetter() throws {
@@ -106,11 +106,12 @@ struct InvariantQueryHostTests {
         #expect(generated.components(separatedBy: "value < maximum").count == 2)
         for (index, getter) in ["below", "zero"].enumerated() {
             #expect(generated.components(separatedBy: "return _model.`\(getter)`").count == 2)
-            #expect(generated.contains("return Self._readInvariant\(index)(_model)"))
-            #expect(generated.contains("Machine._readInvariant\(index)(_value)"))
-            #expect(generated.contains("_invariant\(index)(in: _execution, model: _loaded.get()"))
+            let selected = "Self._checksInvariant(.\(getter), named: \"\(getter)\", in: checking)"
+            #expect(generated.contains("if \(selected), !Self._readInvariant\(index)(self)"))
+            #expect(generated.contains("Reading._readInvariant\(index)($0)"))
+            #expect(generated.contains("Reading._readInvariant\(index)(self)"))
         }
-        #expect(generated.contains("func satisfies(_ invariant: Invariant, configuration: Configuration)"))
+        #expect(generated.contains("func satisfies(_ invariant: Invariant)"))
         let turn = try CheckedTurn(source: source, declaration: "Reading")
         #expect(try turn.definition("below") == "value < maximum")
         #expect(try turn.definition("zero") == "value = 0")

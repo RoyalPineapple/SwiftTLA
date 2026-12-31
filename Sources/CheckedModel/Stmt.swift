@@ -2,7 +2,7 @@
 ///
 /// The body keeps Swift's meaning: statements run in order and a later one sees an earlier
 /// assignment. Turning a body into one TLA+ action is the export's job, not the gate's.
-public indirect enum Stmt: Hashable, Sendable {
+public indirect enum Stmt: Hashable, Sendable, Codable {
     /// `try #when(condition)`: the action is not possible unless the condition holds.
     case when(Expr, SourceSpan)
     /// `assert(condition)` is a safety check at this point, including after an assignment.
@@ -46,14 +46,14 @@ extension Stmt {
 
 /// Where a step puts a message: a linked requirement that its owner resolves to a mailbox, or a queue in the state
 /// (a field, and the path through records to the queue inside it).
-public enum MessageDestination: Hashable, Sendable {
+public enum MessageDestination: Hashable, Sendable, Codable {
     case requirement(String)
     case queue(FieldID, path: [Int])
 }
 
 /// Outstanding events plus the already routed sends of the owner below them.
 /// Save the price at the same choice that selected their delivery.
-package struct MessageDemand: Hashable, Sendable {
+package struct MessageDemand: Hashable, Sendable, Codable {
     package var copies: Int
     package var queues: [MessageDestination: Int]
 
@@ -79,9 +79,12 @@ package struct OperationEffects: Sendable {
     package struct Ports: Equatable, Sendable {
         package let outputs: Int
         package let links: [String: Int]
+        /// Box indices from the owner to each nested scalar receiver.
+        package let nested: [[Int]: Int]
 
         func joining(_ other: Self) -> Self {
-            Self(outputs: max(outputs, other.outputs), links: links.merging(other.links, uniquingKeysWith: max))
+            Self(outputs: max(outputs, other.outputs), links: links.merging(other.links, uniquingKeysWith: max),
+                 nested: nested.merging(other.nested, uniquingKeysWith: max))
         }
     }
 
@@ -89,25 +92,44 @@ package struct OperationEffects: Sendable {
         package let roles: [String]
         package let boxes: [Int]
         package let number: Int
+        package let input: Int?
 
-        package init(roles: [String], boxes: [Int], number: Int) {
+        package init(roles: [String], boxes: [Int], number: Int, input: Int? = nil) {
             self.roles = roles
             self.boxes = boxes
             self.number = number
+            self.input = input
         }
     }
 
+    package let destinations: Set<String>
+    /// The owner's checked physical rows also account for retained events
+    /// and replies. A dropped payload is evaluated but occupies no slot.
+    package let outboxes: [String]
     package let operations: [String: Ports]
     package let turns: [Turn: Ports]
+    /// Action identity survives carrying even when the child owns a queue.
+    /// Copy IDs affect which instance runs, never its checked declaration.
+    package let sites: [Int: Turn]
+    package let network: [Turn: Ports]?
+    package let hasMembers: Bool
 
     package init?(_ model: Model, outputs: FieldID?, routes: [MessageDestination: String],
-                  messages: [[MessageDestination: Int]],
+                  outboxes: [FieldID: String], nested: [MessageDestination: [Int]] = [:], withoutInbox: Set<String>, messages: [[MessageDestination: Int]], networkSites: [Int: Turn]? = nil,
+                  deliveries: [Int: [[MessageDestination: Int]]] = [:],
                   roles members: [(String, OperationEffects?)] = [], own: Bool = true, pending: [Int: String] = [:]) {
         guard messages.count == model.actions.count else { return nil }
-        let empty = Dictionary(routes.values.map { ($0, 0) }, uniquingKeysWith: max)
-        let rows = messages.enumerated().map { index, most in
+        // A linked sender with no incoming route still occupies a port in the
+        // typed declaration. Only a resolved absence proves zero demand.
+        let ports = withoutInbox.union(routes.values)
+        destinations = ports
+        self.outboxes = outboxes.values.sorted()
+        let empty = Dictionary(uniqueKeysWithValues: ports.map { ($0, 0) })
+        func resolvePorts(_ index: Int, _ most: [MessageDestination: Int]) -> Ports {
             var links = empty
+            var held: [[Int]: Int] = [:]
             for (destination, count) in most {
+                if let path = nested[destination], count > 0 { held[path] = count }
                 if let name = routes[destination] { links[name] = Stmt.reserving(links[name, default: 0], rate: count) }
             }
             // A required service gets the request when its owner binds it. Concrete queues
@@ -116,13 +138,15 @@ package struct OperationEffects: Sendable {
                 links[requirement] = Stmt.reserving(links[requirement, default: 0], rate: 1)
             }
             let published = outputs.map { most[.queue($0, path: []), default: 0] } ?? 0
-            return Ports(outputs: published, links: links)
+            return Ports(outputs: published, links: links, nested: held)
         }
+        let rows = messages.enumerated().map { resolvePorts($0.offset, $0.element) }
         operations = Dictionary(zip(model.actions.map(\.name.unescapedSwift), rows), uniquingKeysWith: { $0.joining($1) })
 
-        // A leaf lists a bare turn number. An owned holder's own process
-        // lives in box zero, even when carried inside another holder.
-        var boxes: [[String]: [Int]] = [[]: own && !members.isEmpty ? [0] : []]
+        // A leaf lists a bare turn number. A holder's own process lives in
+        // box zero even if its only dependency is a supplied link.
+        hasMembers = networkSites != nil || !members.isEmpty
+        var boxes: [[String]: [Int]] = [[]: own && hasMembers ? [0] : []]
         for (index, member) in members.enumerated() {
             let outer = index + (own ? 1 : 0)
             boxes[[member.0]] = [outer]
@@ -132,6 +156,7 @@ package struct OperationEffects: Sendable {
             }
         }
         var steps: [Turn: Ports] = [:]
+        var indexed: [Int: Turn] = [:]
         var numbers: [[String]: Int] = [:]
         for process in model.processes where !process.linked {
             // A carried position uses the checked field path. The final component is the
@@ -156,9 +181,33 @@ package struct OperationEffects: Sendable {
                 numbers[roles, default: 0] += 1
                 let turn = Turn(roles: roles, boxes: boxes, number: numbers[roles, default: 0])
                 steps[turn] = rows[step]
+                indexed[step] = turn
             }
         }
         turns = steps
+        sites = networkSites ?? indexed
+        if let networkSites {
+            var resolved: [Turn: Ports] = [:]
+            for (index, site) in networkSites {
+                guard rows.indices.contains(index) else { return nil }
+                let variants = deliveries[index]
+                for (input, most) in (variants ?? [messages[index]]).enumerated() {
+                    let binding = Turn(roles: site.roles, boxes: site.boxes, number: site.number, input: variants == nil ? nil : input)
+                    guard resolved[binding] == nil else { return nil }
+                    let row = variants == nil ? rows[index] : resolvePorts(index, most)
+                    var links = row.links
+                    for (field, name) in outboxes {
+                        links[name] = most[.queue(field, path: []), default: 0]
+                    }
+                    // A carried turn checks its own subtree when it is dispatched.
+                    let nested = row.nested.filter { $0.key.first.map { $0 + 1 } != site.boxes.first }
+                    resolved[binding] = Ports(outputs: row.outputs, links: links, nested: nested)
+                }
+            }
+            network = resolved
+        } else {
+            network = nil
+        }
     }
 }
 
@@ -277,31 +326,7 @@ extension Stmt {
     }
 }
 
-extension Stmt {
-    /// The messages `body` removes from the front of each queue before anything else can happen: removals in its
-    /// top-level statements, as a queue's take makes. A step that takes from a queue it also sends to has that much
-    /// more room.
-    package static func takes(in body: [Stmt]) -> [MessageDestination: Int] {
-        var taken: [MessageDestination: Int] = [:]
-        for case .assign(let field, let value, _) in body {
-            taken.merge(value.removals(from: field, at: []), uniquingKeysWith: +)
-        }
-        return taken
-    }
-}
-
 extension Expr {
-    fileprivate func removals(from field: FieldID, at path: [Int]) -> [MessageDestination: Int] {
-        switch kind {
-        case .apply(.arrayRemovingFirst, let operands) where operands.count == 1:
-            return operands[0].removals(from: field, at: path).merging([.queue(field, path: path): 1], uniquingKeysWith: +)
-        case .recordWith(let base, let index, let value):
-            return base.removals(from: field, at: path).merging(value.removals(from: field, at: path + [index]), uniquingKeysWith: +)
-        default:
-            return [:]
-        }
-    }
-
     /// The most messages this value, written to `field`, appends to each queue inside it at `path` and below.
     fileprivate func appends<Destination: Hashable, Failure: Error>(
         to field: FieldID, at path: [Int], throughCopies: Bool,
@@ -326,6 +351,36 @@ extension Expr {
             return try inner(body, path)
         default:
             return [:]
+        }
+    }
+}
+
+extension MessageDemand {
+    /// Codable writes non-string-keyed dictionaries as alternating entries.
+    /// Sort them here so repeated builds hash exactly the same bytes.
+    package func encode(to encoder: any Encoder) throws {
+        var data = encoder.unkeyedContainer()
+        try data.encode(copies)
+        let destinations = queues.keys.sorted { a, b in
+            switch (a, b) {
+            case (.requirement(let x), .requirement(let y)): x < y
+            case (.requirement, .queue): true
+            case (.queue, .requirement): false
+            case (.queue(let x, let p), .queue(let y, let q)): x == y ? p.lexicographicallyPrecedes(q) : x < y
+            }
+        }
+        for destination in destinations {
+            try data.encode(destination)
+            try data.encode(queues[destination])
+        }
+    }
+
+    package init(from decoder: any Decoder) throws {
+        var data = try decoder.unkeyedContainer()
+        self.init(copies: try data.decode(Int.self))
+        while !data.isAtEnd {
+            let destination = try data.decode(MessageDestination.self)
+            queues[destination] = try data.decode(Int.self)
         }
     }
 }

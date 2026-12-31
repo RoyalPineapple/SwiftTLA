@@ -66,7 +66,7 @@ struct InitialBranchFailureTests {
     @Test("The authored addition traps before it can return a starting state")
     func checksFailureOnlyInitialOutcome() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            try atTrap { try CheckedAdditionPrefixInitialModel.Machine.initialMachines() }
+            try atTrap { try CheckedAdditionPrefixInitialModel.initialMachines() }
         })
     }
     #endif

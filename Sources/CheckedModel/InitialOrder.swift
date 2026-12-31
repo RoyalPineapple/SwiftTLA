@@ -15,10 +15,13 @@ extension Model {
     /// The order of stored properties need not match the order of assignments
     /// in `init`. Bind each initial choice before a later value can use it.
     package func initialOrder(reads: [Set<Int>], queries: [Set<Int>]) -> [(index: Int, readsState: Bool)]? {
+        let memberQueries = memberOffers.isEmpty ? [] : Self.helperMemberQueries(helpers)
         var dependencies: [Set<Int>] = []
         for field in fields {
             let input = field.start.input
-            guard input.queriedActions.isEmpty, input.calledHelpers.allSatisfy({ queries[$0].isEmpty }) else { return nil }
+            guard input.queriedActions.isEmpty, input.queriedMembers.isEmpty,
+                  input.calledHelpers.allSatisfy({ queries[$0].isEmpty && (memberQueries.isEmpty || memberQueries[$0].isEmpty) })
+            else { return nil }
             dependencies.append(input.calledHelpers.reduce(input.readFields) { $0.union(reads[$1]) })
         }
         var waiting = Set(fields.indices)

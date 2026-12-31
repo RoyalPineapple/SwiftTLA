@@ -12,6 +12,7 @@ let package = Package(
   platforms: [.macOS(.v14)],
   dependencies: [.package(name: "SwiftTLA", path: "../../..")],
   targets: [
+    .executableTarget(name: "InvalidUncheckedHolders", dependencies: generatedMachineDependencies),
     .executableTarget(name: "InvalidEffectRegistration", dependencies: generatedMachineDependencies),
     .executableTarget(
       name: "EffectDelegateConsumer",
@@ -54,19 +55,7 @@ let package = Package(
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(
-      name: "InvalidModelStoredState",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
       name: "InvalidObservedModelState",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
-      name: "InvalidTypedDSL",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
-      name: "InvalidTypedDSLUnknownField",
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(

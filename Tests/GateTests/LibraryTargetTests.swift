@@ -1,4 +1,6 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -158,6 +160,8 @@ extension LibraryTargetTests {
             "@TLAShared struct Other { let value: Int; func change() -> Int { 42 } }",
             "@TLAShared struct Other { @Wrapped var value: Int }",
             "@TLAShared struct Other { let value: Missing }",
+            "@TLAShared final class Other { let value = 0 }",
+            "@TLAShared struct Other { let value: AnyObject }",
             "@TLAShared struct Other { let next: [Other] }",
             "@TLAShared struct Int { let value: Bool }"
         ] {
@@ -181,6 +185,123 @@ extension LibraryTargetTests {
             "A": [("A.swift", entry)], "B": [("B.swift", entry)]
         ])
         #expect(result.models.isEmpty)
+        #expect(result.importedModels.isEmpty)
         #expect(result.diagnostics.contains { $0.message.contains("Entry") })
+    }
+}
+
+extension LibraryTargetTests {
+    @Test func nativeLeafDependenciesFollowBoundUses() throws {
+        let input = """
+            import Palette
+            import Operations
+            @TLAModel struct Number {
+                private(set) var value = 1
+                @Action mutating func next() { value = Math.twice(value) }
+            }
+            @TLAModel struct Lamp {
+                private(set) var color: Color = .red
+                @Process private static func run() async throws { try await go() }
+                @Step private mutating func go() { color = .green }
+            }
+            @TLAModel struct Local {
+                enum Color: String { case red = "local" }
+                private(set) var color: Color = .red
+                @Action mutating func reset() { color = .red }
+            }
+            @TLAModel struct Unrelated {
+                private(set) var value = 1
+                @Action mutating func reset() { value = 0 }
+            }
+            """
+        let palette = #"@TLAShared enum Color: String { case red = "R", green = "G" }"#
+        let math = "@TLALibrary enum Math { static func twice(_ n: Int) -> Int { n * 2 } }"
+        let result = Gate.check(sources: [("Models.swift", input)], libraries: [
+            "Palette": [("Color.swift", palette)], "Operations": [("Math.swift", math)]
+        ])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        #expect(result.models.map(\.name.swift) == ["Number", "Lamp", "Local", "Unrelated"])
+        let leaves = result.importedModels
+        try #require(leaves.map(\.record.name) == ["Number", "Lamp"])
+        #expect(leaves.map(\.modules) == [["Operations"], ["Palette"]])
+        #expect(leaves[0].owner.authoredInputs?.map(\.name.swift) == ["next"])
+        #expect(leaves[0].owner.model?.helpers.map(\.name.swift) == ["Math.twice"])
+        #expect(leaves[1].owner.processes.count == 1)
+    }
+}
+
+extension LibraryTargetTests {
+    @Test("A nested member's own calls and the holder's generated observations stay lexical")
+    func holderLocalNames() throws {
+        let process = """
+            @Process private static func run() async throws { try await clear() }
+            @Step private mutating func clear() { on = false }
+            """
+        for (role, steps, body, claim) in [
+            ("@Owned private(set)", process, "lamp.press()", "@Invariant var changed: Bool { previous.lamp.on != lamp.on }"),
+            ("@Linked", "", "try $lamp.send(.press)", "@Invariant var empty: Bool { pendingDeliveries.isEmpty }"),
+            ("@Owned private(set)", "", "lamp.press()", "@Constraint var admitted: Bool { isEnabled(.action(.push)) }")
+        ] {
+            let source = """
+                @TLAModel struct Panel {
+                    @TLAModel struct Lamp {
+                        private(set) var on = false
+                        @Action mutating func press() { on = true }
+                        \(steps)
+                    }
+                    \(role) var lamp = Lamp()
+                    @Action mutating func push() throws { \(body) }
+                    \(claim)
+                }
+                """
+            let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+            let checked = Gate.check(sources: [("Panel.swift", source)])
+            try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+            #expect(checked.models.contains { $0.name.swift == "Panel" })
+            #expect(checked.importedModels.isEmpty)
+            #expect(!Gate.check(declaration: model).needsTargetNames)
+        }
+    }
+
+    @Test("Missing owned members cannot hide target-bound handler calls or member arguments")
+    func holderBindingAgreement() throws {
+        let child = """
+            @TLAModel struct Worker {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                private(set) var value = 0
+                @Action mutating func set(@In(0...1) _ n: Int) { value = n; outputs.done() }
+            }
+            """
+        let dependencies = """
+            @TLALibrary enum Math { static func twice(_ n: Int) -> Int { n * 2 } }
+            @TLAShared struct Quantity { let number: Int }
+            @TLAShared enum Palette: String { case red = "R" }
+            """
+        for (argument, assignment, needsBinding) in [
+            ("1", "Math.twice(1)", true),
+            ("Quantity(number: 1).number", "1", true),
+            ("Palette.red == Palette.red ? 1 : 0", "1", true),
+            ("1", "1", false)
+        ] {
+            let holder = """
+                @TLAModel struct Holder {
+                    @Owned private(set) var worker = Worker()
+                    private(set) var received = 0
+                    @Action mutating func send() { worker.set(\(argument)) }
+                    @Outputs(of: \\Self.worker)
+                    private mutating func handle(_ output: Worker.Output) {
+                        switch output { case .done: received = \(assignment) }
+                    }
+                }
+                """
+            let model = try #require(Parser.parse(source: holder).statements.first?.item.as(StructDeclSyntax.self))
+            let attached = Gate.check(declaration: model)
+            #expect(attached.needsTargetNames == needsBinding)
+            let result = Gate.check(sources: [("Holder.swift", holder), ("Worker.swift", child), ("Helpers.swift", dependencies)])
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let targets = result.importedModels.filter { $0.record.name == "Holder" }
+            #expect(targets.count == (needsBinding ? 1 : 0))
+            #expect(targets.count == (attached.needsTargetNames ? 1 : 0))
+        }
     }
 }

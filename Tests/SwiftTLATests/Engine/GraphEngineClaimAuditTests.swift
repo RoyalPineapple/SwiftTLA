@@ -7,21 +7,18 @@ struct GraphEngineClaimAuditTests {
     func traceRejectsWrongTie() throws {
         let config = ShortestTraceSearch.Configuration(stateCount: 3, offsets: [0, 1, 2, 2], targets: [3, 3],
             initial: [2, 1, 2], goal: 3)
-        var machine = try ShortestTraceSearch.Machine.makeMachine(configuration: config)
+        var machine = try ShortestTraceSearch(configuredWith: config)
         _ = try machine.runToCompletion(maximumSteps: config.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(machine.state.trace == [2, 3])
-        var roots = machine.state
-        roots.queue = [1, 2, 3]
-        let wrongRoots = try ShortestTraceSearch.Machine._machineForRefinement(
-            roots, carrying: machine.snapshot._swiftTLACarried, configuration: config)
+        #expect(machine.trace == [2, 3])
+        let wrongRoots = try machine.replacing(queue: [1, 2, 3])
         #expect(try wrongRoots.violatedInvariants(checking: [.initialRootsKeepFirstOccurrence], atLevel: 1)
             == [.initialRootsKeepFirstOccurrence])
-        var parent = machine.state
-        parent.parent[2] = 1
-        parent.parentEdge[2] = 1
-        let wrongParent = try ShortestTraceSearch.Machine._machineForRefinement(
-            parent, carrying: machine.snapshot._swiftTLACarried, configuration: config)
+        var parentParent = machine.parent
+        parentParent[2] = 1
+        var parentParentEdge = machine.parentEdge
+        parentParentEdge[2] = 1
+        let wrongParent = try machine.replacing(parent: parentParent, parentEdge: parentParentEdge)
         #expect(try wrongParent.violatedInvariants(checking: [.parentsUseTheFirstOrderedEdge], atLevel: 1)
             == [.parentsUseTheFirstOrderedEdge])
     }
@@ -29,13 +26,12 @@ struct GraphEngineClaimAuditTests {
     @Test("The SCC model rejects a reversed completion order for disconnected singleton components")
     func componentsRejectReverseOrder() throws {
         let config = StronglyConnectedComponents.Configuration(successors: [[], []])
-        var machine = try StronglyConnectedComponents.Machine.makeMachine(configuration: config)
+        var machine = try StronglyConnectedComponents(configuredWith: config)
         _ = try machine.runToCompletion(maximumSteps: config.stepBound)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var reversed = machine.state
-        reversed.component.swapAt(0, 1)
-        let corrupted = try StronglyConnectedComponents.Machine._machineForRefinement(
-            reversed, carrying: machine.snapshot._swiftTLACarried, configuration: config)
+        var reversedComponent = machine.component
+        reversedComponent.swapAt(0, 1)
+        let corrupted = try machine.replacing(component: reversedComponent)
         #expect(try corrupted.violatedInvariants(checking: [.componentsFinishInDepthFirstOrder], atLevel: 1)
             == [.componentsFinishInDepthFirstOrder])
     }
@@ -46,11 +42,10 @@ struct GraphEngineClaimAuditTests {
             strong: [true], takes: [false], enabled: [true], required: [false], root: 1)
         let machine = try completedSearch(config)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(!machine.state.found)
-        var forged = machine.state
-        forged.status[0] = 2
-        let corrupted = try FairCycleSearch.Machine._machineForRefinement(
-            forged, carrying: machine.snapshot._swiftTLACarried)
+        #expect(!machine.found)
+        var forgedStatus = machine.status
+        forgedStatus[0] = 2
+        let corrupted = try machine.replacing(status: forgedStatus)
         #expect(try corrupted.violatedInvariants(checking: [.configurationsDescribeTheirWalks], atLevel: 1)
             == [.configurationsDescribeTheirWalks])
         #expect(try corrupted.violatedInvariants(checking: [.completionsMatchFairnessDefinition], atLevel: 1)
@@ -61,21 +56,17 @@ struct GraphEngineClaimAuditTests {
     func refinementRejectsFalseEvidence() throws {
         let config = ProjectionReview.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2], redirects: [],
             projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        var machine = try ProjectionReview.Machine.makeMachine(configuration: config)
+        var machine = try ProjectionReview(configuredWith: config)
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         try machine.step(.scanEdge)
         var failing = machine
         try machine.step(.answerTransition(allowed: true))
-        var missing = machine.state
-        missing.approvedProbes = 0
-        let skipped = ProjectionReview.Machine._machineForRefinement(missing, configuration: config)
+        let skipped = machine.replacing(approvedProbes: 0)
         #expect(try skipped.violatedInvariants(checking: [.everyNonstutterWasProbed], atLevel: 1)
             == [.everyNonstutterWasProbed])
         try failing.step(.answerTransition(allowed: false))
-        var ignored = failing.state
-        ignored.verdict = .satisfied
-        let corrupted = ProjectionReview.Machine._machineForRefinement(ignored, configuration: config)
+        let corrupted = failing.replacing(verdict: .satisfied)
         #expect(try corrupted.violatedInvariants(checking: [.failedObservationsAreDecisive], atLevel: 1)
             == [.failedObservationsAreDecisive])
     }
@@ -83,7 +74,7 @@ struct GraphEngineClaimAuditTests {
     @Test("The selected lasso must start at a root and close its loop with one edge per move")
     func rejectsBrokenContinuation() throws {
         typealias Search = SwiftTLA.LassoSearch
-        let initial = try Search.Machine.makeMachine()._systemModel()
+        let initial = try _CheckedSubject<Search>(configuredWith: .init())._systemModel()
         // Vary the stored trace under the same root, without asking Init to accept a completed search.
         func candidate(_ best: SwiftTLA.Trace) -> Search {
             Search(cycles: initial.cycles, paths: initial.paths, phase: initial.phase,
@@ -103,5 +94,47 @@ struct GraphEngineClaimAuditTests {
         #expect(!rootless.witnessCloses)
         let missing = candidate(.init(path: [1, 2], loop: [2], edges: [0]))
         #expect(!missing.witnessCloses)
+    }
+}
+
+private extension ShortestTraceSearch {
+    func replacing(parent parentValue: [Int]? = nil, parentEdge parentEdgeValue: [Int]? = nil,
+        queue queueValue: [Int]? = nil) throws -> Self {
+        let altered = Self(stateCount: stateCount, offsets: offsets, targets: targets, initial: initial,
+            goal: goal, level: level, parent: parentValue ?? parent, parentEdge: parentEdgeValue ?? parentEdge,
+            queue: queueValue ?? queue, admitted: admitted, head: head, current: current, edge: edge,
+            candidate: candidate, found: found, walker: walker, trace: trace, traceEdges: traceEdges)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
+    }
+}
+
+private extension StronglyConnectedComponents {
+    func replacing(component componentValue: [Int]? = nil) throws -> Self {
+        let altered = Self(count: count, offsets: offsets, targets: targets, index: index, lowlink: lowlink,
+            component: componentValue ?? component, parent: parent, cursor: cursor, stack: stack, top: top,
+            discovered: discovered, components: components, root: root, current: current, candidate: candidate)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried, configuration: configuration)
+    }
+}
+
+private extension FairCycleSearch {
+    func replacing(status statusValue: [Int]? = nil) throws -> Self {
+        let altered = Self(searching: searching, graph: graph, ranks: ranks, fairness: fairness,
+            required: required, root: root, node: node, visited: visited, status: statusValue ?? status,
+            level: level, parent: parent, parentEdge: parentEdge, numbered: numbered, head: head,
+            current: current, edge: edge, bestParent: bestParent, bestEdge: bestEdge, found: found,
+            walker: walker, cycle: cycle, cycleEdges: cycleEdges)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried)
+    }
+}
+
+private extension ProjectionReview {
+    func replacing(verdict verdictValue: Verdict? = nil, approvedProbes approvedProbesValue: Int? = nil) -> Self {
+        Self(initialAllowed: initialAllowed, offsets: offsets, targets: targets, redirects: redirects,
+            projections: projections, fairnessCount: fairnessCount, scope: scope,
+            fairnessUnavailable: fairnessUnavailable, phase: phase, verdict: verdictValue ?? verdict,
+            initial: initial, source: source, edge: edge, condition: condition, approvedEdges: approvedEdges,
+            approvedConditions: approvedConditions, approvedProbes: approvedProbesValue ?? approvedProbes,
+            rejectedEdge: rejectedEdge, rejectedCondition: rejectedCondition, behaviorAnswer: behaviorAnswer)
     }
 }

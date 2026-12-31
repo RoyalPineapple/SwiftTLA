@@ -34,7 +34,7 @@ struct SourceLayoutModel {
 }
 
 extension SourceLayoutModel {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("bounded", checking: [], deadlock: nil)]
     }
 }

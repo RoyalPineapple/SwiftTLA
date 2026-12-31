@@ -11,8 +11,8 @@ package func temporalConformanceRun(
       rendered: exported)
   }
   switch fairness {
-  case .none: return try run(UnfairTemporalMatrix.Machine.initialMachines())
-  case .weak: return try run(WeaklyFairTemporalMatrix.Machine.initialMachines())
-  case .strong: return try run(StronglyFairTemporalMatrix.Machine.initialMachines())
+  case .none: return try run(UnfairTemporalMatrix.initialMachines())
+  case .weak: return try run(WeaklyFairTemporalMatrix.initialMachines())
+  case .strong: return try run(StronglyFairTemporalMatrix.initialMachines())
   }
 }

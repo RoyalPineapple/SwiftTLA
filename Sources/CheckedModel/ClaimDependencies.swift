@@ -11,8 +11,8 @@ extension Model {
     }
 
     package enum ClaimInput: Hashable, Sendable {
-        case field(MemberPath), keys(MemberPath), next(MemberPath), setting(SettingID)
-        case constant(ConstantID), helper(HelperID), enabled(ActionID)
+        case field(MemberPath), keys(MemberPath), next(MemberPath), nextKeys(MemberPath), setting(SettingID)
+        case constant(ConstantID), helper(HelperID), enabled(ActionID), memberEnabled(MemberOfferID)
     }
 
     /// Keep a shortest path to an input for diagnostics. Source locations never
@@ -27,6 +27,7 @@ extension Model {
         package var nextFields: Set<FieldID> = []
         package var settings: Set<SettingID> = []
         package var enabled: Set<ActionID> = []
+        package var memberEnabled: Set<MemberOfferID> = []
         package var members: Set<MemberPath> = []
         package var keySets: Set<MemberPath> = []
         package var positions: Set<MemberPath> = []
@@ -55,12 +56,14 @@ extension Model {
         fileprivate init(_ reads: Dictionary<ClaimInput, InputOrigin>.Keys, fields stored: [Field]) {
             for input in reads {
                 switch input {
-                case .field(let path), .keys(let path), .next(let path):
-                    if case .next = input { nextFields.insert(path.field) } else { fields.insert(path.field) }
-                    if case .keys = input { keySets.insert(path) }
-                    classify(path, storage: stored[path.field.index].storage, rest: path.path[...], keysOnly: input == .keys(path))
+                case .field(let path), .keys(let path), .next(let path), .nextKeys(let path):
+                    let keysOnly = input == .keys(path) || input == .nextKeys(path)
+                    if input == .next(path) || input == .nextKeys(path) { nextFields.insert(path.field) } else { fields.insert(path.field) }
+                    if keysOnly { keySets.insert(path) }
+                    classify(path, storage: stored[path.field.index].storage, rest: path.path[...], keysOnly: keysOnly)
                 case .setting(let id): settings.insert(id)
                 case .enabled(let id): enabled.insert(id)
+                case .memberEnabled(let id): memberEnabled.insert(id)
                 case .constant, .helper: break
                 }
             }
@@ -101,7 +104,7 @@ extension Model {
             let requirements = ClaimRequirements(
                 needsConfiguration: !settings.isEmpty,
                 needsSnapshot: !inputs.positions.isEmpty || !inputs.carried.isEmpty,
-                needsMachine: !inputs.enabled.isEmpty || !inputs.effects.isEmpty || !inputs.scheduler.isEmpty
+                needsMachine: !inputs.enabled.isEmpty || !inputs.memberEnabled.isEmpty || !inputs.effects.isEmpty || !inputs.scheduler.isEmpty
                     || !inputs.nextFields.isEmpty || claim.origin == .scheduler,
                 needsMembers: needsMembers)
             return ClaimDependencies(owner: name, index: index, name: claim.name, role: claim.role, span: claim.span,
@@ -113,7 +116,7 @@ extension Model {
 extension Model {
     /// A finite union over declaration IDs, including self calls. Snapshot each
     /// child before merging it so recursion never aliases the updated element.
-    private static func resolve<T>(_ direct: [T], edges: [[Int]], merge: (inout T, T, Int) -> Bool) -> [T] {
+    private static func resolve<T>(_ direct: [T], edges: [[Int]], merge: (inout T, T, Int, Int) -> Bool) -> [T] {
         var result = direct
         var changed = true
         while changed {
@@ -121,7 +124,7 @@ extension Model {
             for index in result.indices {
                 for edge in edges[index] where result.indices.contains(edge) && index != edge {
                     let child = result[edge]
-                    if merge(&result[index], child, edge) { changed = true }
+                    if merge(&result[index], child, edge, index) { changed = true }
                 }
             }
         }
@@ -130,7 +133,7 @@ extension Model {
 
     static func helperDependencies(_ helpers: [Helper], direct: KeyPath<Expr, Set<Int>>) -> [Set<Int>] {
         let edges = helpers.map { $0.value.calledHelpers.sorted() }
-        return resolve(helpers.map { $0.value[keyPath: direct] }, edges: edges) { parent, child, _ in
+        return resolve(helpers.map { $0.value[keyPath: direct] }, edges: edges) { parent, child, _, _ in
             let count = parent.count
             parent.formUnion(child)
             return parent.count != count
@@ -141,23 +144,35 @@ extension Model {
         typealias Reads = [ClaimInput: InputOrigin]
         let nodes: [ClaimInput]
         let direct: [Reads]
+        let postState: [Bool]
 
         init(_ model: Model) {
+            postState = model.claims.map { $0.role.postStateReceiver }
             nodes = model.helpers.indices.map { ClaimInput.helper(HelperID($0)) }
                 + model.constants.indices.map { ClaimInput.constant(ConstantID($0)) }
                 + model.actions.indices.map { ClaimInput.enabled(ActionID($0)) }
+                + model.memberOffers.indices.map { ClaimInput.memberEnabled(MemberOfferID($0)) }
             direct = model.helpers.map { Self.reads([$0.value]) }
                 + model.constants.map { Self.reads([$0.value]) }
                 + model.actions.map { Self.reads($0.inputs) }
+                + model.memberOffers.map { Self.reads($0.inputs) }
                 + model.claims.map { Self.reads([$0.condition], next: $0.role.readsMove) }
         }
 
         func resolve() -> ArraySlice<Reads> {
             let ids = Dictionary(uniqueKeysWithValues: zip(nodes, nodes.indices))
             let edges = direct.map { $0.keys.compactMap { ids[$0] }.sorted() }
-            let all = Model.resolve(direct, edges: edges) { parent, child, edge in
+            let all = Model.resolve(direct, edges: edges) { parent, child, edge, index in
                 var changed = false
-                for (input, origin) in child {
+                for (read, origin) in child {
+                    var input = read
+                    if index >= nodes.count, postState[index - nodes.count], case .helper = nodes[edge] {
+                        switch read {
+                        case .field(let path): input = .next(path)
+                        case .keys(let path): input = .nextKeys(path)
+                        default: break
+                        }
+                    }
                     if let previous = parent[input], previous.via.count <= origin.via.count + 1 { continue }
                     parent[input] = .init(via: [nodes[edge]] + origin.via, span: origin.span)
                     changed = true
@@ -180,11 +195,14 @@ extension Model {
                 case .field(let id):
                     let read = MemberPath(field: id, path: path)
                     record(keysOnly ? .keys(read) : .field(read))
-                case .parameter(let id) where next: record(.next(.init(field: FieldID(id.index), path: path)))
+                case .parameter(let id) where next:
+                    let read = MemberPath(field: FieldID(id.index), path: path)
+                    record(keysOnly ? .nextKeys(read) : .next(read))
                 case .setting(let id): record(.setting(id))
                 case .constant(let id): record(.constant(id))
                 case .call(let id, _): record(.helper(id))
-                case .enabled(let id, _, _): record(.enabled(id))
+                case .enabled(let id, _): record(.enabled(id))
+                case .memberEnabled(let id, _): record(.memberEnabled(id))
                 case .recordField(let base, let index):
                     return visit(base, path: [index] + path, keysOnly: keysOnly)
                 case .apply(let op, let parts) where op == .dictKeys || op == .dictCount || op == .dictIsEmpty:

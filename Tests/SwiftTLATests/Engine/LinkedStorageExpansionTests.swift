@@ -5,8 +5,67 @@ import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
 
+private func field(_ name: String, in block: MemberBlockSyntax) throws -> PatternBindingSyntax {
+    let matches = block.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
+        .filter { $0.pattern.trimmedDescription == name }
+    try #require(matches.count == 1, "Expected exactly one \(name)")
+    return try #require(matches.first)
+}
+
+@discardableResult
+func expectMember(_ name: String, type: String, in model: StructDeclSyntax, linked: Bool = false) throws -> PatternBindingSyntax {
+    let member = try field(name, in: model.memberBlock)
+    #expect(member.typeAnnotation?.type.trimmedDescription.filter { !$0.isWhitespace } == type)
+    let storage = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
+    let backing = try field("_" + name, in: model.memberBlock)
+    #expect(backing.accessorBlock == nil)
+    #expect(backing.typeAnnotation?.type.trimmedDescription.filter { !$0.isWhitespace } == storage)
+    let readable = linked ? try field("$" + name, in: model.memberBlock) : member
+    if linked { #expect(readable.typeAnnotation?.type.trimmedDescription == storage) }
+    guard case .accessors(let methods)? = readable.accessorBlock?.accessors else {
+        Issue.record("Missing accessors for \(name)")
+        return backing
+    }
+    let read = try #require(methods.first { $0.accessorSpecifier.text == "get" }?.body)
+    try #require(read.statements.count == 1)
+    #expect(read.statements.first?.item.as(DeclReferenceExprSyntax.self)?.baseName.text == "_" + name)
+    #expect(methods.contains { $0.accessorSpecifier.text == "_modify" })
+    return backing
+}
+
 @Suite("Linked doors in generated Swift")
 struct LinkedStorageExpansionTests {
+    @Test("The target binding exposes a parseable async interface for result-bearing inputs")
+    func boundReplyInterface() throws {
+        let helpers = "@TLALibrary enum Math { static func twice(_ n: Int) -> Int { n * 2 } }"
+        let model = """
+            @TLAModel struct Meter {
+                private(set) var number = 0
+                @Action mutating func set(@In(0...2) to amount: Int) -> Int {
+                    number = Math.twice(amount)
+                    return number
+                }
+                @Action mutating func reset() { number = 0 }
+            }
+            """
+        let checked = Gate.check(sources: [("Math.swift", helpers), ("Meter.swift", model)])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let source = try MacroExpansionHost.importedMembers(checked.importedModels, module: "Fixtures",
+            libraries: [:], siblings: [Parser.parse(source: helpers), Parser.parse(source: model)])
+        let file = Parser.parse(source: source)
+        try #require(!file.hasError)
+        let interfaces = file.statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
+            .flatMap { $0.memberBlock.members }.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }
+        let operations = try #require(interfaces.first { $0.name.text == "_LinkedOperations" })
+        let methods = operations.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        try #require(methods.map(\.name.text) == ["set"])
+        let signature = methods[0].signature
+        #expect(signature.parameterClause.parameters.map(\.firstName.text) == ["to"])
+        #expect(signature.effectSpecifiers?.asyncSpecifier != nil)
+        #expect(signature.effectSpecifiers?.throwsClause != nil)
+        #expect(signature.returnClause?.type.trimmedDescription == "Int")
+    }
+
     private func expand(_ source: String, with children: [String] = []) throws -> StructDeclSyntax {
         let context = BasicMacroExpansionContext()
         let model = Parser.parse(source: source)
@@ -26,35 +85,20 @@ struct LinkedStorageExpansionTests {
         return try #require(file.statements.first?.item.as(StructDeclSyntax.self))
     }
 
-    private func field(_ name: String, in block: MemberBlockSyntax) throws -> PatternBindingSyntax {
-        let matches = block.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
-            .filter { $0.pattern.trimmedDescription == name }
-        try #require(matches.count == 1, "Expected exactly one \(name)")
-        return try #require(matches.first)
-    }
-
     private func getter(_ field: PatternBindingSyntax) -> ExprSyntax? {
         guard case .getter(let body)? = field.accessorBlock?.accessors, body.count == 1,
               case .expr(let expression)? = body.first?.item else { return nil }
         return expression
     }
 
-    private func storage(_ name: String, type: String, in model: StructDeclSyntax) throws -> PatternBindingSyntax {
-        let backing = try field("_" + name, in: model.memberBlock)
-        let door = try field("$" + name, in: model.memberBlock)
-        #expect(backing.accessorBlock == nil)
-        #expect(backing.typeAnnotation?.type.trimmedDescription == "SwiftTLA.LinkedDoor<\(type)>")
-        #expect(getter(door)?.as(DeclReferenceExprSyntax.self)?.baseName.text == "_" + name)
-        return backing
-    }
-
     @Test("An escaped member name gives plain storage, accessor and role names", arguments: [
-        ("@Linked var `class` = Chime()", ["private var _class: SwiftTLA.LinkedDoor<Chime>",
-            "var $class: SwiftTLA.LinkedDoor<Chime> { _class }"], "Use the linked door $class"),
-        ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class()")
+        ("@Linked var `class` = Chime()", ["_class", "$class"], "Use the linked door $class"),
+        ("@Owned private(set) var `class` = Bell()", ["_class"], "_swiftTLATakeOutputs_class")
     ])
     func escapedMemberName(source: String, peers: [String], accessor: String) throws {
-        let variable = try #require(Parser.parse(source: source).statements.first?.item.as(VariableDeclSyntax.self))
+        let file = Parser.parse(source: "struct Owner { \(source) }")
+        let owner = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
+        let variable = try #require(owner.memberBlock.members.first?.decl.as(VariableDeclSyntax.self))
         let mark = try #require(variable.attributes.first?.as(AttributeSyntax.self))
         let context = BasicMacroExpansionContext()
         let linked = mark.attributeName.trimmedDescription == "Linked"
@@ -65,8 +109,37 @@ struct LinkedStorageExpansionTests {
             ? MacroExpansionHost.LinkedMacro.expansion(of: mark, providingAccessorsOf: variable, in: context)
             : MacroExpansionHost.OwnedMacro.expansion(of: mark, providingAccessorsOf: variable, in: context)
         #expect(context.diagnostics.isEmpty)
-        #expect(declarations.map(\.trimmedDescription) == peers)
-        #expect(accessors.contains { $0.trimmedDescription.contains(accessor) }, "\(accessors.map(\.trimmedDescription))")
+        let fields = declarations.compactMap { $0.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
+        #expect(fields.map { $0.pattern.trimmedDescription } == peers)
+        #expect(fields.compactMap { $0.typeAnnotation?.type.trimmedDescription } ==
+            peers.map { _ in linked ? "SwiftTLA.LinkedDoor<Chime>" : "Bell" })
+        if linked {
+            let read = try #require(accessors.first { $0.accessorSpecifier.text == "get" })
+            #expect(read.attributes.trimmedDescription.contains(accessor))
+            return
+        }
+
+        // Follow the lending subscript used by the property through to its output handler.
+        let modify = try #require(accessors.first { $0.accessorSpecifier.text == "_modify" })
+        let yielded = try #require(modify.body?.statements.first?.item.as(YieldStmtSyntax.self))
+        guard case .single(let value) = yielded.yieldedExpressions else {
+            Issue.record("Expected one owned member")
+            return
+        }
+        let loan = try #require(value.as(InOutExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self))
+        let children = try MacroExpansionHost.OwnedMacro.childAccess(in: owner)
+        let child = try #require(children.first?.as(SubscriptDeclSyntax.self))
+        let parameters = child.parameterClause.parameters
+        #expect(loan.arguments.compactMap { $0.label?.text } == parameters.map(\.firstName.text))
+        guard case .accessors(let methods)? = child.accessorBlock?.accessors else {
+            Issue.record("Missing owned member accessors")
+            return
+        }
+        let write = try #require(methods.first { $0.accessorSpecifier.text == "_modify" })
+        let collect = try #require(write.body?.statements.last?.item.as(FunctionCallExprSyntax.self))
+        #expect(collect.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == accessor)
+        #expect(collect.arguments.compactMap { $0.label?.text } == ["choices", "assertions"])
+        #expect(collect.arguments.map { $0.expression.trimmedDescription } == parameters.compactMap { $0.secondName?.text })
     }
 
     @Test("An injected link starts with its required role")
@@ -105,16 +178,24 @@ struct LinkedStorageExpansionTests {
         ])
         let expanded = try MacroExpansionHost.expandEngineSource(file, in: context)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        #expect(expanded.contains("SwiftTLAGateRecord.\(demand)"))
+        #expect(expanded.contains(demand))
         let generated = Parser.parse(source: expanded)
         try #require(!generated.hasError)
         let client = try #require(generated.statements.first?.item.as(StructDeclSyntax.self))
-        let backing = try storage("inventory", type: "Inventory", in: client)
+        let backing = try expectMember("inventory", type: "Inventory", in: client, linked: true)
         let call = try #require(backing.initializer?.value.as(FunctionCallExprSyntax.self))
         #expect(call.calledExpression.trimmedDescription == ".init")
         #expect(call.arguments.count == 1)
         #expect(call.arguments.first?.label?.text == "_requiring")
-        #expect(call.arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue == "inventory")
+        let role = try #require(call.arguments.first?.expression.as(MemberAccessExprSyntax.self))
+        #expect(role.base?.trimmedDescription == "Self")
+        let target = try field(role.declName.baseName.text, in: client.memberBlock)
+        #expect(target.typeAnnotation?.type.trimmedDescription == "SwiftTLA._LinkTarget")
+        let requirement = try #require(getter(target)?.as(FunctionCallExprSyntax.self))
+        #expect(requirement.calledExpression.trimmedDescription == ".requirement")
+        try #require(requirement.arguments.count == 2)
+        #expect(requirement.arguments.first?.expression.as(IntegerLiteralExprSyntax.self)?.literal.text == "0")
+        #expect(requirement.arguments.last?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue == "inventory")
     }
 
     @Test("A link built in init leaves its backing storage for the authored constructor")
@@ -130,8 +211,10 @@ struct LinkedStorageExpansionTests {
                     service = MeterService(factor: factor)
                 }
             }
-            """)
-        let backing = try storage("service", type: "MeterService", in: owner)
+            """, with: [
+                "@TLAModel struct MeterService { let factor: Int; private(set) var value = 0; @Action mutating func add() { value += factor } }"
+            ])
+        let backing = try expectMember("service", type: "MeterService", in: owner, linked: true)
         #expect(backing.initializer == nil)
     }
 
@@ -153,7 +236,7 @@ struct LinkedStorageExpansionTests {
                 "@TLAModel struct Chime { private(set) var count = 0; @Action mutating func ring() { count += 1 } }",
             ])
         for role in ["chime", "silent"] {
-            let backing = try storage(role, type: "Chime", in: owner)
+            let backing = try expectMember(role, type: "Chime", in: owner, linked: true)
             #expect(backing.initializer == nil)
         }
         let enums = owner.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -178,7 +261,7 @@ struct LinkedStorageExpansionTests {
 
 /// Generated members that Swift must accept for the kinds of member a model with settings holds.
 extension LinkedStorageExpansionTests {
-    @Test("A configured process receives its real roles at their authored assignments")
+    @Test("A configured process exposes the owned button and the linked journal through their own storage")
     func processStartsWithSuppliedMembers() throws {
         let owner = try expand("""
             @TLAModel
@@ -202,19 +285,11 @@ extension LinkedStorageExpansionTests {
                 "@TLAModel struct Journal { let depth: Int; private(set) var count = 0; @Action mutating func append(@In(0...1) symbol: Int) -> Int { count += symbol; return count } }",
                 "@TLAModel struct Button { let limit: Int; private(set) var count = 0; @Action mutating func tap() { count += 1 } }",
             ])
-        let roots = try #require(owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == "_networkRoots" })
-        let body = try #require(roots.body).trimmedDescription
-        #expect(body.contains("_button: try _parts.model(0, as: Button.Machine.self)"))
-        #expect(body.contains("_journal: try _parts.model(1, as: Journal.Machine.self)"))
-        #expect(body.contains("try _parts._configuration(as: Configuration.self)"))
-        for role in ["button", "journal"] {
-            let start = try field("_swiftTLAStart_" + role, in: owner.memberBlock)
-            #expect(getter(start)?.trimmedDescription.hasSuffix("?._" + role) == true)
-        }
+        try expectMember("button", type: "Button", in: owner)
+        try expectMember("journal", type: "Journal", in: owner, linked: true)
     }
 
-    @Test("A configured holder receives its owned copies by identity")
+    @Test("A configured holder stores and reads owned copies keyed by their member IDs")
     func configuredStartTakesOwnedCopies() throws {
         let owner = try expand("""
             @TLAModel
@@ -232,13 +307,7 @@ extension LinkedStorageExpansionTests {
                 }
             }
             """)
-        let roles = try #require(owner.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "_SwiftTLAInitialMembers" })
-        let lamps = try field("_lamps", in: roles.memberBlock)
-        #expect(lamps.typeAnnotation?.type.trimmedDescription.filter { !$0.isWhitespace } == "[MemberID<Lamp>:Lamp]")
-        let roots = try #require(owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == "_networkRoots" })
-        #expect(roots.trimmedDescription.contains("_lamps: try _parts.copies(0, as: Lamp.Machine.self)"))
+        try expectMember("lamps", type: "[MemberID<Lamp>:Lamp]", in: owner)
     }
 
     @Test("An own input beside a process leaves no own action out of the generated switches")
@@ -268,36 +337,14 @@ extension LinkedStorageExpansionTests {
         let entry = try #require(functions.first { $0.name.text == "perform" })
         let body = try #require(entry.body)
         let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-        #expect(tokens.contains("guardlet_request=Owner._stepInput(_action)else{throwSwiftTLA.SystemMachineError.memberMismatch}"))
-        #expect(tokens.contains("try_model._performStep(_request)"))
+        #expect(tokens.contains("guardcase._input(let_request)=_actionelse{throw"))
+        #expect(tokens.contains("try_model._performStep(_request,choices:_choices,assertions:_assertions)"))
         let inputs = try #require(functions.first { $0.name.text == "_visitOwnerInputs" })
         let offered = inputs.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-        #expect(offered.contains("ifcase.poke=_own{try_visit(.`_input_poke`(_own))}"))
-        let turns = try field("_wholeTurns", in: specification.memberBlock)
-        #expect(turns.trimmedDescription.contains("Owner._heldTake("))
-    }
-
-    @Test("An input that writes before it picks still runs with a choice script")
-    func choiceAfterWrite() throws {
-        let model = try expand("""
-            @TLAModel
-            struct LateChoice {
-                private(set) var value = 0
-
-                @Action mutating func roll() throws {
-                    value += 1
-                    let next = try #oneOf(1...3)
-                    value += next
-                }
-            }
-            """)
-        let method = try #require(model.memberBlock.members.compactMap {
+        #expect(offered.contains("tryModel._visitActionCandidates(model:model,pools:pools){try_visit(._input($0))}"))
+        let take = try #require(owner.memberBlock.members.compactMap {
             $0.decl.as(FunctionDeclSyntax.self)
-        }.first { $0.name.text == "step" })
-        #expect(method.trimmedDescription.contains("_performStep(input)"))
-        let dispatch = try #require(model.memberBlock.members.compactMap {
-            $0.decl.as(FunctionDeclSyntax.self)
-        }.first { $0.name.text == "_performStep" })
-        #expect(dispatch.trimmedDescription.contains("_pickInPlace"))
+        }.first { $0.name.text == "_take" })
+        #expect(take.trimmedDescription.contains("Self._heldTake("))
     }
 }

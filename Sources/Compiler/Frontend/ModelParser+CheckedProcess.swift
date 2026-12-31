@@ -96,7 +96,7 @@ extension ParserSession {
             let owner = call.frame?.procedure
             declarationLocations.actions[call.action, default: []].append(action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
             let label = AlgorithmLabelModel(name: call.sourceLabel)
-            let reference = AuthoredTurn(process: process.ordinal, index: index, method: call.name, identity: identity)
+            let reference = AuthoredTurn(position: .process(process.ordinal, turn: index), method: call.name, identity: identity)
             // Several processes each keep where they stand, as the gate's position fields do.
             return (owner, .init(label: label, turn: reference, entry: plan.entry == index, omitsPosition: plan.canOmitPosition))
         }

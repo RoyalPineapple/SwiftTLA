@@ -16,7 +16,7 @@ struct DivisionAdmissionTLCTests {
     func configuredBoundaryVariants(probe: Probe) throws {
         let configuration = DivisionAdmission.Configuration(stateLimit: probe == .beyondBoundary ? 2 : 4,
             limitActions: probe == .rejectedAction, guardDivision: probe == .shortCircuit)
-        let scenario = CheckRequest<DivisionAdmission.Machine>("division", configuration: configuration, checking: [.BeforeZeroDivisor])
+        let scenario = CheckRequest<DivisionAdmission>("division", configuration: configuration, checking: [.BeforeZeroDivisor])
         let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let selected: Set<String> = probe == .coincidentInvariant ? ["BeforeZeroDivisor"] : []
         let bundle = try rendered.tlaBundle(checking: selected, checkDeadlock: false)

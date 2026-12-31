@@ -23,35 +23,4 @@ package enum FreezeRules {
             Self.needsGoalObservation(hit: firstHits[field]) && containsGoal[field] ? level : firstHits[field]
         }
     }
-
-    private static let _tlaSource: Swift.String = "enum FreezeRules {\n    package static func frozenBefore(hit: Int, level: Int) -> Bool {\n        hit != 0 && hit < level\n    }\n    package static func needsGoalObservation(hit: Int) -> Bool {\n        hit == 0\n    }\n    package static func permits(firstHits: [Int], changed: [Bool], level: Int) -> Bool {\n        (0 ..< firstHits.count).allSatisfy { field in\n            !Self.frozenBefore(hit: firstHits[field], level: level) || !changed[field]\n        }\n    }\n    package static func recordedHits(firstHits: [Int], containsGoal: [Bool], level: Int) -> [Int] {\n        (0 ..< firstHits.count).map { field in\n            Self.needsGoalObservation(hit: firstHits[field]) && containsGoal[field] ? level : firstHits[field]\n        }\n    }\n}"
-
-    @_disfavoredOverload
-    package static func frozenBefore(hit: some SwiftTLA.TypedExpression<Int>, level: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("FreezeRules!frozenBefore", arity: 2), [.value(hit.stateExpr), .value(level.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func needsGoalObservation(hit: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("FreezeRules!needsGoalObservation", arity: 1), [.value(hit.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func permits(firstHits: some SwiftTLA.TypedExpression<[Int]>, changed: some SwiftTLA.TypedExpression<[Bool]>, level: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("FreezeRules!permits", arity: 3), [.value(firstHits.stateExpr), .value(changed.stateExpr), .value(level.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func recordedHits(firstHits: some SwiftTLA.TypedExpression<[Int]>, containsGoal: some SwiftTLA.TypedExpression<[Bool]>, level: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<[Int]> {
-        SwiftTLA.Expr<[Int]>(SwiftTLA.StateExpr.operatorApplication(.reference("FreezeRules!recordedHits", arity: 3), [.value(firstHits.stateExpr), .value(containsGoal.stateExpr), .value(level.stateExpr)]))
-    }
-}
-
-extension FreezeRules: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "FreezeRules"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .librarySource(_tlaSource)
-    }
 }

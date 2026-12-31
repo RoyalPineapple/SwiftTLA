@@ -218,8 +218,9 @@ package struct InitializationCertificate {
                 && (0..<declared).allSatisfy { number in initializedBy[number] > 0 }
                 && (1..<cursor).allSatisfy { entry in
                     (1..<entries[entry - 1]).allSatisfy { earlier in
-                        initializedBy[earlier - 1] < entry || !independent[initializedBy[earlier - 1] - 1]
-                            || !(offsets[initializedBy[earlier - 1] - 1]..<offsets[initializedBy[earlier - 1]])
+                        let producer: Int = initializedBy[earlier - 1]
+                        return producer < entry || !independent[producer - 1]
+                            || !(offsets[producer - 1]..<offsets[producer])
                                 .allSatisfy { read in initializedBy[reads[read] - 1] < entry }
                     }
                 }

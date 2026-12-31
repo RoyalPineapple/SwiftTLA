@@ -7,28 +7,13 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.InPlaceStepSyntax
 import struct SwiftTLACheckedModel.Model
 import enum SwiftTLACheckedModel.Stmt
 
-/// The default linked declarations shared by built-in and author-defined model plugins.
-public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
-
-/// What the built-in model plugin and swifttla-generate link: the standard declarations, and the types and
-/// operators the engine models share. An author's plugin does not link the engine's.
-package var engineLinkedDeclarations: [any TLALinked.Type] {
-    // A generation round owns the entire target, including deletions.
-    // The installed engine supplies declarations only outside such a round.
-    if LinkedDeclarations.sourceDeclarations != nil { return standardLinkedDeclarations }
-    return standardLinkedDeclarations + engineSharedDeclarations
-}
-
-// MARK: - Macros
-
-/// A model macro, written once here. A plugin supplies only its linked list: the formal modules and shared declarations
-/// its models may name. `@TLAModelPlugin` writes it from the plugin's attribute.
-public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-    static var linked: [any TLALinked.Type] { get }
-}
+/// Shared by the compiler plugin and the engine generator. Both receive client
+/// declarations from the checked target and use the same standard library.
+public protocol ModelExpansion: MemberMacro, MemberAttributeMacro, ExtensionMacro {}
 
 extension ModelExpansion {
     public static func expansion(
@@ -45,7 +30,7 @@ extension ModelExpansion {
             return ["@_TLAStateField"]
         }
         guard member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self) || member.is(InitializerDeclSyntax.self)
-            || member.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil else { return [] }
+            || member.is(FunctionDeclSyntax.self) else { return [] }
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads"
                   || (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
@@ -73,15 +58,20 @@ extension ModelExpansion {
             }
             return []
         }
-        if member.is(InitializerDeclSyntax.self) {
-            let names = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init).compactMap { field -> String? in
-                // A role initialized in the body takes its checked argument at the
-                // written assignment, rather than installing a stored default.
-                guard field.binding.initializer != nil || field.isMember else { return nil }
-                let storage = field.binding.initializer == nil ? "" : field.backingName
-                return String(reflecting: field.name) + ": " + String(reflecting: storage)
+        if let function = member.as(FunctionDeclSyntax.self),
+           let attempt = AttemptMethods.attribute(for: function, in: declaration) {
+            return [attempt]
+        }
+        if let initializer = member.as(InitializerDeclSyntax.self) {
+            let stored = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init)
+            let inputs = StartArguments(stored, initializer: initializer).labels
+            let names = inputs.isEmpty ? stored.filter { $0.binding.initializer != nil }.map {
+                String(reflecting: $0.name) + ": " + String(reflecting: $0.backingName)
+            } : []
+            if !names.isEmpty || !inputs.isEmpty {
+                let storage = names.isEmpty ? ":" : names.joined(separator: ", ")
+                return ["@_TLAStartMembers([\(raw: storage)], selecting: \(literal: inputs))"]
             }
-            if !names.isEmpty { return ["@_TLAStartMembers([\(raw: names.joined(separator: ", "))])"] }
         }
         if let method = member.as(FunctionDeclSyntax.self), method.signature.effectSpecifiers?.asyncSpecifier != nil,
            !method.attributes.contains(where: { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Process" }),
@@ -95,22 +85,34 @@ extension ModelExpansion {
                   declaration.memberBlock.members.contains(where: {
                       $0.decl.as(StructDeclSyntax.self)?.name.sourceIdentifierName == record.name.sourceIdentifierName
                   }) else { return [] }
-            return Gate.supportsNestedRecords(declaration) ? ["@_TLARecordValue"] : []
+            guard Gate.supportsNestedRecords(declaration) else { return [] }
+            // Listing conditional inherited conformances on the ordinary macro
+            // prevents Swift synthesizing Equatable for an authored Hashable.
+            if let owner = declaration.as(StructDeclSyntax.self),
+               !ReceiverValueRequirements(record, owner: owner).projections.isEmpty {
+                return ["@_TLAReceiverRecordValue"]
+            }
+            return ["@_TLARecordValue"]
         }
         guard let enumeration = member.as(EnumDeclSyntax.self),
               enumeration.name.text != StructModelSyntax.actionTypeName else { return [] }
-        // The model's `@Outputs` enum is expanded by `@Outputs` alone, as it was beside the model.
-        if enumeration.attributes.contains(where: {
+        let outputs = enumeration.attributes.contains(where: {
             guard let attribute = $0.as(AttributeSyntax.self) else { return false }
             return SourceDeclarationTypes.attributeName(attribute) == "Outputs" && attribute.arguments == nil
-        }) { return [] }
+        })
         if SourceDeclarationTypes.isPayloadEnum(enumeration) {
             let inherited = SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)
-            guard enumeration.genericParameterClause == nil, inherited.contains("Hashable"),
-                  !inherited.contains("TLAValueType") else { return [] }
+            guard enumeration.genericParameterClause == nil, !inherited.contains("TLAValueType") else { return [] }
+            guard !outputs else { return [] }
+            if let owner = declaration.as(StructDeclSyntax.self),
+               !ReceiverValueRequirements(enumeration, owner: owner).projections.isEmpty {
+                return ["@_TLAReceiverVariantValue"]
+            } else if !inherited.contains("Hashable") {
+                return []
+            }
             return ["@_TLAVariantValue"]
         }
-        guard let value = NestedValueMacro(enumeration) else { return [] }
+        guard !outputs, let value = NestedValueMacro(enumeration) else { return [] }
         return [value.attribute]
     }
 
@@ -130,9 +132,7 @@ extension ModelExpansion {
         of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).gateSourceTexts) {
-            try expandMembers(of: node, declaration: original, in: host)
-        }
+        try expandMembers(of: node, declaration: original, in: host)
     }
 
     /// Initializers and the methods that read each `@In` domain belong to the author's struct so
@@ -143,6 +143,7 @@ extension ModelExpansion {
     ) throws -> [DeclSyntax] {
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
         let initializers = try modelInitializers(model, system: system, syntax: syntax, projectsState: !ownPart && compiled.projectsState,
+            executable: !ownPart && compiled.hasMachine,
             positionType: !ownPart && compiled.carriesStorage ? syntax.refinementPositionType : nil,
             carriesStorage: compiled.carriesStorage)
         return initializers + operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
@@ -150,7 +151,8 @@ extension ModelExpansion {
 
     package static func expandMembers(
         of node: AttributeSyntax, declaration original: some DeclGroupSyntax,
-        prepared: Gate.DeclarationResult? = nil, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)? = nil,
+        prepared: Gate.DeclarationResult? = nil, links: LinkedDeclarations = ModelSourceCompiler.standardLinks,
+        separateSurface: (([DeclSyntax]) -> Void)? = nil,
         in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
@@ -166,10 +168,10 @@ extension ModelExpansion {
             if let model = declaration.as(StructDeclSyntax.self) {
                 let nested = host.lexicalContext.contains { context in
                     guard let outer = context.as(StructDeclSyntax.self), outer.name.text != model.name.text else { return false }
-                    // An outer model can use the author's own macro in place of @TLAModel.
-                    return !outer.attributes.isEmpty
+                    return Gate.modelAttribute(in: outer) != nil
                 }
-                let result = prepared ?? Gate.check(declaration: model, nestedInModel: nested)
+                let result = prepared ?? Gate.check(declaration: model, nestedInModel: nested,
+                    shared: links.target?.imports ?? ModelSourceCompiler.standardImports)
                 result.diagnostics.forEach { context.diagnose($0) }
                 guard result.diagnostics.isEmpty else { return [] }
                 checked = result
@@ -178,7 +180,7 @@ extension ModelExpansion {
                     if system?.needsEnabledReceipt == true,
                        !Gate.Record.namesMachine(model) || !host.lexicalContext.allSatisfy({ Gate.Record.namesMachine($0) }) {
                         throw SourceParseDiagnostic(message: "An inherited isEnabled query across files requires the SwiftTLAGate "
-                            + "record to name this holder. Give the holder and enclosing types internal or wider access "
+                            + "plugin to name this holder. Give the holder and enclosing types internal or wider access "
                             + "and no unbound generic parameters, or declare the owned roles inside this model.", source: model.name)
                     }
                 } catch let diagnostic as SourceParseDiagnostic {
@@ -187,17 +189,257 @@ extension ModelExpansion {
                 }
             }
         }
-        let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
-            separateSurface: separateSurface, in: context)
-        guard !members.isEmpty else { return [] }
-        if let model = original.as(StructDeclSyntax.self), let token = InvariantQueryCollision.first(in: model, generated: members) {
+        // A holder's demand functions and checker binding use the same declaration identity.
+        let receipt = declaration.as(StructDeclSyntax.self).flatMap { operationDemand(of: $0, in: context) }
+        // The implementation must share private access with the authored method.
+        // A separate target binding calls it through the model's typed accessors.
+        var lexical: [DeclSyntax] = []
+        if let model = declaration.as(StructDeclSyntax.self) {
+            lexical = AttemptMethods.members(in: model, context: context)
+            lexical += try MacroExpansionHost.OwnedMacro.childAccess(in: model)
+            if system != nil {
+                lexical.append("@_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?")
+            }
+        }
+        // A template is a declaration, not a checked machine. Only a client
+        // binding can contribute the plan for a concrete receiver.
+        if let model = declaration.as(StructDeclSyntax.self), let header = checked?.header,
+           header.parameters.isTemplate, checked?.model == nil {
+            let storage = try modelInitializers(model, system: system)
+            let accessors = try system.map { try SwiftBackend.ownedAccessors($0, sites: outputSites($0, in: context)) } ?? []
+            var steps = try StructModelSyntax.templateSignatures(in: model, header: header) + bindingAccess(in: model, header: header)
+            if header.output == nil {
+                steps.append("public typealias Output = Swift.Never")
+                steps.append("public typealias _Outputs = SwiftTLA._SilentOutputs")
+            }
+            steps += holderInputs(in: model, header: header)
+            steps += try SwiftBackend.templateValueStep(in: model, header: header)
+            return lexical + storage + accessors + steps + checkingMembers(of: model, header: header, checked: nil,
+                target: links.target != nil, binding: receipt)
+        }
+        if system != nil {
+            lexical.append("var _swiftTLATransport: SwiftTLA._InstalledTransport?")
+        }
+        if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
+           let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
+            // A model that refines another can itself be the target of a mapping.
+            // Its sole process family accepts explicitly translated positions.
+            let positions = Gate.NativeStorage(model, checked: checked).positions
+            let positionType = StructModelSyntax.refinementPositionType(
+                for: model, position: system == nil && positions.count == 1 ? positions.first : nil)
+            let storage = try modelInitializers(model, system: system, projectsState: system == nil,
+                executable: system == nil, positionType: positionType, carriesStorage: positionType != nil, targetBinding: true)
+            var access = try storage + StructModelSyntax.templateSignatures(in: model, header: header)
+                + bindingAccess(in: model, header: header, withinModule: true)
+            if var system {
+                system.targetBinding = true
+                access += services(of: model, system: system)
+                access += linkedStorage(system, targetBinding: true)
+                // Owned handlers run inside the lexical accessor. Only wire deliveries
+                // call a handler from the generated extension in a different file.
+                let linked = Set(system.members.filter(\.isLinked).map(\.handle))
+                for handler in system.handlers where linked.contains(handler.memberHandle) {
+                    access.append(bindingMethod(handler.declaration, visibility: ""))
+                }
+                for role in system.members + system.requirements {
+                    let type = role.isLinked
+                        ? "SwiftTLA.\(role.isCopies ? "LinkedCopies" : "LinkedDoor")<\(role.typeName)>"
+                        : role.isCopies ? "[SwiftTLA.MemberID<\(role.typeName)>: \(role.typeName)]" : role.typeName
+                    access.append("""
+                        var \(raw: system.storage(role.handle)): \(raw: type) {
+                            _read { yield _\(raw: role.handle) }
+                            _modify { yield &_\(raw: role.handle) }
+                        }
+                        """)
+                    if !role.isLinked {
+                        access.append("""
+                            mutating func _swiftTLAWith_\(raw: role.handle)<Result>(
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?,
+                                _ body: (inout \(raw: type)) throws -> Result
+                            ) rethrows -> Result {
+                                try body(&self[_swiftTLAChild_\(raw: role.handle): _choices, assertions: _assertions])
+                            }
+                            """)
+                    }
+                }
+                access += try SwiftBackend.ownedAccessors(system, sites: outputSites(system, in: context))
+                access.append("var _swiftTLAIsIdle = false")
+                if system.members.contains(where: \.isLinked) {
+                    access.append("var _swiftTLAPendingDeliveries: [Delivery] = []")
+                    access.append("private var pendingDeliveries: [Delivery] { _swiftTLAPendingDeliveries }")
+                }
+            }
+            if let output = header.output {
+                let requests = output.name + "Requests"
+                access.append("var _swiftTLAOutputs = \(raw: requests)._ModelBinding()")
+                access.append("var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?")
+                access.append("""
+                    private var outputs: \(raw: requests)._ModelBinding {
+                        get { _swiftTLAOutputs }
+                        _modify { yield &_swiftTLAOutputs }
+                    }
+                    """)
+            }
+            // The checked extension supplies the concrete types of suspended
+            // values, including records belonging to another Swift module.
+            if !header.processes.isEmpty {
+                access.append("var _swiftTLALocals = _SwiftTLALocals()")
+            }
+            for position in positions {
+                let initial = position.family == nil ? "Self._swiftTLAEntry" + position.suffix : "[:]"
+                access.append("var \(raw: position.storage): \(raw: position.storedType) = \(raw: initial)")
+            }
+            // Only buffers owned by the action can be released. A dictionary
+            // of linked copies is a projection of the link, even when empty.
+            let fields = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting && !$0.isMember }
+            let buffers = InPlaceStepSyntax.emptyValues(of: fields.map(\.member))
+            if !buffers.isEmpty {
+                let clear = fields.compactMap { field in buffers[field.name].map { "self.\(field.identifier.text) = \($0)" } }
+                access.append("mutating func _swiftTLAReleaseBuffers() { \(raw: clear.joined(separator: "\n")) }")
+            }
+            return lexical + access + checkingMembers(of: model, header: header, checked: nil,
+                target: links.target != nil, binding: receipt)
+        }
+        // The generator expands the surface first. Keep that order when the compiler
+        // requests all members together, including the authored attempt overloads.
+        var surface: [DeclSyntax] = []
+        let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system, links: links,
+            separateSurface: { surface = $0 }, receipt: receipt, in: context)
+        guard !members.isEmpty || !surface.isEmpty else { return [] }
+        if let model = original.as(StructDeclSyntax.self),
+           let token = InvariantQueryCollision.first(in: model, generated: surface + members) {
             let message = "Rename '\(token.sourceIdentifierName)'. SwiftTLA generates this name for invariant queries."
             host.diagnose(Diagnostic(node: Syntax(token), message: ModelDiagnostic("invariant-query-collision", message: message)))
             return []
         }
-        guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + outputGraph(of: model, header: header, system: system, judged: checked?.model != nil,
-                                     in: context)
+        separateSurface?(surface)
+        var result = separateSurface == nil ? surface : []
+        guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return result + members }
+        result += lexical
+        result += members
+        result += checkingMembers(of: model, header: header, checked: checked?.model,
+                                  target: links.target != nil, binding: receipt)
+        return result
+    }
+
+    /// A payload without a checking receipt still has a Swift input signature.
+    /// Report which unmarked scalar arguments need a holder without inventing
+    /// a root or a domain for them. Gate admits Bool, Int and String here; only
+    /// Bool has a whole-type input domain.
+    private static func holderInputs(in model: StructDeclSyntax, header: Gate.ModelHeader) -> [DeclSyntax] {
+        guard !header.valueParameters.isEmpty, header.modelParameters.isEmpty else { return [] }
+        var entries: [String] = [], reasons: [String] = []
+        var inputs = 0
+        for member in model.memberBlock.members {
+            guard let method = member.decl.as(FunctionDeclSyntax.self),
+                  let action = header.action(of: method, in: model) else { continue }
+            inputs += 1
+            let needed = action.parameters.compactMap { parameter -> String? in
+                guard let type = header.payloadArgument(parameter) else { return nil }
+                let message = "\(model.name.text) requires a value from its holder for '\(parameter.name)'. Supply an @In domain to check it alone."
+                let required = "\(type).self != Swift.Bool.self"
+                reasons.append("if \(required) { return \(String(reflecting: message)) }")
+                return required
+            }
+            guard !needed.isEmpty else { continue }
+            let name = method.name.trimmedDescription
+            entries.append("case .\(name): return \(needed.joined(separator: " || "))")
+        }
+        guard !entries.isEmpty else { return [] }
+        if entries.count != inputs { entries.append("default: return false") }
+        return [
+            """
+            @_documentation(visibility: internal)
+            public static var _swiftTLASentByHolder: Swift.String? {
+                \(raw: reasons.joined(separator: "\n"))
+                return nil
+            }
+            """,
+            """
+            @_documentation(visibility: internal)
+            public static func _sentByHolder(_ input: StepInput) -> Swift.Bool {
+                switch input {
+                \(raw: entries.joined(separator: "\n"))
+                }
+            }
+            """
+        ]
+    }
+
+    private static func bindingMethod(_ method: FunctionDeclSyntax, visibility: String) -> DeclSyntax {
+        var signature = method.signature.trimmed
+        let original = signature.parameterClause.parameters
+        let inputs: [(String, TypeSyntax)] = [
+            ("_swiftTLAChoices", "SwiftTLA.ChoiceScript?"),
+            ("_swiftTLAAssertions", "SwiftTLA._AuthoredAssertions?")
+        ]
+        let parameters = Array(original) + inputs.map { label, type in
+            FunctionParameterSyntax(firstName: .identifier(label), colon: .colonToken(trailingTrivia: .space), type: type)
+        }
+        signature.parameterClause.parameters = FunctionParameterListSyntax(parameters.enumerated().map { index, parameter in
+            parameter.with(\.trailingComma, index + 1 == parameters.count ? nil : .commaToken(trailingTrivia: .space))
+        })
+        let arguments = original.map { parameter in
+            let label = parameter.firstName.text == "_" ? "" : parameter.firstName.text + ": "
+            return label + (parameter.secondName ?? parameter.firstName).text
+        } + inputs.map { "\($0.0): \($0.0)" }
+        let attempt = method.signature.effectSpecifiers?.throwsClause == nil ? "" : "try "
+        let name = Gate.Record.stepAccess(method.name.sourceIdentifierName)
+        return """
+            \(raw: visibility)mutating func \(raw: name)\(signature) {
+                \(raw: attempt)self.\(method.name.trimmed)(\(raw: arguments.joined(separator: ", ")))
+            }
+            """
+    }
+
+    /// Keep the call in the private method's lexical scope. Only the client's
+    /// generated binding imports this SPI and owns the process plan.
+    private static func bindingAccess(
+        in model: StructDeclSyntax, header: Gate.ModelHeader, withinModule: Bool = false
+    ) -> [DeclSyntax] {
+        guard withinModule || model.modifiers.contains(where: { $0.name.text == "public" }) else { return [] }
+        let visibility = withinModule ? "" : "@_spi(SwiftTLABinding) public "
+        var access = header.steps(in: model).map { bindingMethod($0, visibility: visibility) }
+        if withinModule { return access }
+        // A stored value can itself have a non-public type. Keep both the
+        // typed read and its projection in scope, on the client's one visitor.
+        if !header.modelParameters.isEmpty {
+            let bounds = header.storedReceiverAssociatedTypes(in: model) + header.valueParameters
+            let requirements = bounds.map { "\($0): Swift.Hashable & SwiftTLA.TLAValueType" }
+            let clause = requirements.isEmpty ? "" : " where " + requirements.joined(separator: ", ")
+            for field in model.memberBlock.members.compactMap(Gate.StoredProperty.init) {
+                guard let visit = field.boundFieldVisit else { continue }
+                access.append("""
+                    @_spi(SwiftTLABinding) public static func \(raw: visit)<Visitor: SwiftTLA._HeldFieldVisitor<Self>>(
+                        _ token: SwiftTLA.TLAStateProjection.Token, into visitor: inout Visitor
+                    ) throws(Visitor.Failure)\(raw: clause) {
+                        try visitor.field(token, { $0.\(field.identifier) }) { try $1.projected($0.tlaValue) }
+                    }
+                    """)
+            }
+        }
+        // Selection and the role path belong to the checked client. The
+        // declaring module only grants it access to the original getter.
+        for (index, item) in model.memberBlock.members.enumerated() {
+            if let type = header.suppliedType(at: index), type.genericArgumentClause == nil,
+               let role = Gate.StoredProperty(item) {
+                access.append("""
+                    @_spi(SwiftTLABinding) public mutating func _swiftTLAWith_\(raw: role.name)<Result>(
+                        choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?,
+                        _ body: (inout \(type.trimmed)) throws -> Result
+                    ) rethrows -> Result {
+                        try body(&self[_swiftTLAChild_\(raw: role.name): _choices, assertions: _assertions])
+                    }
+                    """)
+            }
+            guard let claim = header.checks[index], claim.role == .invariant,
+                  item.decl.is(VariableDeclSyntax.self) else { continue }
+            let name = claim.name.unescapedSwift
+            access.append("""
+                @_spi(SwiftTLABinding) public var _swiftTLAInvariant_\(raw: name): Swift.Bool { self.\(raw: claim.name.swift) }
+                """)
+        }
+        return access
     }
 
     /// Why the model is not checked alone: an action takes a value only its holder sends. `#check` of the model
@@ -217,9 +459,7 @@ extension ModelExpansion {
             """
     }
 
-    /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
-    /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
-    /// The very same declaration and lexical context as the gate's target-level record.
+    /// The very same declaration and lexical context as the whole-target compiler.
     private static func operationDemand(
         of model: StructDeclSyntax, in context: some MacroExpansionContext
     ) -> (module: String, record: Gate.Record)? {
@@ -236,60 +476,66 @@ extension ModelExpansion {
         return (module, Gate.Record(model, file: file, enclosing: enclosing))
     }
 
-    private static func outputGraph(
-        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, judged: Bool,
-        in context: some MacroExpansionContext
+    private static func checkingMembers(
+        of model: StructDeclSyntax, header: Gate.ModelHeader, checked: Model?, target: Bool,
+        binding: (module: String, record: Gate.Record)?
     ) -> [DeclSyntax] {
-        let line = { (site: Syntax) -> (file: String, line: Int)? in
-            guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
-                  let file = location.file.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                  let line = location.line.as(IntegerLiteralExprSyntax.self).flatMap({ Int($0.literal.text) })
-            else { return nil }
-            return (file, line)
-        }
-        let source = OwnedOutputGraphSyntax.declaration(of: model, header: header, system: system, line: line)
-        // #fileID starts with the declaring Swift module, even when #check lives elsewhere.
-        let file = line(Syntax(model))?.file ?? ""
-        let key = "_record_" + (file.split(separator: "/").first.map(String.init) ?? "")
-        let identity = operationDemand(of: model, in: context)?.record ?? Gate.Record(model, file: file, enclosing: [])
-        let record: DeclSyntax = """
-            @_documentation(visibility: internal)
-            public static var _swiftTLAGateRecorded: \(raw: nativeBoolTypeTokens.joined()) {
-                SwiftTLAGateRecord().\(raw: key).contains(\(literal: identity.key))
-            }
-            """
-        let symmetryKey = "_symmetry_" + (file.split(separator: "/").first.map(String.init) ?? "")
-        let symmetry: DeclSyntax = """
-            @_documentation(visibility: internal)
-            public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-                let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord().\(raw: symmetryKey)
-                return records[\(literal: identity.key)]
-            }
-            """
+        let module = binding?.module ?? ""
+        let identity = binding?.record ?? Gate.Record(model, file: "", enclosing: [])
         let witness: DeclSyntax = """
             @_documentation(visibility: internal)
             public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
                 (\(literal: identity.name), \(literal: identity.digest))
             }
             """
-        // The macro read this model alone and could not judge it, so its rules (every refusal before the first write
-        // among them) are the plugin's to apply: the plugin's record declares `_judged_<module>_<model>` for each model
-        // it accepted, and without it the target does not build. The runtime cannot run the plugin; its machines are
-        // generated from the engine models' target, which does.
-        let module = file.split(separator: "/").first.map(String.init) ?? ""
-        guard !judged, module != "SwiftTLA" else { return [DeclSyntax(stringLiteral: source), record, symmetry, witness] }
-        let judgement: DeclSyntax = """
+        // A generator round receives the complete target proof directly.
+        if module == "SwiftTLA", target {
+            guard let checked else { return [witness] }
+            return [witness, """
+                public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+                    .init(name: \(literal: identity.name), digest: \(literal: identity.digest),
+                          symmetry: \(raw: Gate.symmetrySource(checked)))
+                }
+                """]
+        }
+        let judged = checked != nil
+        // A template has neither a domain nor a reduction. Its concrete alias
+        // supplies both, checking the source identity of the imported body.
+        if header.parameters.isTemplate { return [witness] }
+        let bindingCall = "SwiftTLA._ModelReduction<Self>.resolving(\(identity.signature(module: module)))"
+        if !header.keyParameters.isEmpty {
+            // Swift cannot infer the type of a stored static on a generic.
+            // Resolve its operation here. Only the complete target can add
+            // the concrete entry used by #check to the generic declaration.
+            // Infer the call before the optional return context. Otherwise
+            // Swift prefers the unbound overload for a fully checked key model.
+            let type = judged ? "" : ": SwiftTLA._ModelReduction<Self>"
+            return [witness, """
+                public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+                    let plan\(raw: type) = \(raw: bindingCall)
+                    return plan
+                }
+                """]
+        }
+        // Only a complete standalone declaration can execute without its target.
+        // Leave the inferred result optional in that case. An unresolved
+        // declaration requires the checked specialization even to compile.
+        let annotation = judged ? "" : ": SwiftTLA._ModelReduction<Self>"
+        let reduction: DeclSyntax = """
             @_documentation(visibility: internal)
-            public static var _swiftTLANeedsTheSwiftTLAGatePlugin: \(raw: nativeBoolTypeTokens.joined()) {
-                SwiftTLAGateRecord.\(raw: Gate.Record.judgedName(module: module, model: identity.name))
-            }
+            public static let _swiftTLAReduction\(raw: annotation) = \(raw: bindingCall)
             """
-        return [DeclSyntax(stringLiteral: source), record, symmetry, witness, judgement]
+        let bound: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _boundReduction: SwiftTLA._ModelReduction<Self>? { Self._swiftTLAReduction }
+            """
+        return [reduction, bound, witness]
     }
 
-    private static func emitMembers(
+    static func emitMembers(
         of node: AttributeSyntax, declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
-        system: WiredSystemSyntax.System?, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?, in context: some MacroExpansionContext
+        system: WiredSystemSyntax.System?, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
+        receipt: (module: String, record: Gate.Record)?, targetBinding: Bool = false, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
             guard var action = declaration.as(EnumDeclSyntax.self) else {
@@ -323,32 +569,32 @@ extension ModelExpansion {
             }
             return members
         }
-        // A model with members names them through their types: its machine runs the members' generated machines. Its
-        // own part, when it has one, is compiled as a model of its own, from the struct without its members.
+        // A holder keeps its checked operation facts when projecting its own fields.
         if let system, let host = declaration.as(StructDeclSyntax.self) {
             do {
-                let sites = Dictionary(uniqueKeysWithValues: system.handlers.compactMap { handler -> (String, String)? in
-                    let method = handler.declaration
-                    return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
-                })
+                var invariantSites: [String: String] = [:]
+                for claim in system.claims {
+                    guard case .invariant = claim.kind else { continue }
+                    invariantSites[claim.name] = location(from: claim.declaration, through: claim.declaration, in: context)
+                }
+                let sites = (handlers: outputSites(system, in: context), invariants: invariantSites)
                 try refuseMemberOutputReads(host, system: system)
-                guard let own = system.own else {
-                    let members = try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
-                        + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
-                            effects: checked?.effects, receipt: operationDemand(of: host, in: context),
-                            own: nil, sites: sites) + modelInitializers(host, system: system)
-                    return identified(members, model: host, system: system,
+                guard system.own != nil else {
+                    var members = targetBinding ? [] : linkedStorage(system)
+                    members += holdsNoServiceCalls(system)
+                    if !targetBinding { members += services(of: host, system: system) }
+                    members += try SwiftBackend.systemMembers(system, host: host, model: checked?.model,
+                        effects: checked?.effects, receipt: receipt, own: nil, sites: sites)
+                    if !targetBinding { members += try modelInitializers(host, system: system) }
+                    return identified(members, model: host, system: system, links: links,
                         effects: checked?.header?.output.map { $0.name + "Requests" }, dependencies: [:])
                 }
-                // Blanking the members preserves offsets but creates a new syntax tree.
-                let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
-                return try compiledMembers(model: own.view, declaration: declaration,
-                    separateSurface: separateSurface, ownPart: true, system: system,
-                    checked: own.storage,
-                    in: ownContext) { model in
-                    try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
+                return try compiledMembers(declaration: declaration, links: links,
+                    separateSurface: separateSurface, system: system, checked: checked,
+                    targetBinding: targetBinding, in: context) { model in
+                    try (targetBinding ? [] : linkedStorage(system) + services(of: host, system: system)) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
-                            effects: checked?.effects, receipt: operationDemand(of: host, in: context), own: model, sites: sites)
+                            effects: checked?.effects, receipt: receipt, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
             } catch let diagnostic as SourceParseDiagnostic {
@@ -356,12 +602,20 @@ extension ModelExpansion {
                 return []
             }
         }
-        return try compiledMembers(model: declaration, declaration: declaration, separateSurface: separateSurface, checked: checked,
-            in: context) { compiled in
-            // The one model protocol's members, when the extension macro gives the conformance for the same answer.
-            let linked = compiled.surface.emitsValueStep ? try checked.flatMap {
+        return try leafMembers(of: declaration, checked: checked, links: links, separateSurface: separateSurface,
+                               targetBinding: targetBinding, in: context)
+    }
+
+    private static func leafMembers(
+        of declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?, links: LinkedDeclarations,
+        separateSurface: (([DeclSyntax]) -> Void)? = nil,
+        targetBinding: Bool, in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        try compiledMembers(declaration: declaration, links: links, separateSurface: separateSurface, checked: checked,
+                            targetBinding: targetBinding, in: context) { compiled in
+            let linked = try checked.flatMap {
                 try singleLinkedMembers(of: declaration, checked: $0, compiled: compiled)
-            } : nil
+            }
             return try SwiftBackend.members(for: compiled) + (linked ?? []).map { DeclSyntax(stringLiteral: $0) }
         }
     }
@@ -391,6 +645,46 @@ extension ModelExpansion {
         return ["private static func _swiftTLAMembersMakeNoServiceCalls() {\n\(raw: calls)}"]
     }
 
+    /// Bind only the actual owned values. Avoid their modifying accessors,
+    /// which would deliver outputs during setup or publication.
+    private static func serviceBinding(in host: StructDeclSyntax, owning roles: [WiredSystemSyntax.System.Member]) -> String {
+        var body: [String] = []
+        let properties = Gate.ServiceProperty.all(in: host)
+        if !properties.isEmpty {
+            body.append("""
+                if let _calls {
+                    guard let _gateway = _calls.gateway(as: (any Services).self) else {
+                        throw _calls._gatewayMismatch(Self.self, expected: (any Services).self)
+                    }
+                    \(properties.map { "_model._swiftTLAConnected_\($0.name) = _gateway" }.joined(separator: "\n"))
+                } else {
+                    \(properties.map { "_model._swiftTLAConnected_\($0.name) = nil" }.joined(separator: "\n"))
+                }
+                """)
+        }
+        for role in roles where !role.isLinked {
+            let value = "_model._" + role.handle
+            if role.isCopies {
+                body.append("""
+                    if let _bind = \(role.typeName)._bindServices {
+                        for _position in \(value).indices {
+                            try _bind(&\(value).values[_position], _calls)
+                        }
+                    }
+                    """)
+            } else {
+                body.append("try \(role.typeName)._bindServices?(&\(value), _calls)")
+            }
+        }
+        let bind = body.isEmpty ? "nil" : "{ _model, _calls in\n\(body.joined(separator: "\n"))\n}"
+        return """
+            @_documentation(visibility: internal)
+            public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+                \(bind)
+            }
+            """
+    }
+
     /// The services a model with members asks: its own `@Service` properties' protocols and each member's `Services`.
     /// The app's one gateway conforms to it, and every member's requests go to that gateway.
     private static func services(of host: StructDeclSyntax, system: WiredSystemSyntax.System) -> [DeclSyntax] {
@@ -403,7 +697,14 @@ extension ModelExpansion {
             /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
             /// refuses a gateway that leaves out a request.
             \(raw: access)typealias Services = \(raw: (needs + ["Sendable"]).joined(separator: " & "))
-            """]
+            """, DeclSyntax(stringLiteral: serviceBinding(in: host, owning: system.members))]
+    }
+
+    private static func outputSites(_ system: WiredSystemSyntax.System, in context: any MacroExpansionContext) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: system.handlers.compactMap { handler -> (String, String)? in
+            let method = handler.declaration
+            return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
+        })
     }
 
     private static func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol,
@@ -422,32 +723,53 @@ extension ModelExpansion {
             endLine: endLine, endColumn: endColumn, fileID: fileID)
     }
 
-    /// The members generated from `model`, compiled as a model: `declaration` itself, or the own part of a model with
-    /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
     private static func compiledMembers(
-        model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
-        ownPart: Bool = false, system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
-        in context: any MacroExpansionContext,
+        declaration: some DeclGroupSyntax, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
+        system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
+        targetBinding: Bool = false, in context: any MacroExpansionContext,
         emit: (MacroCompilation) throws -> [DeclSyntax]
     ) throws -> [DeclSyntax] {
         do {
-            let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
+            let ownPart = system?.own != nil
+            let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(declaration, linked: links,
                 armLocation: { location(from: $0, through: $1, in: context) },
-                invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
-            var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
+                invariantLocation: { location(from: $0, through: $0, in: context) }, own: system?.own, checked: checked, targetBinding: targetBinding)
+            let surfaceOwner = system?.own?.checked ?? checked
+            var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart,
+                in: declaration, owner: surfaceOwner, context: context)
+            if targetBinding {
+                surface.removeAll { item in
+                    if let variable = item.as(VariableDeclSyntax.self) {
+                        return variable.bindings.first?.accessorBlock == nil
+                            || variable.bindings.first?.pattern.trimmedDescription == "outputs"
+                    }
+                    return item.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil
+                }
+                guard let checked, let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
+                let positions = Gate.NativeStorage(model, checked: checked).positions
+                guard positions.count == checked.processes.count else { throw ModelMacroError.invalidHost }
+                for (position, process) in zip(positions, checked.processes) where position.family == nil {
+                    guard let plan = process.plan else { throw ModelMacroError.invalidHost }
+                    let name = plan.entry.map { process.positions.cases[$0].name } ?? "finished"
+                    surface.append("static var _swiftTLAEntry\(raw: position.suffix): \(raw: position.type) { .\(raw: name) }")
+                }
+            }
+            let authoring = targetBinding
+                ? operationInterface(syntax) + syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
+                : try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
+            let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled, holder: ownPart))
+                + (sentByHolder(compiled).map { [$0] } ?? [])
+            // A diagnosed emission failure must leave neither half of the expansion visible.
             if let separateSurface {
-                separateSurface(surface, ownPart ? checked : nil)
+                separateSurface(surface)
                 surface = []
             }
-            let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
-            let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled))
-                + (sentByHolder(compiled).map { [$0] } ?? [])
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
                   checked?.model != nil || system != nil || compiled.surface.effectsType != nil || !dependencies.isEmpty
             else { return surface + members }
             // The engine host emits the surface separately. Hash the same declaration
             // inputs in both hosts without invoking either generator a second time.
-            return surface + identified(members, model: source, system: system, declarations: declarations,
+            return surface + identified(members, model: source, system: system, links: links, declarations: declarations,
                 effects: compiled.surface.effectsType, dependencies: dependencies)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
@@ -466,17 +788,18 @@ extension ModelExpansion {
 
 extension ModelExpansion {
     private static func structModelDeclarations(
-        _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
+        _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool,
+        in declaration: some DeclGroupSyntax, owner: Gate.DeclarationResult?, context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        try declarations.compactMap { generated in
+        declarations.compactMap { generated in
             // The system declares Configuration once. Its process consumes the same type.
             if ownPart, let record = generated.as(StructDeclSyntax.self),
                record.name.text == model.surface.authoredHeader?.configuration { return nil }
-            if generated.is(FunctionDeclSyntax.self) {
+            if let method = generated.as(FunctionDeclSyntax.self) {
+                if owner?.implicitSteps[method.name.text] != nil {
+                    return DeclSyntax(AttemptMethods.implicit(method, in: declaration, context: context))
+                }
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
-            }
-            if let state = generated.as(StructDeclSyntax.self), state.name.text == model.surface.authoredHeader?.state {
-                return try stateRecord(state, model: model, ownPart: ownPart)
             }
             guard let attribute = generatedAttribute(for: generated, in: model) else { return generated }
             return DeclSyntax(stringLiteral: attribute.trimmedDescription + " " + generated.trimmedDescription)
@@ -509,7 +832,7 @@ extension ModelExpansion {
         }
         if let record = member.as(StructDeclSyntax.self) {
             if record.name.text == header.configuration {
-                let owner = model.surface.typeName + (header.state != nil ? ".Machine" : "")
+                let owner = model.surface.typeName
                 let fields = model.authoredConfigurationIdentityFields
                 let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                 let identity = fields.isEmpty ? "" : ", formalIdentityFields: [\(names)]"
@@ -681,84 +1004,158 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).gateSourceTexts) {
-            guard let declaration = try? AuthoredSwiftSource.complete(original),
-                  (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
-            let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
-            let assumptionModel = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "AssumptionModel" }
-            let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
-            let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
-            let executable = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "Model" }
-            let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
-                conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked, executable: executable,
-                assumptionModel: assumptionModel)
-            // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
-            guard says, declaresOutputs(declaration) else { return extensions }
-            return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
-        }
+        try expandExtensions(attachedTo: original, providingExtensionsOf: type, conformingTo: protocols, prepared: nil)
     }
 
-    /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
-    /// machine loads a state into the author's struct with. `systemMember` says that the macro declares the conformance
-    /// `SystemMemberModel`, which a model that a system can hold then gets: a macro of a plugin that does not declare
-    /// it gives none. `assumptionModel` says the same of `AssumptionModel`, which an assumption-only model gets.
+    static func expandExtensions(
+        attachedTo original: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
+        conformingTo protocols: [TypeSyntax], prepared: Gate.DeclarationResult?
+    ) throws -> [ExtensionDeclSyntax] {
+        guard let declaration = try? AuthoredSwiftSource.complete(original),
+              (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
+        let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
+        let assumptionModel = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "AssumptionModel" }
+        let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
+        let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
+        let executable = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "Model" }
+        var extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
+            conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked, executable: executable,
+            assumptionModel: assumptionModel, prepared: prepared)
+        // Swift asks the macro for each explicitly named conformance, including
+        // this inherited one. Templates already supply it without a machine.
+        let emitted = extensions.flatMap { item in
+            item.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
+        }
+        if emitted.contains("SwiftTLA.ModelDefinition") || emitted.contains("SwiftTLA.SystemMemberModel") {
+            for role in ["CheckableModel", "_AuthoredStepAssertions"] where
+                protocols.contains(where: { $0.trimmedDescription.split(separator: ".").last == role[...] }) {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.\(raw: role) {}"))
+            }
+        }
+        // Swift checks Sendable where the type is defined. A generic
+        // holder's machine conformance may be supplied by another module.
+        if protocols.contains(where: { $0.trimmedDescription.split(separator: ".").last == "Sendable" }) {
+            extensions.append(try ExtensionDeclSyntax("extension \(type): Swift.Sendable {}"))
+        }
+        // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
+        guard says, declaresOutputs(declaration) || emitted.contains("SwiftTLA.Model") else { return extensions }
+        return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
+    }
+
+    /// Swift requests only the conformances the declaration still needs.
+    /// A holdable model can supply `SystemMemberModel`, and an assumption-only model can supply `AssumptionModel`.
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
         conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false,
-        executable: Bool = false, assumptionModel: Bool = false
+        executable: Bool = false, assumptionModel: Bool = false, prepared: Gate.DeclarationResult? = nil,
+        targetBinding: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
-        // A holder's own fields and turns live on its authored value. Network
-        // queues and the state of linked roles live outside that value.
-        if Gate.hasMembers(declaration) {
-            var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
-            let system = try? WiredSystemSyntax.read(declaration, checked: MacroExpansionHost.engineCheck,
-                                                     storage: MacroExpansionHost.engineOwnCheck)
-            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
-            if linkedModel, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
-            }
-            if executable, system?.holdsOnlyOwned == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
-            }
-            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
-            if linkedModel, system?.holdsOnlyLinked == true {
-                extensions.append(try ExtensionDeclSyntax(
-                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._HeldFields {}"))
-            }
-            if executable, let system, !system.holdsOnlyOwned, !system.holdsOnlyLinked {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields {}"))
+        guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
+        // The member callback owns validation and generates the witnesses. Extending
+        // a holder requires its header, never another operation or layout read.
+        let checked: Gate.DeclarationResult?
+        let header: Gate.ModelHeader?
+        if let bound = prepared {
+            checked = bound
+            header = bound.header
+        } else if Gate.hasMembers(model) {
+            checked = nil
+            header = try? Gate.modelHeader(model)
+        } else {
+            // A standalone leaf must resolve its storage and distinguish bodies
+            // that require the target's imported declarations.
+            checked = Gate.check(declaration: model, shared: ModelSourceCompiler.standardImports)
+            header = checked?.header
+        }
+        guard let header else { return [] }
+        if header.parameters.isTemplate {
+            var extensions = [try ExtensionDeclSyntax("extension \(type): SwiftTLA._AuthoredStepAssertions {}")]
+            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model {}"))
+            // A payload model can participate in the owner's field walk as soon
+            // as its stored elements have value witnesses. Its methods still
+            // accept every Sendable element when run directly.
+            if !header.valueParameters.isEmpty, header.modelParameters.isEmpty, !header.isSystem,
+               header.processes.isEmpty, header.output == nil {
+                let fields = model.memberBlock.members.compactMap(Gate.StoredProperty.init)
+                let names = fields.filter { !$0.setting }.map(\.name)
+                    .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+                let visits = names.map { name in
+                    let token = "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!"
+                    return "try visitor.field(\(token), { $0.`\(name)` }) { try $1.projected($0.tlaValue) }"
+                }
+                let settings = fields.filter(\.setting).map(\.name)
+                let members = SwiftBackend.holderFields("Self", read: visits, settings: settings, members: [])
+                let constraints = header.valueParameters.map { "\($0): Swift.Hashable & SwiftTLA.TLAValueType" }.joined(separator: ", ")
+                extensions.append(try ExtensionDeclSyntax("""
+                    extension \(type): SwiftTLA._HeldFields where \(raw: constraints) {
+                        \(raw: members)
+                    }
+                    """))
             }
             return extensions
         }
-        // A conformance and a loader depend only on the authored fields, settings and
-        // process. This callback does not have to lower the action bodies again.
-        guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let checked = MacroExpansionHost.engineCheck ?? Gate.check(declaration: model)
-        guard checked.diagnostics.isEmpty else { return [] }
-        let storage = Gate.NativeStorage(model, checked: checked)
-        guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
-        var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
-        // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
-        if linkedModel || executable, ModelSourceCompiler.supportsValueStep(model, checked: checked) {
+        if header.isSystem {
+            var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             if linkedModel {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+                extensions.append(try ExtensionDeclSyntax(
+                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
             if executable {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
             }
+            return extensions
+        }
+        guard let checked, checked.diagnostics.isEmpty else { return [] }
+        // Keep the Hashable conformance with its checked witnesses. If the
+        // attached macro claims it first, Swift may also try to synthesize ==.
+        if checked.needsTargetNames, !targetBinding, Gate.Record.namesMachine(model) { return [] }
+        let storage = Gate.NativeStorage(model, checked: checked)
+        guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
+        var extensions: [ExtensionDeclSyntax] = []
+        // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
+        if linkedModel || executable, ModelSourceCompiler.supportsValueStep(model, checked: checked) {
+            if linkedModel {
+                extensions.append(try ExtensionDeclSyntax(
+                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+            }
+            if executable {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model {}"))
+            }
         }
         guard conforming else { return extensions }
-        let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
-        return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
+        let refinement = ModelSourceCompiler.isParameterlessRefinementTarget(model)
+        let configured = !storage.settings.isEmpty
+        let hasActions = storage.hasActions
+        // Make the inherited witnesses explicit. In an attached extension Swift
+        // otherwise tries to infer _SwiftTLACheckerSubject through the conformance being formed.
+        var roles = ["SwiftTLA.StateMachine", "SwiftTLA.GeneratedModelMachine", "SwiftTLA.ModelDefinition",
+                     "SwiftTLA.GeneratedModelFields", "Swift.Hashable", "Swift.Equatable"]
+        if configured || refinement { roles.append("SwiftTLA.ConfiguredGeneratedModel") }
+        if refinement { roles.append("SwiftTLA.ParameterlessGeneratedModel") }
+        if hasActions {
+            roles += ["SwiftTLA.LiveMachine", "SwiftTLA.ActorMachine", "SwiftTLA.PublicDispatchMachine"]
+            roles.append(configured ? "SwiftTLA.ConfiguredActorMachine" : "SwiftTLA.UnconfiguredActorMachine")
+            roles.append("SwiftTLA._PublicActionChecking")
+            if !Gate.ServiceProperty.all(in: model).isEmpty { roles.append("SwiftTLA.ServiceMachine") }
+        }
+        if systemMember {
+            roles.append("SwiftTLA.SystemMemberMachine")
+            if !configured { roles.append("SwiftTLA.UnconfiguredSystemMemberMachine") }
+            roles.append("SwiftTLA.SystemMemberModel")
+            roles.append("SwiftTLA._HeldFields")
+        }
+        return [try ExtensionDeclSyntax("extension \(type): \(raw: roles.joined(separator: ", ")) {}")] + extensions
     }
 
     /// The one model protocol (`_LinkedModel`) on a model without members: its inputs are its machine's actions, its
     /// turns its process turns, numbered as the machine numbers them (`_heldTurns`), and what it says is its own
     /// `@Outputs` enum, all on its one link, to its holder. Each step is the author's method on the struct, as the one
-    /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
+    /// runtime takes it (`_heldTake`, `_apply`). The most each step says is the gate's count of its sends
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult, compiled: MacroCompilation) throws -> [String]? {
-        guard let formal = checked.model else { return nil }
+        // Assumption-only declarations have settings to check, but no stored member to project.
+        guard compiled.hasMachine, compiled.surface.emitsValueStep || compiled.isSystemMember,
+              let formal = checked.model else { return nil }
         let says = declaresOutputs(model)
         let capacity = SwiftBackend.Capacity(effects: checked.effects, receipt: nil, links: [], outputs: says, source: model)
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
@@ -766,13 +1163,28 @@ extension ModelExpansion {
             let field = formal.fields[process.position.index].name
             return ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
         } ?? ""
-        let kept = formal.processes.first?.plan?.locals.isEmpty == false ? ", locals: Machine._embeddedLocals" : ""
+        let kept = formal.processes.first?.plan?.locals.isEmpty == false ? ", locals: Self._embeddedLocals" : ""
+        // A stored member always supplies its fields and completion condition,
+        // even when a procedure prevents direct turn dispatch.
+        let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
+        let projection = """
+            public var _linkedFormal: SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self)\(positionName)\(kept))
+            }
+            """
+        let completion = SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? [])
+        guard compiled.surface.emitsValueStep else { return [projection, completion] }
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let families = checked.processes.contains { $0.family != nil }
         let site = families ? "_turn.site" : "_turn"
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
-        let inputSends = try inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return \(try capacity.input($0.name.unescapedSwift)) }" }
+        let hasActions = !formal.actions.isEmpty || !compiled.surface.actionCases.isEmpty
+        let inputSends = says && !inputs.isEmpty ? """
+            if let _request = Self._stepInput(_input) {
+                return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
+            }
+            """ : ""
         // A procedure's machine case carries its scope, even when its exported label is just the step name.
         let turnActions = compiled.insideTurnActions.enumerated().map { turn in
             "case \(turn.offset + 1): .\(turn.element.swiftIdentifier)"
@@ -780,7 +1192,6 @@ extension ModelExpansion {
         let turnNames = turns.enumerated().map { turn in
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
-        let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -793,23 +1204,23 @@ extension ModelExpansion {
                 set {}
             }
             """
-        let inputPatterns = Dictionary(uniqueKeysWithValues: inputs.map { ($0.name.unescapedSwift, ".`\($0.name.unescapedSwift)`") })
         let flag = nativeBoolTypeTokens.joined()
         var members: [String] = []
         if says, !model.memberBlock.members.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == "Output" }) {
             members.append("public typealias Output = _Said")
         }
+        if let host = model.as(StructDeclSyntax.self) { members.append(serviceBinding(in: host, owning: [])) }
+        if says { members.append(try capacity.plan(inputs.map { $0.name.unescapedSwift })) }
         members += [
-            "public typealias _Input = Machine.Action",
-            families ? "public typealias _Turn = SwiftTLA._BoundTurn<Machine.Action>"
+            "public typealias _Input = Action",
+            families ? "public typealias _Turn = SwiftTLA._BoundTurn<Action>"
                 : "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "SwiftTLA._NoOutput")",
-            "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
             said,
-            "public static var _fixedTurns: [_Turn]? { \(families ? "nil" : "Machine._heldTurns") }",
+            "public static var _fixedTurns: [_Turn]? { \(families ? "nil" : "Self._heldTurns") }",
             """
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-                for _turn in \(families ? "Machine._boundTurns(on: self)" : "Machine._heldTurns") { try _visit(_turn) }
+                for _turn in \(families ? "Self._boundTurns(on: self)" : "Self._heldTurns") { try _visit(_turn) }
             }
             """,
             """
@@ -819,58 +1230,21 @@ extension ModelExpansion {
             """,
             """
             public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-                \(inputSends.joined(separator: "\n"))
-                return SwiftTLA.LinkSlots([0])
-            }
-            """,
-            "public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }",
-            """
-            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                SwiftTLA._stepInPlace { try _take(_turn, includeStutters: false) } == true
+                \(inputSends)
+                \(hasActions ? "return SwiftTLA.LinkSlots([0])" : "")
             }
             """,
             """
-            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag)) throws -> \(flag) {
-                try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag),
+                                       services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> \(flag) {
+                try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                                   services: _services, choices: _choices, assertions: _assertions)
             }
             """,
-            """
-            public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _apply(_input, admitted: false)
-            }
-            """,
-            """
-            public mutating func _apply(_ _input: _Input, admitted _admitted: \(flag)) -> \(flag) {
-                Machine._heldApply(_input, on: &self, admitted: _admitted)
-            }
-            """,
-            // What the checker reads to compose the model (`_LinkedComposable`): the struct is the state.
-            """
-            public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-                _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-            ) throws {
-                try Machine._heldFields(_left, _right, into: &_visitor)
-            }
-            """,
-            "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(self.structuralIdentity) }",
-            """
-            public var _linkedFormal: SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName)\(kept))
-            }
-            """,
-            "public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(_input) }",
-            """
-            public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
-            }
-            """,
-            """
-            public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-                (try? Machine._systemFormalCall(for: _input).name) ?? "\\(_input)"
-            }
-            """,
-            families ? "public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? { _turn.action }" : """
-            public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+            projection,
+            families ? "public static func _ownedAction(_ _turn: _Turn) -> Action? { _turn.action }" : """
+            public static func _ownedAction(_ _turn: _Turn) -> Action? {
                 switch _turn {
                 \((turnActions + ["default: nil"]).joined(separator: "\n"))
                 }
@@ -882,36 +1256,10 @@ extension ModelExpansion {
                 \((turnNames + ["default: \"\\(_turn)\""]).joined(separator: "\n"))
                 }
             }
-            """,
-            "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
-        ]
-        members.append("""
-            public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-                \(inputs.isEmpty ? "" : """
-                try Machine._visitActionCandidates(model: .success(self)) { _candidate in
-                    if Machine._isInput(_candidate) { try _visit(_candidate) }
-                }
-                """)
-            }
-            """)
-        members.append(SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? []))
-        members += SwiftBackend.linkedFairness(of: formal, processes: checked.processes, inputs: inputPatterns)
-        members += [
-            // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
-            "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
-        ]
-        return members + (says ? [
-            // Its outputs are what it says: the author names the `@Outputs` enum.
-            "public static func _linkedOutput(_ _said: _Said) -> _Said? { _said }",
             """
-            public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
-            }
-            """
-        ] : [
-            "public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {}",
-            "public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}"
-        ])
+        ]
+        members.append(completion)
+        return members
     }
 
     /// Whether the model declares its own `@Outputs` enum.

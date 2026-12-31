@@ -21,9 +21,13 @@ struct DiningPhilosophersCorpusConfigurationTests {
         let graph = try #require(runs[0].native.graph).graph
         #expect(graph.initialStateKeys.count == 1)
         #expect(graph.states.count == 67)
-        // TLC's graph of the published spec has 335 labeled edges, 214 of them self-loops where a hungry
-        // philosopher's `Loop` changes nothing. A pending turn that changes nothing is no step here, so 121 remain.
-        #expect(graph.edges.count == 121)
+        let edges = graph.edges
+        #expect(edges.count == 335)
+        let loops = edges.filter { $0.source == $0.target }
+        #expect(loops.count == 214)
+        // The published graph labels each unchanged Loop by the seat that took it.
+        let bySeat = Dictionary(grouping: loops, by: \.action).mapValues(\.count)
+        #expect(bySeat == ["Loop(1)": 47, "Loop(2)": 47, "Loop(3)": 45, "Loop(4)": 40, "Loop(5)": 35])
         #expect(scenarios[0].behavior == .specification)
         #expect(scenarios[1].behavior == .initialAndNext)
         #expect(scenarios[1].checking.properties == [.TypeOK, .ExclusiveAccess])

@@ -2,24 +2,27 @@
 import SwiftTLAMacros
 import Testing
 
-/// A holder whose member still has steps to take when the first input arrives. The input waits for them, and a turn
-/// that changes nothing is no step, so the runs end.
-@Suite("A send waits for a member's startup steps, and a turn that changes nothing ends the run")
+@Suite("An input may precede startup turns, and a turn that changes nothing ends the run")
 struct QuietMemberTests {
-    /// Before the fix the send threw "The process is not at this step": the input was refused because the member could
-    /// still count, and the run never took those steps first.
-    @Test func sendRunsTheMembersStartupFirst() throws {
-        var machine = try SlowHost.Machine.makeMachine()
+    @Test func acceptedInputPrecedesTheMembersStartup() throws {
+        var machine = try _CheckedSubject<SlowHost>(configuredWith: .init())
+        var first = machine
+        try first.step(.poke)
+        let opening = try first._systemModel()
+        #expect(opening.pokes == 1 && opening.waiter.armed && opening.waiter.count == 0)
         try machine.send(.poke)
-        // The holder took its one poke: a second has nothing to take.
-        #expect(throws: GeneratedMachineError.self) { try machine.send(.poke) }
+        let settled = try machine._systemModel()
+        #expect(settled.pokes == 1 && settled.waiter.armed && settled.waiter.count == 33_000)
+        let before = machine.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "pokes == 0 does not hold")) {
+            try machine.send(.poke)
+        }
+        #expect(machine.snapshot == before)
     }
 
-    /// The in-place step stops at the waiting turn, which leaves the waiter where it stood.
-    /// A send the model refuses for its own reason, not only because the member's startup steps can still run, is
-    /// refused with the machine as it was: the startup steps wait for an input the model takes.
+    /// A refusal cannot start the shelf. An accepted unlock settles it.
     @Test func refusedSendLeavesTheStartupPending() throws {
-        var machine = try StartupStore.Machine.makeMachine()
+        var machine = try _CheckedSubject<StartupStore>(configuredWith: .init())
         let start = machine.snapshot
         #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
         #expect(machine.snapshot == start)
@@ -29,21 +32,81 @@ struct QuietMemberTests {
         #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
     }
 
-    @Test func quietnessChecksTheShelfWithoutStoringTrialMachines() throws {
-        let start = try StartupStore.Machine.makeMachine()
+    @Test func theSameQueuedHeadDependsOnStockEvenWhileTheShelfCanRun() throws {
+        typealias Machine = _CheckedSubject<StartupCustomer>
+        var customer = try Machine(configuredWith: .init())
+        try customer.step(.request)
+        let take = try #require(customer.wires.first { $0.carried != nil }?.delivery)
+        let queued = customer.snapshot.queues
+        #expect(queued.map(\.pending.count) == [1])
+        let claim = Machine.Property.NoUnacceptedMessage
+        for level in 1...2 {
+            let models = customer.snapshot.models
+            let plan = customer.shape(for: models.members)
+            var seen: [Machine.Front] = []
+            let idle = try customer.idle(models, on: plan) { _, front in seen.append(front) }
+            #expect(!idle)
+            let stocked = level == 2
+            #expect(seen == [stocked ? .accepted : .refused])
+            let violations = try customer.violatedInvariants(checking: [claim], atLevel: level)
+            #expect(violations == (stocked ? [] : [claim]))
+            #expect(try customer.isEnabled(take) == stocked)
+            let successors = try customer.successors()
+            try #require(successors.count == (stocked ? 2 : 1))
+            if stocked {
+                var early = customer
+                try early.step(take)
+                #expect(early.snapshot.queues.map(\.pending.count) == [0])
+            }
+            customer = try #require(successors.first { $0.action != take }).machine
+            #expect(customer.snapshot.queues == queued)
+        }
+        try customer.step(take)
+        try customer.step(.request)
+        #expect(customer.snapshot.queues == queued)
+        #expect(try !customer.isEnabled(take))
+        #expect(try customer.violatedInvariants(checking: [claim], atLevel: 5) == [claim])
+    }
+
+    @Test func theShelfSettlesWithoutStoringIntermediateMachines() throws {
+        let start = try _CheckedSubject<StartupStore>(configuredWith: .init())
         var machine = start
-        var committed = 0
         var stores = 0
-        let accepted = try _runOnModel(
-            &machine, input: .unlock, committed: &committed, loaded: StartupStore(),
-            store: { model in
-                stores += 1
-                return try start._systemStored(model)
-            }, deliver: { _, _ in })
-        #expect(accepted)
+        var schedule = _TurnOrder()
+        try schedule.withRun(.actor) { active in
+            try _runOnModel(
+                &machine, input: .unlock, cursor: .init(picking: nil), schedule: &active, services: nil, loaded: StartupStore(),
+                store: { model in
+                    stores += 1
+                    return try start._systemStored(model)
+                }, deliver: { _, _ in })
+        }
+        #expect(schedule.execution.inputCommitted && schedule.execution.committed == 2)
         #expect(stores == 1)
         let settled = try machine._systemModelForStep()
         #expect(settled.open && settled.shelf.stock == 1)
+    }
+
+    @Test func failedObserverKeepsTheSingleStoredInputBeforeAnyTurn() throws {
+        enum Fault: Error { case observer, duplicateStore }
+        let start = try _CheckedSubject<StartupStore>(configuredWith: .init())
+        var machine = start
+        var stores = 0
+        var order = _TurnOrder()
+        #expect(throws: Fault.observer) {
+            try order.withRun(.actor) { active in
+                try _runOnModel(&machine, input: .unlock, cursor: .init(picking: nil), everyStep: true,
+                                schedule: &active, services: nil, loaded: StartupStore(),
+                                store: { model in
+                                    stores += 1
+                                    if stores > 1 { throw Fault.duplicateStore }
+                                    return try start._systemStored(model)
+                                }, deliver: { _, _ in throw Fault.observer })
+            }
+        }
+        let held = try machine._systemModelForStep()
+        #expect(stores == 1 && held.open && held.shelf.stock == 0)
+        #expect(order.execution.phase == .stopped && order.execution.inputCommitted && order.execution.committed == 0)
     }
 
     @Test func silentAndPendingOutputsDistinguishOtherwiseEqualHolders() {

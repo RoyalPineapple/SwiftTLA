@@ -70,9 +70,9 @@ extension SwiftEmitter {
                 return (\(values.joined(separator: ", ")))
             }
             """, factory: """
-            static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried\(parameters)) throws -> Self {
+            static func _machineForRefinement(_ state: Self, carrying carried: _Carried\(parameters)) throws -> Self {
                 \(decode)
-                return Self(execution: Snapshot(state: state, \(stored))\(arguments))
+                return \(bindingControls("state", ", " + stored))
             }
             """)
     }

@@ -16,7 +16,7 @@ enum ExpectedStep<Plain: Equatable> {
 struct StepWitness<Machine: GeneratedModelMachine, Plain: Equatable> {
     let actions: [Machine.Action]
     /// Must build new collections, so a write through a shared buffer cannot change the copy too.
-    let plain: (Machine.State) -> Plain
+    let plain: (Machine) -> Plain
     let expected: (Plain, Machine.Action) -> ExpectedStep<Plain>
     let successors: (Machine, Machine.Action) throws -> [Machine]
     let send: (inout Machine, Machine.Action) throws -> Void
@@ -28,7 +28,7 @@ struct StepWitness<Machine: GeneratedModelMachine, Plain: Equatable> {
         for start in initial {
             var walker = start
             for _ in 0..<steps {
-                let before = plain(walker.state)
+                let before = plain(walker)
                 var enabled: [(action: Machine.Action, after: Plain)] = []
                 for action in actions {
                     let outcome = expected(before, action)
@@ -36,13 +36,13 @@ struct StepWitness<Machine: GeneratedModelMachine, Plain: Equatable> {
                     if case .next(let after) = outcome { enabled.append((action, after)) }
                 }
                 // Every other holder is gone here, so this `send` owns the collection buffers.
-                #expect(plain(walker.state) == before)
+                #expect(plain(walker) == before)
                 visited += 1
                 guard !enabled.isEmpty else { break }
                 seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
                 let choice = enabled[Int((seed >> 33) % UInt64(enabled.count))]
                 try send(&walker, choice.action)
-                #expect(plain(walker.state) == choice.after)
+                #expect(plain(walker) == choice.after)
             }
         }
         #expect(visited > initial.count)
@@ -55,9 +55,9 @@ struct StepWitness<Machine: GeneratedModelMachine, Plain: Equatable> {
         case .next(let after):
             let reported = try successors(machine, action)
             #expect(reported.count == 1)
-            #expect(reported.first.map { plain($0.state) } == after)
+            #expect(reported.first.map { plain($0) } == after)
             try send(&sent, action)
-            #expect(plain(sent.state) == after)
+            #expect(plain(sent) == after)
             #expect(reported.first?.snapshot == sent.snapshot)
         case .disabled:
             #expect(try successors(machine, action).isEmpty)

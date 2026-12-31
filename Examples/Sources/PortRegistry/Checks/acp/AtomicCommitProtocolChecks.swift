@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum AtomicCommitProtocolChecks {
-    package typealias Run = PortCheck<AtomicCommitProtocolModel.Machine>
+    package typealias Run = PortCheck<AtomicCommitProtocolModel>
 
     package static var simpleBroadcast: Run {
         get throws {

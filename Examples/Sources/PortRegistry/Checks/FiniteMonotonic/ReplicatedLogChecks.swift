@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ReplicatedLogChecks {
-    package typealias Run = PortCheck<FiniteReplicatedLog.Machine>
+    package typealias Run = PortCheck<FiniteReplicatedLog>
 
     /// Upstream also checks `Convergence`, under a `WriteFairSpec` with the conjunct `\A n, tx : <>[][WriteTx(n, tx)]_vars`. SwiftTLA can't state
     /// that conjunct yet, so `Convergence` is not checked here; the case lists it as not covered.

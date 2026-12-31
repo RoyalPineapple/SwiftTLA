@@ -9,25 +9,25 @@ struct SymbolicRecordConstructionTests {
     func executesRecordActionArguments() throws {
         for input in [1, 2] {
             let argument = RecordActionParameterModel.Packet(count: input, ready: false)
-            var constructed = try RecordActionParameterModel.Machine.makeMachine()
+            var constructed = try RecordActionParameterModel(configuredWith: .init())
             try constructed.send(.construct(input: argument))
-            #expect(constructed.state.packet.count == input && !constructed.state.packet.ready)
+            #expect(constructed.packet.count == input && !constructed.packet.ready)
             #expect(try constructed.formalCall(for: .construct(input: argument)).arguments ==
                 [.record(["count": .int(input), "ready": .bool(false)])])
 
-            var updated = try RecordActionParameterModel.Machine.makeMachine()
+            var updated = try RecordActionParameterModel(configuredWith: .init())
             try updated.send(.update(input: argument))
-            #expect(updated.state.packet.count == input && !updated.state.packet.ready)
+            #expect(updated.packet.count == input && !updated.packet.ready)
             #expect(try updated.formalCall(for: .update(input: argument)).arguments ==
                 [.record(["count": .int(input), "ready": .bool(false)])])
         }
 
-        let initials = try RecordActionParameterModel.Machine.initialMachines()
+        let initials = try RecordActionParameterModel.initialMachines()
         #expect(initials.count == 1)
         let machine = try #require(initials.first)
-        #expect(machine.state.packet.count == 0 && !machine.state.packet.ready)
+        #expect(machine.packet.count == 0 && !machine.packet.ready)
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try RecordActionParameterModel.Machine.makeMachine(.init(packet: .init(count: 3, ready: false)))
+            try RecordActionParameterModel(validating: .init(packet: .init(count: 3, ready: false)))
         }
         let first = RecordActionParameterModel.Action.construct(input: .init(count: 1, ready: false))
         let same = RecordActionParameterModel.Action.construct(input: .init(count: 1, ready: false))
@@ -64,10 +64,10 @@ struct SymbolicRecordConstructionTests {
         ]))
         let successors = try machine.successors()
         #expect(successors.count == 5)
-        #expect(successors.map { $0.machine.state.packet.count }.sorted() == [1, 1, 1, 2, 2])
-        #expect(try machine.successors(for: .matching).map { $0.state.packet.count } == [1])
+        #expect(successors.map { $0.machine.packet.count }.sorted() == [1, 1, 1, 2, 2])
+        #expect(try machine.successors(for: .matching).map { $0.packet.count } == [1])
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
-        #expect(graph.transitions.keys.map { $0.state.packet.count }.sorted() == [0, 1, 2])
+        #expect(graph.transitions.keys.map { $0.packet.count }.sorted() == [0, 1, 2])
         #expect(graph.safetyViolations.isEmpty)
         for edges in graph.transitions.values {
             #expect(edges.count == 5)
@@ -76,12 +76,12 @@ struct SymbolicRecordConstructionTests {
             ]))
             for edge in edges {
                 if edge.action == .matching {
-                    #expect(edge.target.state.packet.count == 1)
+                    #expect(edge.target.packet.count == 1)
                 } else {
                     #expect(try machine.formalCall(for: edge.action).arguments ==
-                        [.record(["count": .int(edge.target.state.packet.count), "ready": .bool(false)])])
+                        [.record(["count": .int(edge.target.packet.count), "ready": .bool(false)])])
                 }
-                #expect(!edge.target.state.packet.ready)
+                #expect(!edge.target.packet.ready)
             }
         }
 
@@ -103,30 +103,30 @@ struct SymbolicRecordConstructionTests {
     @Test("Nested record argument domains govern both enumeration and dispatch")
     func dispatchesBoundedSequenceRecords() throws {
         let two = BoundedPacketActionModel.Action.write(packet: .init(elements: [.first, .second]))
-        var narrow = try BoundedPacketActionModel.Machine.makeMachine(configuration: .init(limit: 1))
+        var narrow = try BoundedPacketActionModel(configuredWith: .init(limit: 1))
         let before = narrow.snapshot
         #expect(try !narrow.actionCandidates().contains(two))
         #expect(try narrow.successors(for: two).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "packet is not one of its @In values")) { try narrow.send(two) }
         #expect(narrow.snapshot == before)
 
-        var wide = try BoundedPacketActionModel.Machine.makeMachine(configuration: .init(limit: 2))
+        var wide = try BoundedPacketActionModel(configuredWith: .init(limit: 2))
         #expect(try wide.actionCandidates().contains(two))
         try wide.send(two)
-        #expect(wide.state.size == 2)
+        #expect(wide.size == 2)
         try wide.send(.reset)
-        #expect(wide.state.size == 0)
+        #expect(wide.size == 0)
     }
 
     @Test("Symbolic record constructors preserve nested Swift values and parameter bindings")
     func executesTypedRecords() throws {
         let scenario = try #require(try SymbolicRecordConstructionModel.scenarios().first)
         var machine = try #require(try scenario.initialMachines().first)
-        #expect(machine.state.packet.payload.value == 2 && !machine.state.packet.ready)
+        #expect(machine.packet.payload.value == 2 && !machine.packet.ready)
         try machine.send(.advance)
-        #expect(machine.state.packet.payload.value == 3 && machine.state.packet.ready)
+        #expect(machine.packet.payload.value == 3 && machine.packet.ready)
         try machine.send(.advance)
-        #expect(machine.state.packet.payload.value == 4 && machine.state.packet.ready)
+        #expect(machine.packet.payload.value == 4 && machine.packet.ready)
         #expect(try !machine.isEnabled(.advance))
         let graph = try scenario.explore(maximumStates: 10)
         #expect(graph.transitions.count == 3)

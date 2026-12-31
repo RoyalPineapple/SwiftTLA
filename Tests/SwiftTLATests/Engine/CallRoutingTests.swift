@@ -1,14 +1,15 @@
+@testable import SwiftTLAEngineModels
 @testable import SwiftTLA
 import Testing
 
 struct CallRoutingTests {
-    private typealias Engine = CallRouting.Machine
+    private typealias Engine = _CheckedSubject<CallRouting>
 
     /// The router, stepped one action at a time; a refused action leaves it as it was.
     private struct Router {
         var engine: Engine
 
-        init() throws { engine = try Engine.makeMachine() }
+        init() throws { engine = try Engine(configuredWith: .init()) }
 
         mutating func take(_ action: Engine.Action) throws { try engine.step(action) }
 
@@ -113,25 +114,26 @@ struct CallRoutingTests {
 
     @Test("A slot refuses the wrong service, wrong site, and duplicate delivery without changing its state")
     func exactSlotDelivery() throws {
-        var engine = try CallSlot.Machine.makeMachine()
+        var engine = try CallSlot(configuredWith: .init())
         try engine.step(.begin(at: 1))
         let waiting = engine.snapshot
-        #expect(engine.state.site == 1 && !engine.state.answered)
+        #expect(engine.site == 1 && !engine.answered)
 
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
+        let refusal = Refusal(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")
+        #expect(throws: refusal) {
             try engine.step(.receive(from: 2, recipient: 1, value: true))
         }
         #expect(engine.snapshot == waiting)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
+        #expect(throws: refusal) {
             try engine.step(.receive(from: 1, recipient: 2, value: true))
         }
         #expect(engine.snapshot == waiting)
 
         try engine.step(.receive(from: 1, recipient: 1, value: false))
         let completed = engine.snapshot
-        #expect(engine.state.site == 0 && engine.state.answered && !engine.state.won)
+        #expect(engine.site == 0 && engine.answered && !engine.won)
 
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "AdmissionRules.acceptsReply(operationMatches: from == 1, recipientMatches: site == recipient) does not hold")) {
+        #expect(throws: refusal) {
             try engine.step(.receive(from: 1, recipient: 1, value: false))
         }
         #expect(engine.snapshot == completed)

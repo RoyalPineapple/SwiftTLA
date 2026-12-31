@@ -102,3 +102,28 @@ struct ReplyStateBoundary {
     @Constraint var onlyWaiting: Bool { !finished }
     @Temporal var eventuallyDone: TemporalProperty { .eventually(finished) }
 }
+
+/// Startup commits a service request but its sibling never allows this run to settle.
+@TLAModel
+struct UnsettledGateway {
+    protocol Gate: Sendable { func wait() async }
+
+    @Service @Fair var gate: any Gate
+    private(set) var finished = false
+    private(set) var noisy = false
+
+    @Action mutating func toggle() { noisy = !noisy }
+
+    @Process private mutating func once() async throws {
+        await gate.wait()
+        try await finish()
+    }
+
+    @Step private mutating func finish() { finished = true }
+
+    @Process private static func churn() async throws {
+        while true { try await tick() }
+    }
+
+    @Step private mutating func tick() { noisy = !noisy }
+}

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum EnvironmentControllerChecks {
-    package typealias Run = PortCheck<EnvironmentControllerModel.Machine>
+    package typealias Run = PortCheck<EnvironmentControllerModel>
 
     /// The published EnvironmentController.cfg: N = 3, T = 1, d0 = 2, SendPoint = 2, PredictPoint = 3, DELTA = PHI = 1.
     package static let published: Run = .init("EnvironmentController",

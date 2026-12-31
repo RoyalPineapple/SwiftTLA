@@ -5,11 +5,11 @@ struct OrderedSelectionModelTests {
     @Test("the search selects the first satisfying member, and skips all later predicates")
     func checksFirstMatch() throws {
         for matches in [[], [false], [true], [false, true, true], [false, false, false]] {
-            let scenario = CheckRequest<OrderedSelection.Machine>("choice", configuration: .init(matches: matches),
-                checking: Set(OrderedSelection.Machine.Property.allCases), deadlock: nil)
+            let scenario = CheckRequest<OrderedSelection>("choice", configuration: .init(matches: matches),
+                checking: Set(OrderedSelection.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.safetyViolations.isEmpty)
-            let selected = graph.transitions.keys.map(\.state).filter(\.finished).map(\.selected)
+            let selected = graph.states.filter(\.finished).map(\.selected)
             #expect(selected == [matches.firstIndex(of: true).map { $0 + 1 } ?? 0])
         }
         var visited: [Int] = []

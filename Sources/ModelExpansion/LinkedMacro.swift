@@ -25,7 +25,7 @@ extension LinkedExpansion {
             return [
                 """
                 @storageRestrictions(initializes: _\(raw: name)) init(initialValue) {
-                    _\(raw: name) = SwiftTLA.LinkedCopies<\(model)>(initialValue, role: \(literal: name))
+                    _\(raw: name) = SwiftTLA.LinkedCopies<\(model)>(initialValue, role: Self._swiftTLALink_\(raw: name))
                 }
                 """,
                 """
@@ -39,7 +39,7 @@ extension LinkedExpansion {
         return [
             """
             @storageRestrictions(initializes: _\(raw: name)) init(initialValue) {
-                _\(raw: name) = SwiftTLA.LinkedDoor(initialValue, role: \(literal: name))
+                _\(raw: name) = SwiftTLA.LinkedDoor(initialValue, role: Self._swiftTLALink_\(raw: name))
             }
             """,
             """
@@ -59,26 +59,43 @@ extension LinkedExpansion {
                 private(set) var $\(raw: name): SwiftTLA.LinkedCopies<\(model)> {
                     get { _\(raw: name) }
                     set { _\(raw: name) = newValue }
+                    _modify {
+                        _\(raw: name)._exchangeRequests(&_swiftTLARequests)
+                        defer { _\(raw: name)._exchangeRequests(&_swiftTLARequests) }
+                        yield &_\(raw: name)
+                    }
                 }
                 """
             ]
         }
         // A peer expansion cannot see an enclosing init. The host resolves whether
         // an uninitialized declaration is constructed there or supplied by its parent.
-        let door: DeclSyntax = "var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> { _\(raw: name) }"
+        let door: DeclSyntax = """
+            private(set) var $\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)> {
+                get { _\(raw: name) }
+                _modify {
+                    _\(raw: name)._exchangeRequests(&_swiftTLARequests)
+                    defer { _\(raw: name)._exchangeRequests(&_swiftTLARequests) }
+                    yield &_\(raw: name)
+                }
+            }
+            """
         guard binding.initializer != nil else { return [door] }
         return ["private var _\(raw: name): SwiftTLA.LinkedDoor<\(raw: type)>", door]
     }
 }
 
 extension ModelExpansion {
-    static func linkedStorage(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
+    static func linkedStorage(_ system: WiredSystemSyntax.System, targetBinding: Bool = false) -> [DeclSyntax] {
         var defaults: [DeclSyntax] = []
         let fields = system.members.map { member in
             let type = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
             return "let _\(member.handle): \(type)"
         }
-        defaults.append("private struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        let visibility = targetBinding ? "" : "private "
+        if !fields.isEmpty {
+            defaults.append("\(raw: visibility)struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        }
         for member in system.members {
             let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value.trimmed
             let name = member.handle
@@ -86,27 +103,25 @@ extension ModelExpansion {
             // The chosen value is the actual member. Use the same typed door
             // and declaration role for checked and ordinary construction.
             let value = member.isCopies ? "[MemberID<\(type)>: \(type)]" : type
-            let selected = "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(name)"
-            if let expression {
+            if let original = expression {
+                let expression = StartReads([:]).visit(original)
                 let storage: String, build: String
                 if member.isLinked {
                     let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
                     storage = "SwiftTLA.\(wrapper)<\(type)>"
-                    build = ".init(\(selected) ?? \(expression), role: \(String(reflecting: name)))"
+                    build = ".init(\(expression), role: Self._swiftTLALink_\(name))"
                 } else {
                     storage = value
-                    build = "\(selected) ?? \(expression)"
+                    build = "\(expression)"
                 }
                 defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: storage) { \(raw: build) }")
-            } else {
-                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: value)? { \(raw: selected) }")
             }
         }
         return defaults + (system.members + system.requirements).compactMap { member in
             guard member.isLinked, !member.isCopies,
                   let variable = member.site.as(VariableDeclSyntax.self),
                   variable.bindings.first?.initializer == nil else { return nil }
-            let start = member.requiresLink ? " = .init(_requiring: \(String(reflecting: member.handle)))" : ""
+            let start = member.requiresLink ? " = .init(_requiring: Self._swiftTLALink_\(member.handle))" : ""
             return "private var _\(raw: member.handle): SwiftTLA.LinkedDoor<\(raw: member.typeName)>\(raw: start)"
         }
     }
@@ -133,6 +148,18 @@ extension LinkedExpansion {
     }
 }
 
+/// In a mutating action, unoptimized Swift can spill a whole copy of the
+/// holder for each getter. Expose a direct field read within the module.
+/// A serialized getter cannot mention the private backing storage.
+private func storageGetter(_ declaration: some DeclSyntaxProtocol, field: String) -> AccessorDeclSyntax {
+    if let variable = declaration.as(VariableDeclSyntax.self),
+       !variable.modifiers.contains(where: { $0.detail == nil && ["public", "package", "open"].contains($0.name.text) }),
+       !variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "usableFromInline" }) {
+        return "@_transparent get { \(raw: field) }"
+    }
+    return "get { \(raw: field) }"
+}
+
 /// `@Owned private(set) var bell = Bell()`: a member the model owns. The model's own code calls it and reads it, and
 /// the model's `@Outputs(of: \Self.bell)` method takes each output the member makes right after the call into the
 /// member returns, before the caller's next line: the property's `_modify` accessor hands the member to the call, then
@@ -148,22 +175,62 @@ extension OwnedExpansion {
         let start = copy.map { "\n\($0.trimmedDescription)._swiftTLAStartCopies(&_\(name))" } ?? ""
         var accessors: [AccessorDeclSyntax] = [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
-            "get { _\(raw: name) }",
+            storageGetter(declaration, field: "_" + name),
             // An initializer assigns the member through `init`, which Swift uses only for a property with a setter.
             "set { _\(raw: name) = newValue\(raw: start) }",
-            """
-            _modify {
-                do {
-                    SwiftTLA._enterOwned(\(literal: name))
-                    defer { SwiftTLA._leaveOwned() }
-                    yield &_\(raw: name)
-                }
-                _swiftTLATakeOutputs_\(raw: name)()
-            }
-            """
+            "_modify { yield &self[_swiftTLAChild_\(raw: name): nil, assertions: nil] }"
         ]
         if binding.initializer != nil { accessors.removeFirst() }
         return accessors
+    }
+
+    /// One lending accessor covers both direct application calls and checked calls.
+    static func childAccess(in declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+        try declaration.memberBlock.members.compactMap { item in
+            guard let variable = item.decl.as(VariableDeclSyntax.self), variable.attributes.contains(where: {
+                $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "Owned"
+            }) else { return nil }
+            return try childAccess(for: variable)
+        }
+    }
+
+    private static func childAccess(for declaration: VariableDeclSyntax) throws -> DeclSyntax {
+        let (name, type, binding) = try ownedProperty(declaration)
+        let copy = Gate.copyModel(in: binding)
+        let begin: String, collect: String
+        if copy == nil {
+            begin = "self._\(name)._swiftTLARequests = _swiftTLARequests?.child"
+            collect = "_swiftTLARequests?.take(&self._\(name)._swiftTLARequests, from: Self._swiftTLAMember_\(name))"
+        } else {
+            begin = """
+                for _index in self._\(name).indices {
+                    self._\(name).values[_index]._swiftTLARequests = _swiftTLARequests?.child
+                }
+                """
+            collect = """
+                for _index in self._\(name).indices {
+                    _swiftTLARequests?.take(&self._\(name).values[_index]._swiftTLARequests, from: Self._swiftTLAMember_\(name))
+                }
+                """
+        }
+        return """
+        subscript(_swiftTLAChild_\(raw: name) _choices: SwiftTLA.ChoiceScript?,
+                          assertions _assertions: SwiftTLA._AuthoredAssertions?) -> \(raw: type) {
+            get { self._\(raw: name) }
+            _modify {
+                do {
+                    if _swiftTLARequests != nil { \(raw: begin) }
+                    _assertions?.enterOwned(\(literal: name))
+                    defer {
+                        _assertions?.leaveOwned()
+                        if _swiftTLARequests != nil { \(raw: collect) }
+                    }
+                    yield &self._\(raw: name)
+                }
+                _swiftTLATakeOutputs_\(raw: name)(choices: _choices, assertions: _assertions)
+            }
+        }
+        """
     }
 
     public static func expansion(of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
@@ -199,47 +266,47 @@ extension StartMembersExpansion {
         providingBodyFor declaration: some DeclSyntaxProtocol & WithOptionalCodeBlockSyntax,
         in context: some MacroExpansionContext
     ) throws -> [CodeBlockItemSyntax] {
-        guard let original = declaration.body else { return [] }
-        guard let entries = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression
-            .as(DictionaryExprSyntax.self)?.content.as(DictionaryElementListSyntax.self) else { return [] }
+        guard let initializer = declaration.as(InitializerDeclSyntax.self), let original = declaration.body,
+              let arguments = node.arguments?.as(LabeledExprListSyntax.self) else { return [] }
+        if let labels = arguments.last?.expression.as(ArrayExprSyntax.self), !labels.elements.isEmpty {
+            let inputs = labels.elements.compactMap { $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue }
+            let call = StartArguments.forward(inputs, parameters: initializer.signature.parameterClause.parameters)
+            return ["\(raw: call)"]
+        }
         var storage: [String: String] = [:]
-        var supplied: Set<String> = []
         var defaults: [CodeBlockItemSyntax] = []
-        for entry in entries {
-            guard let name = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                  let field = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { return [] }
-            if field.isEmpty { supplied.insert(name); continue }
-            defaults.append("self.\(raw: field) = Self._swiftTLAStart_\(raw: name)")
-            if field.hasPrefix("_swiftTLAState_") { storage[name] = field }
+        if let entries = arguments.first?.expression.as(DictionaryExprSyntax.self)?.content.as(DictionaryElementListSyntax.self) {
+            for entry in entries {
+                guard let name = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                      let field = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { return [] }
+                defaults.append("self.\(raw: field) = Self._swiftTLAStart_\(raw: name)")
+                storage[name] = field
+            }
         }
         let fields = StartReads(storage)
-        return defaults + original.statements.map { item -> CodeBlockItemSyntax in
-            let read = fields.visit(item)
-            guard !supplied.isEmpty,
-                  let expression = read.item.as(ExprSyntax.self) ?? read.item.as(ExpressionStmtSyntax.self)?.expression,
-                  let assignment = Gate.splitAssignment(expression),
-                  let role = Gate.explicitField(assignment.target) ?? assignment.target.as(DeclReferenceExprSyntax.self)?.baseName,
-                  supplied.contains(role.sourceIdentifierName) else { return read }
-            return """
-            if let _selected = Self._swiftTLAStart_\(raw: role.sourceIdentifierName) {
-                \(assignment.target) = _selected
-            } else {
-                \(read)
-            }
-            """
-        }
+        return defaults + original.statements.map { fields.visit($0) }
     }
 }
 
 /// An initializer can read a default before it sets its last field. Access the
 /// backing slot directly while Swift still forbids a computed getter on self.
 /// Gate admits only field assignments and parameters named for settings here.
-private final class StartReads: SyntaxRewriter {
+final class StartReads: SyntaxRewriter {
     let names: [String: String]
 
     init(_ names: [String: String]) {
         self.names = names
         super.init(viewMode: .sourceAccurate)
+    }
+
+    // A word in a generated initializer loses its enclosing model in Swift's
+    // macro context. Expand deterministic choices here, including nested ones.
+    override func visit(_ node: MacroExpansionExprSyntax) -> ExprSyntax {
+        let visited = super.visit(node)
+        guard node.macroName.text == ModelWord.choose.rawValue, ModelWord.hasChoiceArguments(node),
+              let choice = visited.as(MacroExpansionExprSyntax.self) else { return visited }
+        return ModelWord.choose.expression(of: choice)
+            .with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
     }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {
@@ -260,7 +327,7 @@ extension StateFieldExpansion {
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
         guard let field = Gate.StoredProperty(MemberBlockItemSyntax(decl: declaration)) else { return [] }
         return [
-            "get { \(raw: field.backingName) }",
+            storageGetter(declaration, field: field.backingName),
             "set { \(raw: field.backingName) = newValue }",
             "_modify { yield &\(raw: field.backingName) }"
         ]

@@ -3,7 +3,7 @@
 /// The only way to make one is through the functions below, and each of them checks its own
 /// rule. So an expression that exists is well typed, every reference in it is an ID, and it has
 /// a span.
-public struct Expr: Hashable, Sendable {
+public struct Expr: Hashable, Sendable, Codable {
     public let kind: Kind
     public let type: ModelType
     public let span: SourceSpan
@@ -11,20 +11,15 @@ public struct Expr: Hashable, Sendable {
     /// A carried event binds its argument before executing its specialized handler. Its
     /// receipt reserves the handler's whole domain once. The concrete sends already
     /// accounted for by that receipt stay in the execution body, marked as covered.
-    package enum Reservation: Hashable, Sendable {
+    package enum Reservation: Hashable, Sendable, Codable {
         case event(receiver: String, demand: MessageDemand)
+        /// A generated inbox tag dispatch selects an operation before its alternatives.
+        case receive
         case covered
     }
     package var reservation: Reservation?
 
-    /// An authored query asks whether an instance can commit, including a silent
-    /// turn. The scheduler asks whether any instance changes state or emits.
-    public enum EnabledProbe: Hashable, Sendable {
-        case acceptance
-        case movement
-    }
-
-    public indirect enum Kind: Hashable, Sendable {
+    public indirect enum Kind: Hashable, Sendable, Codable {
         case bool(Bool)
         case int(Int)
         case string(String)
@@ -61,7 +56,9 @@ public struct Expr: Hashable, Sendable {
         /// A helper applied to its arguments; a computed property has none.
         case call(HelperID, [Expr])
         /// Whether a selected action can take a step from the current state.
-        case enabled(ActionID, [Expr], EnabledProbe)
+        case enabled(ActionID, [Expr])
+        /// A local member operation need not be an action of its holder.
+        case memberEnabled(MemberOfferID, [Expr])
         case apply(Op, [Expr])
         /// `c ? a : b`. Only the chosen arm is evaluated.
         case conditional(Expr, Expr, Expr)
@@ -72,7 +69,7 @@ public struct Expr: Hashable, Sendable {
         case quantified(Quantifier, LocalID, over: Expr, body: Expr)
     }
 
-    public enum Quantifier: String, Hashable, Sendable { case allSatisfy, containsWhere, filter, countWhere, choose }
+    public enum Quantifier: String, Hashable, Sendable, Codable { case allSatisfy, containsWhere, filter, countWhere, choose }
 
     /// A rule of this file was broken by the code that builds a model. It is never an author's
     /// mistake: the gate refuses the author's Swift before it gets here.
@@ -91,7 +88,7 @@ public struct Expr: Hashable, Sendable {
     public static func string(_ value: String, at span: SourceSpan) -> Expr { Expr(.string(value), .string, span) }
 
     /// A configured key keeps its abstract type even when the app uses integers or strings.
-    public enum KeyValue: Hashable, Sendable {
+    public enum KeyValue: Hashable, Sendable, Codable {
         case int(Int), string(String), modelValue(String)
     }
 
@@ -199,8 +196,12 @@ public struct Expr: Hashable, Sendable {
     package static func parameter(_ id: ParameterID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.parameter(id), type, span) }
     package static func local(_ id: LocalID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.local(id), type, span) }
 
-    package static func enabled(_ id: ActionID, _ arguments: [Expr], probe: EnabledProbe, at span: SourceSpan) -> Expr {
-        Expr(.enabled(id, arguments, probe), .bool, span)
+    package static func enabled(_ id: ActionID, _ arguments: [Expr], at span: SourceSpan) -> Expr {
+        Expr(.enabled(id, arguments), .bool, span)
+    }
+
+    package static func memberEnabled(_ id: MemberOfferID, _ arguments: [Expr], at span: SourceSpan) -> Expr {
+        Expr(.memberEnabled(id, arguments), .bool, span)
     }
 
     /// A call. `result` is the helper's declared type; the model checks the arguments against
@@ -276,7 +277,14 @@ extension Expr {
         case .record(let parts): kind = .record(parts.map(m))
         case .recordField(let base, let index): kind = .recordField(m(base), index)
         case .recordWith(let base, let index, let value): kind = .recordWith(m(base), index, m(value))
-        case .enabled(let id, let arguments, let probe): kind = .enabled(id, arguments.map(m), probe)
+        case .enabled(let id, let arguments):
+            if let enabled = move.enabled {
+                kind = .memberEnabled(enabled(id), arguments.map(m))
+            } else {
+                kind = .enabled(id, arguments.map(m))
+            }
+        case .memberEnabled(let id, let arguments):
+            kind = .memberEnabled(move.memberEnabled?(id) ?? id, arguments.map(m))
         case .call(let id, let arguments): kind = .call(move.helper(id), arguments.map(m))
         case .apply(let op, let operands): kind = .apply(op, operands.map(m))
         case .conditional(let test, let yes, let no): kind = .conditional(m(test), m(yes), m(no))
@@ -284,7 +292,9 @@ extension Expr {
         case .quantified(let quantifier, let id, let over, let body):
             kind = .quantified(quantifier, move.local(id), over: m(over), body: m(body))
         }
-        return Expr(kind, type, span)
+        var moved = Expr(kind, type, span)
+        if reservation == .receive { moved.reservation = .receive }
+        return moved
     }
 
     /// Every local this expression binds itself, at any depth.

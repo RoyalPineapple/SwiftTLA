@@ -130,3 +130,15 @@ struct FilteredBank {
         lamps[id]?.toggle()
     }
 }
+
+@TLAModel
+struct QueryTrackedPanel {
+    @Owned private(set) var lamp = PanelLamp()
+
+    @Action mutating func press() throws {
+        try #when(!lamp.on)
+        lamp.toggle()
+    }
+
+    @Invariant var tracksPress: Bool { isEnabled(.action(.press)) == !lamp.on }
+}

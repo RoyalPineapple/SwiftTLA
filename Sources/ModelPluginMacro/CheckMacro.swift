@@ -1,3 +1,4 @@
+import SwiftCompilerPlugin
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -5,12 +6,11 @@ import SwiftSyntaxMacros
 /// `#check(Model.self)` checks a model in a child process at the test that names it and returns the child's report.
 ///
 /// Swift Testing needs a non-generic exit test, so the expansion places it at the call site and copies its
-/// arguments into the child. Only failed linked discovery can ask for the concrete child. Each child
+/// arguments into the child. Test parameters travel as typed exit-test captures.
+/// Only failed linked discovery can ask for the concrete child. Each child
 /// publishes its own current location before the corresponding call.
 /// A claim named by `claims:` is copied as its name: the macro sees `\.noDoubleSale` as syntax and writes
 /// `"noDoubleSale"`.
-///
-/// Like `@TLAModelPlugin`, this expansion only writes syntax, so it shares this plugin instead of starting another.
 public struct CheckMacro: ExpressionMacro {
     public static func expansion(
         of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
@@ -22,6 +22,11 @@ public struct CheckMacro: ExpressionMacro {
         }
         let model = base.trimmedDescription
         var configuration: String?
+        var inputs: [ExprSyntax] = []
+        #if compiler(>=6.3)
+        var dynamicLimit = false
+        var replayInputs: [ExprSyntax] = []
+        #endif
         var copies: String?
         var claims: [String] = []
         var failing: [String] = []
@@ -34,16 +39,27 @@ public struct CheckMacro: ExpressionMacro {
             // The arguments after `claims:` without a label are more claims.
             label = argument.label?.text ?? label
             switch label {
-            case "configuration": configuration = "configuration: " + argument.expression.trimmedDescription
+            case "configuration":
+                configuration = "configuration: " + argument.expression.trimmedDescription
+                inputs.append(argument.expression)
+                #if compiler(>=6.3)
+                replayInputs.append(argument.expression)
+                #endif
             case "claims": claims.append(try claimName(argument.expression, model: model))
             case "failing": failing.append(try claimName(argument.expression, model: model))
             case "fairness":
                 fairness = StringLiteralExprSyntax(content: try propertyName(argument.expression, of: "fairness")).description
-            case "maximumStates": limit = argument.expression.trimmedDescription
-            case "copies": copies = "copies: " + (try copyBounds(argument.expression))
+            case "maximumStates":
+                limit = argument.expression.trimmedDescription
+                #if compiler(>=6.3)
+                dynamicLimit = !argument.expression.is(IntegerLiteralExprSyntax.self)
+                #endif
+            case "copies":
+                copies = "copies: " + (try copyBounds(argument.expression))
+                inputs.append(argument.expression)
             default:
-                throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `failing:`, `fairness:`, "
-                    + "`maximumStates:` and `copies:`.")
+                throw CheckMacroError("`#check` takes the model, then `configuration:`, `copies:`, `claims:`, `failing:`, "
+                    + "`fairness:` and `maximumStates:`.")
             }
         }
         func literals(_ names: [String]) -> String {
@@ -54,26 +70,45 @@ public struct CheckMacro: ExpressionMacro {
         func parameter(_ name: String) -> String {
             String(context.makeUniqueName(name).text.map { $0 == "$" ? "_" : $0 })
         }
+        let captures = try Self.captures(for: inputs, in: context)
+        #if compiler(>=6.3)
+        var checkCaptures = captures
+        var preparation = ""
+        if dynamicLimit {
+            let maximum = parameter("maximumStates")
+            preparation = "let \(maximum): Int = \(limit)"
+            limit = maximum
+            checkCaptures.append("\(maximum) = \(maximum) as Int")
+        }
+        let childParameters = signature(checkCaptures)
+        #else
+        let childParameters = signature(captures)
+        let preparation = ""
+        #endif
         let receipt = parameter("receipt")
         let projection = parameter("projection")
-        let replayArguments = configuration.map { ", " + $0 } ?? ""
-        let selectRoot = copies == nil
-            ? "{ \(projection) in try \(model).Machine._recordedInitial(\(projection)\(replayArguments)) }"
-            : "{ _ in nil as \(model).Machine? }"
+        let subject = parameter("subject")
+        let pools = copies == nil ? "_" : parameter("pools")
+        let replayArguments = (configuration.map { ", " + $0 } ?? "") + (copies == nil ? "" : ", copies: \(pools)")
+        let selectRoot = "{ \(subject), \(projection), \(pools) in try \(subject)._recordedInitial(\(projection)\(replayArguments)) }"
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
         let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
         let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), "
             + "fairness: \(fairness), maximumStates: \(limit), "
-            + "{ try \(model).Machine.initialMachines(\(setup)) }"
+            + "{ try \(model)._checkerSubject.initialMachines(\(setup)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
-        let records = "gateRecorded: \(model)._swiftTLAGateRecorded, sentByHolder: \(model)._swiftTLASentByHolder"
+        let admission = "owner: \(model).self, reduction: ._requireGate(\(model)._swiftTLAReduction), "
+            + "sentByHolder: \(model)._swiftTLASentByHolder"
         #if compiler(>=6.3)
+        // A copy bound expression belongs to startup only. Replay consumes the actual resolved counts.
+        let replayCaptures = copies == nil ? captures : try Self.captures(for: replayInputs, in: context)
+        let replayParameters = signature(["\(receipt) = \(receipt) as String"] + replayCaptures)
         let replay = """
-        return await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) { [\(receipt) = \(receipt) as String] in
-            SwiftTLATesting._replayDiscovery(\(receipt)) \(selectRoot)
+        return await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) {\(replayParameters)
+            SwiftTLATesting._replayDiscovery(\(receipt), for: \(model)._checkerSubject) \(selectRoot)
         }
         """
         #else
@@ -81,7 +116,7 @@ public struct CheckMacro: ExpressionMacro {
         return await SwiftTLATesting._withReplayReceipt(\(receipt)) {
             await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) {
                 let \(receipt) = SwiftTLATesting._readReplayReceipt()
-                SwiftTLATesting._replayDiscovery(\(receipt)) \(selectRoot)
+                SwiftTLATesting._replayDiscovery(\(receipt), for: \(model)._checkerSubject) \(selectRoot)
             }
         }
         """
@@ -89,12 +124,13 @@ public struct CheckMacro: ExpressionMacro {
         let source = """
             SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
-                return try await SwiftTLATesting._checkModel(\(site), \(records), checking: {
-                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
+                \(preparation)
+                return try await SwiftTLATesting._checkModel(\(site), \(admission), checking: {
+                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {\(childParameters)
                         SwiftTLATesting._runCheckInChild(\(child))
                     }
                 }, recovering: {
-                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
+                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {\(childParameters)
                         SwiftTLATesting._runCheckInChild(recovering: true, \(child))
                     }
                 }, replaying: { (\(receipt): String) in
@@ -106,6 +142,36 @@ public struct CheckMacro: ExpressionMacro {
             }())
             """
         return "\(raw: source)"
+    }
+
+    /// Swift Testing needs the declared type of every value crossing into an exit test.
+    /// Capture only parameters read by argument expressions, never labels, member names or unrelated test data.
+    fileprivate static func captures(for values: [ExprSyntax], in context: some MacroExpansionContext) throws -> [String] {
+        let names = Set(values.flatMap { value in
+            value.tokens(viewMode: .sourceAccurate).compactMap { token -> String? in
+                guard let reference = token.parent?.as(DeclReferenceExprSyntax.self),
+                      reference.parent?.as(MemberAccessExprSyntax.self)?.declName != reference,
+                      reference.parent?.is(KeyPathPropertyComponentSyntax.self) != true else { return nil }
+                return reference.baseName.text
+            }
+        })
+        guard !names.isEmpty,
+              let function = context.lexicalContext.lazy.compactMap({ $0.as(FunctionDeclSyntax.self) }).first else { return [] }
+        let captures = function.signature.parameterClause.parameters.compactMap { parameter -> String? in
+            let name = (parameter.secondName ?? parameter.firstName).text
+            guard names.contains(name) else { return nil }
+            return "\(name) = \(name) as \(parameter.type.trimmedDescription)"
+        }
+        #if compiler(<6.3)
+        if !captures.isEmpty {
+            throw CheckMacroError("Using test parameters in `#check` requires Swift 6.3 or later for exit-test captures.")
+        }
+        #endif
+        return captures
+    }
+
+    fileprivate static func signature(_ captures: [String]) -> String {
+        captures.isEmpty ? "" : " [\(captures.joined(separator: ", "))] in"
     }
 
     /// The Swift name of the claim `expression` names: `\.noDoubleSale` is `noDoubleSale`, `\.phone.paired` is
@@ -192,6 +258,8 @@ public struct AssumptionCheckMacro: ExpressionMacro {
         let model = base.trimmedDescription
         let configuration = node.arguments.dropFirst().first.map { "configuration: " + $0.expression.trimmedDescription } ?? ""
         let name = StringLiteralExprSyntax(content: model).description
+        let captures = try CheckMacro.captures(for: node.arguments.dropFirst().map(\.expression), in: context)
+        let childParameters = CheckMacro.signature(captures)
         let place = CheckMacro.location(of: node, in: context)
         let child = "SwiftTLATesting._runAssumptionsInChild(named: \(name), assumptions: \(model)._assumptionNames) "
             + "{ try \(model).evaluateAssumptions(\(configuration)) }"
@@ -199,8 +267,8 @@ public struct AssumptionCheckMacro: ExpressionMacro {
             SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
                 return try await SwiftTLATesting._checkModel(named: \(name), failing: [], maximumStates: 0, location: .init(\(place)),
-                    gateRecorded: \(model)._swiftTLAGateRecorded, sentByHolder: nil, checking: {
-                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
+                    owner: \(model).self, reduction: ._requireGate(\(model)._swiftTLAReduction), sentByHolder: nil, checking: {
+                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {\(childParameters)
                         \(child)
                     }
                 }, recovering: { nil })
@@ -211,4 +279,9 @@ public struct AssumptionCheckMacro: ExpressionMacro {
             """
         return "\(raw: source)"
     }
+}
+
+@main
+struct SwiftTLAModelPluginMacro: SwiftCompilerPlugin.CompilerPlugin {
+    let providingMacros: [any Macro.Type] = [CheckMacro.self, AssumptionCheckMacro.self]
 }

@@ -40,8 +40,6 @@ struct EngineSourceLayoutTests {
                 }
             }
             """
-        // No census means a standalone client of the installed engine.
-        _ = try Self.expand(client)
         let model = Parser.parse(source: client)
         let schema = Parser.parse(source: """
             @TLAShared
@@ -73,8 +71,10 @@ struct EngineSourceLayoutTests {
             let output = try? MacroExpansionHost.expandEngineSource(model, target: target, in: context)
             #expect(output == nil || !context.diagnostics.isEmpty)
         }
-        // Unwinding a failed expansion restores standalone linkage.
-        _ = try Self.expand(client)
+        // The next target must resolve against its own declarations.
+        let restored = BasicMacroExpansionContext()
+        _ = try MacroExpansionHost.expandEngineSource(model, target: [schema, helper, model], in: restored)
+        #expect(restored.diagnostics.isEmpty)
     }
 
     @Test("The engine target reads each peer once and lists helpers in deterministic order")
@@ -110,9 +110,8 @@ struct EngineSourceLayoutTests {
         let outputs = try round.expand()
         #expect(parsed == names)
         #expect(outputs.map(\.name) == ["Data.swift", "Operations.swift", "AAConsumer.swift"])
-        #expect(round.registry.contains("[Sample.self, Samples.self]"))
         let model = try #require(outputs.last)
-        #expect(model.source.contains("struct Machine"))
+        #expect(model.source.contains("case .`clear`: return true"))
         // A single input uses the same census, even for declarations in a later file.
         let next = try MacroExpansionHost.EngineTarget(names: names) { name in
             try MacroExpansionHost.parseEngineSource(try #require(sources[name]))
@@ -165,6 +164,36 @@ struct EngineSourceLayoutTests {
                     #expect(String(describing: error).contains(reason))
                 }
             }
+        }
+    }
+
+    @Test("A generic engine owner depends on the declared box and receives the model from its client")
+    func genericRoleDependencies() throws {
+        let owner = """
+            @TLAModel public struct Owner<M: Model> {
+                @Owned public private(set) var item: M
+                @Owned public private(set) var request: Box<M.Input>
+                @Action public mutating func accept(_ next: M.Input) { request.replace(next) }
+            }
+            """
+        let box = """
+            @TLAModel public struct Box<Value: Sendable> {
+                public private(set) var value: Value
+                @Action public mutating func replace(_ next: Value) { value = next }
+            }
+            """
+        func compile(_ source: String, includingBox: Bool) throws -> [String] {
+            let peers = includingBox ? ["A.swift", "B.swift"] : ["A.swift"]
+            let target = try MacroExpansionHost.EngineTarget(names: peers) { name in
+                try MacroExpansionHost.parseEngineSource(name == "A.swift" ? source : box)
+            }
+            return try target.expand().map(\.name)
+        }
+        #expect(try compile(owner, includingBox: true) == ["B.swift", "A.swift"])
+        #expect {
+            _ = try compile(owner, includingBox: false)
+        } throws: { error in
+            String(describing: error).contains("Missing held engine model: Box")
         }
     }
 
@@ -266,21 +295,21 @@ struct EngineSourceLayoutTests {
         for marker in ["@TLAModel", "@Action", "@_TLA", "@TLAName"] {
             #expect(!expanded.contains(marker))
         }
-        for declaration in ["struct State", "struct Machine", "struct Configuration", "case advance(delta: Int)"] {
+        for declaration in ["struct Configuration", "case advance(delta: Int)"] {
             #expect(expanded.contains(declaration))
         }
         let file = Parser.parse(source: expanded)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "EngineCounter" })
-        let state = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "State" })
-        #expect(state.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } == ["SwiftTLA._AuthoredModelState"])
+        let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+        #expect(fields.contains { $0.bindings.first?.pattern.trimmedDescription == "fieldIdentities" })
         let extensions = file.statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
         func targets(conformingTo name: String) -> [String] {
             extensions.filter { declaration in
                 declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == name } == true
             }.map { $0.extendedType.trimmedDescription }
         }
+        #expect(targets(conformingTo: "SwiftTLA.GeneratedModelFields") == ["EngineCounter"])
         #expect(targets(conformingTo: "SwiftTLA.GeneratedModelConfiguration") == ["EngineCounter.Configuration"])
         #expect(targets(conformingTo: "SwiftTLA.FiniteTLAValueDomain") == ["EngineCounter.Phase"])
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
@@ -303,9 +332,17 @@ struct EngineSourceLayoutTests {
             }
 
             """)
-        #expect(!expanded.contains("@Outputs"))
+        let file = Parser.parse(source: expanded)
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Pinger" })
+        let output = try #require(model.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+            .first { $0.name.text == "Output" })
+        #expect(!output.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Outputs" })
+        let cases = output.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
+            .flatMap { $0.elements.map { $0.name.text } }
+        #expect(cases == ["ping"])
         #expect(expanded.contains("struct OutputRequests"))
-        #expect(expanded.contains("struct Machine"))
+        #expect(expanded.contains("func _liveOutput("))
     }
 
     @Test("An engine model's @Outputs enum beside the model is not a layout swifttla-generate accepts")
@@ -326,9 +363,19 @@ struct EngineSourceLayoutTests {
         }
     }
 
-    @Test("An engine model with @Owned members and an @Outputs method expands to its system machine")
+    private static func expandOwner(_ owner: String, with members: [String: String]) throws -> String {
+        var sources = members
+        sources["Owner.swift"] = owner
+        let target = try MacroExpansionHost.EngineTarget(names: Array(sources.keys)) { name in
+            try MacroExpansionHost.parseEngineSource(try #require(sources[name]))
+        }
+        let outputs = try target.expand(only: "Owner.swift")
+        return try #require(outputs.first).source
+    }
+
+    @Test("Owned getters in the expanded engine read their respective typed members")
     func modelWithMembers() throws {
-        let expanded = try Self.expand("""
+        let expanded = try Self.expandOwner("""
             @TLAModel
             struct PingPair {
                 @Owned private(set) var pinger = Pinger()
@@ -339,63 +386,65 @@ struct EngineSourceLayoutTests {
                 }
 
                 @Outputs(of: \\Self.pinger)
-                private mutating func pingerSaid(_ output: Pinger.Output) throws {
+                private mutating func pingerSaid(_ output: Pinger.Output) {
                     switch output {
-                    case .ping: try ponger.hear()
+                    case .ping: ponger.hear()
                     }
                 }
             }
-            """)
+            """, with: [
+                "Pinger.swift": """
+                    @TLAModel struct Pinger {
+                        @Outputs enum Output { case ping }
+                        private(set) var sent = 0
+                        @Action mutating func go() throws {
+                            try #when(sent < 2)
+                            sent += 1
+                            outputs.ping()
+                        }
+                    }
+                    """,
+                "Ponger.swift": """
+                    @TLAModel struct Ponger {
+                        private(set) var received = 0
+                        @Action mutating func hear() { received += 1 }
+                    }
+                    """
+            ])
         for marker in ["@TLAModel", "@Owned", "@Outputs"] {
             #expect(!expanded.contains(marker))
         }
-        #expect(expanded.contains("typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>"))
         let file = Parser.parse(source: expanded)
         try #require(!file.hasError)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "PingPair" })
-        try Self.expectMember("pinger", type: "Pinger", in: model)
-        try Self.expectMember("ponger", type: "Ponger", in: model)
+        try expectMember("pinger", type: "Pinger", in: model)
+        try expectMember("ponger", type: "Ponger", in: model)
     }
 
-    /// The authored constructor supplies a missing member only. A selected
-    /// start must fill the same slot without constructing another value.
-    private static func expectMember(_ role: String, type: String, in model: StructDeclSyntax, linked: Bool = false) throws {
-        let fields = model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
-        let member = try #require(fields.first { $0.pattern.trimmedDescription == role })
-        #expect(member.typeAnnotation?.type.trimmedDescription == type)
-        let storage = linked ? "SwiftTLA.LinkedDoor<\(type)>" : type
-        let slot = try #require(fields.first { $0.pattern.trimmedDescription == "_" + role })
-        #expect(slot.typeAnnotation?.type.trimmedDescription == storage)
-        #expect(slot.initializer == nil)
-        let start = try #require(fields.first { $0.pattern.trimmedDescription == "_swiftTLAStart_" + role })
-        #expect(start.typeAnnotation?.type.trimmedDescription == storage)
-        guard case .getter(let body)? = start.accessorBlock?.accessors, body.count == 1,
-              case .expr(let expression)? = body.first?.item else {
-            Issue.record("Expected a single start value for \(role)")
-            return
-        }
-        let choice = "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(role) ?? \(type)()"
-        let expected = linked ? ".init(\(choice), role: \(String(reflecting: role)))" : choice
-        #expect(expression.trimmedDescription == expected)
-    }
-
-    @Test("An inferred linked property retains its authored type and constructor when expanded")
+    @Test("An inferred linked property exposes the typed door for its own storage")
     func linkedConstructor() throws {
-        let expanded = try Self.expand("""
+        let expanded = try Self.expandOwner("""
             @TLAModel
             struct Store {
                 @Linked(capacity: 2) var inventory = Inventory()
-                @Owned private(set) var checkout = Checkout(inventory: \\Self.$inventory)
+                @Action mutating func place() throws { try $inventory.send(.reserve) }
             }
-            """)
+            """, with: [
+                "Inventory.swift": """
+                    @TLAModel struct Inventory {
+                        private(set) var reserved = false
+                        @Action mutating func reserve() { reserved = true }
+                    }
+                    """
+            ])
         let file = Parser.parse(source: expanded)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        try Self.expectMember("inventory", type: "Inventory", in: model, linked: true)
+        try expectMember("inventory", type: "Inventory", in: model, linked: true)
         #expect(!file.hasError)
     }
 
-    @Test("a shared type and a library in one file become plain Swift that a plugin can link")
+    @Test("a shared type and a library in one file expand to plain Swift")
     func sharedDeclarations() throws {
         let expanded = try Self.expand("""
             import SwiftTLA
@@ -412,8 +461,14 @@ struct EngineSourceLayoutTests {
             }
             """)
         #expect(!expanded.contains("@TLA"))
-        #expect(expanded.contains("extension Span: SwiftTLA.TLALinked"))
-        #expect(expanded.contains("extension Spans: SwiftTLA.TLALinked"))
+        #expect(expanded.contains("extension Span: SwiftTLA._GeneratedRecordValue"))
+        let file = Parser.parse(source: expanded)
+        let spans = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "Spans" })
+        try #require(spans.memberBlock.members.count == 1)
+        let helper = try #require(spans.memberBlock.members.first?.decl.as(FunctionDeclSyntax.self))
+        #expect(helper.name.text == "doubled")
+        #expect(helper.body?.statements.trimmedDescription == "length + length")
+        #expect(!expanded.contains("TLALinked"))
     }
 
     @Test("a file that mixes a library with another declaration is refused", arguments: [

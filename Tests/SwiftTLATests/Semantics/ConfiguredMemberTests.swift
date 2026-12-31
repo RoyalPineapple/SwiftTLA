@@ -1,5 +1,5 @@
 @testable import CheckFixtures
-@_spi(Checking) import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -7,8 +7,8 @@ import Testing
 struct ConfiguredMemberTests {
     @Test("A model's configuration builds its members, and the check follows it", arguments: [(2, 3), (3, 4)])
     func configurationReachesMembers(ticks: Int, states: Int) throws {
-        let report = try CheckRequest<CountedTicks.Machine>("ticks", configuration: .init(ticks: ticks),
-            checking: Set(CountedTicks.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<CountedTicks>>("ticks", configuration: .init(ticks: ticks),
+            checking: Set(_CheckedSubject<CountedTicks>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -20,7 +20,7 @@ struct ConfiguredMemberTests {
 
     @Test("A configured model runs: its members start from its configuration")
     func runs() throws {
-        var machine = try CountedTicks.Machine.makeMachine(configuration: .init(ticks: 2))
+        var machine = try _CheckedSubject<CountedTicks>(configuredWith: .init(ticks: 2))
         try machine.send(.tick)
         try machine.send(.tick)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "count < limit does not hold")) {
@@ -31,8 +31,8 @@ struct ConfiguredMemberTests {
 
     @Test("Members built with literals need no configuration of the model holding them")
     func literalMembers() throws {
-        let report = try CheckRequest<LiteralTicks.Machine>("literal",
-            checking: Set(LiteralTicks.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
+        let report = try CheckRequest<_CheckedSubject<LiteralTicks>>("literal",
+            checking: Set(_CheckedSubject<LiteralTicks>.Property.allCases), deadlock: nil).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
@@ -86,16 +86,32 @@ struct ConfiguredMemberTests {
         #expect(message.contains(expected), "\(message)", sourceLocation: sourceLocation)
     }
 
+    @Test(arguments: [-1, 0, 2])
+    func computedMemberConfiguration(_ limit: Int) throws {
+        typealias M = _CheckedSubject<ProjectedTicks>
+        let configuration = ProjectedTicks.Configuration(limit: limit)
+        var machine = try M(configuredWith: configuration)
+        for _ in 0..<(limit + 1) { try machine.send(.tick) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "count < limit does not hold")) {
+            try machine.send(.tick)
+        }
+
+        let report = try CheckRequest<M>("projected", configuration: configuration,
+            checking: Set(M.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("unexpected exploration result: \(report)")
+            return
+        }
+        let counts = try graph.states.map { snapshot in
+            let model = try snapshot._systemModelForStep()
+            #expect(model.ticker.limit == limit + 1)
+            return model.ticker.count
+        }
+        #expect(counts.sorted() == Array(0...(limit + 1)))
+    }
+
     @Test("The init of a model with members only sets its configuration and builds its members")
     func initDoesNothingElse() {
-        expectDiagnostic("""
-            let limit: Int
-            @Owned private(set) var ticker: TickSource
-            init(limit: Int) {
-                self.limit = limit
-                ticker = TickSource(limit: limit + 1)
-            }
-            """, "neither")
         expectDiagnostic("""
             let limit: Int
             @Owned private(set) var ticker: TickSource

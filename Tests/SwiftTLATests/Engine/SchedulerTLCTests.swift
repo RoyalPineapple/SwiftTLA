@@ -5,8 +5,10 @@ import Testing
 struct SchedulerTLCTests {
     @Test("TLC agrees with the scheduler's states and claims", .enabled(if: pinnedTLCIsInstalled))
     func agreesWithTLC() throws {
-        let scenario = CheckRequest<SwiftTLAEngineModels.Scheduler.Machine>("Scheduler", configuration: .init(count: 3),
-            checking: Set(SwiftTLAEngineModels.Scheduler.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "Scheduler", id: "scheduler")
+        typealias Machine = _CheckedSubject<SwiftTLAEngineModels.SchedulerSelfCheck>
+        let scenario = CheckRequest<Machine>("Scheduler", configuration: .init(count: 3),
+            checking: Set(Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "SelfChecks/SchedulerSelfCheck", id: "scheduler",
+                                 importing: ["AdmissionRules", "Scheduler"])
     }
 }

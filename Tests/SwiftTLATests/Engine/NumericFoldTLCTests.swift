@@ -5,9 +5,9 @@ import Testing
 struct NumericFoldTLCTests {
     @Test("TLC agrees with bounded sums after opposite-sign cancellation", .enabled(if: pinnedTLCIsInstalled))
     func checksCancellation() throws {
-        let scenario = CheckRequest<SwiftTLAEngineModels.NumericFold.Machine>("sum", configuration: .init(
+        let scenario = CheckRequest<SwiftTLAEngineModels.NumericFold>("sum", configuration: .init(
             operands: [-4, 3, 4], minimum: -5, maximum: 5),
-            checking: Set(SwiftTLAEngineModels.NumericFold.Machine.Property.allCases), deadlock: nil)
+            checking: Set(SwiftTLAEngineModels.NumericFold.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(scenario, declaration: "NumericFold", id: "numeric-fold")
     }
 }

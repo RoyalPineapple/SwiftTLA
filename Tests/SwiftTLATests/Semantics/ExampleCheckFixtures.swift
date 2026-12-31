@@ -5,27 +5,27 @@ import SwiftTLA
 /// One checked run of each sorting model for one input. A run selects every property of its model and keeps the
 /// deadlock check, so a reachable state with no step before the end fails the run.
 enum ArraySortingChecks {
-    static func bubble(_ name: String, input: [Int]) -> CheckRequest<BubbleSort.Machine> {
-        .init(name, configuration: .init(input: input), checking: Set(BubbleSort.Machine.Property.allCases))
+    static func bubble(_ name: String, input: [Int]) -> CheckRequest<BubbleSort> {
+        .init(name, configuration: .init(input: input), checking: Set(BubbleSort.Property.allCases))
     }
 
-    static func insertion(_ name: String, input: [Int]) -> CheckRequest<InsertionSort.Machine> {
-        .init(name, configuration: .init(input: input), checking: Set(InsertionSort.Machine.Property.allCases))
+    static func insertion(_ name: String, input: [Int]) -> CheckRequest<InsertionSort> {
+        .init(name, configuration: .init(input: input), checking: Set(InsertionSort.Property.allCases))
     }
 
-    static func selection(_ name: String, input: [Int]) -> CheckRequest<SelectionSort.Machine> {
-        .init(name, configuration: .init(input: input), checking: Set(SelectionSort.Machine.Property.allCases))
+    static func selection(_ name: String, input: [Int]) -> CheckRequest<SelectionSort> {
+        .init(name, configuration: .init(input: input), checking: Set(SelectionSort.Property.allCases))
     }
 
-    static func merge(_ name: String, input: [Int]) -> CheckRequest<MergeSort.Machine> {
-        .init(name, configuration: .init(input: input), checking: Set(MergeSort.Machine.Property.allCases))
+    static func merge(_ name: String, input: [Int]) -> CheckRequest<MergeSort> {
+        .init(name, configuration: .init(input: input), checking: Set(MergeSort.Property.allCases))
     }
 }
 
 /// One checked run of the sorted-merge example for one pair of inputs, with every property and the deadlock check.
 enum SortedMergeChecks {
-    static func run(_ name: String, left: [Int], right: [Int]) -> CheckRequest<SortedMerge.Machine> {
-        .init(name, configuration: .init(left: left, right: right), checking: Set(SortedMerge.Machine.Property.allCases))
+    static func run(_ name: String, left: [Int], right: [Int]) -> CheckRequest<SortedMerge> {
+        .init(name, configuration: .init(left: left, right: right), checking: Set(SortedMerge.Property.allCases))
     }
 
     static let scenarios = [

@@ -1,5 +1,6 @@
 import SwiftParser
 import SwiftSyntax
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLACompiler
 
@@ -19,8 +20,8 @@ struct WireObservationTests {
             }
             """)
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
-        let system = try #require(try WiredSystemSyntax.read(declaration))
+        let system = try #require(try WiredSystemSyntax.read(declaration, checked: Gate.check(declaration: declaration)))
         #expect(system.claims.map(\.name) == ["withinCapacity", "busy", "localOnly"])
-        #expect(system.claims.map(\.observesSystem) == [true, true, false])
+        #expect(system.claims.map(\.observesSystem) == [.pending, .idle, .fields])
     }
 }

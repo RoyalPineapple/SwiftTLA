@@ -16,6 +16,7 @@ extension Gate {
         let identifier: TokenSyntax
         let copies: TypeSyntax?
         let constructed: Bool
+        let receiver: String?
     }
 
     package struct OutputHandler: Sendable {
@@ -61,7 +62,7 @@ extension Gate {
                     ? "'\(handle)' is @Linked: name it by its door, @Outputs(of: \\Self.$\(handle))."
                     : "'\(handle)' is @Owned: name it by its property, @Outputs(of: \\Self.\(handle)).", source: argument)
             }
-            guard target.constructed || initializer?.constructs(handle) == true else {
+            guard target.constructed || target.receiver != nil || initializer?.constructs(handle) == true else {
                 throw HeaderError(message: "Handle the outputs of a member constructed by this model.", source: argument)
             }
             role = (door ? "$" : "") + target.identifier.text

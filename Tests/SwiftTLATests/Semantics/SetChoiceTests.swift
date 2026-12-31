@@ -25,7 +25,7 @@ struct SetChoiceTests {
             #expect(edgeCount == expectedEdgeCount)
             #expect(graph.deadlockedStates.count == (members.isEmpty ? 1 : 0))
             for edges in graph.transitions.values {
-                #expect(Set(edges.map { $0.target.state.selected }) == members)
+                #expect(Set(edges.map { $0.target.selected }) == members)
                 #expect(edges.allSatisfy { $0.action == .pick })
             }
             var machine = try #require(scenario.initialMachines().first)
@@ -36,7 +36,7 @@ struct SetChoiceTests {
             } else {
                 // An application's run takes one of the members the check tried.
                 try machine.send(.pick)
-                #expect(members.contains(machine.state.selected))
+                #expect(members.contains(machine.selected))
             }
             let rendered = try checkedScenario(scenario, in: "SetChoiceFixtures.swift")
             #expect(rendered.tlaBundle.tla.contains("\\in members"))

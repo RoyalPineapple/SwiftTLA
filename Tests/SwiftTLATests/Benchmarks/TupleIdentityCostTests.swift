@@ -80,7 +80,7 @@ extension TupleIdentityCostTests {
     @Test("Generated tuple VIEW checking and capture merge only states with the same projection",
           arguments: ["fields", "evaluated"])
     func generatedViewQuotient(name: String) throws {
-        typealias Machine = TupleViewAdmissionModel.Machine
+        typealias Machine = TupleViewAdmissionModel
         let scenario = CheckRequest<Machine>("admission", checking: [], deadlock: nil, view: name)
         let starts = try scenario.initialMachines()
         #expect(starts.count == 4)
@@ -127,9 +127,9 @@ extension TupleIdentityCostTests {
 
     @Test("An unchecked refinement snapshot is validated before evaluating its tuple VIEW")
     func rejectsMalformedViewStart() throws {
-        typealias Machine = TupleViewAdmissionModel.Machine
+        typealias Machine = TupleViewAdmissionModel
         let scenario = CheckRequest<Machine>("admission", checking: [], deadlock: nil, view: "evaluated")
-        let bad = Machine._machineForRefinement(.init(offsets: .init(_function: [1: 7]), key: Int.max, omitted: 0))
+        let bad = Machine(offsets: .init(_function: [1: 7]), key: Int.max, omitted: 0)
         let diagnostic = TLAStateProjectionDiagnostic.invalidValue(path: "ZeroBasedSequence requires keys 0..<count")
         #expect(throws: diagnostic) {
             _ = try scenario.runValidation(initialMachines: [bad], maximumStates: 4, checking: scenario.checking,

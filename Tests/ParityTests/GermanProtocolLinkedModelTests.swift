@@ -26,31 +26,30 @@ struct GermanProtocolLinkedModelTests {
     func linkedNativeValues() throws {
         let starts = try APGermanDataChecks.mcGermanData.request.initialMachines()
         #expect(starts.count == 2)
-        #expect(Set(starts.map { $0.state.memoryData }) == [.d1, .d2])
-        #expect(starts.allSatisfy { $0.state.latestData == $0.state.memoryData })
+        #expect(Set(starts.map { $0.memoryData }) == [.d1, .d2])
+        #expect(starts.allSatisfy { $0.latestData == $0.memoryData })
         let start = try #require(starts.first)
-        #expect(start.state.requester == .noNode)
+        #expect(start.requester == .noNode)
         #expect(try Set(start.enabledActions()) == [.sendRequest(node: .n1), .sendRequest(node: .n2)])
         let outgoing = try start.successors().filter { $0.action == .sendRequest(node: .n1) }
         #expect(outgoing.count == 2)
-        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestShared })
-        #expect(outgoing.contains { $0.machine.state.requestChannel[.n1].cmd == .requestExclusive })
+        #expect(outgoing.contains { $0.machine.requestChannel[.n1].cmd == .requestShared })
+        #expect(outgoing.contains { $0.machine.requestChannel[.n1].cmd == .requestExclusive })
     }
 
     @Test func exclusiveOwnershipRequiresEveryOtherCacheToBeInvalid() throws {
         let scenario = try APGermanControlChecks.mcGermanControl.request
-        let start = try #require(scenario.initialMachines().first)
-        let initial = start.state
+        let initial = try #require(scenario.initialMachines().first)
         for first in [CacheState.invalid, .shared, .exclusive] {
             for second in [CacheState.invalid, .shared, .exclusive] {
-                let state = APGermanControlModel.State(
+                let machine = APGermanControlModel(
+                    nodes: initial.nodes, noNode: initial.noNode, other: initial.other,
                     cache: TotalMap([.n1: first, .n2: second]),
                     requestChannel: initial.requestChannel, responseChannel: initial.responseChannel,
                     acknowledgementChannel: initial.acknowledgementChannel,
                     awaitingInvalidation: initial.awaitingInvalidation, sharers: initial.sharers,
                     exclusiveGranted: initial.exclusiveGranted, currentCommand: initial.currentCommand,
                     requester: initial.requester)
-                let machine = APGermanControlModel.Machine._machineForRefinement(state, configuration: scenario.configuration)
                 let conflicts = (first == .exclusive && second != .invalid) || (second == .exclusive && first != .invalid)
                 let violations = try machine.violatedInvariants(checking: [.Coherence], atLevel: 1)
                 #expect(violations.contains(.Coherence) == conflicts)

@@ -5,7 +5,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     private let actionsValid: Bool
     private let stateOrder: @Sendable (State, State) -> Bool
     private let ordered: [State]
-    private let numbers: [State: Int]
+    private let number: @Sendable (State) -> Int?
     private let offsets: [Int]
     /// One-based physical slot for each judge move whose row needed filtering or ordering.
     /// The common, unchanged view borrows the numbered columns without a permutation.
@@ -57,7 +57,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             offsets.append(edges.count)
         }
         let rowActions = edges.map(\.action)
-        self.init(ordered: ordered, numbers: numbers, offsets: offsets, targets: targets,
+        self.init(ordered: ordered, number: { numbers[$0] }, offsets: offsets, targets: targets,
                   valid: valid, known: known, stateOrder: stateOrder, actionRanks: [stutter] + rowActions.map { move in
                       move.flatMap { actionRanks[$0] } ?? stutter
                   }, slots: nil, actionAt: { rowActions[$0] }, fairness: fairness,
@@ -65,6 +65,16 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                   takes: { slot, source, target, scope in
                       rowActions[slot].map { matches($0, scope) && changes(source, target, scope) } ?? false
                   })
+    }
+
+    private static func validTopology(_ graph: StateGraph, redirects: Set<Int>) -> Bool {
+        let offsets = graph.offsets
+        guard graph.count >= 0, !offsets.isEmpty, graph.count == offsets.count - 1,
+              offsets.first == 0, offsets.last == graph.targets.count else { return false }
+        for index in offsets.indices.dropFirst() where offsets[index - 1] > offsets[index] { return false }
+        for target in graph.targets where target <= 0 || target > graph.count { return false }
+        for slot in redirects where !graph.targets.indices.contains(slot) { return false }
+        return true
     }
 
     /// Explore already numbered the states and stored each occurrence. A VIEW redirect
@@ -76,14 +86,10 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         actionOrder: @escaping @Sendable (Action, Action) -> Bool,
         enabledness: ((Scope, Int) -> Bool)? = nil
     ) rethrows where State == Int {
-        let valid = graph.count >= 0 && graph.offsets.count > 0 && graph.count == graph.offsets.count - 1
-            && graph.offsets.first == 0 && graph.offsets.last == graph.targets.count
-            && graph.offsets.indices.dropFirst().allSatisfy { graph.offsets[$0 - 1] <= graph.offsets[$0] }
-            && graph.targets.allSatisfy { $0 > 0 && $0 <= graph.count }
-            && redirects.allSatisfy { graph.targets.indices.contains($0) }
+        let valid = Self.validTopology(graph, redirects: redirects)
         let known = graph.targets.count == actions.count
         let states = Array(0..<max(0, graph.count))
-        let numbers = Dictionary(uniqueKeysWithValues: states.map { ($0, $0 + 1) })
+        let validStates = states.indices
         let labels = Set(actions).sorted(by: actionOrder)
         let ranks = Dictionary(uniqueKeysWithValues: zip(labels, Self.ranks(labels, by: actionOrder)))
         // Judge rows follow the same stable order as graph queries. Find the first
@@ -113,24 +119,24 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         // Zero remains the implicit stutter. The original arrays still own action identity.
         let order = slots
         let stutter = labels.count + 1
-        try self.init(ordered: states, numbers: numbers,
+        try self.init(ordered: states, number: { validStates.contains($0) ? $0 + 1 : nil },
                   offsets: usable ? (order == nil ? graph.offsets : rows) : Array(repeating: 0, count: states.count + 1),
                   targets: usable ? (order?.map { graph.targets[$0] } ?? graph.targets) : [],
                   valid: valid, known: known, stateOrder: { $0 < $1 },
                   actionRanks: [stutter] + (order?.map { grades[$0] } ?? grades), slots: order,
-                  actionAt: { actions[order?[$0] ?? $0] }, fairness: fairness, enabledness: enabledness,
+                  actionAt: { actions[$0] }, fairness: fairness, enabledness: enabledness,
                   takes: { slot, source, _, scope in try takes(slot, source, scope) })
     }
 
     private init(
-        ordered: [State], numbers: [State: Int], offsets: [Int], targets: [Int],
+        ordered: [State], number: @escaping @Sendable (State) -> Int?, offsets: [Int], targets: [Int],
         valid: Bool, known: Bool, stateOrder: @escaping @Sendable (State, State) -> Bool,
         actionRanks: [Int], slots: [Int]?, actionAt: @escaping @Sendable (Int) -> Action?,
         fairness: [(scope: Scope, isStrong: Bool)], enabledness: ((Scope, State) -> Bool)?,
         takes: (Int, State, State, Scope) throws -> Bool
     ) rethrows {
         self.ordered = ordered
-        self.numbers = numbers
+        self.number = number
         self.stateOrder = stateOrder
         self.offsets = offsets
         self.targets = targets
@@ -178,7 +184,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     private func invalidGraph(initialStates: [State], isComplete: Bool) -> TemporalDiagnosticReason? {
-        let initialsValid = isComplete && !initialStates.isEmpty && initialStates.allSatisfy { numbers[$0] != nil }
+        let initialsValid = isComplete && !initialStates.isEmpty && initialStates.allSatisfy { number($0) != nil }
         return switch TemporalOrder.graphFailure(complete: isComplete, initials: initialsValid,
                                                  topology: topologyValid, actions: actionsValid) {
         case .none: nil
@@ -227,10 +233,25 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         fairnessAvailable: Bool = true,
         renderScope: (Scope) throws -> String
     ) throws -> (report: TemporalAnalysis<State, Action?>, trace: Trace) {
+        var run = CheckerRun.forGraph()
+        return try evaluate(bound: property, initialStates: initialStates, isComplete: isComplete,
+                            checkSafetyPrefixes: checkSafetyPrefixes, finiteSafety: finiteSafety,
+                            fairnessAvailable: fairnessAvailable, using: &run, renderScope: renderScope)
+    }
+
+    func evaluate(
+        bound property: TemporalCondition<_TemporalPredicate<State>>,
+        initialStates: [State],
+        isComplete: Bool = true,
+        checkSafetyPrefixes: Bool = false,
+        finiteSafety: FiniteSafetyReceipt? = nil,
+        fairnessAvailable: Bool = true,
+        using run: inout CheckerRun, renderScope: (Scope) throws -> String
+    ) throws -> (report: TemporalAnalysis<State, Action?>, trace: Trace) {
         if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
             return (.init(status: .unavailable, reason: reason), Trace(path: [], loop: [], edges: []))
         }
-        let questions = Self.preorder(property)
+        let (questions, formula) = Self.preorder(property, collected: checkSafetyPrefixes && finiteSafety != nil)
         // Scope names belong to the graph. Resolve them once, when an evaluated
         // fair predicate first needs them, including in an unselected verdict.
         var names: [String: [State: Bool]]?
@@ -241,32 +262,41 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             return table
         }
         var readings = finiteSafety?.readings ?? TemporalReadings()
-        var finiteLeaf = 0
-        let result = try judge(initialStates, formula: questions.map(\.clause),
-                               safetyPrefixes: checkSafetyPrefixes,
-                               fairnessAvailable: fairnessAvailable) { index, region, safety, trigger in
-            // The authored judge carries safety through all-only scopes, never under a
-            // conditional. That same order addresses the finite leaves bound on arrival.
-            if safety, case .always = questions[index - 1], let finiteSafety {
-                defer { finiteLeaf += 1 }
-                let rejected = finiteSafety.values(for: finiteLeaf)
-                let states = ordered.indices.map { region.members[$0] && !rejected.states.contains($0 + 1) }
-                let moves = targets.indices.map { slot in !rejected.moves.contains((slots?[slot] ?? slot) + 1) }
-                return .init(kind: .always, children: 0, states: states, moves: moves, trigger: [])
-            }
+        let result = try judge(initialStates, using: &run, formula: formula, safetyPrefixes: checkSafetyPrefixes,
+                               fairnessAvailable: fairnessAvailable, finiteSafety: finiteSafety) { index, region, safety, trigger in
             let node = try observe(questions[index - 1], on: region, safety: safety, triggerOnly: trigger, readings: &readings)
             if node.kind != .conditional && !(safety && node.kind == .always) { _ = try scopeNames() }
             return node
         }
-        let report = try analysis(result, enabledActions: result.reportsFairness ? scopeNames() : [:])
-        let trace = result.trace
-        guard let slots else { return (report, trace) }
+        let collected = checkSafetyPrefixes && finiteSafety != nil && result.trace.loop.isEmpty
+        let report = try analysis(result, collected: collected, enabledActions: result.reportsFairness ? scopeNames() : [:])
+        return (report, collected ? result.trace : physical(result.trace))
+    }
+
+    /// A single state predicate already observed in graph order, with every state a root.
+    func evaluateEverywhere(_ leaf: TemporalNode) throws -> (status: TemporalStatus, trace: Trace) {
+        guard invalidGraph(initialStates: ordered, isComplete: true) == nil else { throw GraphEvidenceError.invalidTopology }
+        guard leaf.kind == .eventually || leaf.kind == .alwaysEventually || leaf.kind == .eventuallyAlways,
+              leaf.children == 0, leaf.states.count == ordered.count, leaf.moves.isEmpty, leaf.trigger.isEmpty
+        else { throw GraphEvidenceError.incompleteObservation }
+        var run = CheckerRun.forGraph()
+        let result = try judge(ordered, using: &run, formula: [.init(kind: leaf.kind, children: 0)]) { index, region, safety, trigger in
+            guard index == 1, !safety, !trigger, region.members.count == ordered.count, !region.members.contains(false)
+            else { throw GraphEvidenceError.incompleteObservation }
+            return leaf
+        }
+        return (result.status, physical(result.trace))
+    }
+
+    private func physical(_ trace: Trace) -> Trace {
+        guard let slots else { return trace }
         let moves = trace.edges.map { edge in edge == 0 ? 0 : slots[edge - 1] + 1 }
-        return (report, Trace(path: trace.path, loop: trace.loop, edges: moves))
+        return Trace(path: trace.path, loop: trace.loop, edges: moves)
     }
 
     package func hasFairBehavior(initialStates: [State]) throws -> Bool {
-        let result = try judge(initialStates, formula: [.init(kind: .fairBehavior, children: 0)]) { _, _, _, _ in
+        var run = CheckerRun.forGraph()
+        let result = try judge(initialStates, using: &run, formula: [.init(kind: .fairBehavior, children: 0)]) { _, _, _, _ in
             .init(kind: .fairBehavior, children: 0, states: [], moves: [], trigger: [])
         }
         return result.status == .satisfied
@@ -278,7 +308,8 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         takesAction: @Sendable (State, State) -> Bool
     ) throws -> FairLassoWitness<State, Action?>? {
         let kind: TemporalKind = isStrong ? .strongPromise : .weakPromise
-        let result = try judge(initialStates, formula: [.init(kind: kind, children: 0)]) { _, _, _, _ in
+        var run = CheckerRun.forGraph()
+        let result = try judge(initialStates, using: &run, formula: [.init(kind: kind, children: 0)]) { _, _, _, _ in
             .init(kind: kind, children: 0,
                   states: ordered.map { enabledStates.contains($0) },
                   moves: ordered.indices.flatMap { row in
@@ -290,67 +321,75 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     /// The judge owns the traversal. Supply only the observations requested at its current formula node.
-    private func judge(_ roots: [State], formula: [TemporalClause], safetyPrefixes: Bool = false,
-                       fairnessAvailable: Bool = true,
+    private func judge(_ roots: [State], using run: inout CheckerRun, formula: [TemporalClause], safetyPrefixes: Bool = false,
+                       fairnessAvailable: Bool = true, finiteSafety: FiniteSafetyReceipt? = nil,
                        read: (Int, StateSet, Bool, Bool) throws -> TemporalNode) throws -> TemporalResult {
         let graph = StateGraph(count: ordered.count, offsets: offsets, targets: targets,
-                               initial: roots.sorted(by: stateOrder).compactMap { numbers[$0] })
+                               initial: roots.sorted(by: stateOrder).compactMap(number))
         let input = TemporalGraph(graph: graph, fairness: promises, stateRanks: stateRanks, actionRanks: actionRanks)
-        var run = _ModelRun(model: TemporalJudge())
-        // The entire run is private until it answers. A failed input discards it.
-        try _checkingAssertions(_AuthoredAssertions(sites: [])) {
-            run.model.judge(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
-        }
-        var committed = 0
+        var question = try run.ask(.analyze(input: input, formula: formula, safetyPrefixes: safetyPrefixes,
+                                            fairnessAvailable: fairnessAvailable))
+        var finiteLeaf = 0
         while true {
-            var question: TemporalJudge.Output?
-            let accepted = try ChoicePicker.$current.withValue(nil) {
-                try run.drive(input: nil, guarded: false, committed: &committed, take: _checkingMove,
-                               publish: { model in
-                    guard !model._said.isEmpty else { return }
-                    guard model._said.count == 1, question == nil else {
-                        throw ComposedRefusal(action: "multiple temporal questions")
-                    }
-                    question = model._said.first
-                    model._said.removeAll(keepingCapacity: true)
-                }, settle: { _, _ in })
-            }
-            guard accepted, let question else { throw ComposedRefusal(action: "missing temporal answer") }
-            // The authored predicate belongs to the subject. Only the engine's reply uses its own assertion log.
             let node: TemporalNode
             switch question {
             case .evaluate(let index, let region, let safety):
+                if formula[index - 1].kind == .collected {
+                    guard safety, let finiteSafety else { throw GraphEvidenceError.incompleteObservation }
+                    // Ordered conjunction short-circuits on a violation. No later leaf can be requested.
+                    let prefix: Trace
+                    if let failure = finiteSafety.failure, failure.leaf == finiteLeaf {
+                        prefix = failure.prefix
+                    } else {
+                        prefix = Trace(path: [], loop: [], edges: [])
+                    }
+                    finiteLeaf += 1
+                    question = try run.ask(.observedPrefix(prefix: prefix))
+                    continue
+                }
                 node = try read(index, region, safety, false)
             case .trigger(let index, let region):
                 node = try read(index, region, false, true)
-            case .answer(let result):
+            case .analysis(let result):
                 return result
+            default: throw ComposedRefusal(action: "unexpected question during temporal judgment")
             }
-            try _checkingAssertions(_AuthoredAssertions(sites: [])) { try run.model.evaluated(node) }
+            question = try run.ask(.observedLeaf(node: node))
         }
     }
 
     private typealias Predicate = _TemporalPredicate<State>
 
-    private static func preorder(_ property: TemporalCondition<Predicate>) -> [TemporalCondition<Predicate>] {
-        var pending = [property]
+    /// Only conjunctions carry the unfiltered arrival scope into their children.
+    private static func preorder(_ property: TemporalCondition<Predicate>, collected: Bool)
+        -> ([TemporalCondition<Predicate>], [TemporalClause]) {
+        var pending = [(property, collected)]
         var nodes: [TemporalCondition<Predicate>] = []
-        while let next = pending.popLast() {
+        var formula: [TemporalClause] = []
+        while let (next, finite) = pending.popLast() {
             nodes.append(next)
+            if finite, case .always = next {
+                formula.append(.init(kind: .collected, children: 0))
+            } else {
+                formula.append(next.clause)
+            }
             switch next {
-            case .all(let children): pending.append(contentsOf: children.reversed())
-            case .conditional(_, let yes, let no): pending.append(contentsOf: [no, yes])
+            case .all(let children):
+                for child in children.reversed() { pending.append((child, finite)) }
+            case .conditional(_, let yes, let no):
+                pending.append((no, false))
+                pending.append((yes, false))
             default: break
             }
         }
-        return nodes
+        return (nodes, formula)
     }
 
     private func observe(_ property: TemporalCondition<Predicate>, on region: StateSet,
                          safety: Bool, triggerOnly: Bool, readings: inout TemporalReadings) throws -> TemporalNode {
         let clause = property.clause
         func point(_ predicate: Predicate, _ slot: Int) throws -> Bool {
-            predicate.scope == .move ? true : try readings.answer(predicate, at: slot + 1, ordered[slot], ordered[slot])
+            predicate.scope == .move ? true : try readings.answer(predicate, at: slot + 1, ordered[slot], ordered[slot], reading: .observation)
         }
         func bits(_ predicate: Predicate) throws -> [Bool] {
             try ordered.indices.map { slot in
@@ -375,7 +414,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                     // A state predicate on an outgoing move reads its source.
                     // A move predicate keeps the actual edge ordinal, even on a self loop.
                     moves[edge] = predicate.scope == .state ? states[slot]
-                        : try readings.answer(predicate, at: ~(slots?[edge] ?? edge), source, state(targets[edge]))
+                        : try readings.answer(predicate, at: ~(slots?[edge] ?? edge), source, state(targets[edge]), reading: .observation)
                     if safety && !moves[edge] { break }
                 }
                 if !safety && predicate.scope != .state { states[slot] = try point(predicate, slot) }
@@ -404,9 +443,9 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     private func state(_ number: Int) -> State { ordered[number - 1] }
-    private func action(_ number: Int) -> Action? { number == 0 ? nil : actionAt(number - 1) }
+    private func action(_ number: Int) -> Action? { number == 0 ? nil : actionAt(slots?[number - 1] ?? (number - 1)) }
 
-    private func analysis(_ result: TemporalResult, enabledActions: [String: [State: Bool]])
+    private func analysis(_ result: TemporalResult, collected: Bool, enabledActions: [String: [State: Bool]])
         -> TemporalAnalysis<State, Action?> {
         let trace = result.trace
         let status: TemporalAnalysisStatus
@@ -426,7 +465,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             reason = trace.loop.isEmpty ? .violatingSafetyPrefix : .violatingFairLasso
         }
         let prefix: TemporalSafetyPrefix<State, Action?>? = reason == .violatingSafetyPrefix
-            ? .init(states: trace.path.map(state), actions: trace.edges.map(action)) : nil
+            ? .init(states: trace.path.map(state), actions: trace.edges.map { collected ? actionAt($0 - 1) : action($0) }) : nil
         func decode(_ group: Set<Int>) -> Set<State> { Set(group.map(state)) }
         return .init(status: status, reason: reason, witness: witness(trace), safetyPrefix: prefix,
             enabledActions: enabledActions,

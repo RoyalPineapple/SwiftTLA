@@ -28,7 +28,7 @@ struct PrisonerSingleSwitchCorpusStateGraphTests {
             states: lightUnknown ? 62 : 16, edges: lightUnknown ? 186 : 48)
     }
 
-    private func check(_ scenario: CheckRequest<PrisonerSingleSwitchModel.Machine>,
+    private func check(_ scenario: CheckRequest<PrisonerSingleSwitchModel>,
         initialCount: Int, states: Int, edges: Int) throws {
         let run = try NativeScenarioRun(scenario, maximumStates: 1_000)
         try run.validateExpectations()

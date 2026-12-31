@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum InternalMemoryChecks {
-    package typealias Run = PortCheck<InternalMemoryModel.Machine>
+    package typealias Run = PortCheck<InternalMemoryModel>
 
     package static var upstream: Run {
         get throws {

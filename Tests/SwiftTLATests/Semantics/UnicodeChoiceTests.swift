@@ -8,11 +8,11 @@ struct UnicodeChoiceTests {
     func choosesByOriginalByteOrder() throws {
         // 0x7A precedes 0xC3. Comparing TLC's encoded strings as written would place the
         // encoded non-ASCII candidate first because its escape prefix starts with 0x5F.
-        var machine = try UnicodeChoice.Machine.makeMachine()
+        var machine = try UnicodeChoice(configuredWith: .init())
         try machine.send(.pick)
-        try #require(machine.state.selected == FormalString(formalString: "z"))
+        try #require(machine.selected == FormalString(formalString: "z"))
 
-        let scenario = CheckRequest<UnicodeChoice.Machine>("UnicodeChoice", checking: [.SelectsZ])
+        let scenario = CheckRequest<UnicodeChoice>("UnicodeChoice", checking: [.SelectsZ])
         let rendered = try checkedScenario(scenario, in: "UnicodeChoiceFixtures.swift")
         let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "unicode-choice", checking: ["SelectsZ"])
         try #require(distinct == 2, "\(output)")

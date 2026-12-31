@@ -12,11 +12,11 @@ import Testing
 
 struct PrimitiveChoiceProcessBindingTests {
     @Test func qualifiedChoiceRetainsTheDomainAndLabelledHelper() throws {
-        let starts = try QualifiedChoiceBindingModel.Machine.initialMachines()
-        #expect(Set(starts.map(\.state.value)) == [0, 1])
+        let starts = try QualifiedChoiceBindingModel.initialMachines()
+        #expect(Set(starts.map(\.value)) == [0, 1])
         for start in starts {
             let successors = try start.successors(for: .choose)
-            #expect(Set(successors.map(\.state.value)) == [2, 4, 7])
+            #expect(Set(successors.map(\.value)) == [2, 4, 7])
         }
         let model = try fixtureDeclaration(of: "QualifiedChoiceBindingModel", in: "PrimitiveChoiceProcessBindingFixtures.swift")
         let module = try checkedModel(source: model.description, declaration: "QualifiedChoiceBindingModel").exported()
@@ -68,23 +68,36 @@ struct PrimitiveChoiceProcessBindingTests {
     }
 
     @Test func aliasedLibraryProgressPreservesPendingAndCompletion() throws {
-        var machine = try ProgressAliasBindingModel.Machine.makeMachine()
+        var machine = try ProgressAliasBindingModel(configuredWith: .init())
         #expect(try machine.enabledActions() == [.advance])
         try machine.step(.advance)
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(try machine.enabledActions() == [.advance])
         try machine.step(.advance)
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(try machine.enabledActions() == [.finish])
         try machine.step(.finish)
-        #expect(machine.state.value == 2)
+        #expect(machine.value == 2)
     }
 
     @Test(arguments: [false, true])
     func aUserProgressTypeDoesNotSupplyProcessContinuations(throughAlias: Bool) throws {
         let written = throughAlias ? "Retry" : "Progress<Void>"
-        var source = try fixture().replacingOccurrences(of: "typealias Retry = SwiftTLA.Progress<Void>", with: "typealias Retry = Progress<Void>")
-        if !throughAlias { source = source.replacingOccurrences(of: "func advance() -> Retry", with: "func advance() -> Progress<Void>") }
+        let source = """
+            @TLAModel struct ProgressAliasBindingModel {
+                enum Progress<Value> {
+                    case pending
+                    static func completed() -> Self { .pending }
+                }
+                typealias Retry = Progress<Void>
+                private(set) var value = 0
+                @Process private static func run() async throws { try await advance() }
+                @Step private mutating func advance() -> \(written) {
+                    value = 1
+                    return .completed()
+                }
+            }
+            """
         try requiresRejection(source, model: "ProgressAliasBindingModel", token: written, reason: "'Progress' is declared in this scope.")
     }
 
@@ -94,28 +107,33 @@ struct PrimitiveChoiceProcessBindingTests {
             ([1, 2], .takeLeft, .takeRight), ([2, 1], .takeRight, .takeLeft)
         ]
         for (input, first, second) in cases {
-            var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try MergeSort(configuredWith: .init(input: input))
             try machine.step(.startMerge)
             for next in [first, second, .copyBack] {
                 try #require(try machine.enabledActions() == [.compare])
-                let before = machine.state
+                let before = machine
                 let successors = try machine.successors(for: .compare)
                 try #require(successors.count == 1)
                 try machine.step(.compare)
                 #expect(machine.snapshot == successors[0].snapshot)
-                #expect(machine.state == before)
+                #expect(machine.snapshot != before.snapshot)
+                #expect(machine.items == before.items)
+                #expect(machine.output == before.output)
+                #expect(machine.width == before.width)
+                #expect(machine.low == before.low && machine.middle == before.middle && machine.high == before.high)
+                #expect(machine.left == before.left && machine.right == before.right && machine.copied == before.copied)
                 #expect(try machine.enabledActions() == [next])
                 if next != .copyBack { try machine.step(next) }
             }
-            #expect(machine.state.output == [1, 2])
+            #expect(machine.output == [1, 2])
         }
     }
 
     @Test("An explicit present lookup selects either continuation")
     func immediateOptionalLookup() throws {
-        typealias Machine = OptionalLookupTurn.Machine
+        typealias Machine = OptionalLookupTurn
         for key in [1, 2] {
-            var machine = try Machine.makeMachine(.init(key: key, flags: [1: true, 2: false], choices: 0, total: 0))
+            var machine = try Machine(validating: .init(key: key, flags: [1: true, 2: false], choices: 0, total: 0))
             let first: OptionalLookupTurn.Action = key == 1 ? .takeLeft : .takeRight
             let expected: [(OptionalLookupTurn.Action, String, Int, Int)] = [
                 (.choose, key == 1 ? "takeLeft" : "takeRight", 0, 4),
@@ -135,7 +153,7 @@ struct PrimitiveChoiceProcessBindingTests {
                 #expect(projected.entries.map(\.token.description) == ["choices", "flags", "key", "pc", "total"])
                 let pc = try #require(TLAStateProjection.Token(validating: "pc"))
                 #expect(projected.value(for: pc) == .string(position))
-                #expect(machine.state.choices == choices && machine.state.total == total)
+                #expect(machine.choices == choices && machine.total == total)
             }
         }
     }
@@ -144,7 +162,7 @@ struct PrimitiveChoiceProcessBindingTests {
     @Test("A reached missing key stops the process")
     func missingOptionalLookupStops() async {
         expectTrap(.unwrap, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
+            var machine = try OptionalLookupTurn(validating: .init(
                 key: 3, flags: [1: true, 2: false], choices: 0, total: 0))
             try atTrap { try machine.step(.choose) }
         })
@@ -157,10 +175,10 @@ struct PrimitiveChoiceProcessBindingTests {
         let client = """
             @main struct Client {
                 static func main() throws {
-                    var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
+                    var machine = try OptionalLookupTurn(validating: .init(
                         key: 1, flags: [1: true, 2: false], choices: 0, total: 0))
                     try machine.step(.choose)
-                    print(machine.state.total)
+                    print(machine.total)
                 }
             }
             """
@@ -189,10 +207,6 @@ struct PrimitiveChoiceProcessBindingTests {
         let accepted = try runExternalGeneratedConsumer(files: [("OptionalLookupTurn.swift", retained), ("Client.swift", observer)])
         try #require(accepted.status == 0, "\(accepted.output)")
         #expect(accepted.output.split(whereSeparator: \.isNewline).last == "15")
-    }
-
-    private func fixture() throws -> String {
-        try String(contentsOf: testSourceFile("PrimitiveChoiceProcessBindingFixtures.swift"), encoding: .utf8)
     }
 
     private func requiresRejection(_ source: String, model: String, token: String, reason: String) throws {

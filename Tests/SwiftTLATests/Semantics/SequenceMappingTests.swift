@@ -1,5 +1,4 @@
 import Foundation
-import ModelRunSupport
 import Testing
 import UpstreamParity
 import SwiftSyntax
@@ -23,20 +22,27 @@ struct SequenceMappingTests {
     @Test("an initial mapping over a configured length equals plain Swift's map over one through the length",
           arguments: [1, 2, 7])
     func configuredInitialArrays(length: Int) throws {
-        let machine = ModelRun(ConfiguredSequenceMapping(length: length, scale: 3))
+        let machine = ConfiguredSequenceMapping(length: length, scale: 3)
         let indices = Array(1...length)
-        #expect(machine.state.scaled == indices.map { $0 * 3 })
-        #expect(machine.state.even == indices.map { $0 % 2 == 0 })
+        #expect(machine.scaled == indices.map { $0 * 3 })
+        #expect(machine.even == indices.map { $0 % 2 == 0 })
+
+        let starts = try ConfiguredSequenceMapping.initialMachines(configuration: .init(length: length, scale: 3))
+        try #require(starts.count == 1)
+        let start = try #require(starts.first)
+        #expect(start.scaled == machine.scaled)
+        #expect(start.even == machine.even)
+        #expect(try start.successors().map { $0.machine.total } == [length])
     }
 
-    @Test("The authored initializer builds both mapped arrays once and the generated state takes them directly")
+    @Test("The authored initializer builds both mapped arrays once and the generated start uses that value directly")
     func directInitialArray() throws {
         let members = try compiledFixture(ConfiguredSequenceMapping.self, in: "SequenceMappingFixtures.swift").nativeMembers()
         let initial = try #require(members.lazy.compactMap { InitialStatesFinder.find(in: $0) }.first)
         let body = initial.description
         let build = "let _model = ConfiguredSequenceMapping(length: configuration.`length`, scale: configuration.`scale`)"
         #expect(body.components(separatedBy: build).count == 2)
-        #expect(body.contains("let _start = State(scaled: _model.scaled, even: _model.even, total: _model.total)"))
+        #expect(body.contains("SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model,"))
         for helper in ["sequenceElements(", "integerRange(", "_nativeSequenceElements(", "_nativeIntegerRange(",
                        "_nativeSequenceOffsets(", "_nativeMap(", ".sorted(", "Dictionary("] {
             #expect(!body.contains(helper), "\(helper)")

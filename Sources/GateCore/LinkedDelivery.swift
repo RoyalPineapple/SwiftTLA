@@ -4,6 +4,55 @@ import SwiftTLACheckedModel
 /// finite sum of the actual call sites that can reach that instance. Each site's
 /// payload contains its dynamic identity (for example a process family key).
 struct LinkedDelivery {
+    /// The next inbox operation is fixed by the head before its own choices
+    /// are explored. Preserve this distinction when an outer owner carries
+    /// the delivery and resolves additional physical destinations.
+    struct Admission {
+        typealias Bounds = [MessageDestination: Int]
+        let head: Expr
+        let afterHead: Int
+        let operations: [Bounds]
+        let most: Bounds
+        let inputOrder: [Int]
+
+        init?(_ body: [Stmt], responses: [String: Bounds]) throws(Refusal) {
+            guard let start = body.firstIndex(where: { statement in
+                if case .branch(let test, _, _, _) = statement { return test.reservation == .receive }
+                return false
+            }), case .branch(let test, _, _, let at) = body[start] else { return nil }
+            let missing = Refusal(message: "The linked delivery lost its bound input dispatch.", span: at)
+            guard case .isCase(let head, 0) = test.kind, case .local(let local) = head.kind,
+                  case .enumeration(let inputs) = head.type, inputs.cases.count > 1,
+                  let bind = body[..<start].firstIndex(where: {
+                      if case .local(let id, _, _) = $0 { return id == local }
+                      return false
+                  }) else { throw missing }
+            self.head = head
+            afterHead = bind + 1
+            let common = Stmt.mostMessages(in: Array(body[..<start] + body[(start + 1)...]),
+                throughCopies: true, responses: responses)
+            var rows: [Bounds] = []
+            var remaining = [body[start]]
+            for index in inputs.cases.indices {
+                let arm: [Stmt]
+                if index + 1 == inputs.cases.count {
+                    arm = remaining
+                } else {
+                    guard remaining.count == 1, case .branch(let tag, let yes, let no, _) = remaining[0],
+                          tag.reservation == .receive, case .isCase(let message, let ordinal) = tag.kind,
+                          message == head, ordinal == index else { throw missing }
+                    arm = yes
+                    remaining = no
+                }
+                let sends = Stmt.mostMessages(in: arm, throughCopies: true, responses: responses)
+                rows.append(common.merging(sends) { Stmt.reserving($0, rate: $1) })
+            }
+            operations = rows
+            most = rows.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: max) }
+            inputOrder = inputs.cases.indices.sorted { inputs.cases[$0].name < inputs.cases[$1].name }
+        }
+    }
+
     let inputs: ModelType.Enumeration
     let outputs: ModelType.Enumeration?
     let address: ModelType.Enumeration

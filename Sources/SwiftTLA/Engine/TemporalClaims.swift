@@ -4,9 +4,7 @@
 /// The last three questions are also used by refinement on a finished graph.
 package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver
-    case all, conditional, fairBehavior, weakPromise, strongPromise
-
-    package static let _tlaSource: Swift.String = "enum TemporalKind: String, CaseIterable, Hashable, Sendable {\n    case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver\n    case all, conditional, fairBehavior, weakPromise, strongPromise\n}"
+    case all, conditional, collected, fairBehavior, weakPromise, strongPromise
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -26,12 +24,14 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
             return 6
         case .conditional:
             return 7
-        case .fairBehavior:
+        case .collected:
             return 8
-        case .weakPromise:
+        case .fairBehavior:
             return 9
-        case .strongPromise:
+        case .weakPromise:
             return 10
+        case .strongPromise:
+            return 11
         }
     }
 
@@ -52,7 +52,7 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     }
 
     private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-        SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .fairBehavior, .weakPromise, .strongPromise] as [Self])
+        SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .collected, .fairBehavior, .weakPromise, .strongPromise] as [Self])
 
     public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -63,7 +63,7 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     }
 
     public static var finiteValues: [Self] {
-        [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .fairBehavior, .weakPromise, .strongPromise]
+        [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .all, .conditional, .collected, .fairBehavior, .weakPromise, .strongPromise]
     }
 }
 
@@ -75,8 +75,6 @@ package struct TemporalNode: Hashable, Sendable {
     package let states: [Bool]
     package let moves: [Bool]
     package let trigger: [Bool]
-
-    package static let _tlaSource: Swift.String = "struct TemporalNode: Hashable, Sendable {\n    package let kind: TemporalKind\n    package let children: Int\n    package let states: [Bool]\n    package let moves: [Bool]\n    package let trigger: [Bool]\n}"
 
     package static func expression(`kind` _field0: some SwiftTLA.TypedExpression<TemporalKind>, `children` _field1: some SwiftTLA.TypedExpression<Int>, `states` _field2: some SwiftTLA.TypedExpression<[Bool]>, `moves` _field3: some SwiftTLA.TypedExpression<[Bool]>, `trigger` _field4: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "kind", value: _field0.stateExpr), .init(name: "children", value: _field1.stateExpr), .init(name: "states", value: _field2.stateExpr), .init(name: "moves", value: _field3.stateExpr), .init(name: "trigger", value: _field4.stateExpr)])))
@@ -91,16 +89,12 @@ package struct TemporalGraph: Hashable, Sendable {
     package let stateRanks: [Int]
     package let actionRanks: [Int]
 
-    package static let _tlaSource: Swift.String = "struct TemporalGraph: Hashable, Sendable {\n    package let graph: StateGraph\n    package let fairness: Fairness\n    package let stateRanks: [Int]\n    package let actionRanks: [Int]\n}"
-
     package static func expression(`graph` _field0: some SwiftTLA.TypedExpression<StateGraph>, `fairness` _field1: some SwiftTLA.TypedExpression<Fairness>, `stateRanks` _field2: some SwiftTLA.TypedExpression<[Int]>, `actionRanks` _field3: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "graph", value: _field0.stateExpr), .init(name: "fairness", value: _field1.stateExpr), .init(name: "stateRanks", value: _field2.stateExpr), .init(name: "actionRanks", value: _field3.stateExpr)])))
     }
 }
 package enum TemporalGraphFailure: String, CaseIterable, Hashable, Sendable {
     case none, incomplete, initials, topology, actions
-
-    package static let _tlaSource: Swift.String = "enum TemporalGraphFailure: String, CaseIterable, Hashable, Sendable {\n    case none, incomplete, initials, topology, actions\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -157,8 +151,6 @@ package struct TemporalFrame: Hashable, Sendable {
     package let selected: Bool
     package let safety: Bool
 
-    package static let _tlaSource: Swift.String = "struct TemporalFrame: Hashable, Sendable {\n    package let node: Int\n    package let completed: Int\n    package let roots: [Int]\n    package let alternate: [Int]\n    package let pending: TemporalResult\n    package let selected: Bool\n    package let safety: Bool\n}"
-
     package static func expression(`node` _field0: some SwiftTLA.TypedExpression<Int>, `completed` _field1: some SwiftTLA.TypedExpression<Int>, `roots` _field2: some SwiftTLA.TypedExpression<[Int]>, `alternate` _field3: some SwiftTLA.TypedExpression<[Int]>, `pending` _field4: some SwiftTLA.TypedExpression<TemporalResult>, `selected` _field5: some SwiftTLA.TypedExpression<Bool>, `safety` _field6: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "node", value: _field0.stateExpr), .init(name: "completed", value: _field1.stateExpr), .init(name: "roots", value: _field2.stateExpr), .init(name: "alternate", value: _field3.stateExpr), .init(name: "pending", value: _field4.stateExpr), .init(name: "selected", value: _field5.stateExpr), .init(name: "safety", value: _field6.stateExpr)])))
     }
@@ -195,36 +187,17 @@ package enum TemporalOrder {
                                    (best.path + best.loop).map { node in states[node - 1] }))))
     }
 
+    /// Arrival review has already seen the other candidates in this breadth-first layer.
+    /// Declaration order takes priority over length, then the judge's source and move order.
+    package static func prefersArrival(leaf: Int, level: Int, source: Int, overLeaf: Int, overLevel: Int,
+                                       overSource: Int, earlierMove: Bool) -> Bool {
+        leaf != overLeaf ? leaf < overLeaf : (level != overLevel ? level < overLevel
+            : (source != overSource ? source < overSource : earlierMove))
+    }
+
     /// Report traces break equal lengths by their rendered text.
     package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {
         length < previous || (length == previous && earlier)
-    }
-
-    private static let _tlaSource: Swift.String = "enum TemporalOrder {\n    package static func graphFailure(complete: Bool, initials: Bool, topology: Bool, actions: Bool) -> TemporalGraphFailure {\n        !complete ? .incomplete : (!initials ? .initials : (!topology ? .topology : (!actions ? .actions : .none)))\n    }\n    package static func difference(_ lhs: [Int], _ rhs: [Int], from: Int, to: Int) -> Int {\n        let middle = from + (to - from) / 2\n        let left = from + 1 < to ? Self.difference(lhs, rhs, from: from, to: middle) : to\n        return from == to ? to : (from + 1 == to ? (lhs[from] == rhs[from] ? to : from) : (left < middle ? left : Self.difference(lhs, rhs, from: middle, to: to)))\n    }\n    package static func earlier(_ lhs: [Int], _ rhs: [Int]) -> Bool {\n        let first = Self.difference(lhs, rhs, from: 0, to: lhs.count)\n        return first < lhs.count && lhs[first] < rhs[first]\n    }\n    package static func prefers(_ candidate: Trace, over best: Trace, states: [Int], actions: [Int]) -> Bool {\n        let sameStates = candidate.path == best.path && candidate.loop == best.loop\n        return best.path.isEmpty || (candidate.path.count != best.path.count ? candidate.path.count < best.path.count : (candidate.loop.count != best.loop.count ? candidate.loop.count < best.loop.count : (sameStates ? Self.earlier(candidate.edges.map { edge in\n                            actions[edge]\n                        }, best.edges.map { edge in\n                            actions[edge]\n                        }) : Self.earlier((candidate.path + candidate.loop).map { node in\n                            states[node - 1]\n                        }, (best.path + best.loop).map { node in\n                            states[node - 1]\n                        }))))\n    }\n    package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {\n        length < previous || (length == previous && earlier)\n    }\n}"
-
-    @_disfavoredOverload
-    package static func graphFailure(complete: some SwiftTLA.TypedExpression<Bool>, initials: some SwiftTLA.TypedExpression<Bool>, topology: some SwiftTLA.TypedExpression<Bool>, actions: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<TemporalGraphFailure> {
-        SwiftTLA.Expr<TemporalGraphFailure>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!graphFailure", arity: 4), [.value(complete.stateExpr), .value(initials.stateExpr), .value(topology.stateExpr), .value(actions.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func difference(_ lhs: some SwiftTLA.TypedExpression<[Int]>, _ rhs: some SwiftTLA.TypedExpression<[Int]>, from: some SwiftTLA.TypedExpression<Int>, to: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Int> {
-        SwiftTLA.Expr<Int>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!difference", arity: 4), [.value(lhs.stateExpr), .value(rhs.stateExpr), .value(from.stateExpr), .value(to.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func earlier(_ lhs: some SwiftTLA.TypedExpression<[Int]>, _ rhs: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!earlier", arity: 2), [.value(lhs.stateExpr), .value(rhs.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func prefers(_ candidate: some SwiftTLA.TypedExpression<Trace>, over best: some SwiftTLA.TypedExpression<Trace>, states: some SwiftTLA.TypedExpression<[Int]>, actions: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!prefers", arity: 4), [.value(candidate.stateExpr), .value(best.stateExpr), .value(states.stateExpr), .value(actions.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func prefersReport(length: some SwiftTLA.TypedExpression<Int>, over previous: some SwiftTLA.TypedExpression<Int>, earlier: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("TemporalOrder!prefersReport", arity: 3), [.value(length.stateExpr), .value(previous.stateExpr), .value(earlier.stateExpr)]))
     }
 }
 
@@ -238,8 +211,6 @@ package struct LassoRegion: Hashable, Sendable {
     package let allowed: [Bool]
     package let stutter: [Bool]
 
-    package static let _tlaSource: Swift.String = "struct LassoRegion: Hashable, Sendable {\n    package let first: [Bool]\n    package let via: [Bool]\n    package let second: [Bool]\n    package let visit: [Bool]\n    package let allowed: [Bool]\n    package let stutter: [Bool]\n}"
-
     package static func expression(`first` _field0: some SwiftTLA.TypedExpression<[Bool]>, `via` _field1: some SwiftTLA.TypedExpression<[Bool]>, `second` _field2: some SwiftTLA.TypedExpression<[Bool]>, `visit` _field3: some SwiftTLA.TypedExpression<[Bool]>, `allowed` _field4: some SwiftTLA.TypedExpression<[Bool]>, `stutter` _field5: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "first", value: _field0.stateExpr), .init(name: "via", value: _field1.stateExpr), .init(name: "second", value: _field2.stateExpr), .init(name: "visit", value: _field3.stateExpr), .init(name: "allowed", value: _field4.stateExpr), .init(name: "stutter", value: _field5.stateExpr)])))
     }
@@ -250,8 +221,6 @@ package struct LassoRegion: Hashable, Sendable {
 package struct TemporalClause: Hashable, Sendable {
     package let kind: TemporalKind
     package let children: Int
-
-    package static let _tlaSource: Swift.String = "struct TemporalClause: Hashable, Sendable {\n    package let kind: TemporalKind\n    package let children: Int\n}"
 
     package static func expression(`kind` _field0: some SwiftTLA.TypedExpression<TemporalKind>, `children` _field1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "kind", value: _field0.stateExpr), .init(name: "children", value: _field1.stateExpr)])))
@@ -266,10 +235,21 @@ package struct TemporalResult: Hashable, Sendable {
     package let rejected: [Set<Int>]
     package let reportsFairness: Bool
 
-    package static let _tlaSource: Swift.String = "struct TemporalResult: Hashable, Sendable {\n    package let status: TemporalStatus\n    package let trace: Trace\n    package let conjunct: Int\n    package let fair: [Set<Int>]\n    package let rejected: [Set<Int>]\n    package let reportsFairness: Bool\n}"
-
     package static func expression(`status` _field0: some SwiftTLA.TypedExpression<TemporalStatus>, `trace` _field1: some SwiftTLA.TypedExpression<Trace>, `conjunct` _field2: some SwiftTLA.TypedExpression<Int>, `fair` _field3: some SwiftTLA.TypedExpression<[Set<Int>]>, `rejected` _field4: some SwiftTLA.TypedExpression<[Set<Int>]>, `reportsFairness` _field5: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "status", value: _field0.stateExpr), .init(name: "trace", value: _field1.stateExpr), .init(name: "conjunct", value: _field2.stateExpr), .init(name: "fair", value: _field3.stateExpr), .init(name: "rejected", value: _field4.stateExpr), .init(name: "reportsFairness", value: _field5.stateExpr)])))
+    }
+}
+
+/// A raw prefix has no physical edge in the retained row. Keep its confirmation
+/// receipt together with the scope of any siblings preceding that predicate.
+package struct BoundaryReceipt: Hashable, Sendable {
+    package let visit: Int
+    package let source: Int
+    package let leaf: Int
+    package let leading: Bool
+
+    package static func expression(`visit` _field0: some SwiftTLA.TypedExpression<Int>, `source` _field1: some SwiftTLA.TypedExpression<Int>, `leaf` _field2: some SwiftTLA.TypedExpression<Int>, `leading` _field3: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "visit", value: _field0.stateExpr), .init(name: "source", value: _field1.stateExpr), .init(name: "leaf", value: _field2.stateExpr), .init(name: "leading", value: _field3.stateExpr)])))
     }
 }
 
@@ -277,15 +257,6 @@ extension TemporalKind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollection
 }
 
 extension TemporalKind: SwiftTLA.TLAValueType {
-}
-
-extension TemporalKind: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalKind"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension TemporalNode: SwiftTLA._GeneratedRecordValue {
@@ -368,15 +339,6 @@ extension TemporalNode: SwiftTLA._GeneratedRecordValue {
 extension TemporalNode: SwiftTLA.TLAValueType {
 }
 
-extension TemporalNode: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalNode"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension TemporalGraph: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`graph`, rhs.`graph`) && SwiftTLA._formalValuesEqual(lhs.`fairness`, rhs.`fairness`) && SwiftTLA._formalValuesEqual(lhs.`stateRanks`, rhs.`stateRanks`) && SwiftTLA._formalValuesEqual(lhs.`actionRanks`, rhs.`actionRanks`)
@@ -450,28 +412,10 @@ extension TemporalGraph: SwiftTLA._GeneratedRecordValue {
 extension TemporalGraph: SwiftTLA.TLAValueType {
 }
 
-extension TemporalGraph: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalGraph"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension TemporalGraphFailure: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension TemporalGraphFailure: SwiftTLA.TLAValueType {
-}
-
-extension TemporalGraphFailure: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalGraphFailure"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension TemporalFrame: SwiftTLA._GeneratedRecordValue {
@@ -568,24 +512,6 @@ extension TemporalFrame: SwiftTLA._GeneratedRecordValue {
 extension TemporalFrame: SwiftTLA.TLAValueType {
 }
 
-extension TemporalFrame: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalFrame"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
-extension TemporalOrder: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalOrder"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .librarySource(_tlaSource)
-    }
-}
-
 extension LassoRegion: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`first`, rhs.`first`) && SwiftTLA._formalValuesEqual(lhs.`via`, rhs.`via`) && SwiftTLA._formalValuesEqual(lhs.`second`, rhs.`second`) && SwiftTLA._formalValuesEqual(lhs.`visit`, rhs.`visit`) && SwiftTLA._formalValuesEqual(lhs.`allowed`, rhs.`allowed`) && SwiftTLA._formalValuesEqual(lhs.`stutter`, rhs.`stutter`)
@@ -673,15 +599,6 @@ extension LassoRegion: SwiftTLA._GeneratedRecordValue {
 extension LassoRegion: SwiftTLA.TLAValueType {
 }
 
-extension LassoRegion: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "LassoRegion"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension TemporalClause: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`kind`, rhs.`kind`) && SwiftTLA._formalValuesEqual(lhs.`children`, rhs.`children`)
@@ -739,15 +656,6 @@ extension TemporalClause: SwiftTLA._GeneratedRecordValue {
 }
 
 extension TemporalClause: SwiftTLA.TLAValueType {
-}
-
-extension TemporalClause: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalClause"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension TemporalResult: SwiftTLA._GeneratedRecordValue {
@@ -837,11 +745,75 @@ extension TemporalResult: SwiftTLA._GeneratedRecordValue {
 extension TemporalResult: SwiftTLA.TLAValueType {
 }
 
-extension TemporalResult: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalResult"
+extension BoundaryReceipt: SwiftTLA._GeneratedRecordValue {
+    package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    SwiftTLA._formalValuesEqual(lhs.`visit`, rhs.`visit`) && SwiftTLA._formalValuesEqual(lhs.`source`, rhs.`source`) && SwiftTLA._formalValuesEqual(lhs.`leaf`, rhs.`leaf`) && SwiftTLA._formalValuesEqual(lhs.`leading`, rhs.`leading`)
     }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
+    package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.record(namesWord: 0xcbe307177f1be77a, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`leading`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`leaf`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`source`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`visit`, into: &hasher)
     }
+    package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _formallyEqual(lhs, rhs)
+    }
+    package static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        _formalHash(value, into: &hasher)
+    }
+    package static var _formalKind: SwiftTLA._FormalKind {
+        .record(namesWord: 0xcbe307177f1be77a)
+    }
+    package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
+        if keyPath == \Self.`visit` {
+        return "visit"
+    }
+    if keyPath == \Self.`source` {
+        return "source"
+    }
+    if keyPath == \Self.`leaf` {
+        return "leaf"
+    }
+    if keyPath == \Self.`leading` {
+        return "leading"
+    }
+        return nil
+    }
+    package static var defaultValue: Self {
+        Self(visit: Self._formalRecordDefault(for: \Self.`visit`), source: Self._formalRecordDefault(for: \Self.`source`), leaf: Self._formalRecordDefault(for: \Self.`leaf`), leading: Self._formalRecordDefault(for: \Self.`leading`))
+    }
+    package static var formalValueShape: SwiftTLA.FormalValueShape {
+        .record([.init(name: "visit", shape: Self._formalRecordShape(for: \Self.`visit`)), .init(name: "source", shape: Self._formalRecordShape(for: \Self.`source`)), .init(name: "leaf", shape: Self._formalRecordShape(for: \Self.`leaf`)), .init(name: "leading", shape: Self._formalRecordShape(for: \Self.`leading`))])
+    }
+    package var tlaValue: SwiftTLA.TLAValue {
+        .record(SwiftTLA.TLARecord([.init("visit", self.`visit`.tlaValue), .init("source", self.`source`.tlaValue), .init("leaf", self.`leaf`.tlaValue), .init("leading", self.`leading`.tlaValue)]))
+    }
+    package init?(formalValue: SwiftTLA.TLAValue) {
+        guard case .record(let record) = formalValue,
+    record.fields.count == 4,
+    record.fields[0].name.utf8.elementsEqual("leading".utf8),
+    record.fields[1].name.utf8.elementsEqual("leaf".utf8),
+    record.fields[2].name.utf8.elementsEqual("source".utf8),
+    record.fields[3].name.utf8.elementsEqual("visit".utf8),
+    let raw0 = record.value(named: "visit"), let value0 = Self._formalRecordValue(raw0, for: \Self.`visit`),
+    let raw1 = record.value(named: "source"), let value1 = Self._formalRecordValue(raw1, for: \Self.`source`),
+    let raw2 = record.value(named: "leaf"), let value2 = Self._formalRecordValue(raw2, for: \Self.`leaf`),
+    let raw3 = record.value(named: "leading"), let value3 = Self._formalRecordValue(raw3, for: \Self.`leading`) else {
+        return nil
+    }
+        self.init(visit: value0, source: value1, leaf: value2, leading: value3)
+    }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs.`visit` == rhs.`visit` && lhs.`source` == rhs.`source` && lhs.`leaf` == rhs.`leaf` && lhs.`leading` == rhs.`leading`
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(`visit`)
+    hasher.combine(`source`)
+    hasher.combine(`leaf`)
+    hasher.combine(`leading`)
+    }
+}
+
+extension BoundaryReceipt: SwiftTLA.TLAValueType {
 }

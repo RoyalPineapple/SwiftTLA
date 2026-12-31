@@ -20,12 +20,6 @@ struct QualifiedChoiceBindingModel {
 
 @TLAModel
 struct ProgressAliasBindingModel {
-    enum Progress<Value> {
-        case pending
-
-        static func completed() -> Self { .pending }
-    }
-
     typealias Retry = SwiftTLA.Progress<Void>
 
     private(set) var value: Int = 0
@@ -47,4 +41,3 @@ struct ProgressAliasBindingModel {
 
     @Step private mutating func finish() { value = 2 }
 }
-

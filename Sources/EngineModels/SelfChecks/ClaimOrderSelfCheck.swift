@@ -110,7 +110,7 @@ struct ClaimOrderSelfCheck {
             case .holds, .undecided: unexpected = true
             }
         case .checkerBug, .probeStop, .finished, .probeTemporal, .temporal, .skipped,
-             .found, .finding, .stopped, .noInitialStates:
+             .evaluate, .trigger, .analysis, .found, .finding, .stopped, .noInitialStates:
             unexpected = true
         }
     }

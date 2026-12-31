@@ -116,11 +116,11 @@ package struct NativeModelRun: Sendable {
       return renderedNames[invocation] ?? invocation
     }
     let projectedStates = try NativeCanonicalStates(native)
-    func stateKey(_ snapshot: Machine.Snapshot) throws -> CanonicalStateKey {
+    func stateKey(_ snapshot: Machine.Identity) throws -> CanonicalStateKey {
       try projectedStates.key(for: snapshot, in: native)
     }
     // The checker certifies concrete occurrences before projection, including under VIEW.
-    func path(_ steps: [(action: Machine.Action?, state: Machine.Snapshot)]) throws -> GraphTrace {
+    func path(_ steps: [(action: Machine.Action?, state: Machine.Identity)]) throws -> GraphTrace {
       GraphTrace(id: "native-path", steps: try steps.map {
         GraphTraceStep(state: try stateKey($0.state), action: try $0.action.map(actionName))
       })
@@ -128,8 +128,8 @@ package struct NativeModelRun: Sendable {
     let noFinding: PropertyResult = native.dependsOnLevel ? .unavailable : .satisfied
     var properties = Dictionary(uniqueKeysWithValues: invariantNames.map { ($0, noFinding) })
     var deadlock: PropertyResult? = native.checking.checkDeadlock || checkingDeadlock ? noFinding : nil
-    var paths: [Machine.Snapshot: GraphTrace] = [:]
-    func trace(to snapshot: Machine.Snapshot) throws -> GraphTrace {
+    var paths: [Machine.Identity: GraphTrace] = [:]
+    func trace(to snapshot: Machine.Identity) throws -> GraphTrace {
       if let cached = paths[snapshot] { return cached }
       let result = try path(native.trace(to: snapshot))
       paths[snapshot] = result

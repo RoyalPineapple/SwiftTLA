@@ -2,13 +2,13 @@ import SwiftTLA
 import Testing
 
 struct RememberedExclusionTests {
-    private typealias Machine = RememberedExclusionGrid.Machine
+    private typealias Machine = RememberedExclusionGrid
 
     private func run(_ comparison: NativeStateComparison, capturingIdentityEvidence: Bool = false) throws
         -> MachineValidationSummary<Machine.Property> {
         var checks = ModelChecks<Machine.Property>(properties: [.bounded], checkDeadlock: false, stateComparison: comparison)
         checks.capturesIdentityEvidence = capturingIdentityEvidence
-        return try CheckerRun.run(initialMachines: [Machine.makeMachine()], maximumStates: 100, checking: checks,
+        return try CheckerRun.run(initialMachines: [Machine(configuredWith: .init())], maximumStates: 100, checking: checks,
                                         stopOnViolation: false) { _ in }
     }
 

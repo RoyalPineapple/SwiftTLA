@@ -7,7 +7,7 @@ struct SimulationControlTLCTests {
     @Test("TLC and native checking agree on the exported simulation control graph",
           .enabled(if: pinnedTLCIsInstalled), arguments: [1, 2])
     func tlcFindsTheStatesOurCheckerFinds(depth: Int) throws {
-        typealias Machine = SwiftTLAEngineModels.SimulationControl.Machine
+        typealias Machine = SwiftTLAEngineModels.SimulationControl
         let scenario = CheckRequest<Machine>("Depth\(depth)", configuration: .init(traceCount: 1, maximumDepth: depth),
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let report = try compareEngineWithTLC(scenario, declaration: "SimulationControl", id: "simulation-control-\(depth)")

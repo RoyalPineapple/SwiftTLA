@@ -3,8 +3,8 @@ import Testing
 import UpstreamParity
 
 struct RetryFairnessTests {
-    private typealias Family = RetryFairnessFamily.Machine
-    private typealias Toggle = IntermittentRetryFairness.Machine
+    private typealias Family = RetryFairnessFamily
+    private typealias Toggle = IntermittentRetryFairness
 
     private enum Member: CaseIterable, Hashable {
         case quiet, pulsing, done
@@ -59,8 +59,8 @@ struct RetryFairnessTests {
         if !perMember {
             let starvation = try #require(pulse.witness)
             let cycle = try replay(starvation, from: start) { try $0.successor(for: $1, matching: $2) }
-            #expect(starvation.prefix.allSatisfy { !$0.state.pulsing.contains(2) })
-            #expect(cycle.allSatisfy { !$0.state.pulsing.contains(2) })
+            #expect(starvation.prefix.allSatisfy { !$0.pulsing.contains(2) })
+            #expect(cycle.allSatisfy { !$0.pulsing.contains(2) })
             #expect(starvation.cycleActions.contains(left))
             #expect(starvation.cycleActions.allSatisfy { $0 != right })
             #expect(try unmetScopes(scopes, loop: cycle, actions: starvation.cycleActions).isEmpty)
@@ -73,7 +73,7 @@ struct RetryFairnessTests {
         #expect(allFinish.status == .violated)
         let incomplete = try #require(allFinish.witness)
         let reportedCycle = try replay(incomplete, from: start) { try $0.successor(for: $1, matching: $2) }
-        #expect(reportedCycle.allSatisfy { $0.state.finished.count < 2 })
+        #expect(reportedCycle.allSatisfy { $0.finished.count < 2 })
         #expect(try unmetScopes(scopes, loop: reportedCycle, actions: incomplete.cycleActions).isEmpty)
 
         // Choose a hand-derived counterexample with both members scheduled and always pending.
@@ -82,33 +82,33 @@ struct RetryFairnessTests {
             .init(.quiet, .pulsing), .init(.quiet, .quiet)
         ]
         let alternatingSnapshots = try alternatingKeys.map { try #require(snapshots[$0]) }
-        let alternating = FairLassoWitness<Family.Snapshot, Family.Action?>(
+        let alternating = FairLassoWitness<Family, Family.Action?>(
             prefix: [start.snapshot], cycle: alternatingSnapshots,
             prefixActions: [], cycleActions: [left, right, left, right])
         let cycle = try replay(alternating, from: start) { try $0.successor(for: $1, matching: $2) }
-        #expect(cycle.allSatisfy { $0.state.finished.isEmpty })
+        #expect(cycle.allSatisfy { $0.finished.isEmpty })
         #expect(try unmetScopes(start.fairnessConditions(), loop: cycle, actions: alternating.cycleActions).isEmpty)
     }
 
     private func familyGraph(
         _ graph: ReachabilityGraph<Family>, machine: Family
-    ) throws -> [FamilyState: Family.Snapshot] {
+    ) throws -> [FamilyState: Family] {
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        func key(_ snapshot: Family.Snapshot) throws -> FamilyState {
+        func key(_ snapshot: Family) throws -> FamilyState {
             func member(_ id: Int) -> Member {
-                if snapshot.state.finished.contains(id) { return .done }
-                return snapshot.state.pulsing.contains(id) ? .pulsing : .quiet
+                if snapshot.finished.contains(id) { return .done }
+                return snapshot.pulsing.contains(id) ? .pulsing : .quiet
             }
             let key = FamilyState(member(1), member(2))
             let projection = try machine.formalProjection(of: snapshot)
             #expect(projection.value(for: pc) == .function([
                 .int(1): .string(key.left.position), .int(2): .string(key.right.position)
             ]))
-            #expect(snapshot.state.pulsing.isSuperset(of: snapshot.state.finished))
+            #expect(snapshot.pulsing.isSuperset(of: snapshot.finished))
             return key
         }
 
-        var snapshots: [FamilyState: Family.Snapshot] = [:]
+        var snapshots: [FamilyState: Family] = [:]
         for snapshot in graph.states {
             let state = try key(snapshot)
             try #require(snapshots.updateValue(snapshot, forKey: state) == nil)
@@ -141,7 +141,7 @@ struct RetryFairnessTests {
 
     @Test("strong completion fairness rejects the same replayable retry cycle that weak fairness permits")
     func intermittentCompletion() throws {
-        var weakWitness: FairLassoWitness<Toggle.Snapshot, Toggle.Action?>?
+        var weakWitness: FairLassoWitness<Toggle, Toggle.Action?>?
         for strong in [0, 1] {
             let configuration = IntermittentRetryFairness.Configuration(strong: strong)
             let run = CheckRequest<Toggle>("intermittentRetry", configuration: configuration,
@@ -164,14 +164,14 @@ struct RetryFairnessTests {
                 try next.step(action)
                 return next
             }
-            #expect(Set(cycle.map(\.state.eligible)) == [false, true])
-            #expect(cycle.allSatisfy { !$0.state.completed })
+            #expect(Set(cycle.map(\.eligible)) == [false, true])
+            #expect(cycle.allSatisfy { !$0.completed })
             #expect(witness.cycleActions.allSatisfy { $0 == .retry })
             let finish: Toggle.Action = strong == 0 ? .finishWeak : .finishStrong
             let active = try #require(scopes.first { $0.matches(finish) })
             #expect(active.isStrong == (strong == 1))
             for machine in cycle {
-                #expect(try machine.isEnabled(finish) == machine.state.eligible)
+                #expect(try machine.isEnabled(finish) == machine.eligible)
             }
             #expect(try unmetScopes(scopes, loop: cycle, actions: witness.cycleActions)
                 == (strong == 0 ? [] : [active.name]))
@@ -187,18 +187,18 @@ struct RetryFairnessTests {
 
     private func toggleGraph(_ graph: ReachabilityGraph<Toggle>, machine: Toggle, finish: Toggle.Action) throws {
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        func key(_ snapshot: Toggle.Snapshot) throws -> ToggleState {
+        func key(_ snapshot: Toggle) throws -> ToggleState {
             let position = try machine.formalProjection(of: snapshot).value(for: pc)
             if position == .string("Done") {
-                #expect(snapshot.state.eligible && snapshot.state.completed)
+                #expect(snapshot.eligible && snapshot.completed)
                 return .done
             }
             #expect(position == .string("retry"))
-            if snapshot.state.completed {
-                #expect(snapshot.state.eligible)
+            if snapshot.completed {
+                #expect(snapshot.eligible)
                 return .completed
             }
-            return snapshot.state.eligible ? .eligible : .quiet
+            return snapshot.eligible ? .eligible : .quiet
         }
 
         let expected: Set<Edge<ToggleState, Toggle.Action>> = [
@@ -244,8 +244,8 @@ struct RetryFairnessTests {
 
     // Return the concrete loop including its repeated endpoint, after checking every edge.
     private func replay<Machine: StateMachine>(
-        _ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>, from initial: Machine,
-        using step: (Machine, Machine.Action, Machine.Snapshot) throws -> Machine?
+        _ witness: FairLassoWitness<Machine.Identity, Machine.Action?>, from initial: Machine,
+        using step: (Machine, Machine.Action, Machine.Identity) throws -> Machine?
     ) throws -> [Machine] {
         try #require(witness.prefix.first == initial.snapshot)
         try #require(witness.prefixActions.count + 1 == witness.prefix.count)
@@ -254,7 +254,7 @@ struct RetryFairnessTests {
         try #require(witness.cycleActions.count + 1 == witness.cycle.count)
         try #require(witness.cycle.first == witness.cycle.last)
         var current = initial
-        func advance(_ action: Machine.Action?, to target: Machine.Snapshot) throws {
+        func advance(_ action: Machine.Action?, to target: Machine.Identity) throws {
             if let action {
                 current = try #require(try step(current, action, target))
             }
@@ -272,11 +272,11 @@ struct RetryFairnessTests {
     }
 
     private func unmetScopes<Machine: StateMachine>(
-        _ scopes: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        _ scopes: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
         loop: [Machine], actions: [Machine.Action?]
     ) throws -> [String] {
         try scopes.compactMap { scope in
-            func changes(_ before: Machine.Snapshot, _ after: Machine.Snapshot) throws -> Bool {
+            func changes(_ before: Machine.Identity, _ after: Machine.Identity) throws -> Bool {
                 try scope.changes?(before, after) ?? (before != after)
             }
             var enabledAt = [Bool]()

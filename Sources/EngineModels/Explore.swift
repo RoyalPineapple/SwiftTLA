@@ -150,8 +150,8 @@ struct Explore {
         try arrival.reviewMove(state: seen)
     }
 
-    @Action mutating func probed() throws {
-        try arrival.probed()
+    @Action mutating func probed(@In([false, true]) violation: Bool) throws {
+        try arrival.probed(violation: violation)
         resolveArrival()
     }
 

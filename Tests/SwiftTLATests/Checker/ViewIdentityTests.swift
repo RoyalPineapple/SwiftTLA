@@ -17,7 +17,7 @@ struct ViewIdentityTests {
         let result = try scenario.runValidation(maximumStates: 3, checking: scenario.checking,
             stopOnViolation: false, stopOnReachability: false) { event in
             switch event {
-            case .state(_, let snapshot, _, _, _): representatives.append(snapshot.state.history)
+            case .state(_, let snapshot, _, _, _): representatives.append(snapshot.history)
             case .edge(let source, _, let target): edges.append((source, target))
             default: break
             }
@@ -33,6 +33,6 @@ struct ViewIdentityTests {
         #expect(projection.value(for: token) == .int(0))
         let explored = try scenario.explore(maximumStates: 3)
         #expect(explored.transitions.count == 2)
-        #expect(explored.states.map(\.state.history) == [0, 1])
+        #expect(explored.states.map(\.history) == [0, 1])
     }
 }

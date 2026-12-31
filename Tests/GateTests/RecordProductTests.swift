@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLAExport
 import Testing
 
@@ -39,5 +40,37 @@ struct RecordProductTests {
         let listed = try module(inner: "[1, size]")
         #expect(listed.contains("{1, size}"))
         #expect(!listed.contains("<<1, size>>"))
+    }
+}
+
+extension CheckedOutputTLCTests {
+    @Test func filteredProductChecksEvenTheLastDiscardedPair() throws {
+        let model = try GateTests.model("""
+            @TLAModel struct Grid {
+                struct Entry: Hashable { let x: Int; let y: Int }
+                let limit: Int
+                private(set) var chosen: Entry
+                init(limit: Int) {
+                    self.limit = limit
+                    chosen = #anyOf(Set((0...1000).flatMap { x in
+                        (0...999).map { y in Entry(x: y, y: x) }
+                    }).filter { entry in
+                        ((entry.x + 2 * entry.y)...limit).contains(0)
+                    })
+                }
+            }
+            """)
+        // The product exceeds TLC's one-million element construction limit. Only
+        // the origin passes the filter, but all 1,001,000 ranges must be valid.
+        let configuration = try model.exportedForComparison().configuration
+        let states = try graph(model, count: 1, comparison: true,
+            configurationOverride: "CONSTANT limit = 2999\n" + configuration)
+        #expect(states == ["chosen=[x|->0,y|->0]"])
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let run = try runTLC(model, in: directory, constants: ["limit": 2998])
+        #expect(run.status == 10 && run.stdout.contains("Assumption") && run.stdout.contains("is false"), "\(run.stdout)")
     }
 }

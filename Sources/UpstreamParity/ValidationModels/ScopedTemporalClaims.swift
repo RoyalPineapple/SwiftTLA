@@ -34,7 +34,7 @@ package struct ScopedTemporalClaims {
 }
 
 extension ScopedTemporalClaims {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
-        [.init("All", configuration: .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]
+    package static func scenarios() throws -> [CheckRequest<Self>] {
+        [.init("All", configuration: .init(members: [0, 1]), checking: Set(Self.Property.allCases))]
     }
 }

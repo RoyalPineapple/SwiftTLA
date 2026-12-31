@@ -48,6 +48,25 @@ struct DividingStartProcessModel {
 }
 
 @TLAModel
+struct ChosenStartRecord {
+    struct Entry: Hashable, Sendable {
+        let key: Int
+    }
+
+    let keys: Set<Int>
+    private(set) var order: Int
+    private(set) var entry: Entry
+
+    init(keys: Set<Int>) {
+        self.keys = keys
+        order = #anyOf([2, 1])
+        entry = Entry(key: #choose(from: keys) { $0 > 1 })
+    }
+
+    @Action mutating func clear() { order = 0 }
+}
+
+@TLAModel
 struct CheckedOfferStart {
     let order: [Int]
     private(set) var prefix: Int
@@ -87,7 +106,8 @@ struct DependentEmptyStart {
 struct MissingStartPair {
     @TLAModel
     struct MissingStartElement {
-        private(set) var value: Int = [13][1]
+        private var value: Int = [13][1]
+        func storedValue() -> Int { value }
         @Action mutating func clear() { value = 0 }
         @Invariant var nonnegative: Bool { value >= 0 }
     }

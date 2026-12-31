@@ -51,61 +51,21 @@ extension SwiftEmitter {
         return declarations
     }
 
-    /// The machine's `_valueSymmetryFacts()`: what the compiler proved about swapping the cases of the model's plain
-    /// enums, with the configured sets of cases read from the machine's configuration.
+    /// Swaps are justified by the bound declaration, including types and extensions in other files.
     private func valueSymmetryDeclarations() throws -> [DeclSyntax] {
-        guard let authored = model.surface.authoredStruct else { return [] }
-        guard let symmetry = authored.valueSymmetry else {
-            // The macro read this declaration alone and could not resolve it, such as a type another file declares.
-            // The plugin's reading of the whole module recorded the facts.
-            let settings = program.layout.parameters.isEmpty ? "nil" : "try configuration.formalParameters()"
-            return try nativeDeclarations("""
-            public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-                guard let record = \(model.typeName)._swiftTLAValueSymmetry else { return .unknown }
-                return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: \(settings))
-            }
-            """)
-        }
-        let properties = program.layout.properties
-        func property(_ name: String) -> String? {
-            properties.first { $0.formalName == name || $0.declaration.name == name }.map { "." + propertyCases[$0.id]! }
-        }
-        var readsConfiguration = false
-        let enums = try symmetry.enums.map { facts -> String in
-            let cases = facts.cases.map { text, modelValue in
-                "SwiftTLA.TLAValue.\(modelValue ? "constant" : "string")(\(String(reflecting: text)))"
-            }
-            let claims = facts.claims.sorted { $0.key < $1.key }.compactMap { name, cases in
-                property(name).map { "\($0): [\(cases.map(String.init).joined(separator: ", "))]" }
-            }
-            let settings = try facts.settings.map { swiftName -> String in
-                guard let parameter = program.layout.parameters.first(where: { $0.reference.name == swiftName }),
-                      let formalName = program.binderNames[parameter.binder] else {
-                    throw unsupported("unresolved configuration parameter: \(swiftName)")
-                }
-                readsConfiguration = true
-                return "_settings.value(for: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: formalName)))!) ?? .set([])"
-            }
-            return """
-            SwiftTLA.ValueSymmetryFacts<Property>(cases: [\(cases.joined(separator: ", "))],
-                fixed: [\(facts.fixed.map(String.init).joined(separator: ", "))],
-                claims: [\(claims.isEmpty ? ":" : claims.joined(separator: ", "))],
-                choosesAmong: \(facts.choosesAmong), isSymmetric: \(facts.isSymmetric),
-                settings: [\(settings.joined(separator: ", "))])
-            """
-        }
-        let texts = symmetry.texts.map { "[\($0.sorted().map { String(reflecting: $0) }.joined(separator: ", "))]" } ?? "nil"
+        guard model.surface.authoredStruct != nil else { return [] }
+        let settings = program.layout.parameters.isEmpty ? "nil" : "try configuration.formalParameters()"
         return try nativeDeclarations("""
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-            \(readsConfiguration ? "let _settings = try configuration.formalParameters()" : "")
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [\(enums.joined(separator: ",\n"))], texts: \(texts))
+            guard let proof = Self._swiftTLAValueSymmetry else { return .unknown }
+            return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: \(settings))
         }
         """)
     }
 
     private func viewAdmissionSource() -> String {
         let checks = model.api.variables.flatMap { field -> [String] in
-            let value = "machine.state." + field.swiftIdentifier
+            let value = "machine." + field.swiftIdentifier
             let path = String(reflecting: "state." + field.argumentLabel)
             let sourceCheck = "try SwiftTLA._nativeValidateViewInitialValue(\(value), path: \(path))"
             let id = field.id
@@ -115,7 +75,7 @@ extension SwiftEmitter {
             return [sourceCheck]
         }
         return """
-        private static func __swifttlaValidateViewStart(_ machine: Machine) throws {
+        private static func __swifttlaValidateViewStart(_ machine: Self) throws {
             \(checks.joined(separator: "\n"))
         }
         """
@@ -141,7 +101,7 @@ extension SwiftEmitter {
             guard let property = model.surface.authoredStruct?.views[named.name] else {
                 throw unsupported("the checked state view \(named.name) has no Swift property")
             }
-            viewNames.append(property.swiftName)
+            viewNames.append(property)
             let view = named.expression
             let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
             let viewKey = "__SwiftTLAViewKey\(index)"
@@ -160,10 +120,10 @@ extension SwiftEmitter {
             // Search and replay ask the same getter about the supplied snapshot.
             let parameters = hasConfiguration ? ", " + machineParameters : ""
             let arguments = hasConfiguration ? ", " + machineArguments : ""
-            let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property.swiftName)`)"
-            let body = authoredModelRead(read, needsEnabledness: property.needsEnabledness, configurationArguments: arguments)
+            let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property)`)"
+            let body = authoredModelRead(read)
             viewDeclarations.append("""
-            private static func _readView\(index)(_ state: Snapshot\(parameters)) throws -> \(try swiftType(view.resultType)) {
+            private static func _readView\(index)(_ state: Self\(parameters)) throws -> \(try swiftType(view.resultType)) {
                 \(body)
             }
             """)
@@ -231,10 +191,10 @@ extension SwiftEmitter {
             hooks.append("""
             public static var _fairnessGroupNames: [\(nativeStringType)] { \(fairnessNames) }
             public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(profiles.map(\.name)) }
-            public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Snapshot, Action>] {
+            public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Self, Action>] {
                 switch group {
                 \(profiles.indices.map { "case \($0): return try _fairnessProfile\($0)Conditions()" }.joined(separator: "\n"))
-                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                default: throw SwiftTLA.ExplorationError.unknownFairnessGroup(group)
                 }
             }
             """)
@@ -249,14 +209,14 @@ extension SwiftEmitter {
             public static func _visitView(_ view: \(nativeIntType), _ visitor: some SwiftTLA._ViewVisitor<Self>) throws {
                 switch view {
                 \(viewVisits.joined(separator: "\n"))
-                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                default: throw SwiftTLA.ExplorationError.unknownView(view)
                 }
             }
-            public func _viewProjection(_ view: \(nativeIntType), of snapshot: Snapshot, atLevel level: \(nativeIntType))
+            public func _viewProjection(_ view: \(nativeIntType), of snapshot: Self, atLevel level: \(nativeIntType))
                 throws -> SwiftTLA.TLAStateProjection {
                 switch view {
                 \(viewProjections.joined(separator: "\n"))
-                default: throw SwiftTLA.ExplorationError.configurationMismatch
+                default: throw SwiftTLA.ExplorationError.unknownView(view)
                 }
             }
             """)
@@ -269,17 +229,17 @@ extension SwiftEmitter {
                 return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
             }.joined(separator: ",\n")
             hooks.append("""
-            private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
-            public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
                 try Self.__swifttlaInteractionProjection(state)
             }
             public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
                 try Self._formalCall(for: action)
             }
-            public static func _interactionMachine(_ state: State, configuration: \(configurationType)) throws -> Self {
-                try Self.makeMachine(state\(hasConfiguration ? ", configuration: configuration" : ""))
+            public static func _interactionMachine(_ state: Self, configuration: \(configurationType)) throws -> Self {
+                try Self(validating: state\(hasConfiguration ? ", configuredWith: configuration" : ""))
             }
             """)
         }

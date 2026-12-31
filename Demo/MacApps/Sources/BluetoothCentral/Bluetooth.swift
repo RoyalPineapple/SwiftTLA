@@ -33,14 +33,14 @@ private final class DeviceLinks {
 // a device's `requestLink` arrives here as `linkRequested`, and `connectionsLost` reaches every device.
 @MainActor
 public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCentralManagerDelegate {
-    private let session: MachineSession<BluetoothLink.Central.Machine>
+    private let session: MachineSession<BluetoothLink.Central>
     private let radioUpdates = CurrentValueSubject<Void, Never>(())
     @Published public private(set) var devices: [Device] = []
     @Published public private(set) var diagnostic: String?
     private let central: CBCentralManager
     private let links: DeviceLinks
 
-    private init(machine: BluetoothLink.Central.Machine) {
+    private init(machine: BluetoothLink.Central) {
         let manager = CBCentralManager(delegate: nil, queue: .main)
         let links = DeviceLinks()
         self.links = links
@@ -61,10 +61,10 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
     }
 
     public static func open() throws -> Bluetooth {
-        try Bluetooth(machine: BluetoothLink.Central.Machine.live())
+        try Bluetooth(machine: BluetoothLink.Central(configuredWith: .init()))
     }
 
-    public var phase: BluetoothLink.Central.Phase { session.machine.state.phase }
+    public var phase: BluetoothLink.Central.Phase { session.machine.phase }
     public var canStartScan: Bool { (try? session.machine.isEnabled(.startScan)) == true }
     public var canStopScan: Bool { (try? session.machine.isEnabled(.stopScan)) == true }
 
@@ -72,9 +72,9 @@ public final class Bluetooth: NSObject, ObservableObject, @preconcurrency CBCent
         for await _ in radioUpdates.values {
             let radio = session.machine
             if try radio.isEnabled(.startScan) { return }
-            switch radio.state.phase {
+            switch radio.phase {
             case .unknown, .resetting: continue
-            default: throw BluetoothUnavailable(phase: radio.state.phase)
+            default: throw BluetoothUnavailable(phase: radio.phase)
             }
         }
         throw CancellationError()

@@ -22,25 +22,19 @@ public func _when(_ condition: Bool, _ reason: StaticString) throws(Refusal) {
 @_documentation(visibility: internal)
 @inlinable
 public func _choose<Members: Sequence>(
-    from members: Members, where test: (Members.Element) throws -> Bool,
+    from members: Members, where test: (Members.Element) throws -> Bool, choices: ChoiceScript? = nil,
     file: StaticString = #fileID, line: UInt = #line
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
-    // A search that swaps values needs each pick to have had one value to pick: the order of the values decides it.
-    if _choiceAmbiguityIsWatched() {
-        var passing = 0
-        for member in members where try test(member) {
-            passing += 1
-            if passing > 1 {
-                _recordAmbiguousChoice()
-                break
-            }
-        }
-    }
+    // Swapping is unsafe as soon as a second member passes the actual predicate.
+    var multipleMatches = choices?.multipleMatches
     // Integers and the values of a finite type compare in TLA+'s order without building a formal value.
     if let precedes = knownFormalValueOrder(of: Members.Element.self).direct {
         var chosen: Members.Element?
         for member in members where try test(member) {
-            if let held = chosen, !precedes(member, held) { continue }
+            if let held = chosen {
+                if let evidence = multipleMatches { evidence.withLock { $0 = true }; multipleMatches = nil }
+                if !precedes(member, held) { continue }
+            }
             chosen = member
         }
         guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }
@@ -50,7 +44,10 @@ public func _choose<Members: Sequence>(
     var chosen: (member: Members.Element, value: TLAValue)?
     for member in members where try test(member) {
         let value = member.tlaValue
-        if let held = chosen, !(value < held.value) { continue }
+        if let held = chosen {
+            if let evidence = multipleMatches { evidence.withLock { $0 = true }; multipleMatches = nil }
+            if !(value < held.value) { continue }
+        }
         chosen = (member, value)
     }
     guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.", file: file, line: line) }
@@ -67,9 +64,9 @@ public func _choose<Members: Sequence>(
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: RandomAccessCollection>(
-    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose"
+    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose", choices: ChoiceScript?
 ) throws(Refusal) -> Elements.Element where Elements.Element: Sendable {
-    guard let script = ChoiceScript.current else {
+    guard let script = choices else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     // A step runs once for each member. Only the first of those runs builds the collection.
@@ -84,9 +81,9 @@ public func _oneOf<Elements: RandomAccessCollection>(
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: Collection>(
-    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose"
+    _ elements: @autoclosure () throws(Refusal) -> Elements, _ empty: StaticString = "A #oneOf has no value to choose", choices: ChoiceScript?
 ) throws(Refusal) -> Elements.Element where Elements.Element: Sendable {
-    guard let script = ChoiceScript.current else {
+    guard let script = choices else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     if let order = script.knownOrder(of: Elements.Element.self) { return try script.choose(fromKnown: order, empty: empty) }
@@ -182,15 +179,15 @@ final class _FormalValueOrder<Element>: _AnyFormalValueOrder {
     }
 }
 
-/// `#anyOf(elements)`: the values a state property starts from, `private(set) var ready = #anyOf(0...1)`. A check
-/// starts from each of them.
+/// A machine binds each finite starting value before calling the initializer.
+/// An unbound Swift initializer cannot borrow a choice from an enclosing action.
 @_documentation(visibility: internal)
-@inlinable
 public func _anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element {
-    guard let script = ChoiceScript.current, let index = try? script.choose(among: elements.count) else {
-        preconditionFailure("#anyOf needs a value to start from, while a check or a machine builds the model.")
+    if elements.isEmpty {
+        preconditionFailure("#anyOf cannot construct a value from an empty domain.")
+    } else {
+        preconditionFailure("#anyOf needs a selected starting value. Use init(using:) or supply the initial state.")
     }
-    return elements[elements.index(elements.startIndex, offsetBy: index)]
 }
 
 /// `#anyOf(Array.all(of: alphabet))`: an initial sequence selected from `Seq(S)`. A supplied initial state can check

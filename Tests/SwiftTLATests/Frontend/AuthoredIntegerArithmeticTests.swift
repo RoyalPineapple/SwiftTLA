@@ -43,9 +43,9 @@ import Testing
         let divisor = -2
         let expected = dividend / divisor
         for action: SignedDivisionOutputModel.Action in [.divide, .rawLocal, .stateDivide, .helperDivide] {
-            var machine = try SignedDivisionOutputModel.Machine.makeMachine()
+            var machine = try SignedDivisionOutputModel(configuredWith: .init())
             try machine.send(action)
-            #expect(machine.state.quotient == expected, "\(action)")
+            #expect(machine.quotient == expected, "\(action)")
         }
     }
 
@@ -59,9 +59,9 @@ import Testing
             (.negativeModulo, 3 % -divisor)
         ]
         for (action, expected) in cases {
-            var machine = try SignedModuloOutputModel.Machine.makeMachine()
+            var machine = try SignedModuloOutputModel(configuredWith: .init())
             try machine.send(action)
-            #expect(machine.state.remainder == expected, "\(action)")
+            #expect(machine.remainder == expected, "\(action)")
         }
     }
 
@@ -69,8 +69,8 @@ import Testing
     @Test("Int.min remainder by minus one in the author's action stops the process")
     func remainderOverflow() async {
         expectTrap(.remainderOverflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try SignedModuloOutputModel.Machine.makeMachine()
-            guard machine.state.minimum == .min, machine.state.minusOne == -1 else { return }
+            var machine = try SignedModuloOutputModel(configuredWith: .init())
+            guard machine.minimum == .min, machine.minusOne == -1 else { return }
             try atTrap { try machine.send(.overflowRemainder) }
         })
     }
@@ -90,7 +90,7 @@ import Testing
 
     @Test("Swift division failure in the emitted action follows the left-to-right check")
     func formalFirstOperandFailure() throws {
-        let turn = try CheckedTurn(machine: SwiftOperandFailureOrderModel.Machine.self, in: "SwiftIntegerArithmeticFixtures.swift")
+        let turn = try CheckedTurn(machine: SwiftOperandFailureOrderModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
         #expect(try turn.arithmetic("compute") == [.intAdd, .intDivide, .intDivide])
         let first = "__SwiftIntCanAdd(numerator, \(ConfiguredInt64.literal(1)))"
         let report = try turn.definition(turn.failure("compute"))
@@ -102,7 +102,7 @@ import Testing
 
     @Test("Generated checking exhausts the signed inputs and reaches independently expected outcomes")
     func nativeSignedMatrix() throws {
-        typealias Machine = SwiftSignedMatrixModel.Machine
+        typealias Machine = SwiftSignedMatrixModel
         let scenario = CheckRequest<Machine>("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 24)
         try #require(graph.safetyViolations.isEmpty)
@@ -110,20 +110,20 @@ import Testing
 
         let starts = try scenario.initialMachines()
         try #require(starts.count == 6)
-        try #require(starts.contains { $0.state.dividend == -7 && $0.state.divisor == 3 })
+        try #require(starts.contains { $0.dividend == -7 && $0.divisor == 3 })
         for var start in starts {
-            let lhs = start.state.dividend
-            let rhs = start.state.divisor
+            let lhs = start.dividend
+            let rhs = start.divisor
             try start.send(.compute)
             if lhs == -7 && rhs == 3 {
                 // Formal division rounds down. The authored action uses Swift's truncation toward zero.
                 #expect(try _NativeMachineOperations.divide(lhs, rhs) == -3)
                 #expect(try _NativeMachineOperations.modulo(lhs, rhs) == 2)
-                #expect(start.state.quotient == -2)
-                #expect(start.state.remainder == -1)
+                #expect(start.quotient == -2)
+                #expect(start.remainder == -1)
             }
-            try #require(start.state.quotient == lhs / rhs)
-            try #require(start.state.remainder == lhs % rhs)
+            try #require(start.quotient == lhs / rhs)
+            try #require(start.remainder == lhs % rhs)
         }
         print("Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
     }
@@ -131,7 +131,7 @@ import Testing
     @Test("Pinned TLC accepts the independently specified quotient and remainder for every signed input",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredSignedMatrix() throws {
-        typealias Machine = SwiftSignedMatrixModel.Machine
+        typealias Machine = SwiftSignedMatrixModel
         let scenario = CheckRequest<Machine>("SignedMatrix", checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "SwiftIntegerArithmeticFixtures.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "signed-swift-integers")
@@ -141,7 +141,7 @@ import Testing
 
     @Test("The export guards an integer operation in a called helper")
     func helperFailure() throws {
-        let turn = try CheckedTurn(machine: SwiftHelperDivisionFailureModel.Machine.self, in: "SwiftIntegerArithmeticFixtures.swift")
+        let turn = try CheckedTurn(machine: SwiftHelperDivisionFailureModel.self, in: "SwiftIntegerArithmeticFixtures.swift")
         #expect(turn.bundle.cfg.contains("INVARIANT compute_defined\n"))
         #expect(try turn.definition(turn.safety("compute")) == "quotient_defined(dividend, divisor)")
         #expect(try turn.definition("quotient_defined") == "denominator /= 0")
@@ -153,7 +153,7 @@ import Testing
     @Test("A division by zero in the author's action stops the process")
     func divisionByZeroStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try SwiftHelperDivisionFailureModel.Machine.makeMachine()
+            let machine = try SwiftHelperDivisionFailureModel(configuredWith: .init())
             try atTrap { try machine.successors(for: .compute) }
         })
     }
@@ -162,7 +162,7 @@ import Testing
     @Test("Pinned TLC observes the evaluation guard when a called helper divides by zero",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredHelperFailure() throws {
-        let bundle = try CheckedTurn(machine: SwiftHelperDivisionFailureModel.Machine.self,
+        let bundle = try CheckedTurn(machine: SwiftHelperDivisionFailureModel.self,
             in: "SwiftIntegerArithmeticFixtures.swift").bundle
         let (outcome, output) = try pinnedTLCRun(bundle: bundle, id: "swift-helper-division-by-zero")
         #expect(outcome == .safetyViolation, "\(output)")

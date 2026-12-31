@@ -4,7 +4,7 @@ import UpstreamParity
 
 struct FairProgressMatrixTests {
     private typealias Model = FairProgressMatrix
-    private typealias Machine = Model.Machine
+    private typealias Machine = Model
 
     private enum Verdict {
         case safetyViolation, unfairStutterAllowed, reachesEnd, noFairRun
@@ -58,7 +58,7 @@ struct FairProgressMatrixTests {
     @Test("The native report distinguishes safety, fair progress, infinite stutter and absent fair runs")
     func nativeSelections() throws {
         try forEachCase { config, claim, expected, label in
-            let machine = try Machine.makeMachine(configuration: config)
+            let machine = try Machine(configuredWith: config)
             let report = try machine.checkReport(properties: [claim], checkDeadlock: false, maximumStates: 5)
             let result = try #require(report.propertyResults[claim], "\(label)")
             #expect(result.observed == expected.observed, "\(label)")

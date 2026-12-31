@@ -26,11 +26,11 @@ struct AuthoredBranchWitnessTests {
 
         @main struct Client {
             static func main() throws {
-                let machine = try SameLine.Machine.makeMachine()
+                let machine = try SameLine(configuredWith: .init())
                 let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
                 guard case .counterexample(let witness) = report.outcome, let rule = witness.invariantLocation(for: .Safe)
                 else { fatalError(report.description) }
-                guard let action = SameLine.Machine._actionLocations["choose"] else { fatalError("Missing action site") }
+                guard let action = SameLine._actionLocations["choose"] else { fatalError("Missing action site") }
                 precondition(action.fileID == #fileID)
                 precondition(report.description.contains(rule.description))
                 precondition(!report.description.contains(#filePath) && rule.fileID == #fileID)
@@ -98,7 +98,7 @@ struct AuthoredBranchWitnessTests {
         @main struct Client {
             static func main() throws {
                 for route in 0...2 {
-                    let start = try Duplicate.Machine.makeMachine(.init(value: 0, route: route))
+                    let start = try Duplicate(validating: .init(value: 0, route: route))
                     var yields: [NativeBranchYield] = []
                     try start.visitOutcomes(for: nil) { outcome in
                         if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
@@ -116,8 +116,10 @@ struct AuthoredBranchWitnessTests {
 
                     var sent = start
                     if route == 2 {
-                        precondition(yields.count == 2 && successors.count == 2)
-                        precondition(selected[0].state == selected[1].state && selected[0].state.value == 1)
+                        precondition(yields.count == 2 && successors.count == 2 && selected.count == 2)
+                        // Both arms write the same fields, but the process position is part of the model's identity.
+                        precondition(selected.allSatisfy { $0.value == 1 && $0.route == route })
+                        precondition(Set(selected.map(\.position)) == [.advance, .alternate])
                         precondition(selected[0].snapshot != selected[1].snapshot)
                         do {
                             try sent._step(.advance)
@@ -128,15 +130,15 @@ struct AuthoredBranchWitnessTests {
                         precondition(yields.count == (route == 0 ? 2 : 1))
                         precondition(successors.count == 1)
                         try sent.step(.advance)
-                        precondition(sent.snapshot == successors[0].machine.snapshot && sent.state.value == 1)
+                        precondition(sent.snapshot == successors[0].machine.snapshot && sent.value == 1)
                     }
                 }
 
                 for initial in 0...2 {
-                    let machine = try Duplicate.Machine.makeMachine(.init(value: initial, route: 0))
+                    let machine = try Duplicate(validating: .init(value: initial, route: 0))
                     let report = try machine.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 10)
                     guard case .counterexample(let witness) = report.outcome else { fatalError(report.description) }
-                    precondition(witness.trace.map { $0.state.state.value } == Array(initial...2))
+                    precondition(witness.trace.map { $0.state.value } == Array(initial...2))
                 }
                 print("one yield, equal yields and distinct hidden destinations verified")
             }
@@ -180,12 +182,12 @@ struct AuthoredBranchWitnessTests {
                     print(report)
                     return location.line
                 }
-                let broken = try BrokenClock.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
-                let moved = try MovedClock.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
+                let broken = try BrokenClock(validating: .init(hour: 23, minute: 59, second: 59))
+                let moved = try MovedClock(validating: .init(hour: 23, minute: 59, second: 59))
                 let oldLine = try verify(broken, property: .validTime)
                 let newLine = try verify(moved, property: .validTime)
                 print("locations", oldLine, newLine)
-                let clock = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
+                let clock = try ClockModel(validating: .init(hour: 23, minute: 59, second: 59))
                 let report = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
                 guard case .incomplete = report.outcome else { fatalError(report.description) }
                 print(report)

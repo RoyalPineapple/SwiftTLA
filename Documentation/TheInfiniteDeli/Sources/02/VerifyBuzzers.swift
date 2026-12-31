@@ -17,7 +17,7 @@ import Testing
         lunches = lunches.flatMap { orders in menu.map { orders + [$0] } }
     }
     for orders in lunches {
-        var deli = try Deli.Machine.makeMachine(configuration: .init(menu: Set(menu)))
+        var deli = try _CheckedSubject<Deli>(configuredWith: .init(menu: Set(menu)))
         for item in orders.dropLast() { try deli.step(.order(item: item)) }
         let last = try #require(orders.last)
         let calls = try deli.send(.order(item: last))

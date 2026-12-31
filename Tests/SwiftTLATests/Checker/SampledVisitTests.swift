@@ -5,11 +5,11 @@ import Testing
 /// and the first moving action is enough to satisfy the shared scope.
 private struct SampledOrder: StateMachine {
     typealias Action = ExplorationDriverProbe.Action
-    enum Property: Hashable, CaseIterable, Sendable { case allowed, reachedTerminal, level }
+    enum Property: Hashable, CaseIterable, Sendable { case allowed, reachedTerminal, level, finite }
     typealias Snapshot = Int
     enum Fault: Error, Equatable { case unexpected, rejected }
 
-    enum Schedule: Equatable { case single, cycle, duplicateSlots }
+    enum Schedule: Equatable { case single, cycle, duplicateSlots, terminal }
     var schedule: Schedule = .single
     var snapshot = 0
     let actions: [Action]
@@ -17,8 +17,9 @@ private struct SampledOrder: StateMachine {
     let formulas = Locked<Int>(0)
     let levels = Locked<[Int]>([])
     static var readsCheckingLevel: Bool { true }
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] {
-        [.allowed: "EventuallyVisited", .reachedTerminal: "ZLast", .level: "Level"]
+        [.allowed: "EventuallyVisited", .reachedTerminal: "ZLast", .level: "Level", .finite: "Finite"]
     }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { false }
@@ -28,18 +29,19 @@ private struct SampledOrder: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { actions == other.actions && schedule == other.schedule }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { true }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { true }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         if checking.contains(.level) { levels.withLock { $0.append(level) } }
         return []
     }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
         [("either", false, { _ in true }, nil)]
     }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         formulas.withLock { $0 += 1 }
+        if checking == [.finite] { return [.finite: .all([.always { _, after in after <= 1 }])] }
         let target = schedule == .single || schedule == .duplicateSlots ? 1 : 2
         var claims: [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] =
             [.allowed: .eventually { _, after in after == target }]
@@ -48,14 +50,33 @@ private struct SampledOrder: StateMachine {
         }
         return claims
     }
-    func actionCandidates() throws -> [Action] { snapshot == 0 || schedule == .cycle ? actions : [] }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func actionCandidates() throws -> [Action] {
+        if schedule == .terminal && snapshot == 1 { return [.advance, .finish] }
+        return snapshot == 0 || schedule == .cycle ? actions : []
+    }
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         let requested = try selected.map { [$0] } ?? actionCandidates()
         for action in requested {
             guard try visit(.attempt(action)) else { return }
             let event = visits.withLock { log in
                 log.append(action)
                 return log.count
+            }
+            if schedule == .terminal && snapshot == 1 {
+                // A silent success, then a move, then a fault if this slot is still needed.
+                if action == .advance {
+                    guard try visit(.step(.init(action: action, successor: self, visible: false))) else { return }
+                    visits.withLock { $0.append(action) }
+                }
+                var next = self
+                next.snapshot = action == .advance ? 2 : 3
+                guard try visit(.step(.init(action: action, successor: next))) else { return }
+                if action == .advance {
+                    visits.withLock { $0.append(action) }
+                    throw Fault.rejected
+                }
+                continue
             }
             guard action == .advance else { throw Fault.rejected }
             if schedule == .duplicateSlots && event == 1 { continue }
@@ -92,6 +113,126 @@ struct SampledVisitTests {
         #expect(start.visits.withLock { $0 } == [.advance, .reject])
     }
 
+    @Test("Only an unsatisfied promise can demand a missing action", arguments: [false, true])
+    func demandMissingSlot(required: Bool) throws {
+        let start = SampledOrder(actions: [.advance, .reject])
+        let matched = Locked<[Int]>([])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("enabled", false, { action in
+                matched.withLock { $0.append(action == .advance ? 1 : 2) }
+                return true
+            }, nil),
+            ("pending", true, { action in
+                matched.withLock { $0.append(action == .advance ? 3 : 4) }
+                return required && action == .reject
+            }, nil)
+        ]
+        var first = FirstCandidateGenerator()
+        do {
+            let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+                checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+                fairness: promises, using: &first)
+            guard case .inconclusive(let trace, .maximumDepth) = result else {
+                Issue.record("Expected an incomplete finite sample")
+                return
+            }
+            #expect(!required)
+            #expect(trace.map(\.state) == [0, 1])
+        } catch SampledOrder.Fault.rejected {
+            #expect(required)
+        }
+        #expect(start.visits.withLock { $0 } == (required ? [.advance, .reject] : [.advance]))
+        #expect(matched.withLock { $0 } == [1, 3, 4])
+    }
+
+    @Test("A sampled safety conjunction does not probe the next move for fairness")
+    func finitePrefixNeedsNoFairSuffix() throws {
+        let start = SampledOrder(schedule: .terminal, actions: [.advance])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("finish", true, { _ in true }, { _, target in target == 3 })
+        ]
+        var generator = FirstCandidateGenerator()
+        let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+            checking: .init(properties: [.finite], checkDeadlock: false), behavior: .specification,
+            fairness: promises, using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = result else {
+            Issue.record("A finite sample cannot prove all future arrivals")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1])
+        #expect(start.visits.withLock { $0 } == [.advance])
+    }
+
+    @Test("Terminal fairness demands additional occurrences only for matching scopes", arguments: [false, true])
+    func terminalWitness(shared: Bool) throws {
+        let start = SampledOrder(schedule: .terminal, actions: [.advance])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("advance", false, { $0 == .advance }, nil),
+            ("finish", true, { $0 == .finish || shared }, { _, target in target == 3 })
+        ]
+        var generator = FirstCandidateGenerator()
+        do {
+            let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+                checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+                fairness: promises, using: &generator)
+            guard case .inconclusive(let trace, .maximumDepth) = result else {
+                Issue.record("Fairness-only moves must stay outside the sample")
+                return
+            }
+            #expect(!shared)
+            #expect(trace.map(\.state) == [0, 1])
+        } catch SampledOrder.Fault.rejected {
+            #expect(shared)
+        }
+        let last: SampledOrder.Action = shared ? .advance : .finish
+        #expect(start.visits.withLock { $0 } == [.advance, .advance, .advance, last])
+    }
+
+    @Test("The first silent occurrence can answer an explicit fairness projection")
+    func silentTerminalWitness() throws {
+        let start = SampledOrder(schedule: .terminal, actions: [.advance])
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("advance", false, { $0 == .advance }, { _, target in target == 1 })
+        ]
+        var generator = FirstCandidateGenerator()
+        let result = try Sampling.run(initialMachines: [start], maximumDepth: 1,
+            checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+            fairness: promises, using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = result else {
+            Issue.record("The enabled promise rules out a stutter-only counterexample")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1])
+        #expect(start.visits.withLock { $0 } == [.advance, .advance])
+    }
+
+    @Test("Conflicting terminal enabledness for a revisited state cannot certify a fair loop")
+    func inconsistentTerminalWitness() throws {
+        let start = SampledOrder(schedule: .cycle, actions: [.advance])
+        let observations = Locked<[Int]>([])
+        // The second scope deliberately contradicts its own first answer at 0.
+        let promises: [MachineFairnessCondition<Int, SampledOrder.Action>] = [
+            ("consistent", false, { _ in true }, nil),
+            ("inconsistent", true, { _ in true }, { before, _ in
+                observations.withLock { sources in
+                    sources.append(before)
+                    return sources.count < 3
+                }
+            })
+        ]
+        var generator = FirstCandidateGenerator()
+        let result = try Sampling.run(initialMachines: [start], maximumDepth: 2,
+            checking: .init(properties: [.allowed], checkDeadlock: false), behavior: .specification,
+            fairness: promises, using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = result else {
+            Issue.record("The two visits to 0 disagree about the second promise")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1, 0])
+        #expect(observations.withLock { $0 } == [0, 1, 0])
+        #expect(start.visits.withLock { $0 } == [.advance, .advance, .advance])
+    }
+
     @Test("Equal labels still name distinct bindings; a refused slot is not evaluated again")
     func equalBindingsRemainSeparate() throws {
         let start = SampledOrder(schedule: .duplicateSlots, actions: [.advance, .advance])
@@ -123,6 +264,8 @@ struct SampledVisitTests {
         }
         #expect(claim == .allowed)
         #expect(trace.map(\.state) == [0, 1, 0, 1, 0])
+        #expect(trace.map(\.slot) == [nil, 1, 1, 1, 1])
+        #expect(trace.map(\.ordinal) == [1, 1, 1, 1, 1])
         #expect(start.levels.withLock { $0 } == [1, 2, 3, 4, 5])
         #expect(lasso.cycle.first == lasso.cycle.last)
         #expect(lasso.cycleActions == [.advance, .advance])

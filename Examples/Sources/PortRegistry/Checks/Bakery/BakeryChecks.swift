@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum BakeryChecks {
-    package typealias Run = PortCheck<BakeryModel.Machine>
+    package typealias Run = PortCheck<BakeryModel>
 
     package static let mcBakery = run("MCBakery", .init(processCount: 2, maximumNatural: 2))
     package static let oneProcess = run("OneProcess", .init(processCount: 1, maximumNatural: 1))

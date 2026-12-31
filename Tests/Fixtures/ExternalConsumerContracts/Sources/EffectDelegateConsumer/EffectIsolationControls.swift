@@ -14,7 +14,7 @@ func recordBoundary(_ message: String) {
 func exerciseWired() throws {
     var observed: [RecorderLink.Output] = []
     var attempts: [Int] = []
-    let session = try RecorderLink.Machine.makeMachine().connect { output, state in
+    let session = try _CheckedSubject<RecorderLink>(configuredWith: .init()).connect { output, state in
         observed.append(output)
         attempts.append(state.receiver.attempt)
     }
@@ -31,12 +31,12 @@ func exerciseWired() throws {
 actor RecorderWorker {
     func exerciseActorNeutral() throws {
         var observed: [Recorder.Output] = []
-        let session = try Recorder.Machine.makeMachine().connect { command, _ in
+        let session = try Recorder(configuredWith: .init()).connect { command, _ in
             self.preconditionIsolated()
             observed.append(command)
         }
         try session.send(.cancel)
-        guard observed == expectedRecorderRequests, session.machine.state.attempt == 8
+        guard observed == expectedRecorderRequests, session.machine.attempt == 8
         else { throw ContractError.failed }
         recordBoundary("neutral-worker delivered in order")
     }

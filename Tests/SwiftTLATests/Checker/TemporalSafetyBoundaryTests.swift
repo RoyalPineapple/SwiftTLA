@@ -6,16 +6,26 @@ import UpstreamParity
 struct TemporalSafetyBoundaryTests {
     @Test("State and action invariants retain the excluded edge without adding it to the native graph")
     func reportsConcreteExcludedArrival() throws {
-        typealias Machine = TemporalSafetyAtBoundary.Machine
-        let first = try Machine.makeMachine()
+        typealias Machine = TemporalSafetyAtBoundary
+        let first = try Machine(configuredWith: .init())
         let properties: Set<Machine.Property> = [.BoundedState, .BoundedStep]
         let report = try first.checkReport(properties: properties, checkDeadlock: false, maximumStates: 5)
         try #require(report.selectionSummary == .failed)
-        guard case .exhausted(let graph) = report.outcome else {
-            Issue.record("Expected the retained graph to exhaust")
+        guard case .counterexample(let violation) = report.outcome else {
+            Issue.record("Expected the first failing claim to stop the check at x = 3")
             return
         }
-        #expect(Set(graph.transitions.keys.map(\.state.x)) == [0, 1, 2])
+        #expect(violation.violations == [.invariant(.BoundedState)])
+        #expect(violation.admission == .excludedByStateConstraint)
+        #expect(violation.trace.map { $0.state.x } == [0, 1, 2, 3])
+        #expect(violation.trace.map(\.action) == [nil, .inc, .inc, .inc])
+        #expect(report.propertyResults[.BoundedState]?.observed == .violated)
+        let unvisited = try #require(report.propertyResults[.BoundedStep])
+        #expect(unvisited.observed == nil)
+
+        let graph = try ReachabilityGraph(initialMachines: [first], maximumStates: 5,
+            checking: .init(properties: properties, checkDeadlock: false))
+        #expect(Set(graph.transitions.keys.map(\.x)) == [0, 1, 2])
         for property in properties {
             let analysis = try #require(graph.temporalResults[property])
             try #require(analysis.status == .violated)
@@ -23,7 +33,7 @@ struct TemporalSafetyBoundaryTests {
             #expect(analysis.witness == nil)
             let prefix = try #require(analysis.safetyPrefix)
             try #require(prefix.isOutsideRetainedGraph)
-            try #require(prefix.states.map(\.state.x) == [0, 1, 2, 3])
+            try #require(prefix.states.map(\.x) == [0, 1, 2, 3])
             var replay = first
             for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) {
                 try replay.send(#require(action))
@@ -46,23 +56,49 @@ struct TemporalSafetyBoundaryTests {
         print("Semantic probe · temporal-safety-boundary · native=violated at x=3")
     }
 
-    @Test("An already observed temporal safety failure survives a later stop", arguments: [false, true])
-    func earlierProbeSurvivesStop(stopsOnInvariant: Bool) throws {
-        typealias Machine = BoundaryProbeBeforeStop.Machine
-        let initial = try Machine.makeMachine()
-        let properties: Set<Machine.Property> = stopsOnInvariant ? [.BoundarySafe, .NoTwo] : [.BoundarySafe]
+    @Test("The first excluded move stops a check and survives a later limit on an exhaustive run",
+          arguments: [false, true])
+    func earlierProbeSurvivesStop(checkInvariant: Bool) throws {
+        typealias Machine = BoundaryProbeBeforeStop
+        let initial = try Machine(configuredWith: .init())
+        let properties: Set<Machine.Property> = checkInvariant ? [.BoundarySafe, .NoTwo] : [.BoundarySafe]
         let report = try initial.checkReport(properties: properties, checkDeadlock: false, maximumStates: 1)
-        #expect(report.coverage.stopReason == (stopsOnInvariant ? .counterexample : .stateLimit))
+        guard case .counterexample(let violation) = report.outcome else {
+            Issue.record("Expected the excluded probe to win before the step to x = 2")
+            return
+        }
+        #expect(violation.violations == [.invariant(.BoundarySafe)])
+        #expect(violation.admission == .excludedByStateConstraint)
+        #expect(violation.trace.map { $0.state.x } == [0, 1])
+        #expect(violation.trace.map(\.action) == [nil, .probe])
+        if checkInvariant {
+            let unvisited = try #require(report.propertyResults[.NoTwo])
+            #expect(unvisited.observed == nil)
+        }
+        #expect(report.coverage.stopReason == .counterexample)
         try #require(report.coverage.propertyResults[.BoundarySafe]?.observed == .violated)
         #expect(report.coverage.propertyResults[.BoundarySafe]?.temporalReason == .violatingSafetyPrefix)
         #expect(report.selectionSummary == .failed)
         #expect(report.description.contains(".probe →") && report.description.contains("x: 1"))
+
+        let checks = ModelChecks(properties: properties, checkDeadlock: false)
+        do {
+            _ = try ReachabilityGraph(initialMachines: [initial], maximumStates: 1,
+                                      checking: checks.retainingInvocationScope)
+            Issue.record("The second move must reach the state limit")
+        } catch let limit as ObservedNativeStateLimit {
+            #expect(limit.maximumStates == 1 && limit.traversal.retainedTransitions == 0)
+            let partial = try #require(limit.partialFindings as? ReachabilityGraph<Machine>.PartialFindings)
+            let prefix = try #require(partial.temporalSafety[.BoundarySafe])
+            #expect(prefix.map { $0.state.x } == [0, 1])
+            #expect(prefix.map(\.action) == [nil, .probe])
+        }
     }
 
     @Test("Pinned TLC checks state and action invariance on the excluded arrival", .enabled(if: pinnedTLCIsInstalled),
           arguments: ["BoundedState", "BoundedStep"])
     func configuredTLCBoundarySafety(property: String) throws {
-        typealias Machine = TemporalSafetyAtBoundary.Machine
+        typealias Machine = TemporalSafetyAtBoundary
         let scenario = CheckRequest<Machine>("temporalSafetyBoundary", checking: [.BoundedState, .BoundedStep], deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let bundle = try rendered.tlaBundle(checking: [property], checkDeadlock: false)
@@ -75,7 +111,7 @@ struct TemporalSafetyBoundaryTests {
 
     @Test("Both exhaustive clients retain a concrete temporal violation with no projected graph")
     func excludedOnlyStart() throws {
-        typealias Machine = ExcludedInitialClaim.Machine
+        typealias Machine = ExcludedInitialClaim
         let scenario = CheckRequest<Machine>("excludedInitial", checking: [.AlwaysSafe], deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let plain = try NativeValidationRunner.check(scenario: scenario, rendered: rendered, maximumStates: 3)

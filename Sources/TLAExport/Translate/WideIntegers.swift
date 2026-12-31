@@ -38,7 +38,7 @@ extension Model {
         for setting in settings { if let value = setting.value { visit(value) } }
         for constant in constants { visit(constant.value) }
         for helper in helpers { visit(helper.value) }
-        for parameter in actions.flatMap(\.parameters) + temporals.flatMap(\.parameters) {
+        for parameter in actions.flatMap(\.parameters) + memberOffers.flatMap(\.parameters) + temporals.flatMap(\.parameters) {
             if case .members(let domain) = parameter.domain { visit(domain) }
         }
         // A literal rejection ends the path. Keep looking for wide literals so the
@@ -60,6 +60,7 @@ extension Model {
             }
         }
         for action in actions { visitBody(action.body) }
+        for offer in memberOffers { visitBody(offer.body) }
         for take in takes { visitBody(take.body) }
         for claim in claims { visit(claim.condition) }
         for symmetry in symmetries { symmetry.domains.forEach(visit) }

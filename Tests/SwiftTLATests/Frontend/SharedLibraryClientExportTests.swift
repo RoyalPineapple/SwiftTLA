@@ -5,7 +5,7 @@ import Testing
 import TLAPlusParser
 import TLAPlusSyntax
 
-/// Use the external client's real macro declaration, plugin and source dependencies.
+/// Compile the external client's actual sources and direct library dependencies.
 struct SharedLibraryClientExportTests {
     private typealias Source = (file: String, source: String)
 
@@ -14,17 +14,18 @@ struct SharedLibraryClientExportTests {
         return (file.path, try String(contentsOf: file, encoding: .utf8))
     }
 
-    private func check(phase: Bool = true, otherFirst: Bool? = nil, invertPolicy: Bool = false) throws -> Gate.Result {
+    private func check(
+        phase: Bool = true, includePolicy: Bool = true, otherFirst: Bool? = nil, invertPolicy: Bool = false
+    ) throws -> Gate.Result {
         let folder = "Tests/SharedLibraryClientTests/"
-        let plugin = try read("Sources/SharedPhasePlugin/SharedPhasePlugin.swift")
+        let other = try read("Sources/OtherPhaseLibrary/SharedPhase.swift")
         var models = try read(folder + "SharedPhaseModels.swift")
         var policy = try read("Sources/SharedPhaseLibrary/AdmissionPolicy.swift")
         if invertPolicy { policy.source = policy.source.replacingOccurrences(of: "!locked", with: "locked") }
-        var shared = [policy]
+        var shared = includePolicy ? [policy] : []
         if phase { shared.append(try read("Sources/SharedPhaseLibrary/SharedPhase.swift")) }
-        var libraries = ["SharedPhasePlugin": [plugin]]
+        var libraries: [String: [Source]] = [:]
         if let otherFirst {
-            let other = try read("Sources/OtherPhaseLibrary/SharedPhase.swift")
             let imports = ["import OtherPhaseLibrary", "import SharedPhaseLibrary"]
             let ordered = otherFirst ? imports : Array(imports.reversed())
             models.source = models.source.replacingOccurrences(of: "import SharedPhaseLibrary", with: ordered.joined(separator: "\n"))
@@ -33,6 +34,7 @@ struct SharedLibraryClientExportTests {
             if !otherFirst { libraries["OtherPhaseLibrary"] = [other] }
         } else {
             libraries["SharedPhaseLibrary"] = shared
+            libraries["OtherPhaseLibrary"] = [other]
         }
         let inputs = try [models, read(folder + "PolicyGate.swift"), read(folder + "SharedLibraryClientTests.swift")]
         return Gate.check(sources: inputs, libraries: libraries)
@@ -44,6 +46,14 @@ struct SharedLibraryClientExportTests {
         let issues = missing.diagnostics.filter { $0.message.contains("The type `SharedPhase`") }
         #expect(issues.count == 2)
         #expect(issues.allSatisfy { $0.span.file.hasSuffix("/SharedPhaseModels.swift") })
+    }
+
+    @Test func thePolicyCallRequiresItsLibraryDeclaration() throws {
+        let missing = try check(includePolicy: false)
+        #expect(missing.models.map(\.name.swift) == ["AdmissionGate", "ReleaseGate"])
+        let issue = try #require(missing.diagnostics.first)
+        #expect(issue.span.file.hasSuffix("/PolicyGate.swift"))
+        #expect(issue.message.contains("`AdmissionPolicy`"))
     }
 
     @Test func aLocalValueHidesAnImportedTypeForPropertiesAndCalls() throws {

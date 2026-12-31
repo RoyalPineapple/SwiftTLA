@@ -57,7 +57,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "BluetoothCLI",
-            dependencies: ["BluetoothCentral", .product(name: "Bluetooth", package: models)],
+            dependencies: [
+                "BluetoothCentral", .product(name: "Bluetooth", package: models),
+                .product(name: "SwiftTLA", package: "SwiftTLA")
+            ],
             linkerSettings: privacyInfo("Bluetooth")
         ),
         .executableTarget(

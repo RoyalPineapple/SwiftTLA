@@ -1,14 +1,13 @@
 import SwiftTLA
-import ModelRunSupport
 import Testing
 
 struct SwiftHelperLocalTests {
     @Test("A skipped helper call stays lazy, and a valid Swift local succeeds")
     func preservesSkippedLocalEvaluation() throws {
         for action: SwiftHelperLocalsModel.Action in [.skipped, .success] {
-            var machine = ModelRun(SwiftHelperLocalsModel())
+            var machine = SwiftHelperLocalsModel()
             try machine.send(action)
-            #expect(machine.state.result == 7)
+            #expect(machine.result == 7)
         }
     }
 

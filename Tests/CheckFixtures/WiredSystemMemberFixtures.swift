@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// The members of the wired systems in `WiredSystemFixtures.swift`: ordinary models at file scope, in a file of their
+// The members of the wired systems in `Pairing.swift`: ordinary models at file scope, in a file of their
 // own. A system names each one by its type.
 
 @TLAModel
@@ -23,12 +23,12 @@ struct Phone {
     }
 
     @Action mutating func paired() throws {
-        try #when(state == .waiting)
+        assert(state == .waiting)
         state = .paired
     }
 
     @Action mutating func rejected() throws {
-        try #when(state == .waiting)
+        assert(state == .waiting)
         state = .idle
     }
 }
@@ -46,19 +46,19 @@ struct Device {
     fileprivate(set) var state: DeviceState = .free
 
     @Action mutating func pairRequested() throws {
-        try #when(state == .free)
+        assert(state == .free)
         state = .checking
         outputs.check()
     }
 
     @Action mutating func allowed() throws {
-        try #when(state == .checking)
+        assert(state == .checking)
         state = .bound
         outputs.accepted()
     }
 
     @Action mutating func denied() throws {
-        try #when(state == .checking)
+        assert(state == .checking)
         state = .free
         outputs.refused()
     }

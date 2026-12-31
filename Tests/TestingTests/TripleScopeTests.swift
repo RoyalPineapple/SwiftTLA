@@ -6,7 +6,7 @@ import SwiftTLAMacros
 import Testing
 
 struct TripleScopeTests {
-    private typealias Machine = TripleScopeStore.Machine
+    private typealias Machine = _CheckedSubject<TripleScopeStore>
 
     private struct StockState: Hashable {
         let available: Bool
@@ -15,13 +15,13 @@ struct TripleScopeTests {
 
     /// Check the installed representatives of actual reachable root snapshots,
     /// including the different equivalences of the two operation scopes.
-    private func verifyProjection(_ plan: LinkedSearch, states: [SystemSnapshot]) throws {
+    private func verifyProjection(_ plan: LinkedSearch, states: [Machine]) throws {
         for (role, reserve) in [("firstStock", true), ("secondStock", true), ("damagedStock", false)] {
             let position = try #require(TripleScopeStore._SwiftTLASystem.members.firstIndex { $0.role == role })
             var classes: [StockState: Set<SystemMemberState>] = [:]
             for snapshot in states {
-                let stock = try snapshot.members[position].machine(as: ReducedInventory.Machine.self)
-                let local = StockState(available: stock.state.available, debug: stock.state.debug)
+                let stock = try snapshot.members[position].machine(as: ReducedInventory.self)
+                let local = StockState(available: stock.available, debug: stock.debug)
                 let projected = try plan.key(snapshot)
                 classes[local, default: []].insert(projected.members[position])
             }
@@ -99,13 +99,12 @@ struct TripleScopeTests {
                 Issue.record("All three independent callers must win")
                 continue
             }
-            let witness = Machine(snapshot: snapshot)
-            let matched = try witness.matchedReachabilityProperties(checking: selected)
+            let matched = try snapshot.matchedReachabilityProperties(checking: selected)
             #expect(Set(matched) == [goal])
             for role in ["firstStock", "secondStock", "damagedStock"] {
                 let position = try #require(TripleScopeStore._SwiftTLASystem.members.firstIndex { $0.role == role })
-                let stock = try snapshot.members[position].machine(as: ReducedInventory.Machine.self)
-                #expect(!stock.state.available)
+                let stock = try snapshot.members[position].machine(as: ReducedInventory.self)
+                #expect(!stock.available)
             }
         }
     }

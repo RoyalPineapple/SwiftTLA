@@ -81,7 +81,7 @@ private func referenceGroups(_ problem: GroupProblem) throws -> (fair: [Set<Int>
 }
 
 private func composedFairGroups(_ problem: GroupProblem) throws -> (fair: [Set<Int>], rejected: [Set<Int>]) {
-    var machine = try FairLoopSearchSelfCheck.Machine.makeMachine(configuration: problem.configuration)
+    var machine = try _CheckedSubject<FairLoopSearchSelfCheck>(configuredWith: problem.configuration)
     try machine.send(.begin)
     let done = try machine._liveState
     try #require(done.answered, "\(problem)")
@@ -102,16 +102,26 @@ struct FairLoopSearchTests {
 
     @Test("Meeting filters only fair groups and a fresh search clears earlier judgments")
     func meetingAndRejectionOrder() throws {
-        typealias Search = SwiftTLAEngineModels.FairLoopSearch.Machine
-        var machine = try Search.makeMachine()
+        typealias Search = _CheckedSubject<SwiftTLAEngineModels.FairLoopSearch>
+        var machine = try Search(configuredWith: .init())
         let all = SwiftTLAEngineModels.StateSet(members: [true, true, true, true])
         let last = SwiftTLAEngineModels.StateSet(members: [false, false, false, true])
         let graph = SwiftTLAEngineModels.StateGraph(count: 4, offsets: [0, 1, 2, 2, 2], targets: [2, 1], initial: [])
         let promise = SwiftTLAEngineModels.Fairness(strong: [true], takes: [false, false],
                                                     enabled: [false, true, true, false])
-        let first = try machine.send(.search(graph: graph, fairness: promise, within: all, meeting: last))
+        // The graph and filtering masks are bound by the caller of this engine child.
+        func ask(within: SwiftTLAEngineModels.StateSet, meeting: SwiftTLAEngineModels.StateSet) throws -> [Search.Output] {
+            let question = Search.Action.search(graph: graph, fairness: promise, within: within, meeting: meeting)
+            var replies: [Search.Output] = []
+            var generator = SystemRandomNumberGenerator()
+            try MachineRun.run(&machine, input: question, picking: ChoicePicker(using: &generator), admitted: true) { batch, _ in
+                replies += batch
+            }
+            return replies
+        }
+        let first = try ask(within: all, meeting: last)
         #expect(first == [.found(groups: [[4]], rejected: [[1, 2], [3]])])
-        let second = try machine.send(.search(graph: graph, fairness: promise, within: last, meeting: all))
+        let second = try ask(within: last, meeting: all)
         #expect(second == [.found(groups: [[4]], rejected: [])])
     }
 
@@ -133,12 +143,12 @@ struct FairLoopSearchTests {
 
     @Test("Every member turn taken in place gives the state and requests that the checked step gives")
     func inPlaceTurnsMatchTheirCopies() throws {
-        typealias Search = SwiftTLAEngineModels.FairLoopSearch.Machine
+        typealias Search = _CheckedSubject<SwiftTLAEngineModels.FairLoopSearch>
         var generator = SeededGenerator(state: 0x1A_57)
         var inPlace = 0
         for _ in 0..<80 {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 6)
-            var machine = try Search.makeMachine()
+            var machine = try Search(configuredWith: .init())
             let all = SwiftTLAEngineModels.StateSet(members: Array(repeating: true, count: problem.nodeCount))
             let action: Search.Action = .search(
                 graph: .init(count: problem.nodeCount, offsets: problem.offsets, targets: problem.targets, initial: []),
@@ -150,30 +160,41 @@ struct FairLoopSearchTests {
             #expect(roster.map(\.box) == [0, 1, 1, 1, 1])
             #expect(roster.map(\.turn) == [1, 1, 2, 3, 4])
             let before = inPlace
-            machine = try #require(machine._liveInputOutcomes(action).first).machine
+            var started: Search?
+            try machine.visitLive(action, inputOnly: true, admitted: true) { step in
+                try #require(started == nil)
+                started = step.successor
+                return true
+            }
+            machine = try #require(started)
             // Every state of the run: each inside step on a copy, and the same step in place on another copy.
             while true {
                 let source = try machine._systemModelForStep()
                 var next: Search?
                 try source._turns { turn in
-                    let copies = try machine._liveInsideOutcomes(turn.number)
+                    var copy: MachineStep<Search>?
+                    try machine.visitSite(turn.number, on: machine.row, for: nil, services: nil) { event in
+                        guard case .step(let step) = event, step.visible else { return true }
+                        try #require(copy == nil)
+                        copy = step
+                        return true
+                    }
                     var held = source
                     if try held._take(turn, includeStutters: false) {
                         inPlace += 1
-                        #expect(copies.count == 1)
-                        let step = try #require(copies.first)
+                        let step = try #require(copy)
                         let outputs = held._said.compactMap(SwiftTLAEngineModels.FairLoopSearch._ownedObservation)
                         #expect(outputs.count == held._said.count)
-                        if turn.box == 1 { #expect(step.requests.isEmpty) }
-                        #expect(step.requests == outputs)
-                        let after = Search(owned: held, configuration: machine.snapshot.configuration)
-                        #expect(step.machine.snapshot == after.snapshot)
+                        if turn.box == 1 { #expect(step.outputs.isEmpty) }
+                        #expect(step.outputs == outputs)
+                        let after = Search(owned: held, configuration: machine.settings)
+                        #expect(step.successor.snapshot == after.snapshot)
                     } else {
-                        #expect(copies.isEmpty)
+                        #expect(copy == nil)
                         #expect(held._said.isEmpty)
-                        #expect(held._linkedKey == source._linkedKey)
+                        #expect(_ownedIdentity(held) == _ownedIdentity(source))
                     }
-                    if next == nil { next = copies.first?.machine }
+                    if next == nil { next = copy?.successor }
                 }
                 guard let next else { break }
                 machine = next
@@ -188,39 +209,33 @@ struct FairLoopSearchTests {
 
     @Test("A send run on the author's struct takes the steps the checked machine takes")
     func directRunMatchesTheCheckedSteps() throws {
-        typealias Machine = FairLoopSearchSelfCheck.Machine
-        typealias Delivery = (outputs: [Machine.Output], snapshot: SystemSnapshot)
-        /// Runs `action` and the inside steps after it, and lists each step's outputs with the machine after it.
-        func run(_ machine: inout Machine, _ action: Machine.Action, holding held: Set<Int>) throws -> (Int, [Delivery]) {
-            var committed = 0
-            var delivered: [Delivery] = []
-            try MachineRun.run(&machine, input: action, committed: &committed, holding: held) { outputs, after in
-                delivered.append((outputs, after.snapshot))
-            }
-            return (committed, delivered)
-        }
+        typealias Machine = _CheckedSubject<FairLoopSearchSelfCheck>
         var generator = SeededGenerator(state: 0xD1_4EC7)
-        var direct = 0
         for _ in 0..<300 {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 7)
-            var authored = try Machine.makeMachine(configuration: problem.configuration)
-            // Holding a step no member has keeps the run on the system machine, which copies or takes in place
-            // exactly what the checker explores.
+            var authored = try Machine(configuredWith: problem.configuration)
             var checked = authored
-            var probe = authored
-            var ignored = 0
-            if try probe._liveRunOnModel(.begin, everyStep: false, guarded: false, committed: &ignored, deliver: { _, _ in }) {
-                direct += 1
+            var schedule = _TurnOrder()
+            var matched = 0
+            // Check each live commit against an actual physical successor of the preceding checked value.
+            try MachineRun.run(&authored, input: .begin, schedule: &schedule, everyStep: true) { outputs, after in
+                var next: Machine?
+                _ = try checked.visitVisible(for: matched == 0 ? .begin : nil) { step in
+                    guard (matched == 0 ? step.action == .begin : !Machine._isInput(step.action)),
+                          step.successor.snapshot == after.snapshot,
+                          try step.outputs.map(Machine._liveOutput) == outputs else { return true }
+                    next = step.successor
+                    return false
+                }
+                checked = try #require(next, "commit \(matched + 1) of \(problem)")
+                matched += 1
             }
-            let ran = try run(&authored, .begin, holding: [])
-            let expected = try run(&checked, .begin, holding: [Int.max])
-            #expect(ran.0 == expected.0, "\(problem)")
-            #expect(ran.1.elementsEqual(expected.1) { $0.outputs == $1.outputs && $0.snapshot == $1.snapshot },
-                    "\(problem)")
+            #expect(schedule.execution.inputCommitted && schedule.execution.committed > 0 && matched == schedule.execution.committed + 1, "\(problem)")
             #expect(authored.snapshot == checked.snapshot, "\(problem)")
             #expect(try authored._liveState.answered)
+            let more = try checked.visitVisible(for: nil) { _ in false }
+            #expect(!more, "\(problem)")
         }
-        #expect(direct == 300)
     }
 
     @Test("A search over 60 states finishes and returns the reference groups")
@@ -246,8 +261,8 @@ struct FairLoopSearchTests {
                      enabled: [[true, false], [false, true], [true, true]]),
     ])
     fileprivate func checksClaims(_ problem: GroupProblem) throws {
-        typealias Search = FairLoopSearchSelfCheck.Machine
-        let report = try Search.makeMachine(configuration: problem.configuration).checkReport(
+        typealias Search = _CheckedSubject<FairLoopSearchSelfCheck>
+        let report = try Search(configuredWith: problem.configuration).checkReport(
             properties: Set(Search.Property.allCases), checkDeadlock: false, maximumStates: 50_000)
         guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
         #expect(reached.temporalResults[.receivesAnswer]?.status == .satisfied)
@@ -257,14 +272,14 @@ struct FairLoopSearchTests {
     @Test("Giving the judge the whole rejected group again violates the production retry claim")
     func catchesRetryWithTheWholeGroup() throws {
         let rejected: Set<Int> = [1, 2]
-        let initial = try SwiftTLAEngineModels.FairLoopSearch.Machine.makeMachine()._systemModel()
+        let initial = try _CheckedSubject<SwiftTLAEngineModels.FairLoopSearch>(configuredWith: .init())._systemModel()
         let forged = initial.withRetry(rejected, of: rejected)
         #expect(!forged.retriesShrink)
     }
 
     @Test("Without fairness the search may stutter forever after the question")
     func finishesNeedsThePromise() throws {
-        typealias Search = FairLoopSearchSelfCheck.Machine
+        typealias Search = _CheckedSubject<FairLoopSearchSelfCheck>
         let problem = GroupProblem(edges: [[(2, [false])], [(1, [false])]], strong: [true], enabled: [[false], [true]])
         let report = try CheckRequest<Search>("noPromise", configuration: problem.configuration,
             checking: [.receivesAnswer], deadlock: nil, behavior: .initialAndNext).checkReport(maximumStates: 5_000)

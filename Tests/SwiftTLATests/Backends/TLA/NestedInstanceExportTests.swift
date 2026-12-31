@@ -1,3 +1,4 @@
+@testable import ParityModels
 import Foundation
 import SwiftTLAExport
 import Testing
@@ -10,7 +11,7 @@ struct NestedInstanceExportTests {
     @Test("Linking rejects names that cannot define a formal refinement",
           arguments: [ModelBehavior.specification, .initialAndNext], ["TRUE", "WF_Claim", "_1"])
     func linkingRejectsInvalidRefinementName(behavior: ModelBehavior, name: String) throws {
-        let source = try String(contentsOf: testSourceFile("NestedInstanceFixtures.swift"), encoding: .utf8)
+        let source = try String(contentsOf: testSourceFile("../../Sources/UpstreamParity/ValidationModels/NestedInstanceFixtures.swift"), encoding: .utf8)
         let mark = behavior == .specification ? "@Refinement" : "@Refinement(behavior: .initialAndNext)"
         let invalid = source.replacingOccurrences(of: "@TLAName(\"OuterClaim\") @Refinement", with: "@TLAName(\"\(name)\") \(mark)")
         try #require(invalid != source)
@@ -50,8 +51,8 @@ struct NestedInstanceExportTests {
     }
 
     private func program() throws -> any GraphSpecification {
-        let scenario = CheckRequest<NestedInstanceSource.Machine>("outer", checking: [.OuterClaim], deadlock: nil)
-        return try checkedScenario(scenario, in: "NestedInstanceFixtures.swift")
+        let scenario = CheckRequest<NestedInstanceSource>("outer", checking: [.OuterClaim], deadlock: nil)
+        return try checkedScenario(scenario, in: "../../Sources/UpstreamParity/ValidationModels/NestedInstanceFixtures.swift")
     }
 
     @Test("Nested INSTANCE exports keep qualified properties, the ordered closure and the action failure invariant")
@@ -113,7 +114,7 @@ struct NestedInstanceExportTests {
         // A qualified TLA+ reference has no Swift spelling. Build the two
         // substitutions with the same typed instance writer as a checked mapping.
         let source = try program().tlaBundle(checking: [], checkDeadlock: false)
-        let text = try String(contentsOf: testSourceFile("NestedInstanceFixtures.swift"), encoding: .utf8)
+        let text = try String(contentsOf: testSourceFile("../../Sources/UpstreamParity/ValidationModels/NestedInstanceFixtures.swift"), encoding: .utf8)
         let target = try checkedModel(source: text, declaration: "QualifiedMappingTarget").exported()
         let test = TLA.name(TLAName("Init")!, in: TLAName("OuterClaim_target")!)
         let primary = TLA.name(TLAName("primary")!)

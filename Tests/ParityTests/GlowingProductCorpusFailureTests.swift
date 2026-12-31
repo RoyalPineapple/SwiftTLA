@@ -11,13 +11,11 @@ struct GlowingProductCorpusFailureTests {
     @Test("Annealing past Int.max stops the process")
     func annealingOverflow() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let state = GlowingProductModel.Machine.State(tee: .hot, primer: 2, longTemplate: 1,
+            var machine = GlowingProductModel(initialDNA: 5, initialPrimer: 5, tee: .hot, primer: 2, longTemplate: 1,
                 shortTemplate: 2, tinyTemplate: 0, longHybrid: Int.max, shortHybrid: Int.max,
                 tinyHybrid: 0, longLongDouble: 0, shortLongDouble: 0, tinyShortDouble: 0,
                 product: 0, stage: .ready, cycle: 0)
-            var machine = GlowingProductModel.Machine._machineForRefinement(state,
-                configuration: .init(initialDNA: 5, initialPrimer: 5))
-            guard machine.state.longHybrid == .max, machine.state.shortHybrid == .max else { return }
+            guard machine.longHybrid == .max, machine.shortHybrid == .max else { return }
             try atTrap { try machine.send(.anneal) }
         })
     }

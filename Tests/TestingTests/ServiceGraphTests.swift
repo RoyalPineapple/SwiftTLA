@@ -26,11 +26,11 @@ struct ServiceGraphTests {
     @Test("The Swift checker finds the states and steps TLC finds for each model with services")
     func countsMatchTheExport() throws {
         let found: [(String, (states: Int, edges: Int)?, states: Int, edges: Int)] = [
-            ("ServicePayment", try count(ServicePayment.Machine.makeMachine(), slots: 14), 11, 14),
-            ("ServiceLock", try count(ServiceLock.Machine.makeMachine(), slots: 4), 4, 4),
-            ("FailingPayment", try count(FailingPayment.Machine.makeMachine(), slots: 16), 12, 16),
-            ("FailingRefund", try count(FailingRefund.Machine.makeMachine(), slots: 78), 43, 78),
-            ("LibraryVisit", try count(LibraryVisit.Machine.makeMachine(), slots: 16), 7, 10),
+            ("ServicePayment", try count(ServicePayment(configuredWith: .init()), slots: 14), 11, 14),
+            ("ServiceLock", try count(ServiceLock(configuredWith: .init()), slots: 4), 4, 4),
+            ("FailingPayment", try count(FailingPayment(configuredWith: .init()), slots: 16), 12, 16),
+            ("FailingRefund", try count(FailingRefund(configuredWith: .init()), slots: 78), 43, 78),
+            ("LibraryVisit", try count(LibraryVisit(configuredWith: .init()), slots: 16), 7, 10),
         ]
         for (name, counted, states, edges) in found {
             let got = try #require(counted, "\(name)")

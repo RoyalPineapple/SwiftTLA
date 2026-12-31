@@ -50,7 +50,7 @@ struct TemporalEnginePolicyTests {
                         case (true, false): .unavailable
                         case (true, true): .preserveBoundary
                         }
-                        #expect(Evidence.request(traversal: traversal, hasBoundary: boundary) == request)
+                        #expect(Evidence.request(traversal: traversal, hasBoundary: boundary, leading: true) == request)
                         for positive in [false, true] {
                             for length in [0, 3, 5] {
                                 let expected: SwiftTLA.TemporalDecision
@@ -58,7 +58,8 @@ struct TemporalEnginePolicyTests {
                                 else if positive && view { expected = .viewOmitted }
                                 else if positive && fingerprint { expected = .fingerprintOmitted }
                                 else { expected = .retainResult }
-                                #expect(Evidence.decision(hasBoundary: boundary, boundaryLength: 3, hasRetainedSafety: length != 0,
+                                #expect(Evidence.decision(hasBoundary: boundary, boundaryLength: 3, leafDifference: 0,
+                                    earlierFairFailure: false, hasRetainedSafety: length != 0,
                                     retainedLength: length, satisfiedOrVacuous: positive, view: view, fingerprint: fingerprint) == expected)
                             }
                         }
@@ -73,7 +74,7 @@ struct TemporalEnginePolicyTests {
         let walk = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [0])
         let empty = SwiftTLAEngineModels.Trace(path: [], loop: [], edges: [])
         let truncated = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [])
-        let initial = try Judge.Machine.makeMachine()._systemModel()
+        let initial = try _CheckedSubject<Judge>(configuredWith: .init())._systemModel()
         func valid(_ status: SwiftTLAEngineModels.TemporalStatus, _ trace: SwiftTLAEngineModels.Trace) -> Bool {
             let result = SwiftTLAEngineModels.TemporalResult(status: status, trace: trace,
                 conjunct: 0, fair: [], rejected: [], reportsFairness: true)
@@ -103,15 +104,13 @@ struct TemporalEnginePolicyTests {
         let config = Model.Configuration(traversal: false, viewOmitted: true, fingerprintOmitted: true,
             hasBoundary: false, boundaryLength: 0, hasRetainedSafety: false, retainedLength: 0,
             satisfiedOrVacuous: true, requiresIdentity: true, identityAvailable: false)
-        let report = try CheckRequest<Model.Machine>("evidence", configuration: config,
-            checking: Set(Model.Machine.Property.allCases)).checkReport(maximumStates: 10)
+        let report = try CheckRequest<Model>("evidence", configuration: config,
+            checking: Set(Model.Property.allCases)).checkReport(maximumStates: 10)
         guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
         #expect(reached.temporalResults[.terminates]?.status == .satisfied)
-        var machine = try Model.Machine.makeMachine(configuration: config)
+        var machine = try Model(configuredWith: config)
         try machine.step(.decide)
-        var broken = machine.state
-        broken.decision = .retainResult
-        let corrupted = Model.Machine._machineForRefinement(broken, configuration: config)
+        let corrupted = machine.replacing(decision: .retainResult)
         #expect(try corrupted.violatedInvariants(checking: [.omittedSnapshotsWithholdProof], atLevel: 1) == [.omittedSnapshotsWithholdProof])
     }
 
@@ -122,11 +121,22 @@ struct TemporalEnginePolicyTests {
         try compareTemporalJudgeWithTLC(id: "temporal-policy", configuration: .init(
             offsets: [0, 1, 1], targets: [2], labels: [1], strong: [false], takes: [true], enabled: [true, false],
             target: 2, expected: 1, expectedLoop: [], expectedEdges: []))
-        let evidence = CheckRequest<FormalEvidence.Machine>("temporalEvidence", configuration: .init(traversal: false,
+        let evidence = CheckRequest<FormalEvidence>("temporalEvidence", configuration: .init(traversal: false,
             viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, hasRetainedSafety: true,
             retainedLength: 2, satisfiedOrVacuous: false, requiresIdentity: true, identityAvailable: true),
-            checking: Set(FormalEvidence.Machine.Property.allCases), deadlock: nil)
+            checking: Set(FormalEvidence.Property.allCases), deadlock: nil)
         try compareEngineWithTLC(evidence, declaration: "SelfChecks/TemporalObservationsSelfCheck", id: "temporal-evidence",
             importing: ["TemporalObservations"])
+    }
+}
+
+private extension SwiftTLAEngineModels.TemporalObservationsSelfCheck {
+    func replacing(decision decisionValue: SwiftTLAEngineModels.TemporalDecision? = nil) -> Self {
+        Self(traversal: traversal, viewOmitted: viewOmitted, fingerprintOmitted: fingerprintOmitted,
+            hasBoundary: hasBoundary, boundaryLength: boundaryLength, hasRetainedSafety: hasRetainedSafety,
+            retainedLength: retainedLength, satisfiedOrVacuous: satisfiedOrVacuous,
+            requiresIdentity: requiresIdentity, identityAvailable: identityAvailable, missing: missing,
+            request: request, decision: decisionValue ?? decision, validIdentity: validIdentity,
+            finished: finished)
     }
 }

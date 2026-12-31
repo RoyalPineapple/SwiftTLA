@@ -10,10 +10,14 @@ struct NestedOwnedKeyTests {
         let flipped = { var room = room; _ = room._apply(.flip); return room }()
         #expect(room._sameTurnState(as: LampRoom()))
         #expect(!room._sameTurnState(as: flipped))
-        #expect(room._linkedKey != flipped._linkedKey)
-        let composition = try #require(LinkedComposition(composing: room, inputs: [.flip]))
-        let explored = try composition.explore()
-        #expect(explored.states.count == 2)
-        #expect(explored.edges.count == 2)
+        #expect(room.structuralIdentity != flipped.structuralIdentity)
+        let graph = try ReachabilityGraph(initialMachines: _CheckedSubject<LampRoom>.initialMachines(), maximumStates: 2)
+        #expect(graph.stateCount == 2)
+        #expect(graph.edgeCount == 2)
+        for state in graph.states {
+            let targets = try #require(graph.transitions[state])
+            #expect(targets.map(\.action) == [.flip])
+            #expect(targets.first?.target != state)
+        }
     }
 }

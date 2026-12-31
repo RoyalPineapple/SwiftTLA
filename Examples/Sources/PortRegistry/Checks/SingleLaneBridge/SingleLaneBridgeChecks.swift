@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SingleLaneBridgeChecks {
-    package typealias Run = PortCheck<SingleLaneBridgeModel.Machine>
+    package typealias Run = PortCheck<SingleLaneBridgeModel>
 
     package static let mc = run("MC", .init(rightLane: [.rightOne, .rightTwo], leftLane: [.leftOne, .leftTwo],
                                             bridge: [4, 5], positions: [1, 2, 3, 4, 5, 6, 7, 8]))

@@ -35,5 +35,10 @@ struct QueryPanel {
 
     @Action mutating func clear() { seen = false }
     @Invariant var tracksSite: Bool { isEnabled(.action(.pulse)) == (rack.clock.phase != 0) }
+    @Temporal var pulseStaysEnabled: TemporalProperty {
+        .conditional(!seen, then: .alwaysStep(on: isEnabled(.action(.pulse))) { before, after in
+            !before && after && !isEnabled(.action(.pulse))
+        }, else: .always(true))
+    }
     @Reachable var observedSilent: Bool { seen && rack.clock.phase == 2 }
 }

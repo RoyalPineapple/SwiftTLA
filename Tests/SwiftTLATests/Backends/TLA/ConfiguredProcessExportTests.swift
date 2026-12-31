@@ -29,7 +29,7 @@ struct ConfiguredProcessExportTests {
         let token = try #require(TLAStateProjection.Token(validating: "visited"))
         for scenario in try RecurringPopulation.scenarios() {
             let members = scenario.configuration.members
-            var machine = try RecurringPopulation.Machine.makeMachine(configuration: scenario.configuration)
+            var machine = try RecurringPopulation(configuredWith: scenario.configuration)
             var flags = Dictionary(uniqueKeysWithValues: members.map { (TLAValue.int($0), TLAValue.bool(false)) })
             #expect(try machine.formalProjection(of: machine.snapshot).value(for: token) == .function(flags))
             for member in members.sorted() {

@@ -65,34 +65,23 @@ struct FairCycleSearchModelTests {
         let configuration = problem.configuration
         let machine = try completedSearch(configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(machine.state.bestEdge == 2)
+        #expect(machine.bestEdge == 2)
 
-        var badRoot = machine.state
-        badRoot.status[0] = 0
-        let root = try FairCycleSearch.Machine._machineForRefinement(
-            badRoot, carrying: machine.snapshot._swiftTLACarried)
+        var badRootStatus = machine.status
+        badRootStatus[0] = 0
+        let root = try machine.replacing(status: badRootStatus)
         #expect(try root.violatedInvariants(checking: [.startsWithTheRootConfiguration], atLevel: 1)
             == [.startsWithTheRootConfiguration])
 
-        var later = machine.state
-        later.bestEdge = 1
-        later.cycleEdges = [1]
-        let wrongCompletion = try FairCycleSearch.Machine._machineForRefinement(
-            later, carrying: machine.snapshot._swiftTLACarried)
+        let wrongCompletion = try machine.replacing(bestEdge: 1, cycleEdges: [1])
         #expect(try wrongCompletion.violatedInvariants(checking: [.expandedEdgesAreAccountedFor], atLevel: 1)
             == [.expandedEdgesAreAccountedFor])
 
-        var wrongOutput = machine.state
-        wrongOutput.cycleEdges = [1]
-        let wrongCycle = try FairCycleSearch.Machine._machineForRefinement(
-            wrongOutput, carrying: machine.snapshot._swiftTLACarried)
+        let wrongCycle = try machine.replacing(cycleEdges: [1])
         #expect(try wrongCycle.violatedInvariants(checking: [.finishedCycleIsTheKeptCompletion], atLevel: 1)
             == [.finishedCycleIsTheKeptCompletion])
 
-        var unfairOutput = machine.state
-        unfairOutput.cycleEdges = [3]
-        let unfairCycle = try FairCycleSearch.Machine._machineForRefinement(
-            unfairOutput, carrying: machine.snapshot._swiftTLACarried)
+        let unfairCycle = try machine.replacing(cycleEdges: [3])
         #expect(try unfairCycle.violatedInvariants(checking: [.finishedCycleIsFairByDefinition], atLevel: 1)
             == [.finishedCycleIsFairByDefinition])
     }
@@ -108,14 +97,15 @@ struct FairCycleSearchModelTests {
         let configuration = diamond.configuration
         let machine = try completedSearch(configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(machine.state.cycle == [1, 2, 4, 1])
-        var later = machine.state
+        #expect(machine.cycle == [1, 2, 4, 1])
+        let later = machine
         let four = try #require(later.node.firstIndex(of: 4))
         let three = try #require(later.node.firstIndex(of: 3))
-        later.parent[four] = three + 1
-        later.parentEdge[four] = 4
-        let wrongParent = try FairCycleSearch.Machine._machineForRefinement(
-            later, carrying: machine.snapshot._swiftTLACarried)
+        var laterParent = later.parent
+        laterParent[four] = three + 1
+        var laterParentEdge = later.parentEdge
+        laterParentEdge[four] = 4
+        let wrongParent = try later.replacing(parent: laterParent, parentEdge: laterParentEdge)
         #expect(try wrongParent.violatedInvariants(checking: [.expandedEdgesAreAccountedFor], atLevel: 1)
             == [.expandedEdgesAreAccountedFor])
 
@@ -125,11 +115,7 @@ struct FairCycleSearchModelTests {
                                       strong: [true], enabled: [[true], [true]], required: [], root: 1).configuration
         let shortest = try completedSearch(direct)
         #expect(try shortest.violatedInvariants(atLevel: 1).isEmpty)
-        var longer = shortest.state
-        longer.bestParent = 2
-        longer.bestEdge = 3
-        let wrongLength = try FairCycleSearch.Machine._machineForRefinement(
-            longer, carrying: shortest.snapshot._swiftTLACarried)
+        let wrongLength = try shortest.replacing(bestParent: 2, bestEdge: 3)
         #expect(try wrongLength.violatedInvariants(checking: [.keptCompletionIsShortest], atLevel: 1)
             == [.keptCompletionIsShortest])
     }
@@ -145,16 +131,10 @@ struct FairCycleSearchModelTests {
         let configuration = problem.configuration
         let machine = try completedSearch(configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var cursor = machine.state
-        cursor.current = 0
-        let wrongCursor = try FairCycleSearch.Machine._machineForRefinement(
-            cursor, carrying: machine.snapshot._swiftTLACarried)
+        let wrongCursor = try machine.replacing(current: 0)
         #expect(try wrongCursor.violatedInvariants(checking: [.queueCursorsAreValid], atLevel: 1)
             == [.queueCursorsAreValid])
-        var incomplete = machine.state
-        incomplete.head = 2
-        let unfinishedLevel = try FairCycleSearch.Machine._machineForRefinement(
-            incomplete, carrying: machine.snapshot._swiftTLACarried)
+        let unfinishedLevel = try machine.replacing(head: 2)
         #expect(try unfinishedLevel.violatedInvariants(checking: [.foundExpandedTheWinningLevel], atLevel: 1)
             == [.foundExpandedTheWinningLevel])
 
@@ -162,10 +142,7 @@ struct FairCycleSearchModelTests {
                                        strong: [true], enabled: [[true]], required: [], root: 1).configuration
         let unsuccessful = try completedSearch(noCycle)
         #expect(try unsuccessful.violatedInvariants(atLevel: 1).isEmpty)
-        var skipped = unsuccessful.state
-        skipped.head = 0
-        let earlyExit = try FairCycleSearch.Machine._machineForRefinement(
-            skipped, carrying: unsuccessful.snapshot._swiftTLACarried)
+        let earlyExit = try unsuccessful.replacing(head: 0)
         #expect(try earlyExit.violatedInvariants(checking: [.notFoundMeansNoFairCycle], atLevel: 1)
             == [.notFoundMeansNoFairCycle])
     }
@@ -182,7 +159,7 @@ struct FairCycleSearchModelTests {
         let parallel = FairCycleProblem(edges: [[], [.init(target: 2, rank: 1, takes: []),
                                                       .init(target: 2, rank: 1, takes: [])]],
                                         strong: [], enabled: [[], []], required: [], root: 2)
-        var machine = try FairCycleSearch.Machine.makeMachine()
+        var machine = try FairCycleSearch(configuredWith: .init())
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try askForCycle(branches.configuration, on: &machine)
             == .answer(found: true, cycle: [1, 2, 1, 3, 1], cycleEdges: [1, 3, 2, 4]))
@@ -197,7 +174,7 @@ struct FairCycleSearchModelTests {
 
     @Test("without a fair start the holder can stutter forever without receiving an answer")
     func terminationRequiresFairness() throws {
-        typealias Holder = FairCycleSearchSelfCheck.Machine
+        typealias Holder = _CheckedSubject<FairCycleSearchSelfCheck>
         let question = FairCycleProblem(edges: [[.init(target: 1, rank: 1, takes: [])]],
                                         strong: [], enabled: [[]], required: [], root: 1)
         let report = try CheckRequest<Holder>("no promise", configuration: question.configuration,
@@ -211,9 +188,9 @@ struct FairCycleSearchModelTests {
         var generator = SeededGenerator(state: 0xC1A1_0001)
         for _ in 0..<40 {
             let problem = FairCycleProblem.random(nodes: 3, conditions: 2, using: &generator)
-            let report = try CheckRequest<FairCycleSearchSelfCheck.Machine>(
+            let report = try CheckRequest<_CheckedSubject<FairCycleSearchSelfCheck>>(
                 "fair cycle", configuration: problem.configuration,
-                checking: Set(FairCycleSearchSelfCheck.Machine.Property.allCases), deadlock: nil)
+                checking: Set(_CheckedSubject<FairCycleSearchSelfCheck>.Property.allCases), deadlock: nil)
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let reached) = report.outcome else {
                 Issue.record("\(problem): \(report.description)")
@@ -221,5 +198,20 @@ struct FairCycleSearchModelTests {
             }
             #expect(reached.temporalResults[.terminates]?.status == .satisfied, "\(problem)")
         }
+    }
+}
+
+private extension FairCycleSearch {
+    func replacing(status statusValue: [Int]? = nil, parent parentValue: [Int]? = nil,
+        parentEdge parentEdgeValue: [Int]? = nil, head headValue: Int? = nil, current currentValue: Int? = nil,
+        bestParent bestParentValue: Int? = nil, bestEdge bestEdgeValue: Int? = nil,
+        cycleEdges cycleEdgesValue: [Int]? = nil) throws -> Self {
+        let altered = Self(searching: searching, graph: graph, ranks: ranks, fairness: fairness,
+            required: required, root: root, node: node, visited: visited, status: statusValue ?? status,
+            level: level, parent: parentValue ?? parent, parentEdge: parentEdgeValue ?? parentEdge,
+            numbered: numbered, head: headValue ?? head, current: currentValue ?? current, edge: edge,
+            bestParent: bestParentValue ?? bestParent, bestEdge: bestEdgeValue ?? bestEdge, found: found,
+            walker: walker, cycle: cycle, cycleEdges: cycleEdgesValue ?? cycleEdges)
+        return try Self._machineForRefinement(altered, carrying: _swiftTLACarried)
     }
 }

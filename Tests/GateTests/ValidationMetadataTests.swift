@@ -30,7 +30,7 @@ struct ValidationMetadataTests {
             @TLAModel struct Counter {
                 private(set) var count = 0
                 @Action mutating func add() { count += 1 }
-                static func scenarios() -> [CheckRequest<Machine>] { [] }
+                static func scenarios() -> [CheckRequest<Counter>] { [] }
             }
             """, file: "Counter.swift")
         #expect(result.models.isEmpty)

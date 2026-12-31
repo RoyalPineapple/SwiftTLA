@@ -7,20 +7,20 @@ import UpstreamParity
 struct WideIntegerArithmeticTests {
     @Test("Scalar wide subtraction and multiplication use a configured integer word")
     func configuredProductsAndDifferences() throws {
-        let turn = try CheckedTurn(machine: WideIntegerArithmeticModel.Machine.self, in: "WideIntegerArithmeticFixtures.swift")
+        let turn = try CheckedTurn(machine: WideIntegerArithmeticModel.self, in: "WideIntegerArithmeticFixtures.swift")
         #expect(turn.bundle.tla.contains(ConfiguredInt64.declaration))
         #expect(turn.bundle.tla.contains("__SwiftIntMultiply(input, input)"))
         #expect(turn.bundle.tla.contains("__SwiftIntSubtract(negative, input)"))
-        var machine = try WideIntegerArithmeticModel.Machine.makeMachine()
+        var machine = try WideIntegerArithmeticModel(configuredWith: .init())
         try machine.send(.compute)
-        #expect(machine.state.product == 4_294_836_225)
-        #expect(machine.state.difference == -4_294_967_295)
+        #expect(machine.product == 4_294_836_225)
+        #expect(machine.difference == -4_294_967_295)
     }
 
     @Test("TLC completes the wide arithmetic graph without overflowing a limb operation",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCGraph() throws {
-        typealias Machine = WideIntegerArithmeticModel.Machine
+        typealias Machine = WideIntegerArithmeticModel
         let scenario = CheckRequest<Machine>("WideArithmetic", checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "WideIntegerArithmeticFixtures.swift")
         #expect(rendered.checkNames == ["ExpectedResult"])
@@ -31,7 +31,7 @@ struct WideIntegerArithmeticTests {
     @Test("TLC observes the generated evaluation guard on machine overflow",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCOverflow() throws {
-        let bundle = try CheckedTurn(machine: WideIntegerOverflowModel.Machine.self, in: "WideIntegerArithmeticFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: WideIntegerOverflowModel.self, in: "WideIntegerArithmeticFixtures.swift").bundle
         let (outcome, output) = try pinnedTLCRun(bundle: bundle, id: "wide-arithmetic-overflow")
         #expect(outcome == .safetyViolation, "\(output)")
         #expect(output.contains("Invariant compute_defined is violated"), "\(output)")
@@ -41,16 +41,16 @@ struct WideIntegerArithmeticTests {
     // starts at the limits are sent; the TLC test below checks the export's overflow on both sides.
     @Test("Multiplication reaches both signed limits")
     func productAtSignedBounds() throws {
-        let starts = try WideProductLimitModel.Machine.initialMachines()
+        let starts = try WideProductLimitModel.initialMachines()
         #expect(starts.count == 4)
         for var start in starts {
-            let operand = start.state.operand
+            let operand = start.operand
             let arithmetic = operand.multipliedReportingOverflow(by: 8)
             if !arithmetic.overflow {
                 try start.send(.multiply)
-                #expect(start.state.computed)
-                #expect(start.state.result == arithmetic.partialValue)
-                #expect(start.state.result == (operand < 0 ? Int.min : Int.max - 7))
+                #expect(start.computed)
+                #expect(start.result == arithmetic.partialValue)
+                #expect(start.result == (operand < 0 ? Int.min : Int.max - 7))
             }
         }
     }
@@ -58,7 +58,7 @@ struct WideIntegerArithmeticTests {
     @Test("TLC preserves both boundary products and rejects overflow on each side",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCProductAtSignedBounds() throws {
-        typealias Machine = WideProductLimitModel.Machine
+        typealias Machine = WideProductLimitModel
         let request = CheckRequest<Machine>("limits", checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try checkedScenario(request, in: "WideIntegerArithmeticFixtures.swift")
         #expect(rendered.checkNames == ["ProductAtLimit"])

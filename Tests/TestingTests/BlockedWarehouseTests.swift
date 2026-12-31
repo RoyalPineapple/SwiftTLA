@@ -5,8 +5,8 @@ import Testing
 struct BlockedWarehouseTests {
     @Test("Safety holds although the delivered warehouse result can never be committed")
     func blockedResume() throws {
-        typealias Machine = BlockedWarehouseStore.Machine
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<BlockedWarehouseStore>
+        let start = try Machine(configuredWith: .init())
         let claims: Set<Machine.Property> = [
             .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers,
             .completed, .checkoutWins, .warehouseWins
@@ -41,7 +41,7 @@ struct BlockedWarehouseTests {
                 returns += turn.events.delivered.filter { $0.sender == "inventory" && $0.receiver == "warehouse" }
             }
             #expect(machine.snapshot == stopped)
-            let drained = machine.snapshot.queues.allSatisfy(\.isEmpty)
+            let drained = machine.snapshot.queues.allSatisfy(\.pending.isEmpty)
             #expect(drained)
             let model = try machine._systemModel()
             #expect(model.checkout.answered)

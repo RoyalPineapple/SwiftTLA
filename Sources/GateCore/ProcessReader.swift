@@ -674,57 +674,6 @@ struct ProcessReader {
         resume = callee.next
     }
 
-    /// The parent can take an input once none of its owned members has an enabled process turn.
-    /// Ask about the complete turn, including guards, handlers, and queue admission.
-    func quiet(_ process: Model.Process, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
-        guard !process.path.isEmpty, !process.linked else { return [] }
-        let at = process.span
-        let copies = try process.copy.map { _ throws(Refusal) in
-            var members = Expr.field(process.position, scope.fields[process.position.index].type, at: at)
-            for part in process.path {
-                if case .dictionary = members.type { break }
-                let record = members
-                members = try built(at) { () throws(Expr.Malformed) in try .recordField(record, part, at: at) }
-            }
-            return members
-        }
-        return try idle(process, steps: process.steps, family: process.family, copies: copies, leading: [], &scope)
-    }
-
-    /// No turn of `process` can run: one `when` for each of its `steps`, over every copy in `copies` (the dictionary
-    /// that holds them) and every instance of `family`. `leading` are the arguments that come first in each step.
-    func idle(
-        _ process: Model.Process, steps: [Int], family: Model.Parameter?, copies members: Expr?, leading: [Expr],
-        _ scope: inout Scope
-    ) throws(Refusal) -> [Stmt] {
-        let at = process.span
-        var domains: [(LocalID, Expr)] = []
-        var arguments = leading
-        if let copy = process.copy, let members {
-            let id = scope.block { $0.bind("worker", copy.type, at: at) }
-            let keys = try built(at) { () throws(Expr.Malformed) in try Expr.apply(.dictKeys, [members], at: at) }
-            domains.append((id, keys))
-            arguments.append(.local(id, copy.type, at: at))
-        }
-        if let parameter = family {
-            let item = scope.block { $0.bind("instance", parameter.type, at: at) }
-            domains.append((item, try copies(parameter)))
-            arguments.append(.local(item, parameter.type, at: at))
-        }
-        return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
-            var checks: [Stmt] = []
-            for step in steps {
-                let enabled = Expr.enabled(ActionID(step), arguments, probe: .movement, at: at)
-                var blocked = try Expr.apply(.not, [enabled], at: at)
-                for (item, values) in domains.reversed() {
-                    blocked = try .quantified(.allSatisfy, item, over: values, body: blocked, at: at)
-                }
-                checks.append(.when(blocked, at))
-            }
-            return checks
-        }
-    }
-
     /// The attached macro may not know a sibling used in a claim. Even in
     /// that case a reference to .finished needs a real terminal location.
     private func canOmitPosition(_ shape: Shape, turns: [Model.Process.Plan.Turn]) -> Bool {
@@ -938,8 +887,8 @@ struct ProcessReader {
                 do throws(Refusal) {
                     result += try inner.called(with: [:]) { (stepScope: inout Scope) throws(Refusal) -> [Stmt] in
                         if let linked = site.linked {
+                            let read = try statements.statements(block.statements, &stepScope)
                             var body: [Stmt] = []
-                            for item in block.statements { body += try statements.statement(item, &stepScope) }
                             for (index, argument) in linked.source.invocation.call.arguments.enumerated() {
                                 let expected = linked.parameterTypes?[index]
                                 let actual = try expressions.read(argument.expression, &stepScope, expecting: expected)
@@ -959,7 +908,7 @@ struct ProcessReader {
                                 let active = Expr.bool(true, at: at)
                                 return shape.family == nil ? active : try .apply(.dictSetting, [flag, here, active], at: at)
                             }
-                            return body + [.assign(waitingField, pending, at)]
+                            return read.followed(by: body + [.assign(waitingField, pending, at)])
                         }
                         if let answer = site.answer {
                             var answering = statements
@@ -1020,7 +969,7 @@ struct ProcessReader {
                 assertions: sites.assertions.sorted { $0.utf8.lowerBound < $1.utf8.lowerBound }, choiceArms: sites.arms,
                 asksEnabledness: body?.contains { statement in
                     statement.expressions.contains { value in
-                        !value.queriedActions.isEmpty || value.calledHelpers.contains {
+                        value.asksEnabledness || value.calledHelpers.contains {
                             !statements.helpers.indices.contains($0) || statements.helpers[$0].mayAskEnabledness
                         }
                     }
@@ -1260,19 +1209,18 @@ struct ProcessReader {
         _ block: Gate.StepBody.Block, result: Result, _ statements: StmtReader, _ scope: inout Scope,
         _ leave: (Outcome) throws(Refusal) -> [Stmt], continuing continuation: [Stmt]? = nil
     ) throws(Refusal) -> [Stmt] {
-        var read: [Stmt] = []
-        for item in block.statements { read += try statements.statement(item, &scope) }
+        let read = try statements.statements(block.statements, &scope)
         switch block.exit {
         case .continuation:
             guard let continuation else { throw expressions.refuse(declaration, "Missing a checked step continuation.") }
-            return read + continuation
-        case .pending(let syntax): return read + (try leave(.stay(expressions.span(syntax))))
-        case .advance(nil): return read + (try leave(.advance(nil)))
+            return read.followed(by: continuation)
+        case .pending(let syntax): return read.followed(by: try leave(.stay(expressions.span(syntax))))
+        case .advance(nil): return read.followed(by: try leave(.advance(nil)))
         case .advance(let syntax?):
             guard let type = result.given else { throw expressions.refuse(syntax, "This step returns nothing.") }
             let value = try expressions.read(syntax, &scope, expecting: type)
             guard value.type == type else { throw expressions.refuse(syntax, "This is \(value.type), not \(type).") }
-            return read + (try leave(.advance(value)))
+            return read.followed(by: try leave(.advance(value)))
         case .branch(let tests, let yes, let no, let after, let source):
             guard case .expression(let test)? = tests.first?.condition else {
                 throw expressions.refuse(tests, "Missing a checked step condition.")
@@ -1286,8 +1234,8 @@ struct ProcessReader {
             }
             let next: [Stmt]?
             if let after { next = try arm(after, continuing: continuation) } else { next = continuation }
-            return try read + [.branch(condition, then: arm(yes, continuing: next), else: arm(no, continuing: next),
-                expressions.span(source))]
+            return try read.followed(by: [.branch(condition, then: arm(yes, continuing: next), else: arm(no, continuing: next),
+                expressions.span(source))])
         }
     }
 

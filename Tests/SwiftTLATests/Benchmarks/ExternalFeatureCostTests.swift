@@ -54,11 +54,11 @@ private enum FeatureShape: String {
         import SwiftTLA
 
         struct Feature {
-            private var machine: Counter.Machine
-            var value: Int { machine.state.value }
+            private var machine: Counter
+            var value: Int { machine.value }
 
             init() throws {
-                machine = try Counter.Machine.makeMachine()
+                machine = try Counter(configuredWith: .init())
             }
 
             @inline(never)
@@ -66,19 +66,21 @@ private enum FeatureShape: String {
                 do {
                     try machine.step(.advance)
                     return true
-                } catch GeneratedMachineError.noMatchingSuccessor {
+                } catch {
+                    let refusal: Refusal = error
+                    precondition(refusal.description == "value < \(machine.value) does not hold")
                     return false
                 }
             }
         }
 
         func checkCounter(limit: Int) throws {
-            let machine = try Counter.Machine.makeMachine()
+            let machine = try Counter(configuredWith: .init())
             let start = ContinuousClock.now
             let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: limit + 1)
             let graphWall = ContinuousClock.now - start
             precondition(graph.transitions.count == limit + 1)
-            let terminal = graph.transitions.keys.first { $0.state.value == limit }!
+            let terminal = graph.transitions.keys.first { $0.value == limit }!
             let traceStart = ContinuousClock.now
             let trace = try graph.trace(to: terminal)
             let traceWall = ContinuousClock.now - traceStart

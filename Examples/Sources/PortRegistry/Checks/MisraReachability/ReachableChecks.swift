@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ReachableChecks {
-    package typealias Run = PortCheck<ReachableModel.Machine>
+    package typealias Run = PortCheck<ReachableModel>
 
     package static let upstream = Run("Upstream",
         configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1),

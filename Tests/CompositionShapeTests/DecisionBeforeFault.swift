@@ -36,3 +36,17 @@ struct FamilyDecision {
     @Process private static func run(_ member: Bool) async throws { try await poll(member) }
     @Step private mutating func poll(_ member: Bool) { assert(admitted) }
 }
+
+@TLAModel
+struct PendingBeforeFault {
+    @Linked var lamp = OS_OwnLamp()
+    private(set) var ready = false
+
+    @Action mutating func submit() throws { try $lamp.send(.toggle) }
+
+    private var waiting: Int { pendingDeliveries.count }
+    @Invariant var empty: Bool { waiting == 0 }
+
+    @Process private static func run() async throws { try await poll() }
+    @Step private mutating func poll() { assert(ready) }
+}

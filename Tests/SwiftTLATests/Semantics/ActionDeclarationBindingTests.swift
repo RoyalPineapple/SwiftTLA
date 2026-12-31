@@ -45,10 +45,10 @@ struct ActionDeclarationBindingTests {
 
     @Test("Public send, successor visits, formal labels and fairness read the same action declaration")
     func consumers() throws {
-        let original = try ActionDeclarationBindingModel.Machine.makeMachine()
+        let original = try ActionDeclarationBindingModel(configuredWith: .init())
         let successors = try original.successors()
         #expect(successors.map(\.action) == [.putFirst, .putSecond, .reset])
-        #expect(successors.map(\.machine.state.value) == [1, 2, 0])
+        #expect(successors.map(\.machine.value) == [1, 2, 0])
         for successor in successors {
             var sent = original
             try sent.send(successor.action)
@@ -70,7 +70,7 @@ struct ActionDeclarationBindingTests {
     @Test("Configured TLC rejects a swap of equal-signature action definitions",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredTransitionLabels(swapped: Bool) throws {
-        let bundle = try CheckedTurn(machine: ActionDeclarationBindingModel.Machine.self, in: "ActionDeclarationBindingFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: ActionDeclarationBindingModel.self, in: "ActionDeclarationBindingFixtures.swift").bundle
         guard case let .compiled(_, _, imports) = bundle.provenance else {
             Issue.record("Expected compilation provenance for the action fixture")
             return

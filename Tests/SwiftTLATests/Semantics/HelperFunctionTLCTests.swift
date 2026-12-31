@@ -11,7 +11,7 @@ struct HelperFunctionTLCTests {
     @Test("TLC checks the exported helper functions and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled))
     func tlcFindsTheWarehouseStates() throws {
-        typealias Machine = HelperFunctionWarehouse.Machine
+        typealias Machine = HelperFunctionWarehouse
         let scenario = CheckRequest<Machine>("Warehouse", checking: Set(Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)
@@ -23,7 +23,7 @@ struct HelperFunctionTLCTests {
     @Test("TLC agrees on zero-based indexing of annotated and inferred local array concatenations",
           .enabled(if: pinnedTLCIsInstalled))
     func localArraySubscripts() throws {
-        typealias Machine = HelperArrayLocals.Machine
+        typealias Machine = HelperArrayLocals
         let scenario = CheckRequest<Machine>("helperArrayLocals", checking: Set(Machine.Property.allCases), deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "HelperFunctionFixtures.swift")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

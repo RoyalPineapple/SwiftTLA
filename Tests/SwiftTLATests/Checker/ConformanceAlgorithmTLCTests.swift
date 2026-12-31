@@ -19,9 +19,9 @@ struct ConformanceAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: matchings.indices)
     func tlcFindsTheMatchingStates(index: Int) throws {
         let matching = Self.matchings[index]
-        let scenario = CheckRequest<BipartiteMatching.Machine>(
+        let scenario = CheckRequest<BipartiteMatching>(
             "Matching\(index)", configuration: .init(candidates: matching.candidates, rightCount: matching.rightCount),
-            checking: Set(BipartiteMatching.Machine.Property.allCases))
+            checking: Set(BipartiteMatching.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/BipartiteMatching.swift")

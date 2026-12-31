@@ -12,7 +12,7 @@ struct CheckingMachinesTogetherTests {
 
     @Test("a claim over both members and the built-in queue check hold on the model that holds them")
     func ruleOverBothMembersHolds() throws {
-        let report = try LendingCounter.Interleaving.makeMachine().checkReport(
+        let report = try _CheckedSubject<LendingCounter>(configuredWith: .init()).checkReport(
             properties: [.heldBookNeedsLoan, .NoQueueOverfill, .NoUnacceptedMessage, .borrower(.canHold),
                          .desk(.canOpen)],
             checkDeadlock: false, maximumStates: 10_000)
@@ -21,7 +21,7 @@ struct CheckingMachinesTogetherTests {
             return
         }
         // Each member's own goal is still checked, under the member's role.
-        for goal in [LendingCounter.Interleaving.Property.borrower(.canHold), .desk(.canOpen)] {
+        for goal in [_CheckedSubject<LendingCounter>.Property.borrower(.canHold), .desk(.canOpen)] {
             guard case .reached? = report.goals[goal] else {
                 Issue.record("\(goal) in \(report)")
                 continue
@@ -36,7 +36,7 @@ struct CheckingMachinesTogetherTests {
     func refusedMessageFails() throws {
         // The forgetful desk refuses `close` when it is closed: the message would wait for good and hold back every
         // message behind it.
-        let report = try ForgetfulLendingCounter.Interleaving.makeMachine().checkReport(
+        let report = try _CheckedSubject<ForgetfulLendingCounter>(configuredWith: .init()).checkReport(
             properties: [.NoUnacceptedMessage], checkDeadlock: false, maximumStates: 10_000)
         #expect(actions(report) == [.close])
         #expect(report.description.contains("NoUnacceptedMessage"))
@@ -44,11 +44,11 @@ struct CheckingMachinesTogetherTests {
 
     @Test("a missing effect passes the check of each model alone and fails the check of the two together")
     func seededCoordinationDefect() throws {
-        let desk = try ForgetfulDesk.Machine.makeMachine().checkReport(
-            properties: Set(ForgetfulDesk.Machine.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
-        let borrower = try LendingBorrower.Machine.makeMachine().checkReport(
-            properties: Set(LendingBorrower.Machine.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
-        let together = try ForgetfulLendingCounter.Interleaving.makeMachine().checkReport(
+        let desk = try ForgetfulDesk(configuredWith: .init()).checkReport(
+            properties: Set(ForgetfulDesk.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
+        let borrower = try LendingBorrower(configuredWith: .init()).checkReport(
+            properties: Set(LendingBorrower.Property.allCases), checkDeadlock: false, maximumStates: 1_000)
+        let together = try _CheckedSubject<ForgetfulLendingCounter>(configuredWith: .init()).checkReport(
             properties: [.heldBookNeedsLoan], checkDeadlock: false, maximumStates: 10_000)
 
         guard case .exhausted = desk.outcome, case .exhausted = borrower.outcome else {
@@ -66,7 +66,7 @@ struct CheckingMachinesTogetherTests {
 
     @Test("A pending recall returns the book even with two opens waiting at the desk")
     func recallNeedsNoInboxSlot() throws {
-        var counter = try LendingCounter.Interleaving.makeMachine()
+        var counter = try _CheckedSubject<LendingCounter>(configuredWith: .init())
         try counter.step(.ask)
         try counter.step(.open)
         try counter.step(.received)
@@ -74,17 +74,17 @@ struct CheckingMachinesTogetherTests {
         try counter.step(.open)
         // The borrower can only say dropOff during a recall. Its unrelated
         // request handler would send to the full inbox.
-        #expect(counter.snapshot.queues.map(\.count) == [1, 2])
+        #expect(counter.snapshot.queues.map(\.pending.count) == [1, 2])
         #expect(try counter._systemModel().borrower.phase == .holding)
         #expect(try counter.isEnabled(.deliver_desk_outputs))
         try counter.step(.deliver_desk_outputs)
-        #expect(counter.snapshot.queues.map(\.count) == [0, 2])
+        #expect(counter.snapshot.queues.map(\.pending.count) == [0, 2])
         #expect(try counter._systemModel().borrower.phase == .idle)
     }
 
     @Test("a waiting delivery does happen: a recall always arrives, because every wire is weakly fair")
     func deliveryIsFair() throws {
-        let report = try LendingCounter.Interleaving.makeMachine().checkReport(
+        let report = try _CheckedSubject<LendingCounter>(configuredWith: .init()).checkReport(
             properties: [.recallArrives], checkDeadlock: false, maximumStates: 10_000)
 
         guard case .exhausted = report.outcome else {
@@ -100,7 +100,7 @@ struct CheckingMachinesTogetherTests {
 
     @Test("two full wires whose deliveries each need room on the other wire are a deadlock the check reports")
     func fullWiresDeadlock() throws {
-        let report = try StuckRally.Interleaving.makeMachine()
+        let report = try _CheckedSubject<StuckRally>(configuredWith: .init())
             .checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)
 
         // The server's door holds a second serve, which the server refuses, and the returner's door and outputs fill

@@ -10,24 +10,24 @@ import Testing
 import TLAPlusSyntax
 
 struct LinkedBoundaryTests {
-    typealias Machine = BoundaryRequester.Machine
+    typealias Machine = _CheckedSubject<BoundaryRequester>
 
     @Test("The receiver returns both batches for each destination before routing")
     func alternatives() throws {
-        let child = try BoundaryResponder.Machine.makeMachine()
+        let child = try BoundaryResponder(configuredWith: .init())
         let outcomes = try child.inputBindings(for: .ask)
         #expect(outcomes.count == 4)
         for bit in 0...1 {
-            let matching = outcomes.filter { $0.member.state.unused == bit }
+            let matching = outcomes.filter { $0.member.unused == bit }
             let batches = try matching.map { try $0.requests.map { try $0.value(as: BoundaryResponder.Output.self) } }
             #expect(Set(batches) == [[.answer(number: 1)], [.answer(number: 2)]])
         }
     }
 
     struct Edge: Hashable {
-        let source: SystemSnapshot
+        let source: Machine
         let action: Machine.Action
-        let target: SystemSnapshot
+        let target: Machine
     }
 
     @Test("Every projected start, labelled edge and goal is present in both directions")

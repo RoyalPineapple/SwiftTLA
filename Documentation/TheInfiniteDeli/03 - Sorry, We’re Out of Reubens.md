@@ -34,7 +34,7 @@ private(set) var vanCalled = false
 }
 ```
 
-The van is an actor of its own, and only the kitchen holds it. Nobody tells the van how many stops it has before ours. It serves its other customers, one or two of them, and then it comes to us.
+Only the kitchen holds a link to the van. Nobody tells the van how many stops it has before ours. It serves its other customers, one or two of them, and then it comes to us.
 
 ```swift
 /// The van. Only the kitchen calls it. It has other customers on its route, and it gets to us after one or two of them.
@@ -139,9 +139,9 @@ failure = try await #check(StaleDeli.self, configuration: .init(menu: [.reuben])
 StaleDeli violated kitchen.neverOversold.
 ...
 Reached
-  Distinct states: 19
-  Transitions: 25
-  Depth: 7
+  Distinct states: 32
+  Transitions: 48
+  Depth: 8
 ```
 
 Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds two Reubens.
@@ -151,10 +151,12 @@ Here is [the trace](Reports/03/stale.txt), told as a lunch. The walk-in holds tw
 3. I order a Reuben and get buzzer 3. The board is still empty.
 4. The kitchen takes slip 1. One Reuben is left.
 5. The kitchen takes slip 2. That was the last Reuben. The kitchen calls “86 the Reuben” and phones the van. The call has not reached the counter yet, and it doesn’t matter: I already have my buzzer.
-6. The kitchen takes my slip. There is nothing left to make it with.
+6. The van gets the call. That frees the one place in its inbox, which the kitchen needs before it can take another slip.
+7. The kitchen takes my slip. There is nothing left to make it with.
 
 ```text
-  6. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Slip(number: one, item: reuben), Slip(number: two, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben), Slip(number: three, item: reuben)]
+  6. deliver to kitchen.van.call (Chapter03/Deli.swift:17:5): kitchen.van.called: false → true, kitchen.van.inputs waiting: [call] → []
+  7. deliver to kitchen.accept(number: three, item: reuben) (Chapter03/StaleDeli.swift:36:5): kitchen.inputs waiting: [accept(number: three, item: reuben)] → [], kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: -1, hotDog: 2], kitchen.self.rail: [Any(number: one, item: reuben), Any(number: two, item: reuben)] → [Any(number: one, item: reuben), Any(number: two, item: reuben), Any(number: three, item: reuben)]
 ```
 
 The board was right when the cashier read it. It was wrong by the time it mattered.
@@ -171,7 +173,7 @@ Each line is safe on its own. The actor protects the kitchen from data races. Bu
 
 ## Ask first
 
-The fix is to stop guessing. The counter asks the kitchen and waits for the answer before it hands you a buzzer. The [kitchen](Sources/03/Deli.swift) checks the walk-in against the slips already on the rail, and takes the portion or 86es it, in one action inside one actor. Nothing can come in between.
+The fix is to stop guessing. The counter asks the kitchen and waits for the answer before it hands you a buzzer. The [kitchen](Sources/03/Deli.swift) checks the walk-in against the slips already on the rail, and takes the portion or 86es it, in one action. Nothing can come in between.
 
 ```swift
 @Action mutating func accept(number: Buzzer, item: MenuItem) throws {
@@ -241,13 +243,13 @@ flowchart LR
             Rack[("rack of buzzers<br/>last back, first out")]
             Window[("to-go window<br/>bags, slip stapled on")]
         end
-        subgraph Kitchen["Kitchen (an actor)"]
+        subgraph Kitchen["Kitchen (linked)"]
             Rail[("order rail<br/>oldest first")]
             Grill["grill"]
             Stock[("walk-in<br/>2 portions of each filling")]
         end
     end
-    subgraph Van["Van (an actor only the kitchen holds)"]
+    subgraph Van["Van (linked to the kitchen)"]
         Route["serves 1 or 2<br/>other customers first"]
     end
 
@@ -300,7 +302,7 @@ sequenceDiagram
     Note over K: every bin back to 2
 ```
 
-Now [run the lunch on the real actors](Sources/03/Service.swift), a hundred times. Two people order Reubens and pick them up, and then I ask for a third. Here is [the tally](Reports/03/service.txt).
+Now [run the lunch on the deli’s actor](Sources/03/Service.swift), a hundred times. Two people order Reubens and pick them up, and then I ask for a third. Here is [the tally](Reports/03/service.txt).
 
 ```text
 Third Reuben: 86ed 92 times, van got there first 8 times
@@ -326,8 +328,8 @@ Checked
   Left out: none
 ...
 Reached
-  Distinct states: 15889
-  Transitions: 46812
+  Distinct states: 14744
+  Transitions: 42803
   Depth: 44
 ```
 

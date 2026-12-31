@@ -6,7 +6,7 @@ struct TicketOfficePolicyTests {
     @Test("The booking check reports the selected reservation policy", arguments: [false, true])
     func reservationPolicy(reserveFirst: Bool) async throws {
         let configuration = TicketOffice.Configuration(reserveFirst: reserveFirst)
-        let start = try TicketOffice.Machine.makeMachine(configuration: configuration)
+        let start = try TicketOffice(configuredWith: configuration)
         let report = try TicketOfficeDemo.check(configuration: configuration)
         let selection = SeatPolicyEvidence(report: report, reserveFirst: reserveFirst)
         try #require(selection.matchesPolicy())
@@ -22,15 +22,15 @@ struct TicketOfficePolicyTests {
             #expect(transitions.count == 4)
             #expect(transitions.initialSnapshot == start.snapshot)
             let final = try #require(transitions.last?.after)
-            #expect(final.state.booked == [1, 2])
-            #expect(final.state.pending.isEmpty)
+            #expect(final.booked == [1, 2])
+            #expect(final.pending.isEmpty)
 
-            let office = try await TicketOffice.Machine.Actor(configuration: configuration)
+            let office = try await TicketOffice.Actor(configuration: configuration)
             for step in transitions {
                 let action = try #require(step.action)
-                #expect(await office.state == step.before.state)
+                #expect(await office.state == step.before)
                 try await office.send(action)
-                #expect(await office.state == step.after.state)
+                #expect(await office.state == step.after)
             }
 
             let location = try #require(witness.invariantLocation(for: .oneSeat))
@@ -39,7 +39,7 @@ struct TicketOfficePolicyTests {
             #expect(description.contains(location.description))
             #expect(description.contains("booked [1] → [1, 2]") || description.contains("booked [2] → [1, 2]"))
         case .exhausted(let graph):
-            let states = graph.transitions.keys.map(\.state)
+            let states = graph.transitions.keys
             #expect(states.count == 5)
             #expect(graph.transitions.values.reduce(0) { $0 + $1.count } == 6)
             #expect(Set(states.flatMap(\.booked)) == [1, 2])
@@ -51,7 +51,7 @@ struct TicketOfficePolicyTests {
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Another buyer holds the reservation")) { try live.send(.begin(buyer: 2)) }
             #expect(live.snapshot == held)
             try live.send(.approve(buyer: 1))
-            #expect(live.state.booked == [1])
+            #expect(live.booked == [1])
         default:
             Issue.record("Expected an exhausted check or a safety counterexample")
         }
@@ -59,7 +59,7 @@ struct TicketOfficePolicyTests {
 }
 
 private struct SeatPolicyEvidence: CustomTestStringConvertible {
-    let report: CheckReport<TicketOffice.Machine>
+    let report: CheckReport<TicketOffice>
     let reserveFirst: Bool
 
     private var expected: ValidationExpectation { reserveFirst ? .satisfied : .violated }
@@ -81,14 +81,14 @@ private struct SeatPolicyEvidence: CustomTestStringConvertible {
               let initial = witness.transitions.initialSnapshot,
               let final = witness.transitions.last?.after else { return lines.joined(separator: "\n") }
 
-        lines.append("Expected at most 1 booking. Observed buyers \(final.state.booked.sorted()).")
+        lines.append("Expected at most 1 booking. Observed buyers \(final.booked.sorted()).")
         if let source = witness.invariantLocation(for: .oneSeat) {
             lines.append("oneSeat · \(source.description)")
         }
-        lines.append("Initial · pending \(initial.state.pending.sorted()), booked \(initial.state.booked.sorted())")
+        lines.append("Initial · pending \(initial.pending.sorted()), booked \(initial.booked.sorted())")
         for step in witness.transitions {
-            let before = step.before.state
-            let after = step.after.state
+            let before = step.before
+            let after = step.after
             var changes: [String] = []
             if before.pending != after.pending {
                 changes.append("pending \(before.pending.sorted()) → \(after.pending.sorted())")

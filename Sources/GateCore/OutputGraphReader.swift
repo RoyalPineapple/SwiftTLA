@@ -1,33 +1,13 @@
 import SwiftSyntax
-import SwiftTLAOutputGraph
 
-/// Reads what a model's methods say and call, for `OwnedOutputGraph`: for each `@Action`, the outputs it says
-/// (`outputs.name(...)`) and the owned members' actions it calls, also through the model's own methods; for each case
-/// of each `@Outputs` method of an owned member, the same. The one reader of this: `@TLAModel` writes its result as the
-/// model's `_swiftTLAOutputGraph`, and the gate builds the graph from it for the whole module.
-public enum OutputGraphReader {
-    /// A model's graph before its owned members' graphs are joined to it.
-    public struct Reading: Sendable {
-        public let model: String
-        public let outputs: [String]
-        /// Each `@Action`, in the order written.
-        public let actions: [(name: String, reach: OwnedOutputGraph.Reach)]
-        public let handlers: [OwnedOutputGraph.Handler]
-        /// The type of each owned member, by property.
-        public let memberTypes: [String: String]
-
-        /// The graph, with each owned member's graph from `members`, by property.
-        public func graph(members: [String: @Sendable () -> OwnedOutputGraph]) -> OwnedOutputGraph {
-            OwnedOutputGraph(model: model, outputs: outputs, actions: Dictionary(actions, uniquingKeysWith: { first, _ in first }),
-                             handlers: handlers, members: members)
-        }
-    }
-
-    /// Reuse the handler arms and action identities from the declaration check.
-    package static func read(
-        _ declaration: StructDeclSyntax, header: Gate.ModelHeader, owned: [String: String],
+/// Follow synchronous calls through helpers and handlers. Only owned roles
+/// participate. Linked delivery takes place on a later transition.
+enum OutputGraphReader {
+    static func read(
+        _ declaration: StructDeclSyntax, header: Gate.ModelHeader, members: [String: OwnedOutputGraph],
         line: (Syntax) -> (file: String, line: Int)?
-    ) -> Reading {
+    ) -> OwnedOutputGraph {
+        let owned = Set(members.keys)
         let functions = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         var bodies: [String: [Syntax]] = [:]
         for function in functions {
@@ -41,7 +21,7 @@ public enum OutputGraphReader {
             var seen: Set<String> = []
             var pending = nodes
             while let node = pending.popLast() {
-                let found = Walker(owned: Set(owned.keys), helpers: helpers)
+                let found = Walker(owned: owned, helpers: helpers)
                 found.walk(node)
                 emits.formUnion(found.emits)
                 calls.formUnion(found.calls)
@@ -56,7 +36,7 @@ public enum OutputGraphReader {
         let actions = functions.filter { header.action(of: $0, in: declaration) != nil }
             .map { ($0.name.text, reach(of: $0.body.map { [Syntax($0)] } ?? [])) }
         let taken = header.outputHandlers.keys.sorted().compactMap { index -> OwnedOutputGraph.Handler? in
-            guard let handler = header.outputHandlers[index], owned[handler.handle] != nil else { return nil }
+            guard let handler = header.outputHandlers[index], owned.contains(handler.handle) else { return nil }
             return OwnedOutputGraph.Handler(member: handler.handle, method: handler.method, arms: handler.arms.map { arm in
                 let place = line(arm.site)
                 return .init(cases: arm.cases?.sorted(), reach: reach(of: arm.body), file: place?.file ?? "", line: place?.line ?? 0)
@@ -69,8 +49,8 @@ public enum OutputGraphReader {
             found.walk(body)
             emitted.formUnion(found.emits)
         }
-        return Reading(model: declaration.name.text, outputs: emitted.sorted(), actions: actions, handlers: taken,
-                       memberTypes: owned)
+        return OwnedOutputGraph(model: declaration.name.text, outputs: emitted.sorted(),
+            actions: Dictionary(actions, uniquingKeysWith: { first, _ in first }), handlers: taken, members: members)
     }
 
     struct Arm: Sendable {

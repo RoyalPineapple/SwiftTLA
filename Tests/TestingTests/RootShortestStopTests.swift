@@ -5,7 +5,7 @@ import SwiftTLAMacros
 import Testing
 
 struct RootShortestStopTests {
-    private typealias Machine = ShortestStopOwner.Machine
+    private typealias Machine = _CheckedSubject<ShortestStopOwner>
 
     @Test("An unfinished sibling stops one turn before the first source can violate the invariant")
     func shorterStop() throws {
@@ -18,9 +18,7 @@ struct RootShortestStopTests {
 
         let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
         let request = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: .satisfied)
-        let search = try TurnReceipt.recording(for: Machine.self) {
-            try request.checkReport(initial: starts, maximumStates: 100)
-        }
+        let search = try request.checkReport(initial: starts, maximumStates: 100)
         guard case .counterexample(let witness) = search.outcome else {
             Issue.record("Expected a stopped process")
             return
@@ -29,18 +27,13 @@ struct RootShortestStopTests {
         try #require(witness.trace.count == 2)
         #expect(witness.trace[1].state == choices[1].machine.snapshot)
         #expect(search.deadlockResult?.observed == .violated)
-        // This job begins with exactly one #oneOf. If rendering executes even
-        // the first attempt again, the selected script will no longer be waiting.
+        // The stored occurrence chose the stopped branch. The counted handler
+        // in OwnedReadinessReuseTests.queuedHandler checks zero execution.
         let receipt = try #require(witness.turnReceipts[1])
         let script = try #require(receipt.choice)
         #expect(script.taken == [1])
-        let probe = ChoiceScript(expectedSizes: script.sizes, expectedValues: script.values, expectedSite: script.inside)
-        probe.start(script.taken)
-        let report = try ChoiceScript.$selected.withValue(probe) {
-            try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
-        }
-        let untouched = probe.run.withLock { $0.attempt == .waiting && $0.taken.isEmpty }
-        #expect(untouched)
+        #expect(script.values == [.int(2)])
+        let report = try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
         #expect(report.outcome == .stopped)
         let steps = try #require(report.trace).steps
         try #require(steps.count == 2)
@@ -60,9 +53,7 @@ struct RootShortestStopTests {
 
         // With stopping unselected, the first source's next turn really does fail.
         let safety = CheckRequest<Machine>("ShortestStopOwner", checking: selection.checked, deadlock: nil)
-        let longer = try TurnReceipt.recording(for: Machine.self) {
-            try safety.checkReport(initial: starts, maximumStates: 100)
-        }
+        let longer = try safety.checkReport(initial: starts, maximumStates: 100)
         let violation = try SwiftTLATesting.CheckReport(model: safety.name, search: longer, describedBy: root, claims: selection)
         #expect(violation.outcome == .violated("neverFinished"))
         #expect(violation.trace?.steps.count == 3)
@@ -132,7 +123,7 @@ struct RootShortestStopTests {
 
     @Test("When the stop wins, its trace's evidence has no temporal finding or branch of the arrival it replaces")
     func supersededArrivalLeavesNoEvidence() throws {
-        typealias Temporal = TemporalShortestStopOwner.Machine
+        typealias Temporal = _CheckedSubject<TemporalShortestStopOwner>
         let starts = try Temporal.initialMachines()
         let selection = try ClaimSelection<Temporal>(model: "TemporalShortestStopOwner",
                                                      selection: ["neverFive", "neverFour"])
@@ -162,7 +153,7 @@ struct RootShortestStopTests {
 
     @Test("Without a shorter stop, the held edge failure is reported as it is without deadlock checking")
     func unstoppedSiblingReleasesTheFailure() throws {
-        typealias Unstopped = UnstoppedOwner.Machine
+        typealias Unstopped = _CheckedSubject<UnstoppedOwner>
         let starts = try Unstopped.initialMachines()
         let selection = try ClaimSelection<Unstopped>(model: "UnstoppedOwner", selection: ["neverFive"])
         func run(deadlock: Bool) throws -> (MachineValidationSummary<Unstopped.Property>, failures: Int, stops: Int) {
@@ -186,7 +177,7 @@ struct RootShortestStopTests {
 
     @Test("A check cancelled while it looks for a shorter stop still reports the failure it held")
     func cancelledScanReleasesTheFailure() async throws {
-        typealias Unstopped = UnstoppedOwner.Machine
+        typealias Unstopped = _CheckedSubject<UnstoppedOwner>
         let starts = try Unstopped.initialMachines()
         let selection = try ClaimSelection<Unstopped>(model: "UnstoppedOwner", selection: ["neverFive"])
         // The arrival at phase 4 is the first successor of the source whose next successor fails.

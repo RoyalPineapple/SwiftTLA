@@ -5,8 +5,7 @@ import struct SwiftTLACheckedModel.Model
 
 extension GeneratedSurface.AuthoredStruct {
     struct Query: Sendable {
-        enum Context: Int, Sendable { case value, snapshot, machine }
-        let context: Context
+        let checked: Bool
         let access: String
     }
 }
@@ -18,26 +17,13 @@ extension StructModelSyntax.CheckingProperty {
         guard role == .invariant, let property = declaration.as(VariableDeclSyntax.self),
               let access = InvariantQueries.access(property.modifiers) else { return nil }
         guard let requirements, !requirements.needsMachine, !requirements.needsMembers else {
-            return .init(context: .machine, access: access)
+            return .init(checked: true, access: access)
         }
-        return .init(context: requirements.needsSnapshot ? .snapshot : .value, access: access)
+        return .init(checked: requirements.needsSnapshot, access: access)
     }
 }
 
-extension MacroCompilation {
-    /// State is emitted separately in both expansion hosts.
-    package func stateQueries() throws -> [DeclSyntax] {
-        let source = SwiftEmitter(model: self).queries.state
-        return source.isEmpty ? [] : try nativeDeclarations(source)
-    }
-}
-
-struct InvariantQueries {
-    var owner = ""
-    var state = ""
-    var snapshot = ""
-    var machine = ""
-
+enum InvariantQueries {
     static func access(_ modifiers: DeclModifierListSyntax) -> String? {
         let access = modifiers.map(\.name.text)
         guard !access.contains("private"), !access.contains("fileprivate") else { return nil }
@@ -54,7 +40,7 @@ struct InvariantQueries {
     /// Keep the checker's property ID inside the token. Only the author's
     /// eligible Swift names construct it, at the getter's access level.
     static func selector(
-        _ name: String, for group: [Selection], owner: String, readable: Bool
+        _ name: String, for group: [Selection], owner: String, subject: String, readable: Bool
     ) -> String {
         let readType = "@Sendable (\(owner)) -> \(nativeBoolType)"
         let members = group.map { entry in
@@ -63,9 +49,9 @@ struct InvariantQueries {
         }
         return """
         public struct \(name): Sendable {
-            fileprivate let _property: Machine.Property
+            fileprivate let _property: \(subject).Property
             \(readable ? "fileprivate let _read: " + readType : "")
-            private init(_ property: Machine.Property\(readable ? ", read: @escaping " + readType : "")) {
+            private init(_ property: \(subject).Property\(readable ? ", read: @escaping " + readType : "")) {
                 self._property = property
                 \(readable ? "self._read = read" : "")
             }
@@ -86,8 +72,8 @@ extension SwiftEmitter {
 
     /// The public token has an owner and a receiver capability. Its property is the
     /// existing checker ID. A narrower token calls the very same getter as checking.
-    var queries: InvariantQueries {
-        var output = InvariantQueries()
+    var invariantQueries: String {
+        var output = ""
         guard !model.surface.isOwnPart, let authored = model.surface.authoredStruct, model.hasMachine else { return output }
         let entries = program.behavior.invariants.compactMap { invariant -> Entry? in
             let ordinal = invariant.id.ordinal
@@ -98,67 +84,49 @@ extension SwiftEmitter {
         }
         guard !entries.isEmpty else { return output }
         let owner = model.surface.typeName
-        let configured = !program.layout.parameters.isEmpty
-        let configuration = configured ? ", configuration: Configuration" : ""
-        let arguments = configured ? ", configuration: configuration" : ""
         let complete = entries.count == authored.invariants.count
         let access = entries.allSatisfy { $0.query.access == "public " } ? "public "
             : entries.allSatisfy { !$0.query.access.isEmpty } ? "package " : ""
-        let simple = entries.filter { $0.query.context == .value }
-        let stored = entries.filter { $0.query.context != .machine }
-        var selectors: [Int: String] = [:]
-        func selector(_ name: String, for group: [Entry]) -> String {
-            if let existing = selectors[group.count] { return existing }
-            selectors[group.count] = name
-            let readable = group.allSatisfy { $0.query.context != .machine }
+        func selector(_ name: String, for group: [Entry], readable: Bool) -> String {
             let selections = group.map {
                 InvariantQueries.Selection(getter: $0.getter, property: $0.property, access: $0.query.access,
-                    read: "Machine._readInvariant\($0.ordinal)")
+                    read: "\(owner)._readInvariant\($0.ordinal)")
             }
-            output.owner += InvariantQueries.selector(name, for: selections, owner: owner, readable: readable)
-            return name
+            return InvariantQueries.selector(name, for: selections, owner: owner, subject: owner, readable: readable)
         }
-        func methods(_ name: String, _ group: [Entry], loading load: String, throwing: Bool = false, onModel: Bool = false) -> String {
-            let parameters = onModel ? "" : configuration
-            let throwsClause = throwing ? " throws" : ""
-            var result = """
-            public func satisfies(_ invariant: \(name)\(parameters))\(throwsClause) -> \(nativeBoolType) {
-                let _value = \(load)
-                return invariant._read(_value)
+        let direct = entries.filter { !$0.query.checked }
+        let checked = entries.filter { $0.query.checked }
+        if !direct.isEmpty {
+            output += selector("Invariant", for: direct, readable: true)
+            output += """
+            public func satisfies(_ invariant: Invariant) -> \(nativeBoolType) {
+                invariant._read(self)
             }
-            """
-            guard complete, group.count == entries.count, entries.count == program.behavior.invariants.count else { return result }
-            let checks = group.map { "if !Machine._readInvariant\($0.ordinal)(_value) { _all = false }" }.joined(separator: "\n")
-            let body = "let _value = \(load)\nvar _all = true\n\(checks)\nreturn _all"
-            if !parameters.isEmpty {
-                result += "\n\(access)func satisfiesAll(configuration: Configuration)\(throwsClause) -> \(nativeBoolType) {\n\(body)\n}"
-            } else {
-                let implementation = throwing ? "get throws {\n\(body)\n}" : body
-                result += "\n\(access)var satisfiesAll: \(nativeBoolType) {\n\(implementation)\n}"
-            }
-            return result
-        }
-        if !simple.isEmpty {
-            let name = selector("Invariant", for: simple)
-            let load = authoredLoad(owner, arguments: ["_swiftTLALoading: self"] + (configured ? ["configuration: configuration"] : []))
-            output.state = methods(name, simple, loading: load)
-            output.owner += methods(name, simple, loading: "self", onModel: true) + "\n"
-        }
-        if !stored.isEmpty {
-            let name = selector("SnapshotInvariant", for: stored)
-            output.snapshot = methods(name, stored, loading: "try Machine._authoredModel(self\(arguments))", throwing: true)
-        }
-        let name = selector("MachineInvariant", for: entries)
-        output.machine = """
-        public func satisfies(_ invariant: \(name)) throws -> \(nativeBoolType) {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        """
-        if complete {
-            output.machine += """
 
+            """
+        }
+        if !checked.isEmpty {
+            output += selector("CheckedInvariant", for: checked, readable: false)
+            output += """
+            public func satisfies(_ invariant: CheckedInvariant) throws -> \(nativeBoolType) {
+                try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+            }
+
+            """
+            if complete {
+                output += """
+                \(access)var satisfiesAll: \(nativeBoolType) {
+                    get throws { try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty }
+                }
+                """
+            }
+        } else if complete, entries.count == program.behavior.invariants.count {
+            let checks = direct.map { "if !\(owner)._readInvariant\($0.ordinal)(self) { _all = false }" }.joined(separator: "\n")
+            output += """
             \(access)var satisfiesAll: \(nativeBoolType) {
-                get throws { try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty }
+                var _all = true
+                \(checks)
+                return _all
             }
             """
         }

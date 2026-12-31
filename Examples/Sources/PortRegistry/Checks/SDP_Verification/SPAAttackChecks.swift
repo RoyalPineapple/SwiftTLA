@@ -4,7 +4,7 @@ import UpstreamPorts
 
 package enum SPAAttackChecks {
     private typealias Model = SPAAttackModel
-    package typealias Run = PortCheck<SPAAttackModel.Machine>
+    package typealias Run = PortCheck<SPAAttackModel>
 
     /// The published MC.cfg: one user and one attacker behind a shared NAT address, under FairSpec. Upstream: safety failure, an attacker link reaches ESTABLISHED.
     /// TLC stops at that first violation; checked one claim at a time, upstream's SvrHidenProperty fails too, in TLC and here.

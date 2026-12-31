@@ -127,11 +127,11 @@ class PartitionEvidenceTests(unittest.TestCase):
 
     def reconcile(self, native=None, tlc=None, live=None):
         self.native.write_text("\n".join([
-            *(self.live if live is None else live),
             *(f"Checker batch native {b}" for b in (self.batches if native is None else native)),
         ]))
         self.tlc.write_text("\n".join(f"Checker batch tlc {b}" for b in (self.batches if tlc is None else tlc)))
         with contextlib.redirect_stdout(io.StringIO()):
+            probes["liveness_rows"](self.live if live is None else live)
             probes["reconcile"](self.native, self.tlc)
 
     def test_completion_order_is_independent_of_instance_order(self):
@@ -176,6 +176,15 @@ class PartitionEvidenceTests(unittest.TestCase):
             with self.subTest(owner=owner), self.assertRaises(ValueError):
                 probes["reconcile"](self.native, self.tlc)
             path.write_text(log)
+
+    def test_native_sweeps_run_in_temporal_job_only(self):
+        self.reconcile()
+        for row in (self.live[0], self.native.read_text().splitlines()[0]):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "repeated"):
+                probes["check_ordinary"]([row])
+        self.tlc.write_text(self.tlc.read_text() + "\n" + self.live[0])
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            probes["reconcile"](self.native, self.tlc)
 
     def test_liveness_partition_and_exact_keys(self):
         head = self.live[0]
@@ -306,6 +315,24 @@ class SupplementSelectionTests(unittest.TestCase):
             path.write_text("\n".join(fragment))
             with self.assertRaises(ValueError):
                 probes["supplement"](self.native)
+
+    def test_client_products_must_each_finish_once(self):
+        first = (self.tlc / f"{self.product}.jsonl").read_text()
+        second = (self.tlc / f"{self.gate}.jsonl").read_text()
+        path = self.tlc / "client.jsonl"
+        path.write_text(first + second)
+        with self.assertRaises(ValueError):
+            probes["observed"](path, native=True)
+        for text in [first + second, second + first]:
+            path.write_text(text)
+            ran, skipped = probes["observed"](path, native=True, multiple_products=True)
+            self.assertFalse(skipped)
+            self.assertEqual({probes["selector"](t) for t in ran}, {self.remaining, self.extension})
+        for text in [first + first, first + second.replace('"pass"', '"fail"'),
+                     first + second[:second.rfind('\n', 0, -1)], ""]:
+            path.write_text(text)
+            with self.assertRaises(ValueError):
+                probes["observed"](path, native=True, multiple_products=True)
 
     def test_incomplete_or_failed_stream(self):
         path = self.tlc / f"{self.product}.jsonl"

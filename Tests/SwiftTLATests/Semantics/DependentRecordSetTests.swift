@@ -10,7 +10,7 @@ import SwiftTLACompilerSupport
 struct DependentRecordSetTests {
     @Test("Dependent record sets preserve parameters, nested bindings, and nominal fields")
     func generatedDomains() throws {
-        typealias Run = CheckRequest<DependentRecordSetModel.Machine>
+        typealias Run = CheckRequest<DependentRecordSetModel>
         let scenarios = [
             Run("zero", label: "Zero", configuration: .init(maximum: 0), checking: []),
             Run("four", label: "Four", configuration: .init(maximum: 4), checking: []),
@@ -24,11 +24,11 @@ struct DependentRecordSetTests {
                 }
             })
             let machines = try scenario.initialMachines()
-            #expect(Set(machines.map { [$0.state.pair.first, $0.state.pair.second] }) == expected)
+            #expect(Set(machines.map { [$0.pair.first, $0.pair.second] }) == expected)
             for var machine in machines {
-                let before = machine.state
+                let before = machine
                 try machine.send(.stay)
-                #expect(machine.state == before)
+                #expect(machine == before)
             }
             let graph = try scenario.explore(maximumStates: 100)
             #expect(graph.transitions.count == expected.count)

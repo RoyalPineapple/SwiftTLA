@@ -5,7 +5,7 @@ import Testing
 import UpstreamParity
 
 struct ShortestTraceSearchPerInputTLCTests {
-    private typealias Machine = SwiftTLAEngineModels.ShortestTraceSearch.Machine
+    private typealias Machine = SwiftTLAEngineModels.ShortestTraceSearch
 
     private struct Input {
         let name: String
@@ -41,11 +41,11 @@ struct ShortestTraceSearchPerInputTLCTests {
         let scenario = CheckRequest<Machine>(id, configuration: configuration, checking: checks, deadlock: nil)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
 
-        var machine = try Machine.makeMachine(configuration: configuration)
+        var machine = try Machine(configuredWith: configuration)
         let steps = try machine.runToCompletion(maximumSteps: configuration.stepBound)
         try #require(steps < configuration.stepBound)
         try #require(try machine.enabledActions() == [.Terminating])
-        let final = machine.state
+        let final = machine
         #expect(final.found == !input.trace.isEmpty)
         #expect(final.trace == input.trace)
         #expect(final.traceEdges == input.traceEdges)

@@ -15,9 +15,9 @@ struct PlainEnumTests {
 
     @Test("the app paints with the same enum")
     func runs() throws {
-        var lamp = try PlainEnumLamp.Machine.makeMachine()
+        var lamp = try PlainEnumLamp(configuredWith: .init())
         try lamp.send(.paint(next: .green))
-        #expect(lamp.state.color == .green)
+        #expect(lamp.color == .green)
         #expect(PlainEnumLamp.Color.allCases == [.red, .green, .blue])
     }
 }

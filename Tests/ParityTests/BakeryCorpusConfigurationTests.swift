@@ -21,8 +21,8 @@ struct BakeryCorpusConfigurationTests {
         #expect(starts.count == 1)
 
         let start = try #require(starts.first)
-        #expect(start.state.numbers == TotalMap([1: 0, 2: 0]))
-        #expect(start.state.choosing == TotalMap([1: false, 2: false]))
+        #expect(start.numbers == TotalMap([1: 0, 2: 0]))
+        #expect(start.choosing == TotalMap([1: false, 2: false]))
         let conditions = try start.fairnessConditions()
         #expect(conditions.count == 2)
         for id in 1...2 {
@@ -34,6 +34,25 @@ struct BakeryCorpusConfigurationTests {
             #expect(!condition.matches(.releaseTicket(process: 3 - id)))
             #expect(!condition.matches(.outside(process: id)))
         }
+    }
+
+    @Test("MCBakery records same-value ticket writes as turns of the issuing baker")
+    func preservesRepeatedTicketWrites() throws {
+        let graph = try BakeryChecks.mcBakery.request.explore(maximumStates: 2_303, stateComparison: .exact)
+        var repeats: [BakeryModel.Action: Int] = [:]
+        let rows = graph.transitions
+        for (source, edges) in rows {
+            for edge in edges where edge.target == source {
+                repeats[edge.action, default: 0] += 1
+            }
+        }
+        // The pinned MCBakerySpec relation includes a retry with k == num[self] at every e3 and exit.
+        #expect(rows.count == 2_303)
+        #expect(graph.edgeCount == 10_658)
+        #expect(repeats == [
+            .chooseTicket(process: 1): 603, .chooseTicket(process: 2): 516,
+            .releaseTicket(process: 1): 258, .releaseTicket(process: 2): 333
+        ])
     }
 
     @Test("MCBakery binds the published constants and checks")

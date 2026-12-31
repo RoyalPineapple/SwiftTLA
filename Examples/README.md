@@ -38,9 +38,9 @@ At [`e49bb98b`](https://github.com/tlaplus/Examples/tree/e49bb98b42b19f73a9b9f44
 
 ## What the build checks
 
-Both this package and the repository’s optional examples build apply `SwiftTLAGate` to `UpstreamPorts`. The plugin checks the whole target, including models that use `@PortModel` and the German protocol’s shared value types. It writes the TLA+ modules and a record of the accepted Swift declarations to the build folder. This step does not run TLC.
+The `UpstreamPorts` target uses `SwiftTLAGate`. Its German protocol models import their shared value types from `GermanProtocolTypes`. The plugin checks the whole target and writes TLA+ files, typed Swift bindings and checked models for comparison. TLC runs separately.
 
-When you copy a model into a client, add the plugin once to the target that declares the model. A separate test target can call `#check` without applying the plugin again. If the record is missing or out of date, the test reports a warning and still checks the model. See [setting up the model target](../Documentation/GettingStarted.md#try-it-in-swift).
+When you copy a model into a client, add the plugin once to the target that declares the model. A separate test target can import that module and call `#check`. See [setting up the model target](../Documentation/GettingStarted.md#try-it-in-swift).
 
 ## Inspecting a configuration
 

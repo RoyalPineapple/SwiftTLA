@@ -5,8 +5,6 @@
 package struct StateID: Hashable, Sendable {
     package let number: Int
 
-    package static let _tlaSource: Swift.String = "struct StateID: Hashable, Sendable {\n    package let number: Int\n}"
-
     package static func expression(`number` _field0: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "number", value: _field0.stateExpr)])))
     }
@@ -15,8 +13,6 @@ package struct StateID: Hashable, Sendable {
 /// Some states of the author's model: `members[n - 1]` says whether state `n` is in the set.
 package struct StateSet: Hashable, Sendable {
     package let members: [Bool]
-
-    package static let _tlaSource: Swift.String = "struct StateSet: Hashable, Sendable {\n    package let members: [Bool]\n}"
 
     package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
@@ -31,8 +27,6 @@ package struct StateGraph: Hashable, Sendable {
     package let targets: [Int]
     package let initial: [Int]
 
-    package static let _tlaSource: Swift.String = "struct StateGraph: Hashable, Sendable {\n    package let count: Int\n    package let offsets: [Int]\n    package let targets: [Int]\n    package let initial: [Int]\n}"
-
     package static func expression(`count` _field0: some SwiftTLA.TypedExpression<Int>, `offsets` _field1: some SwiftTLA.TypedExpression<[Int]>, `targets` _field2: some SwiftTLA.TypedExpression<[Int]>, `initial` _field3: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "count", value: _field0.stateExpr), .init(name: "offsets", value: _field1.stateExpr), .init(name: "targets", value: _field2.stateExpr), .init(name: "initial", value: _field3.stateExpr)])))
     }
@@ -41,8 +35,6 @@ package struct StateGraph: Hashable, Sendable {
 /// One claim of the author's model, numbered from one in declaration order.
 package struct ClaimID: Hashable, Sendable {
     package let number: Int
-
-    package static let _tlaSource: Swift.String = "struct ClaimID: Hashable, Sendable {\n    package let number: Int\n}"
 
     package static func expression(`number` _field0: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "number", value: _field0.stateExpr)])))
@@ -54,8 +46,6 @@ package struct ClaimID: Hashable, Sendable {
 package struct GoalSet: Hashable, Sendable {
     package let members: [Bool]
 
-    package static let _tlaSource: Swift.String = "struct GoalSet: Hashable, Sendable {\n    package let members: [Bool]\n}"
-
     package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
     }
@@ -65,8 +55,6 @@ package struct GoalSet: Hashable, Sendable {
 /// `members[i - 1]` says whether invariant `i` is in the set.
 package struct InvariantSet: Hashable, Sendable {
     package let members: [Bool]
-
-    package static let _tlaSource: Swift.String = "struct InvariantSet: Hashable, Sendable {\n    package let members: [Bool]\n}"
 
     package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
@@ -85,8 +73,6 @@ package struct Findings: Hashable, Sendable {
     package let lead: Int
     package let leadStop: Int
 
-    package static let _tlaSource: Swift.String = "struct Findings: Hashable, Sendable {\n    package let sources: [Int]\n    package let firstBreaks: [Int]\n    package let stop: Int\n    package let lead: Int\n    package let leadStop: Int\n}"
-
     package static func expression(`sources` _field0: some SwiftTLA.TypedExpression<[Int]>, `firstBreaks` _field1: some SwiftTLA.TypedExpression<[Int]>, `stop` _field2: some SwiftTLA.TypedExpression<Int>, `lead` _field3: some SwiftTLA.TypedExpression<Int>, `leadStop` _field4: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "sources", value: _field0.stateExpr), .init(name: "firstBreaks", value: _field1.stateExpr), .init(name: "stop", value: _field2.stateExpr), .init(name: "lead", value: _field3.stateExpr), .init(name: "leadStop", value: _field4.stateExpr)])))
     }
@@ -96,8 +82,6 @@ package struct Findings: Hashable, Sendable {
 /// `members[f - 1]` says whether field `f` is in the set.
 package struct FieldSet: Hashable, Sendable {
     package let members: [Bool]
-
-    package static let _tlaSource: Swift.String = "struct FieldSet: Hashable, Sendable {\n    package let members: [Bool]\n}"
 
     package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
@@ -109,8 +93,6 @@ package struct FieldSet: Hashable, Sendable {
 package struct GoalReport: Hashable, Sendable {
     package let reached: GoalSet
     package let searchedAll: Bool
-
-    package static let _tlaSource: Swift.String = "struct GoalReport: Hashable, Sendable {\n    package let reached: GoalSet\n    package let searchedAll: Bool\n}"
 
     package static func expression(`reached` _field0: some SwiftTLA.TypedExpression<GoalSet>, `searchedAll` _field1: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "reached", value: _field0.stateExpr), .init(name: "searchedAll", value: _field1.stateExpr)])))
@@ -124,8 +106,6 @@ package struct Trace: Hashable, Sendable {
     /// One move per adjacent pair in path + loop. Each is a one-based position in the original graph's
     /// targets, or zero for an implicit stutter. A nonempty loop ends back at the last state of the path.
     package let edges: [Int]
-
-    package static let _tlaSource: Swift.String = "struct Trace: Hashable, Sendable {\n    package let path: [Int]\n    package let loop: [Int]\n    package let edges: [Int]\n}"
 
     package static func expression(`path` _field0: some SwiftTLA.TypedExpression<[Int]>, `loop` _field1: some SwiftTLA.TypedExpression<[Int]>, `edges` _field2: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "path", value: _field0.stateExpr), .init(name: "loop", value: _field1.stateExpr), .init(name: "edges", value: _field2.stateExpr)])))
@@ -141,8 +121,6 @@ package struct Fairness: Hashable, Sendable {
     package let takes: [Bool]
     package let enabled: [Bool]
 
-    package static let _tlaSource: Swift.String = "struct Fairness: Hashable, Sendable {\n    package let strong: [Bool]\n    package let takes: [Bool]\n    package let enabled: [Bool]\n}"
-
     package static func expression(`strong` _field0: some SwiftTLA.TypedExpression<[Bool]>, `takes` _field1: some SwiftTLA.TypedExpression<[Bool]>, `enabled` _field2: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "strong", value: _field0.stateExpr), .init(name: "takes", value: _field1.stateExpr), .init(name: "enabled", value: _field2.stateExpr)])))
     }
@@ -151,8 +129,6 @@ package struct Fairness: Hashable, Sendable {
 /// The end of exploration, passed from the frontier to the caller through Explore and Checker.
 package enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {
     case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates
-
-    package static let _tlaSource: Swift.String = "enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {\n    case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -209,8 +185,6 @@ package enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {
 package enum TemporalStatus: String, CaseIterable, Hashable, Sendable {
     case satisfied, violated, unavailable, vacuous
 
-    package static let _tlaSource: Swift.String = "enum TemporalStatus: String, CaseIterable, Hashable, Sendable {\n    case satisfied, violated, unavailable, vacuous\n}"
-
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
         case .satisfied:
@@ -263,8 +237,6 @@ package enum Reason: String, CaseIterable, Hashable, Sendable {
     case temporalClaimsUnchecked
     /// No fair behavior exists, so a claim about every fair behavior says nothing.
     case noFairBehavior
-
-    package static let _tlaSource: Swift.String = "enum Reason: String, CaseIterable, Hashable, Sendable {\n    case stateLimit, statesExcluded, searchStopped\n    case temporalClaimsUnchecked\n    case noFairBehavior\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -319,8 +291,6 @@ package enum Verdict: Hashable, Sendable {
     case broken(trace: Trace)
     case undecided(reason: Reason)
 
-    package static let _tlaSource: Swift.String = "enum Verdict: Hashable, Sendable {\n    case holds\n    case broken(trace: Trace)\n    case undecided(reason: Reason)\n}"
-
     @_disfavoredOverload
     package static func `broken`(`trace` _payload0: some SwiftTLA.TypedExpression<Trace>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("broken"))), .init(name: "trace", value: _payload0.stateExpr)])))
@@ -341,8 +311,6 @@ package struct NumberedGraph: Hashable, Sendable {
     /// One entry for each node and one more: the number of edges that leave earlier nodes.
     package let offsets: [Int]
     package let targets: [Int]
-
-    package static let _tlaSource: Swift.String = "struct NumberedGraph: Hashable, Sendable {\n    package let count: Int\n    package let offsets: [Int]\n    package let targets: [Int]\n}"
 
     package static func expression(`count` _field0: some SwiftTLA.TypedExpression<Int>, `offsets` _field1: some SwiftTLA.TypedExpression<[Int]>, `targets` _field2: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "count", value: _field0.stateExpr), .init(name: "offsets", value: _field1.stateExpr), .init(name: "targets", value: _field2.stateExpr)])))
@@ -400,48 +368,6 @@ package enum EngineGraphs {
     package static func target(of edge: Int, in graph: NumberedGraph) -> Int {
         graph.targets[edge - 1]
     }
-
-    private static let _tlaSource: Swift.String = "enum EngineGraphs {\n    package static func met(_ reached: GoalSet, goals: Int) -> GoalSet {\n        GoalSet(members: (0 ..< goals).map { goal in\n                goal < reached.members.count && reached.members[goal]\n            })\n    }\n    package static func state(at index: Int, in trace: Trace) -> Int {\n        index < trace.path.count ? trace.path[index] : trace.loop[index - trace.path.count]\n    }\n    package static func connects(_ edge: Int, from source: Int, to destination: Int, in graph: StateGraph) -> Bool {\n        source > 0 && source <= graph.count && destination > 0 && destination <= graph.count && graph.offsets[source - 1] < edge && edge <= graph.offsets[source] && graph.targets[edge - 1] == destination\n    }\n    package static func implicitStep(at index: Int, pathCount: Int, loopCount: Int) -> Bool {\n        loopCount > 0 && (index + 1 < pathCount || (index + 1 == pathCount && loopCount == 1))\n    }\n    package static func isGraph(_ graph: NumberedGraph) -> Bool {\n        graph.count >= 0 && graph.offsets.count == graph.count + 1 && graph.offsets[0] == 0 && graph.offsets[graph.count] == graph.targets.count && (0 ..< graph.count).allSatisfy { node in\n            graph.offsets[node] <= graph.offsets[node + 1]\n        } && (0 ..< graph.targets.count).allSatisfy { edge in\n            graph.targets[edge] >= 1 && graph.targets[edge] <= graph.count\n        }\n    }\n    package static func firstEdge(of node: Int, in graph: NumberedGraph) -> Int {\n        graph.offsets[node - 1] + 1\n    }\n    package static func lastEdge(of node: Int, in graph: NumberedGraph) -> Int {\n        graph.offsets[node]\n    }\n    package static func target(of edge: Int, in graph: NumberedGraph) -> Int {\n        graph.targets[edge - 1]\n    }\n}"
-
-    @_disfavoredOverload
-    package static func met(_ reached: some SwiftTLA.TypedExpression<GoalSet>, goals: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<GoalSet> {
-        SwiftTLA.Expr<GoalSet>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!met", arity: 2), [.value(reached.stateExpr), .value(goals.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func state(at index: some SwiftTLA.TypedExpression<Int>, in trace: some SwiftTLA.TypedExpression<Trace>) -> SwiftTLA.Expr<Int> {
-        SwiftTLA.Expr<Int>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!state", arity: 2), [.value(index.stateExpr), .value(trace.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func connects(_ edge: some SwiftTLA.TypedExpression<Int>, from source: some SwiftTLA.TypedExpression<Int>, to destination: some SwiftTLA.TypedExpression<Int>, in graph: some SwiftTLA.TypedExpression<StateGraph>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!connects", arity: 4), [.value(edge.stateExpr), .value(source.stateExpr), .value(destination.stateExpr), .value(graph.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func implicitStep(at index: some SwiftTLA.TypedExpression<Int>, pathCount: some SwiftTLA.TypedExpression<Int>, loopCount: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!implicitStep", arity: 3), [.value(index.stateExpr), .value(pathCount.stateExpr), .value(loopCount.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func isGraph(_ graph: some SwiftTLA.TypedExpression<NumberedGraph>) -> SwiftTLA.Expr<Bool> {
-        SwiftTLA.Expr<Bool>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!isGraph", arity: 1), [.value(graph.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func firstEdge(of node: some SwiftTLA.TypedExpression<Int>, in graph: some SwiftTLA.TypedExpression<NumberedGraph>) -> SwiftTLA.Expr<Int> {
-        SwiftTLA.Expr<Int>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!firstEdge", arity: 2), [.value(node.stateExpr), .value(graph.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func lastEdge(of node: some SwiftTLA.TypedExpression<Int>, in graph: some SwiftTLA.TypedExpression<NumberedGraph>) -> SwiftTLA.Expr<Int> {
-        SwiftTLA.Expr<Int>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!lastEdge", arity: 2), [.value(node.stateExpr), .value(graph.stateExpr)]))
-    }
-
-    @_disfavoredOverload
-    package static func target(of edge: some SwiftTLA.TypedExpression<Int>, in graph: some SwiftTLA.TypedExpression<NumberedGraph>) -> SwiftTLA.Expr<Int> {
-        SwiftTLA.Expr<Int>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!target", arity: 2), [.value(edge.stateExpr), .value(graph.stateExpr)]))
-    }
 }
 
 extension StateID: SwiftTLA._GeneratedRecordValue {
@@ -496,15 +422,6 @@ extension StateID: SwiftTLA._GeneratedRecordValue {
 extension StateID: SwiftTLA.TLAValueType {
 }
 
-extension StateID: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "StateID"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension StateSet: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`members`, rhs.`members`)
@@ -555,15 +472,6 @@ extension StateSet: SwiftTLA._GeneratedRecordValue {
 }
 
 extension StateSet: SwiftTLA.TLAValueType {
-}
-
-extension StateSet: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "StateSet"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension StateGraph: SwiftTLA._GeneratedRecordValue {
@@ -639,15 +547,6 @@ extension StateGraph: SwiftTLA._GeneratedRecordValue {
 extension StateGraph: SwiftTLA.TLAValueType {
 }
 
-extension StateGraph: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "StateGraph"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension ClaimID: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`number`, rhs.`number`)
@@ -698,15 +597,6 @@ extension ClaimID: SwiftTLA._GeneratedRecordValue {
 }
 
 extension ClaimID: SwiftTLA.TLAValueType {
-}
-
-extension ClaimID: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "ClaimID"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension GoalSet: SwiftTLA._GeneratedRecordValue {
@@ -761,15 +651,6 @@ extension GoalSet: SwiftTLA._GeneratedRecordValue {
 extension GoalSet: SwiftTLA.TLAValueType {
 }
 
-extension GoalSet: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "GoalSet"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension InvariantSet: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`members`, rhs.`members`)
@@ -820,15 +701,6 @@ extension InvariantSet: SwiftTLA._GeneratedRecordValue {
 }
 
 extension InvariantSet: SwiftTLA.TLAValueType {
-}
-
-extension InvariantSet: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "InvariantSet"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension Findings: SwiftTLA._GeneratedRecordValue {
@@ -911,15 +783,6 @@ extension Findings: SwiftTLA._GeneratedRecordValue {
 extension Findings: SwiftTLA.TLAValueType {
 }
 
-extension Findings: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "Findings"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension FieldSet: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`members`, rhs.`members`)
@@ -970,15 +833,6 @@ extension FieldSet: SwiftTLA._GeneratedRecordValue {
 }
 
 extension FieldSet: SwiftTLA.TLAValueType {
-}
-
-extension FieldSet: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "FieldSet"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension GoalReport: SwiftTLA._GeneratedRecordValue {
@@ -1038,15 +892,6 @@ extension GoalReport: SwiftTLA._GeneratedRecordValue {
 }
 
 extension GoalReport: SwiftTLA.TLAValueType {
-}
-
-extension GoalReport: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "GoalReport"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension Trace: SwiftTLA._GeneratedRecordValue {
@@ -1115,15 +960,6 @@ extension Trace: SwiftTLA._GeneratedRecordValue {
 extension Trace: SwiftTLA.TLAValueType {
 }
 
-extension Trace: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "Trace"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension Fairness: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`strong`, rhs.`strong`) && SwiftTLA._formalValuesEqual(lhs.`takes`, rhs.`takes`) && SwiftTLA._formalValuesEqual(lhs.`enabled`, rhs.`enabled`)
@@ -1190,28 +1026,10 @@ extension Fairness: SwiftTLA._GeneratedRecordValue {
 extension Fairness: SwiftTLA.TLAValueType {
 }
 
-extension Fairness: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "Fairness"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension ExplorationOutcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension ExplorationOutcome: SwiftTLA.TLAValueType {
-}
-
-extension ExplorationOutcome: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "ExplorationOutcome"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
 }
 
 extension TemporalStatus: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -1220,85 +1038,67 @@ extension TemporalStatus: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollecti
 extension TemporalStatus: SwiftTLA.TLAValueType {
 }
 
-extension TemporalStatus: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "TemporalStatus"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension Reason: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
 extension Reason: SwiftTLA.TLAValueType {
 }
 
-extension Reason: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "Reason"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
 extension Verdict: SwiftTLA.TLAValueType {
     package static var defaultValue: Self {
-        .holds
+    .holds
     }
     package var tlaValue: SwiftTLA.TLAValue {
         switch self {
         case .holds:
-            return .record(SwiftTLA.TLARecord([.init("tag", .string("holds"))]))
-        case .broken(let _payload0):
-            return .record(SwiftTLA.TLARecord([.init("tag", .string("broken")), .init("trace", _payload0.tlaValue)]))
-        case .undecided(let _payload0):
-            return .record(SwiftTLA.TLARecord([.init("tag", .string("undecided")), .init("reason", _payload0.tlaValue)]))
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("holds"))]))
+    case .broken(let _payload0):
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("broken")), .init("trace", _payload0.tlaValue)]))
+    case .undecided(let _payload0):
+        return .record(SwiftTLA.TLARecord([.init("tag", .string("undecided")), .init("reason", _payload0.tlaValue)]))
         }
     }
     package init?(formalValue: SwiftTLA.TLAValue) {
         guard case .record(let record) = formalValue, let rawTag = record.value(named: "tag"),
               case .string(let tag) = rawTag else {
-            return nil
-        }
+        return nil
+    }
         switch tag {
         case "holds":
-            guard record.fields.count == 1 else {
-                return nil
-            }
-            self = .holds
-        case "broken":
-            guard record.fields.count == 2 else {
-        return nil
-    }
-            func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
-                guard let raw0 = record.value(named: "trace"), let payload0 = P0(formalValue: raw0) else {
+        guard record.fields.count == 1 else {
             return nil
         }
-                return make(payload0)
-            }
-            guard let value = decode(Self.broken(trace:)) else {
+        self = .holds
+    case "broken":
+        guard record.fields.count == 2 else {
         return nil
     }
-            self = value
-        case "undecided":
-            guard record.fields.count == 2 else {
-        return nil
-    }
-            func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
-                guard let raw0 = record.value(named: "reason"), let payload0 = P0(formalValue: raw0) else {
+        func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+            guard let raw0 = record.value(named: "trace"), let payload0 = P0(formalValue: raw0) else {
             return nil
         }
-                return make(payload0)
-            }
-            guard let value = decode(Self.undecided(reason:)) else {
+            return make(payload0)
+        }
+        guard let value = decode(Self.broken(trace:)) else {
         return nil
     }
-            self = value
+        self = value
+    case "undecided":
+        guard record.fields.count == 2 else {
+        return nil
+    }
+        func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+            guard let raw0 = record.value(named: "reason"), let payload0 = P0(formalValue: raw0) else {
+            return nil
+        }
+            return make(payload0)
+        }
+        guard let value = decode(Self.undecided(reason:)) else {
+        return nil
+    }
+        self = value
         default:
-            return nil
+        return nil
         }
     }
     package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
@@ -1324,15 +1124,6 @@ extension Verdict: SwiftTLA.TLAValueType {
         hasher.combine(2)
         hasher.combine(p0)
         }
-    }
-}
-
-extension Verdict: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "Verdict"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
     }
 }
 
@@ -1400,22 +1191,4 @@ extension NumberedGraph: SwiftTLA._GeneratedRecordValue {
 }
 
 extension NumberedGraph: SwiftTLA.TLAValueType {
-}
-
-extension NumberedGraph: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "NumberedGraph"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .source(_tlaSource)
-    }
-}
-
-extension EngineGraphs: SwiftTLA.TLALinked {
-    package static var tlaSwiftName: Swift.String {
-        "EngineGraphs"
-    }
-    package static var tlaLinkage: SwiftTLA.TLALinkage {
-        .librarySource(_tlaSource)
-    }
 }

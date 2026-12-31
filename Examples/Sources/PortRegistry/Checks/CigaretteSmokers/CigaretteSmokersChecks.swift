@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum CigaretteSmokersChecks {
-    package typealias Run = PortCheck<CigaretteSmokersModel.Machine>
+    package typealias Run = PortCheck<CigaretteSmokersModel>
 
     package static let cigaretteSmokers = Run("CigaretteSmokers",
         configuration: .init(ingredients: [.matches, .paper, .tobacco], offers: [[.matches, .paper], [.matches, .tobacco], [.paper, .tobacco]]),

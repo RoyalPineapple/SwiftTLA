@@ -10,7 +10,7 @@ import UpstreamParity
 struct ExportedTypeOKTLCTests {
     @Test("TLC finds no TypeOK violation in the faithful export", .enabled(if: pinnedTLCIsInstalled))
     func faithfulExportKeepsItsTypes() throws {
-        let bundle = try CheckedTurn(machine: AuthoredStorageModel.Machine.self, in: "AuthoredStorageFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: AuthoredStorageModel.self, in: "AuthoredStorageFixtures.swift").bundle
         #expect(bundle.cfg.contains("INVARIANT TypeOK"), "\(bundle.cfg)")
         let (outcome, output) = try pinnedTLCRun(modules: bundle.files.map { ($0.name, $0.tla) },
             root: bundle.root.name, cfg: bundle.cfg, id: "typeok-faithful")
@@ -22,7 +22,7 @@ struct ExportedTypeOKTLCTests {
     func mistranslatedStepBreaksTypeOK() throws {
         // The rendered step of `link` writes `{"b"}`, a set of `Node`. A mistranslation that writes a value
         // that is not a `Node` keeps the module well formed, and no authored invariant reads `links`.
-        let bundle = try CheckedTurn(machine: AuthoredStorageModel.Machine.self, in: "AuthoredStorageFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: AuthoredStorageModel.self, in: "AuthoredStorageFixtures.swift").bundle
         var lines = bundle.root.tla.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let step = try #require(lines.firstIndex { $0.contains(#"links' = from :> {"b"} @@ links"#) }, "\(bundle.root.tla)")
         lines[step] = lines[step].replacingOccurrences(of: "{\"b\"}", with: "{\"c\"}")

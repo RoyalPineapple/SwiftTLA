@@ -26,7 +26,6 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
     let stateReads = Locked<[Int]>([])
     let decisions = Locked<[Bool]>([])
 
-    static var hasActionConstraint: Bool { Rule.constrained }
     static var formalPropertyNames: [Property: String] {
         [.allowed: "Allowed", .reachedTerminal: "ReachedTerminal", .due: "Due"]
     }
@@ -46,31 +45,37 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
         stateReads.withLock { $0.append(snapshot) }
         return true
     }
-    func satisfiesActionConstraint(to successor: Self) throws -> Bool {
-        guard parallel else { return true }
-        let accepts = successor.admitted
-        decisions.withLock { $0.append(accepts) }
-        return accepts
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? {
+        guard Rule.constrained else { return nil }
+        return { source, successor, _ in
+            guard source.parallel else { return true }
+            let accepts = successor.admitted
+            source.decisions.withLock { $0.append(accepts) }
+            return accepts
+        }
     }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         guard checking.contains(.allowed) && snapshot == 1 else { return [] }
         if faultOnArrival { throw NativeMachineEvaluationError.noMatchingCase }
         return [.allowed]
     }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        checking.contains(.reachedTerminal) && snapshot == 3 ? [.reachedTerminal] : []
+    }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard selected == nil || selected == .advance else { return }
         expansions.withLock { $0.append(snapshot) }
         guard snapshot == 0 else { return }
         guard try visit(.attempt(.advance)) else { return }
         var visitorFailed = false
-        func send(_ next: Self) throws -> Bool {
-            do { return try visit(.step(.init(action: .advance, successor: next))) }
+        func send(_ next: Self, choices: ChoiceScript? = nil) throws -> Bool {
+            do { return try visit(.step(.init(action: .advance, successor: next, choices: choices))) }
             catch {
                 visitorFailed = true
                 throw error
@@ -85,25 +90,25 @@ private struct ChoiceProbe<Rule: Admission>: StateMachine {
             return
         }
         if refuseReply {
-            try _forEachAuthoredSuccessor(of: 0, { _ in
-                if try !_oneOf([false, true]) {
-                    _ = try _serviceAnswer([false], site: "poll") { _ in false }
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { _, choices, _ in
+                if try !_oneOf([false, true], choices: choices) {
+                    _ = try _serviceAnswer([false], site: "poll", services: nil, choices: choices) { _ in false }
                     throw Refusal(reason: "wait")
                 }
-            }, { _ in _ = try send(self) })
+            }, { _, choices in _ = try send(self, choices: choices) })
             return
         }
         do {
-            try _forEachAuthoredSuccessor(of: 0, { value in
-                value = try _oneOf(bindings)
+            try _forEachAuthoredSuccessor(of: 0, resuming: cursor, { value, choices, _ in
+                value = try _oneOf(bindings, choices: choices)
                 let chosen = value
                 attempts.withLock { $0.append(chosen) }
                 if value == 2 { throw NativeMachineEvaluationError.divisionByZero }
                 if value == 4 { throw NativeMachineEvaluationError.emptySequence }
-            }, { value in
+            }, { value, choices in
                 var successor = Self(snapshot: value, expansions: expansions, attempts: attempts)
                 successor.faultOnArrival = faultOnArrival
-                if try !send(successor) { throw Stop() }
+                if try !send(successor, choices: choices) { throw Stop() }
             })
         } catch is Stop {
             return
@@ -219,6 +224,54 @@ struct OrderedValidationVisitorTests {
         #expect(root.expansions.withLock { $0 } == [0])
     }
 
+    @Test("First-goal search stops at whichever comes first, the fault or the goal",
+          arguments: [false, true], [false, true])
+    func firstGoalAndFault(goalFirst: Bool, retaining: Bool) throws {
+        var root = start()
+        root.bindings = goalFirst ? [1, 3, 2] : [1, 2, 3]
+        if retaining {
+            func witness() throws -> [(action: OrderedChoiceProbe.Action?, state: Int)]? {
+                try ReachabilityGraph<OrderedChoiceProbe>.reachabilityWitness(
+                    initialMachines: [root], property: .reachedTerminal, maximumStates: 3)
+            }
+            if goalFirst {
+                let path = try #require(try witness())
+                #expect(path.map(\.state) == [0, 3])
+                #expect(path.map(\.action) == [nil, .advance])
+            } else {
+                #expect(throws: NativeMachineEvaluationError.divisionByZero) { _ = try witness() }
+            }
+        } else {
+            var terminal: [Result<Int, NativeMachineEvaluationError>] = []
+            let summary = try CheckerRun.run(initialMachines: [root], maximumStates: 3,
+                checking: .init(properties: [.reachedTerminal], checkDeadlock: false),
+                stopOnViolation: false, stopOnReachability: true) { event in
+                switch event {
+                case .reachability(let property, let state, let predecessor, let action):
+                    #expect(property == .reachedTerminal && predecessor == 0 && action == .advance)
+                    terminal.append(.success(state))
+                case .evaluationFailure(let source, let action, let reason):
+                    #expect(source == 0 && action == .advance)
+                    terminal.append(.failure(reason))
+                default: break
+                }
+            }
+            #expect(summary.states == 2 && summary.edges == 1)
+            #expect(!summary.deadlockFound)
+            if goalFirst {
+                #expect(terminal == [.success(3)])
+                #expect(summary.completion == .decisiveReachability)
+                #expect(summary.reachedProperties == [.reachedTerminal])
+            } else {
+                #expect(terminal == [.failure(.divisionByZero)])
+                #expect(summary.completion == .evaluationFailure(.divisionByZero))
+                #expect(summary.reachedProperties.isEmpty)
+            }
+        }
+        #expect(root.expansions.withLock { $0 } == [0])
+        #expect(root.attempts.withLock { $0 } == (goalFirst ? [1, 3] : [1, 2]))
+    }
+
     @Test("An effective admission limit prevents the next attempt",
           arguments: [false, true])
     func limitPrecedesFault(stopOnViolation: Bool) throws {
@@ -282,8 +335,8 @@ struct OrderedValidationVisitorTests {
 
     @Test("Linked actor turns retain the physical slot of a step that delivers an output")
     func preservesLinkedStep() throws {
-        typealias Bell = LinkedDoorbell.Machine
-        let start = try Bell.makeMachine()
+        typealias Bell = _CheckedSubject<LinkedDoorbell>
+        let start = try Bell(configuredWith: .init())
         var checks = ModelChecks<Bell.Property>(properties: [], checkDeadlock: false)
         for collect in [false, true] {
             checks.collectRuns = collect
@@ -310,12 +363,14 @@ struct OrderedValidationVisitorTests {
                 #expect(accepted.map(\.action) == keys.map(\.action))
                 #expect(accepted.map(\.target) == keys.map(\.snapshot))
                 if let runs {
-                    let vertex = try #require(runs.sources.first { $0.machine.snapshot == source.snapshot })
+                    let id = try #require(runs.sources.indices.first { runs.machine(at: $0).snapshot == source.snapshot })
+                    let vertex = runs.sources[id]
                     #expect(vertex.complete)
                     let turns = runs.turns[vertex.turns]
                     #expect(turns.map(\.inside) == keys.map(\.inside))
-                    #expect(turns.map(\.action) == keys.map(\.action))
-                    #expect(turns.map { runs.sources[$0.target].machine.snapshot } == keys.map(\.snapshot))
+                    let moves = vertex.turns.compactMap { runs.move(at: $0) }
+                    #expect(moves.map(\.action) == keys.map(\.action))
+                    #expect(moves.map { runs.machine(at: $0.target).snapshot } == keys.map(\.snapshot))
                 }
                 return raw
             }
@@ -330,7 +385,7 @@ struct OrderedValidationVisitorTests {
         }
     }
 
-    @Test("Equal endpoints and equal labels retain three admissions in callback order")
+    @Test("An unnamed constraint admits only the middle of three equal steps in exploration and sampling")
     func parallelPermissions() throws {
         var root = start()
         root.parallel = true
@@ -341,10 +396,23 @@ struct OrderedValidationVisitorTests {
         #expect(result.edges == 1)
         var evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
         #expect(!evidence.incomplete)
-        let first = try evidence.holds(root)
+        let first = try evidence.permitted(root) != nil
         #expect(first)
         #expect(root.stateReads.withLock { $0 } == [0])
         #expect(root.decisions.withLock { $0 } == [false, true, false])
         #expect(root.expansions.withLock { $0 } == [0, 1])
+
+        var sample = start()
+        sample.parallel = true
+        var generator = FirstCandidateGenerator()
+        let walk = try MachineSimulator.run(initialMachines: [sample], maximumDepth: 1,
+            checking: .init(properties: [], checkDeadlock: false), using: &generator)
+        guard case .inconclusive(let trace, .maximumDepth) = walk else {
+            Issue.record("Only the second binding should be eligible for the draw")
+            return
+        }
+        #expect(trace.map(\.state) == [0, 1])
+        #expect(trace.last?.ordinal == 2)
+        #expect(sample.decisions.withLock { $0 } == [false, true, false])
     }
 }

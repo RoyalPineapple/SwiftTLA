@@ -10,7 +10,7 @@ extension ExecutableFieldIdentityTests {
     @Test("The declared scalar payload passes membership before enabledness, dispatch and checking")
     func payloadEnabledness() throws {
         typealias Counter = EnablednessCounter
-        let first = try Counter.Machine.makeMachine()
+        let first = try Counter(configuredWith: .init())
         let registered: Counter.Action = .raise(to: 2)
         #expect(try first.enabledActions() == [registered])
         #expect(try first.formalCall(for: registered) == FormalActionCall(name: "Raise", arguments: [.int(2)]))
@@ -22,7 +22,7 @@ extension ExecutableFieldIdentityTests {
             #expect(try first.successors(for: rejected).isEmpty)
             var trial = first
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: reason)) {
-                try trial.step(rejected)
+                try trial._step(rejected)
             }
             #expect(trial.snapshot == first.snapshot)
         }
@@ -30,15 +30,15 @@ extension ExecutableFieldIdentityTests {
         var arrival = first
         try arrival.step(registered)
         let accepted = arrival.snapshot
-        #expect(arrival.state.value == 2)
+        #expect(arrival.value == 2)
         #expect(try first.isEnabled(registered))
         #expect(try first.successors(for: registered).map(\.snapshot) == [arrival.snapshot])
         #expect(try arrival.enabledActions() == [.next])
         try arrival.step(.next)
-        #expect(arrival.state.value == 3)
+        #expect(arrival.value == 3)
         #expect(try arrival.enabledActions().isEmpty)
 
-        var actual: [Counter.Action: [Counter.Machine.Snapshot]] = [:]
+        var actual: [Counter.Action: [Counter]] = [:]
         let found = try first.visitSuccessors { label, next in
             actual[label, default: []].append(next.snapshot)
             return true
@@ -48,10 +48,10 @@ extension ExecutableFieldIdentityTests {
         #expect(actual[registered] == [accepted])
 
         for selected in [true, false] {
-            let scenario = CheckRequest<Counter.Machine>(
+            let scenario = CheckRequest<Counter>(
                 selected ? "WithAvailable" : "WithoutAvailable", checking: selected ? [.Available] : [], deadlock: nil)
             let graph = try scenario.explore(maximumStates: 4)
-            #expect(graph.states.map(\.state.value).sorted() == [0, 2, 3])
+            #expect(graph.states.map(\.value).sorted() == [0, 2, 3])
             #expect(graph.edgeCount == 2)
             #expect(graph.safetyViolations.isEmpty)
         }
@@ -60,7 +60,7 @@ extension ExecutableFieldIdentityTests {
     @Test("Pinned TLC sees the same payload membership and transitions with and without the selected Available invariant",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredPayloadEnabledness() throws {
-        let turn = try CheckedTurn(machine: EnablednessCounter.Machine.self, in: "StructEnablednessFixtures.swift")
+        let turn = try CheckedTurn(machine: EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
         let exported = turn.bundle
         let raise = try turn.action("raise")
         let finish = try turn.action("next")
@@ -86,7 +86,7 @@ extension ExecutableFieldIdentityTests {
             """#
         for selected in [true, false] {
             let keys: Set<String> = selected ? ["Available"] : []
-            let request = CheckRequest<EnablednessCounter.Machine>("payload", checking: selected ? [.Available] : [], deadlock: nil)
+            let request = CheckRequest<EnablednessCounter>("payload", checking: selected ? [.Available] : [], deadlock: nil)
             let rendered = try checkedScenario(request, in: "StructEnablednessFixtures.swift")
             #expect(rendered.invariantNames == keys)
             let bundle = rendered.tlaBundle

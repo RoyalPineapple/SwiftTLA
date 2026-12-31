@@ -176,26 +176,39 @@ jobs:
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
 
-  # The Infinite Deli is a package of its own, so no other job builds it. Every chapter's models, checks
-  # and actor runs are tests there. Its whole-deli checks take minutes each in a debug build, so it runs
-  # beside the other Ubuntu jobs rather than after them.
+  # SwiftPM runs the Deli test products in sequence. Give each chapter its own
+  # runner and run its complete product serially, even if another chapter fails.
   infinite-deli:
-    name: Build The Infinite Deli and run its chapter tests
+    name: The Infinite Deli · ${{ matrix.chapter }}
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ !cancelled() && !inputs.upstream_examples && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: [Chapter01, Chapter02, Chapter03, Chapter04]
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Build The Infinite Deli and run its chapter tests
+      - name: Build and run the chapter tests
         working-directory: Documentation/TheInfiniteDeli
         run: |
           set -euo pipefail
           swift --version
-          swift build --build-tests -j 3
-          swift test --skip-build 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
+          # SwiftPM 6.4 on Linux can build a selected product without its test runner.
+          export SWIFTTLA_DELI_CHAPTER="${{ matrix.chapter }}"
+          # Chapter 1 visits one million states. Optimize the run and keep runtime assertions enabled.
+          configuration=debug
+          build=(-j 3)
+          if [[ "$SWIFTTLA_DELI_CHAPTER" == Chapter01 ]]; then
+            configuration=release
+            # Match the optimized Linux suites. Keep source locations without emitting full debug info.
+            build=(-j 4 -Xswiftc -gline-tables-only)
+          fi
+          swift build --build-tests "${build[@]}" -c "$configuration" -Xswiftc -assert-config -Xswiftc Debug
+          stdbuf -oL -eL swift test -c "$configuration" --skip-build --no-parallel 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
 
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
@@ -302,34 +315,56 @@ jobs:
           "${verify[@]}" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-before.log"
           cp Package.swift Package.resolved "$evidence/"
           build_flags=(-c release -j "$jobs" --disable-automatic-resolution)
-          { time "${launch[@]}" test "${build_flags[@]}" --filter AccessoryResetPairTests; } 2>&1 | tee "$evidence/tests.log"
-          for test in MissingResetNoticeReplaysAndInstallingItRepairsThePair RejectedDeliveryLeavesBothParticipantsAndTheirQueuesUntouched SettledResetMatchesTheInterleavingAcrossThePendingNotice; do
-            grep -E "Test Case .*test${test}.* passed" "$evidence/tests.log"
-          done
-          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough.log"
-          for config in without-reservation with-reservation; do
-            test -n "$(find "TicketOfficeExports/$config" -name '*.tla' -type f -size +0c -print -quit)"
-            test -n "$(find "TicketOfficeExports/$config" -name '*.cfg' -type f -size +0c -print -quit)"
-          done
-          cp -R TicketOfficeExports "$evidence/"
-          model_source=Sources/TicketOfficeWalkthrough/TicketOffice.swift
-          cp "$model_source" "$RUNNER_TEMP/TicketOffice.swift"
-          trap 'cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"' EXIT
-          python3 -c 'from pathlib import Path; import sys
-          file = Path(sys.argv[1])
-          text = file.read_text()
-          assert text.count("state.booked.count") == 1
-          file.write_text(text.replace("state.booked.count", "state.bookd.count"))' "$model_source"
-          if "${launch[@]}" build "${build_flags[@]}" --product TicketOfficeWalkthrough > "$evidence/misspelled-field.log" 2>&1; then
+          run_client_tests() {
+            { time "${launch[@]}" test "${build_flags[@]}" --filter 'AccessoryResetPairTests|DoubleBookingWalkthrough' \
+                --event-stream-output-path "$evidence/$1.jsonl" --event-stream-version 0; } 2>&1 | tee "$evidence/$1.log"
+            python3 - "$repo/scripts/check-semantic-probes.py" "$evidence/$1.jsonl" <<'PYTHON'
+          from pathlib import Path
+          import runpy, sys
+          probes = runpy.run_path(sys.argv[1])
+          finished, skipped = probes["observed"](Path(sys.argv[2]), native=True, multiple_products=True)
+          expected = {
+              "AccessoryResetPairTests/missingResetNoticeBreaksThePolicy",
+              "AccessoryResetPairTests/installedResetNoticeKeepsThePolicy",
+              "DoubleBookingWalkthrough/findsTheDoubleBooking",
+              "DoubleBookingWalkthrough/paymentRace",
+              "DoubleBookingWalkthrough/holdTheSeatBeforePayment",
+          }
+          actual = {probes["selector"](test) for test in finished}
+          if skipped or len(finished) != len(expected) or actual != expected:
+              sys.exit(f"Unexpected client results {finished}, skipped {skipped}")
+          PYTHON
+          }
+          run_client_tests tests
+
+          # Reuse the gate tool SwiftPM just built from the verified remote revision.
+          exporter="$(find .build -type f \( -name swifttla-export -o -name swifttla-export-tool \) \
+            ! -path '*/checkouts/*' ! -path '*.dSYM/*' -print -quit)"
+          test -x "$exporter"
+          export_policy() {
+            local output="$evidence/TicketOfficeExports/$1"
+            "$exporter" --output "$output" --set "reserveFirst=$2" Sources/TicketOfficeWalkthrough/TicketOffice.swift
+            test -s "$output/TicketOffice.tla"
+            grep -F 'INVARIANT oneSeat' "$output/TicketOffice.cfg"
+            grep -F "CONSTANT reserveFirst = $3" "$output/TicketOffice.cfg"
+          }
+          export_policy without-reservation false FALSE
+          export_policy with-reservation true TRUE
+
+          # Compile a rejected consumer without editing any of the pinned source files.
+          invalid=Tests/TicketOfficeWalkthroughTests/MisspelledField.swift
+          trap 'rm -f "$invalid"' EXIT
+          printf '%s\n' 'import TicketOfficeWalkthrough' 'func count(_ office: TicketOffice) -> Int { office.bookd.count }' > "$invalid"
+          if "${launch[@]}" test "${build_flags[@]}" --filter DoubleBookingWalkthrough > "$evidence/misspelled-field.log" 2>&1; then
             echo 'The misspelled field compiled'
             exit 1
           fi
           python3 -c 'import re, sys; print(re.sub(r"\x1b\[[0-9;]*m", "", sys.stdin.read()), end="")' \
             < "$evidence/misspelled-field.log" |
-            grep -E 'TicketOffice\.swift:[0-9]+:[0-9]+: error:.*bookd'
-          cp "$RUNNER_TEMP/TicketOffice.swift" "$model_source"
+            grep -E 'MisspelledField\.swift:[0-9]+:[0-9]+: error:.*has no member .*bookd'
+          rm "$invalid"
           trap - EXIT
-          { time "${launch[@]}" run "${build_flags[@]}" TicketOfficeWalkthrough; } 2>&1 | tee "$evidence/walkthrough-restored.log"
+          run_client_tests tests-restored
           "${verify[@]}" --unchanged-lockfile "$evidence/Package.resolved" "$SWIFT_TLA_SHA" "$client" | tee "$evidence/checkout-after.log"
       - name: Retain the remote dependency, platform and client evidence
         if: always()
@@ -354,14 +389,14 @@ jobs:
         # four slowest scenarios each take a shard of their own (ScenarioValidationTests.swift).
         # A TLC supplement runs only the two products holding tests gated on
         # FINITE_GRAPH_TOOL_ROOT with the pinned TLC installed, so every gated test runs, not only the registered probes.
-        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || needs.changes.outputs.tlc_only == 'true' && '["tlc-backed"]' || '["ordinary","ordinary-testing","ordinary-temporal"]') }}
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || needs.changes.outputs.tlc_only == 'true' && '["tlc-backed"]' || '["ordinary","ordinary-testing","ordinary-temporal"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || (matrix.suite == 'tlc-backed' || matrix.suite == 'ordinary') && 240 || 120 }}
     env:
+      # Run these suites once in Release. The Debug job uses the same selector to exclude them.
+      OPTIMIZED_PARITY: 'UpstreamParityTests|AsyncTerminationDetectionCorpusExecutionTests|DieHardestCorpusCheckingTests|EWD840AnimationCorpusExecutionTests|LoopInvarianceCorpusCheckingTests|ReadersWritersCorpusCheckingTests|StaleShrinkTests|TeachingConcurrencyCorpusStateGraphTests'
       # Package.swift builds the upstream ports and their tests only when this is set.
       SWIFTTLA_UPSTREAM_EXAMPLES: ${{ startsWith(matrix.suite, 'ordinary') == false && matrix.suite != 'tlc-backed' && '1' || '' }}
-      # These two suites run optimized; Package.swift says what they leave out.
-      SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || startsWith(matrix.suite, 'scenarios-')) && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -379,15 +414,15 @@ jobs:
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
       # their build products are kept between runs.
       - name: Restore dependency build products
-        if: startsWith(matrix.suite, 'ordinary') || matrix.suite == 'tlc-backed'
+        if: startsWith(matrix.suite, 'ordinary') || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         uses: actions/cache@v4
         with:
           path: .build
           # One saved copy per dependency set. A checkout gives every source file of this package a new
           # modification time, so SwiftPM rebuilds this package's targets and reuses only the dependencies.
-          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.suite == 'ordinary-temporal' && 'release' || 'debug' }}-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
           # A change to this file or the dependencies still starts from the last saved dependency builds.
-          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ matrix.suite == 'ordinary-temporal' && 'release' || 'debug' }}-
 
       # The dependency cache may include diagnostics from a previous build.
       - name: Identify the qualification tree
@@ -403,23 +438,35 @@ jobs:
           echo "key=$tree-$RUNNER_OS-$RUNNER_ARCH-$tools" >> "$GITHUB_OUTPUT"
 
       - name: Install the pinned TLC for the TLC-backed tests
-        if: matrix.suite == 'tlc-backed'
+        if: matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: scripts/setup-finite-graph-tools.sh --tool-root "$GITHUB_WORKSPACE/.build/finite-graph-tools" --skip-inputs
 
-      # The ordinary product rebuilds the macro fixtures and test target after checkout,
-      # even on a dependency cache hit. Give compilation its own budget. The test step
-      # still builds incrementally and runs every selected product under its usual limit.
-      - name: Compile the ordinary Swift test target
-        if: matrix.suite == 'ordinary'
+      - name: Select the test products for this job
+        run: |
+          case '${{ matrix.suite }}' in
+            ordinary) products="SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests" ;;
+            ordinary-testing) products="SwiftTLATestingTests CompositionShapeTests" ;;
+            tlc-backed) products="SwiftTLATests SwiftTLAGateTests" ;;
+            upstream-examples) products="SwiftTLATests SwiftTLAParityTests" ;;
+            ordinary-temporal) products="LinkedCompositionTests" ;;
+            scenarios-[0-9]) products="SwiftTLAParityTests" ;;
+            *) exit 64 ;;
+          esac
+          echo "SWIFTTLA_TEST_PRODUCTS=$products" >> "$GITHUB_ENV"
+
+      # On Linux SwiftPM can build a selected product without its launcher. Build the aggregate
+      # for the products assigned to this job, then reuse it for every filter and serial rerun.
+      - name: Build test bundles and launchers
+        if: matrix.suite == 'ordinary' || matrix.suite == 'ordinary-testing' || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         timeout-minutes: 115
         run: |
           set -euo pipefail
           mkdir -p .build/test-diagnostics
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
-          swift build --target SwiftTLATests --configuration debug -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
+          swift build --build-tests --configuration debug -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
             -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors \
             -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
             2>&1 | tee .build/test-diagnostics/ordinary-build.log
@@ -440,23 +487,28 @@ jobs:
               serial=(LinkedRunTests ConcurrentNativeCheckTests)
               serial_product=(--test-product SwiftTLATests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
-            ordinary-testing) configuration=debug; selection=() ;;
-            # Run every bounded prefix check against the runtime without first building the compiler fixtures.
-            # The Linux SwiftBuild aggregate links a separate launcher as well as the test bundle.
-            ordinary-temporal) configuration=debug; selection=(--filter LivenessRootSkipTests)
-              export SWIFTTLA_TEMPORAL_TESTS_ONLY=1 ;;
+            ordinary-testing) configuration=debug; selection=()
+              # Keep the one-minute service, cancellation and lock deadlines independent of the parallel queue.
+              serial=(cannotLaunchAfterStop writeWhileSuspended WorkerCancellationTests abandonedLock)
+              serial_product=(--test-product SwiftTLATestingTests) ;;
+            # Run both bounded graph sweeps once, optimized with assertions enabled.
+            ordinary-temporal) configuration=release; selection=(--filter 'LivenessRootSkipTests|LivenessSelfCheckTests|CheckerTerminationTests') ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
               # Record the current full selection once before cutting over to the disjoint selectors.
-              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests' --skip 'LivenessSelfCheckTests/everyThreeStateGraph')
+              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
+              # The ordinary suite owns these two exhaustive native graph checks. Neither invokes TLC.
+              selection+=(--skip 'ShortestTraceSearchModelTests/(checksEverySmallGraph|checksSampledFourStateGraphs)\(')
               serial_tlc=$(python3 scripts/check-semantic-probes.py --serial-tlc)
               test -n "$serial_tlc"
               serial=(LinkedRunTests ConcurrentNativeCheckTests "$serial_tlc")
               serial_product=(--test-product SwiftTLATests) ;;
-            upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
-            upstream) selection=(--filter UpstreamParityTests) ;;
+            upstream-examples)
+              configuration=debug
+              export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
+              selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip "$OPTIMIZED_PARITY|ScenarioValidationTests") ;;
             scenarios-[0-9])
               # ScenarioValidationTests chooses the scenarios of each of the ten shards.
               export SWIFTTLA_SCENARIO_SHARD="${{ matrix.suite }}"
@@ -497,47 +549,38 @@ jobs:
           fi
           flags=(--configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 4 || 1 }}")
           # Optimize the build-time tools (the manifest and the package plugins' executables), keeping their
-          # assertions; the code under test stays a debug build. Since Swift 6.4 this flag no longer reaches the
-          # macro plugins or the swift-syntax they link: those build with -Onone like the rest of a debug build.
+          # assertions. Since Swift 6.4 this flag no longer reaches the macro plugins or swift-syntax.
           flags+=(-Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug)
           # The product tests run in parallel; a suite that needs order says so with `.serialized`. By default
           # Swift Testing starts every test at once, so an asynchronous test queues behind thousands of others and
           # its time limit measures the queue. The manual upstream lanes keep running one test at a time.
           order=(--experimental-maximum-parallelization-width 8)
           [[ '${{ matrix.suite }}' == ordinary* || '${{ matrix.suite }}' == tlc-backed ]] || order=(--no-parallel)
-          # Each ordinary leg builds and runs only its own test products, one product at a time.
-          products=()
-          case '${{ matrix.suite }}' in
-            ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
-            # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
-            ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
-            # A runtime filter still builds unrelated test products. Only these two contain TLC-gated tests.
-            tlc-backed) products=(SwiftTLATests SwiftTLAGateTests) ;;
-          esac
-          if (( ${#products[@]} )); then
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then flags+=(-Xswiftc -enable-testing); fi
+          if [[ "$configuration" == debug ]]; then
+            read -ra products <<< "${SWIFTTLA_TEST_PRODUCTS:?missing product assignment}"
             : > .build/test-diagnostics/swift-test.log
             for product in "${products[@]}"; do
               echo "::group::$product"
-              events=()
-              if [[ "$product" == SwiftTLATests || "$product" == SwiftTLAGateTests ]]; then
-                events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
-              fi
-              # Retain all liveness rows for reconciliation and stream the short partition progress to CI.
-              "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${events[@]}" "${selection[@]}" \
-                2>&1 | tee ".build/test-diagnostics/swift-test-$product.log" \
-                  | awk '!/^Liveness rows [0-9]+ / { print; fflush() }'
+              events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
+              "${launch[@]}" "${flags[@]}" "${order[@]}" --skip-build --test-product "$product" "${events[@]}" "${selection[@]}" \
+                2>&1 | tee ".build/test-diagnostics/swift-test-$product.log"
               echo "::endgroup::"
               cat ".build/test-diagnostics/swift-test-$product.log" >> .build/test-diagnostics/swift-test.log
               # Every product must run at least one test.
               grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' ".build/test-diagnostics/swift-test-$product.log"
             done
           else
+            # Keep full method and parameter identities for the temporal and parity runs too.
             "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
-              2>&1 | tee .build/test-diagnostics/swift-test.log
+              --event-stream-output-path .build/test-diagnostics/${{ matrix.suite }}.jsonl --event-stream-version 0 \
+              2>&1 | tee .build/test-diagnostics/swift-test.log \
+                | awk '!/^(Liveness rows [0-9]+|Checker batch native) / { print; fflush() }'
           fi
           if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
-            for test in 'every three-state graph' 'on four-state graphs'; do
-              grep -F "$test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
+            python3 scripts/check-semantic-probes.py --liveness .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
+            for test in 'on every three-state graph' 'on four-state graphs'; do
+              grep -F "shortest possible prefix $test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
             done
           fi
           # A filter or skip list that matches nothing must not pass.
@@ -569,11 +612,29 @@ jobs:
           fi
           # The TLC-backed leg must start a gated suite of each target, not skip it: one gated on the suite and one on the test.
           if [[ '${{ matrix.suite }}' == tlc-backed ]]; then
+            python3 scripts/check-semantic-probes.py --formal .build/test-diagnostics/swift-test.log | tee -a "$GITHUB_STEP_SUMMARY"
             for gated in 'Suite "?CheckedOutputTLCTests"?' 'Test "TLC checks the exported strongly connected components model'; do
               grep -Eq "$gated.* started" .build/test-diagnostics/swift-test.log
               if grep -Eq "$gated.* skipped" .build/test-diagnostics/swift-test.log; then exit 1; fi
             done
           fi
+
+      # Shard 1 runs just nano-large. Its Release build already contains the full parity product.
+      # Use a fresh process so that none of the scenario's retained graph survives into these tests.
+      - name: Run optimized parity tests from the existing build
+        if: matrix.suite == 'scenarios-1'
+        timeout-minutes: 115
+        run: |
+          set -euo pipefail
+          log=.build/test-diagnostics/upstream.log
+          swift test -c release --skip-build --no-parallel --filter "$OPTIMIZED_PARITY" \
+            --event-stream-output-path .build/test-diagnostics/upstream.jsonl --event-stream-version 0 \
+            2>&1 | tee "$log"
+          IFS='|' read -ra suites <<< "$OPTIMIZED_PARITY"
+          for suite in "${suites[@]}"; do
+            grep -Fq "Suite $suite passed after" "$log"
+          done
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log"
 
       - name: Require semantic probes against pinned TLC
         if: matrix.suite == 'ordinary'
@@ -656,6 +717,7 @@ jobs:
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
           DELI: ${{ needs.infinite-deli.result }}
+          UPSTREAM: ${{ inputs.upstream_examples }}
           CLIENTS: ${{ needs.portable-clients.result }}
           APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
@@ -683,7 +745,12 @@ jobs:
           fi
           test "$SUITES" = "$expected"
           test "$PORTABLE" = "$expected"
-          test "$DELI" = "$expected"
+          # The upstream supplement runs ports and scenarios. Ordinary CI owns the Deli.
+          if [ "$UPSTREAM" = true ]; then
+            test "$DELI" = skipped
+          else
+            test "$DELI" = "$expected"
+          fi
           test "$CLIENTS" = "$expected"
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"

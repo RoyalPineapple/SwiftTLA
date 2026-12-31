@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 struct NestedCacheTests {
-    private typealias Machine = ThreeLevels.Machine
+    private typealias Machine = _CheckedSubject<ThreeLevels>
     private typealias Edge = LinkedOwnershipEvidenceTests.Edge
 
     private func projectedEdges(_ graph: ReachabilityGraph<Machine>, using plan: LinkedSearch) throws -> Set<Edge> {
@@ -29,9 +29,7 @@ struct NestedCacheTests {
         let starts = try Machine.initialMachines()
         let root = try #require(starts.first)
         let limit = 1_000_000
-        let concrete = try TurnReceipt.recording(for: Machine.self) {
-            try request.checkReport(initial: starts, maximumStates: limit)
-        }
+        let concrete = try request.checkReport(initial: starts, maximumStates: limit)
         guard case .exhausted(let full) = concrete.outcome else {
             Issue.record("The concrete ThreeLevels search must exhaust")
             return
@@ -83,9 +81,7 @@ struct NestedCacheTests {
             let summaries = plan.roles.compactMap(\.reduction)
             #expect(summaries.compactMap(\.handle) == handles)
             #expect(summaries.compactMap(\.behavior) == behaviors)
-            let search = try TurnReceipt.recording(for: Machine.self) {
-                try request.checkReport(initial: starts, maximumStates: limit, plan: plan)
-            }
+            let search = try request.checkReport(initial: starts, maximumStates: limit, plan: plan)
             guard case .exhausted(let graph) = search.outcome else {
                 Issue.record("The projected ThreeLevels search must exhaust")
                 return
@@ -110,7 +106,7 @@ struct NestedCacheTests {
             #expect(turns.count == 6)
             let senders = turns.flatMap(\.events.delivered).map(\.sender)
             #expect(senders == ["self", "relay", "relay.chime", "relay"])
-            try request.verifyLinkedWitness(on: root, property: goal, turns: turns)
+            try request.verifyLinkedWitness(initial: starts, property: goal, turns: turns)
         }
     }
 }

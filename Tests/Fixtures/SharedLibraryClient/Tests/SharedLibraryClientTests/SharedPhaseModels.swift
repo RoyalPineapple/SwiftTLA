@@ -2,12 +2,7 @@ import SharedPhaseLibrary
 import SwiftTLA
 import SwiftTLAMacros
 
-@attached(member, names: arbitrary)
-@attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
-macro SharedModel() = #externalMacro(module: "SharedPhasePlugin", type: "SharedPhasePlugin.ModelMacro")
-
-@SharedModel
+@TLAModel
 struct AdmissionGate {
     private(set) var phase: SharedPhase = SharedPhase.available
 
@@ -17,7 +12,7 @@ struct AdmissionGate {
     }
 }
 
-@SharedModel
+@TLAModel
 struct ReleaseGate {
     private(set) var phase: SharedPhase = SharedPhase.occupied
 

@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) import SwiftTLA
 import Foundation
 import SwiftTLAGateCore
@@ -5,14 +6,14 @@ import Testing
 @testable import UpstreamParity
 
 struct ConstantProjectionRefinementTests {
-    private typealias Concrete = ConstantProjectionRefinement.Machine
+    private typealias Concrete = ConstantProjectionRefinement
 
     private var scenario: CheckRequest<Concrete> {
         .init("constantProjection", checking: [.Step], expectingViolations: [.Progress], deadlock: nil)
     }
 
     private func render(_ run: CheckRequest<Concrete>) throws -> any GraphSpecification {
-        let sources = try ["ConstantProjectionRefinement.swift", "GeneratedRefinementBehaviorFixtures.swift"].map { name in
+        let sources = try ["../CheckFixtures/ConstantProjectionRefinement.swift", "../CheckFixtures/GeneratedRefinementBehaviorFixtures.swift"].map { name in
             let url = testSourceFile(name)
             return (url.path, try String(contentsOf: url, encoding: .utf8))
         }
@@ -22,7 +23,7 @@ struct ConstantProjectionRefinementTests {
 
     @Test("A concrete step projected to a stutter simulates steps and violates fair abstract progress")
     func constantProjectionSeparatesStepAndProgress() throws {
-        typealias Abstract = FairRefinementTarget.Machine
+        typealias Abstract = FairRefinementTarget
         let run = scenario
         let report = try run.checkReport(maximumStates: 2)
         let coverage = report.coverage
@@ -40,11 +41,11 @@ struct ConstantProjectionRefinementTests {
         }
         #expect(graph.refinementFailures[.Step] == nil)
         #expect(graph.transitions.count == 2)
-        var concrete = try Concrete.makeMachine()
+        var concrete = try Concrete(configuredWith: .init())
         let before = concrete.snapshot
         try concrete.send(.advance)
         let after = concrete.snapshot
-        #expect(before.state.stage == 0 && after.state.stage == 1)
+        #expect(before.stage == 0 && after.stage == 1)
         #expect(try !concrete.isEnabled(.advance))
         let retained = try #require(graph.transitions[before]?.first)
         #expect(graph.transitions[before]?.count == 1)
@@ -55,14 +56,14 @@ struct ConstantProjectionRefinementTests {
         #expect(witness.cycle == [after, after])
         #expect(witness.cycleActions == [nil])
 
-        var abstract = try Abstract.makeMachine(configuration: .init(N: 1))
+        var abstract = try Abstract(configuredWith: .init(N: 1))
         let abstractStart = abstract.snapshot
-        #expect(abstractStart.state.value == 0)
+        #expect(abstractStart.value == 0)
         let scope = try #require(try abstract.fairnessConditions().first)
         #expect(scope.name == name && !scope.isStrong && scope.matches(.advance))
         #expect(try abstract.isEnabled(.advance))
         try abstract.send(.advance)
-        #expect(abstract.state.value == 1 && abstract.snapshot != abstractStart)
+        #expect(abstract.value == 1 && abstract.snapshot != abstractStart)
 
         let rendered = try render(run)
         let tla = rendered.tlaBundle.root.tla
@@ -96,7 +97,7 @@ struct ConstantProjectionRefinementTests {
 
         let native = try NativeScenarioRun(run, rendered: rendered, maximumStates: 2)
         let graph = try #require(native.native.graph)
-        var machine = try Concrete.makeMachine()
+        var machine = try Concrete(configuredWith: .init())
         let initial = try CanonicalState(machine.formalProjection(of: machine.snapshot)).key
         let invocation = try machine.formalCall(for: .advance)
         let label = try #require(rendered.actions.first { $0.sourceInvocationName == invocation.description }).renderedName

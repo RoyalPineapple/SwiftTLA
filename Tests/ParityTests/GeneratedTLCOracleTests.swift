@@ -62,7 +62,7 @@ struct GeneratedTLCOracleTests {
     @Test("expecting an invariant failure does not change TLC inputs or cache identity")
     func expectationsDoNotSelectOracleChecks() throws {
         let original = try #require(ConstantStateClaims.scenarios().first)
-        let changed = CheckRequest<ConstantStateClaims.Machine>(
+        let changed = CheckRequest<ConstantStateClaims>(
             original.name, label: original.displayName, configuration: original.configuration,
             checking: original.checking.properties, expectingViolations: [.absentWitness],
             deadlock: original.deadlockExpectation, checkingMode: original.checkingMode, behavior: original.behavior)
@@ -77,7 +77,7 @@ struct GeneratedTLCOracleTests {
     @Test("decisive stopping changes oracle cache identity without changing model semantics")
     func decisiveModeChangesCacheIdentity() throws {
         let decisive = try DieHardestChecks.mcDieHardest.request
-        let exhaustive = CheckRequest<DieHardestModel.Machine>(decisive.name, configuration: decisive.configuration,
+        let exhaustive = CheckRequest<DieHardestModel>(decisive.name, configuration: decisive.configuration,
             checking: [], expectingViolations: [.NotSolved])
         let pin = try testReferencePin()
         let decisiveBundle = try renderCorpusValidation(decisive).tlaBundle
@@ -96,10 +96,10 @@ struct GeneratedTLCOracleTests {
         let pin = try testReferencePin()
         let base = try GeneratedTLCOracle.cacheKey(
             scenario: configured, id: "ewd840-anim-0", maximumStates: 1_000_000, pin: pin)
-        let moreTraces = CheckRequest<EWD840AnimationModel.Machine>(configured.name, configuration: configured.configuration,
+        let moreTraces = CheckRequest<EWD840AnimationModel>(configured.name, configuration: configured.configuration,
             checking: [], expectingViolations: [.AnimInv], deadlock: nil,
             checkingMode: .simulation(traces: 101, maximumDepth: 100))
-        let deeper = CheckRequest<EWD840AnimationModel.Machine>(configured.name, configuration: configured.configuration,
+        let deeper = CheckRequest<EWD840AnimationModel>(configured.name, configuration: configured.configuration,
             checking: [], expectingViolations: [.AnimInv], deadlock: nil,
             checkingMode: .simulation(traces: 100, maximumDepth: 101))
         #expect(base != (try GeneratedTLCOracle.cacheKey(

@@ -12,13 +12,13 @@ struct SearchAgreementTests {
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 
-    private typealias Counter = HashCollisionCounter.Machine
+    private typealias Counter = HashCollisionCounter
 
     private func searchCounter<Identity: Hashable & Sendable>(
         _ comparison: NativeStateComparison?, generatedView: Bool = false, keepsEvidence: Bool = false,
         identity: @escaping (Counter) -> Identity
     ) throws -> (summary: MachineValidationSummary<Counter.Property>, values: [Int], failure: Int?) {
-        let start = try Counter.makeMachine()
+        let start = try Counter(configuredWith: .init())
         var checking = ModelChecks<Counter.Property>(properties: [.BelowTwo], checkDeadlock: false, stateComparison: comparison)
         checking.capturesIdentityEvidence = keepsEvidence
         var values: [Int] = []
@@ -28,8 +28,8 @@ struct SearchAgreementTests {
             stopOnViolation: true, identity: { machine, _ in identity(machine) }, _generatedView: generatedView
         ) { event in
             switch event {
-            case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
-            case .invariantFailure(.BelowTwo, let snapshot, _, _): failure = snapshot.state.value
+            case .state(_, let snapshot, _, _, _): values.append(snapshot.value)
+            case .invariantFailure(.BelowTwo, let snapshot, _, _): failure = snapshot.value
             default: break
             }
         }
@@ -40,7 +40,7 @@ struct SearchAgreementTests {
     @Test("A caller's own identity is compared exactly whatever comparison is asked for, so a weak hash misses nothing",
           arguments: [nil, NativeStateComparison.exact, .fingerprint64])
     func callerIdentityStaysExact(_ comparison: NativeStateComparison?) throws {
-        let result = try searchCounter(comparison) { CollidingIdentity(value: $0.state.value) }
+        let result = try searchCounter(comparison) { CollidingIdentity(value: $0.value) }
         #expect(result.summary.searchIdentity == .view)
         #expect(result.summary.stateComparison == .exact)
         #expect(result.values == [0, 1])
@@ -50,7 +50,7 @@ struct SearchAgreementTests {
 
     @Test("A generated VIEW is fingerprinted, so colliding fingerprints merge different VIEW values")
     func generatedViewIsFingerprinted() throws {
-        let result = try searchCounter(nil, generatedView: true) { CollidingIdentity(value: $0.state.value) }
+        let result = try searchCounter(nil, generatedView: true) { CollidingIdentity(value: $0.value) }
         #expect(result.summary.stateComparison == .fingerprint64)
         #expect(result.values == [0])
         // A streaming search keeps no VIEW values to compare, so it cannot say whether a hit was a collision.
@@ -60,7 +60,7 @@ struct SearchAgreementTests {
     @Test("A kept VIEW value tells a fingerprint collision from two snapshots that share a VIEW")
     func viewCollisionIsDetected() throws {
         let colliding = try searchCounter(nil, generatedView: true, keepsEvidence: true) {
-            CollidingIdentity(value: $0.state.value)
+            CollidingIdentity(value: $0.value)
         }
         #expect(colliding.summary.stateComparison == .fingerprint64)
         #expect(colliding.summary.fingerprintOmittedSnapshots == true)
@@ -75,11 +75,11 @@ struct SearchAgreementTests {
     @Test("Fingerprints of a generated VIEW tell 2,048 values apart, as exact comparison does",
           arguments: [NativeStateComparison.exact, .fingerprint64])
     func fingerprintWidth(_ comparison: NativeStateComparison) throws {
-        let start = try WideCounter.Machine.makeMachine()
+        let start = try WideCounter(configuredWith: .init())
         let summary = try CheckerRun.run(
             initialMachines: [start], maximumStates: 4_096,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
-            stopOnViolation: false, identity: { machine, _ in machine.state.value }, _generatedView: true
+            stopOnViolation: false, identity: { machine, _ in machine.value }, _generatedView: true
         ) { _ in }
         #expect(summary.stateComparison == comparison)
         #expect(summary.completion == .exhausted)
@@ -88,8 +88,8 @@ struct SearchAgreementTests {
 
     @Test("The retained graph has exactly the states and edges the search reports")
     func ordinaryModelHasTheSameStatesAndEdges() throws {
-        let initial = try SearchAgreementDiamond.Machine.makeMachine()
-        let checks = ModelChecks<SearchAgreementDiamond.Machine.Property>(properties: [], checkDeadlock: false)
+        let initial = try SearchAgreementDiamond(configuredWith: .init())
+        let checks = ModelChecks<SearchAgreementDiamond.Property>(properties: [], checkDeadlock: false)
 
         var stateEvents = 0
         var edgeEvents = 0
@@ -117,8 +117,8 @@ struct SearchAgreementTests {
     // violating second successor is generated.
     @Test("A successor over the state limit ends the check before a later violating successor")
     func limitBeforeViolationAmongOneStatesSuccessors() throws {
-        typealias Machine = SearchAgreementLimitBeforeViolation.Machine
-        let initial = try Machine.makeMachine()
+        typealias Machine = SearchAgreementLimitBeforeViolation
+        let initial = try Machine(configuredWith: .init())
         let checks = ModelChecks<Machine.Property>(properties: [.BelowTwo], checkDeadlock: false)
         #expect(try initial.successors().map(\.action) == [.stepToOne, .stepToTwo])
 
@@ -144,7 +144,7 @@ struct SearchAgreementTests {
         }
         #expect(counterexample.violations == [.invariant(.BelowTwo)])
         #expect(counterexample.trace.map(\.action) == [nil, .stepToTwo])
-        #expect(counterexample.trace.map(\.state.state.value) == [0, 2])
+        #expect(counterexample.trace.map(\.state.value) == [0, 2])
     }
 
     private func expectEarlierFailure<Machine: StateMachine>(_ initial: Machine, action: Machine.Action) throws {
@@ -191,14 +191,14 @@ struct SearchAgreementTests {
     // The graph keeps every state that matches a goal; the result names the first one found.
     @Test("The graph keeps every goal state and names the first one found")
     func reachabilityGoalMatchedByTwoStates() throws {
-        typealias Machine = SearchAgreementRepeatedGoal.Machine
-        let initial = try Machine.makeMachine()
+        typealias Machine = SearchAgreementRepeatedGoal
+        let initial = try Machine(configuredWith: .init())
         let checks = ModelChecks<Machine.Property>(properties: [.Positive], checkDeadlock: false)
 
         var matches: [Int] = []
         let streamed = try CheckerRun.run(initialMachines: [initial], maximumStates: 10,
             checking: checks, stopOnViolation: false) { event in
-            if case .reachability(.Positive, let snapshot, _, _) = event { matches.append(snapshot.state.value) }
+            if case .reachability(.Positive, let snapshot, _, _) = event { matches.append(snapshot.value) }
         }
         #expect(streamed.completion == .exhausted)
         #expect(streamed.reachedProperties == [.Positive])
@@ -207,13 +207,13 @@ struct SearchAgreementTests {
 
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 10, checking: checks)
         #expect(graph.transitions.count == 3)
-        #expect(Set(try #require(graph.reachabilityTargets[.Positive]).map(\.state.value)) == [1, 2])
+        #expect(Set(try #require(graph.reachabilityTargets[.Positive]).map(\.value)) == [1, 2])
         guard case .reached(let witness) = graph.reachabilityResults[.Positive] else {
             Issue.record("The goal is reachable")
             return
         }
-        #expect(witness.state.value == 1)
-        #expect(try graph.trace(to: witness).map(\.state.state.value) == [0, 1])
+        #expect(witness.value == 1)
+        #expect(try graph.trace(to: witness).map(\.state.value) == [0, 1])
     }
 
     @Test("explore, check and checkReport honour a scenario's VIEW")
@@ -229,7 +229,7 @@ struct SearchAgreementTests {
         let explored = try scenario.explore(maximumStates: 10)
         #expect(explored.transitions.count == 2)
         #expect(explored.transitions.values.reduce(0) { $0 + $1.count } == 2)
-        #expect(explored.states.map(\.state.history) == [0, 1])
+        #expect(explored.states.map(\.history) == [0, 1])
         guard case .exhausted(let checked) = try scenario.check(maximumStates: 10) else {
             Issue.record("The viewed scenario has nothing to violate")
             return
@@ -249,7 +249,7 @@ struct SearchAgreementTests {
 
     @Test("check and checkReport find a violation in a viewed state and none in a merged one")
     func viewedInvariants() throws {
-        typealias Machine = SearchAgreementViewedInvariants.Machine
+        typealias Machine = SearchAgreementViewedInvariants
         func expectViewScope(_ report: CheckReport<Machine>) {
             #expect(report.searchIdentity == .view)
             var scope = report.description.split(separator: "\n").dropFirst().prefix(5).map(String.init)
@@ -308,7 +308,7 @@ struct SearchAgreementTests {
         }
         #expect(complete.violations == [.invariant(.historyBelowTwo)])
         #expect(complete.trace.map(\.action) == [nil, .advance, .advance])
-        #expect(complete.trace.map(\.state.state.history) == [0, 1, 2])
+        #expect(complete.trace.map(\.state.history) == [0, 1, 2])
         let initial = try #require(initialMachines.first)
         let fullReport = try initial.checkReport(properties: merged.checking.properties,
             checkDeadlock: merged.checking.checkDeadlock, maximumStates: 10)
@@ -320,7 +320,7 @@ struct SearchAgreementTests {
             return
         }
         #expect(fullWitness.violations == complete.violations)
-        #expect(fullWitness.trace.map(\.state.state.history) == [0, 1, 2])
+        #expect(fullWitness.trace.map(\.state.history) == [0, 1, 2])
         #expect(fullReport.description.contains("historyBelowTwo  VIOLATED"))
 
         guard case .counterexample(let counterexample) = try separate.check(maximumStates: 10) else {
@@ -329,7 +329,7 @@ struct SearchAgreementTests {
         }
         #expect(counterexample.violations == [.invariant(.phaseStaysZero)])
         #expect(counterexample.trace.map(\.action) == [nil, .advance])
-        #expect(counterexample.trace.map(\.state.state.phase) == [0, 1])
+        #expect(counterexample.trace.map(\.state.phase) == [0, 1])
         let separateReport = try separate.checkReport(maximumStates: 10)
         expectViewScope(separateReport)
         #expect(separateReport.selectedViewOperator == separateViewOperator)
@@ -338,7 +338,7 @@ struct SearchAgreementTests {
             Issue.record("The report must show the counterexample")
             return
         }
-        #expect(reported.trace.map(\.state.state.phase) == [0, 1])
+        #expect(reported.trace.map(\.state.phase) == [0, 1])
         #expect(separateReport.description.contains("COUNTEREXAMPLE"))
         #expect(separateReport.description.contains("phaseStaysZero  VIOLATED"))
     }

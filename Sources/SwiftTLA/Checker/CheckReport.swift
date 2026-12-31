@@ -22,7 +22,7 @@ extension StateMachine {
     public var configurationForReport: String? { nil }
     public var copyBounds: [String: Int] { [:] }
     public static var hasStateConstraintForReport: Bool? { nil }
-    public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
+    public func describeForReport(_ snapshot: Identity) throws -> String { String(describing: snapshot) }
 
     @_spi(Checking)
     public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int,
@@ -353,21 +353,6 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         /// A selected requirement has no established verdict and none is known to have failed.
         case undetermined
 
-        fileprivate mutating func record(_ observed: ValidationExpectation?, expecting expected: ValidationExpectation) {
-            let previous: CheckVerdict.Summary = switch self {
-            case .noRequirements: .noRequirements
-            case .metWithinScope: .metWithinScope
-            case .undetermined: .undetermined
-            case .failed: .failed
-            }
-            self = switch CheckVerdict.updateSummary(previous, observed: .init(observed), expecting: .init(expected)) {
-            case .noRequirements: .noRequirements
-            case .metWithinScope: .metWithinScope
-            case .undetermined: .undetermined
-            case .failed: .failed
-            }
-        }
-
         fileprivate var label: String {
             switch self {
             case .noRequirements: "NONE"
@@ -381,7 +366,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public enum Goal: Sendable {
         /// A matched arrival. The boundary flag is true for a match outside the constrained graph,
         /// false for a match inside it, and nil when the report has not classified the match.
-        case reached(path: [(action: Machine.Action?, state: Machine.Snapshot)], atConstraintBoundary: Bool?)
+        case reached(path: [(action: Machine.Action?, state: Machine.Identity)], atConstraintBoundary: Bool?)
         /// No match after exhaustion of the selected search, with no known VIEW omissions.
         case unreachable
         /// No match among checked representatives or constraint probes. VIEW omitted complete snapshots.
@@ -440,7 +425,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             "\(isStrong ? "strong" : "weak") \(name)" + (usesProjection ? " (projected progress)" : "")
         }
 
-        package init(_ condition: MachineFairnessCondition<Machine.Snapshot, Machine.Action>) {
+        package init(_ condition: MachineFairnessCondition<Machine.Identity, Machine.Action>) {
             name = condition.name
             isStrong = condition.isStrong
             usesProjection = condition.changes != nil
@@ -501,7 +486,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let selectionSummary: SelectionSummary
     /// The actual candidate starts supplied to the traversal, before state constraints or VIEW deduplication.
     package private(set) var runs: RunEvidence<Machine>?
-    public let startingSnapshots: [Machine.Snapshot]
+    public let startingSnapshots: [Machine.Identity]
     public let context: Context
     public let maximumStates: Int
     public let checking: ModelChecks<Machine.Property>
@@ -520,8 +505,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let effectiveFairness: [FairnessScope]?
     public let publicActions: [PublicActionResult]
     public let description: String
-    package let goalReceipts: [Machine.Property: [Int: TurnReceipt]]
-    private let describeStartingSnapshot: @Sendable (Machine.Snapshot) throws -> String
+    package let violatedTemporalIds: [Machine.Property: String]
+    package let partialSafety: ReachabilityGraph<Machine>.ArrivalPaths
+    package let arrivalReceipts: [Machine.Property: [Int: TurnReceipt]]
+    private let describeStartingSnapshot: @Sendable (Machine.Identity) throws -> String
     private let exhaustedStartsMatch: Bool
 
     /// A typed summary for clients that present results without reading the diagnostic text.
@@ -574,10 +561,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     }
 
     package init(initial: [Machine], checking: ModelChecks<Machine.Property>, maximumStates: Int,
-         behavior: ModelBehavior, fairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?,
-         scenario: Context.Scenario? = nil,
-         requirements: Requirements = .init(),
-         search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
+                 behavior: ModelBehavior, fairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>])?,
+                 scenario: Context.Scenario? = nil,
+                 requirements: Requirements = .init(),
+                 search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
         publicActions = requirements.publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking
@@ -588,7 +575,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         var traversal: NativeTraversalCoverage?
         var traversalFairness: [FairnessScope] = []
         var fairnessResolution = NativeFairnessResolution.notRequested
-        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:], receipts: [:])
+        var partialFindings: ReachabilityGraph<Machine>.PartialFindings =
+            (goals: [:], temporalSafety: [:], receipts: [:], violatedTemporalIds: [:])
         let observation = ReachabilityGraph<Machine>.CheckObservation(resolveFairness: fairness,
             fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },
             partialFindings: { partialFindings = $0 })
@@ -620,13 +608,13 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         // A public state description can hide control state. Number the complete snapshots
         // encountered in this report's paths, reusing the number on a return to the same state.
-        var snapshotIDs: [Machine.Snapshot: Int] = [:]
-        func describeTraceState(_ state: Machine.Snapshot) throws -> String {
+        var snapshotIDs: [Machine.Identity: Int] = [:]
+        func describeTraceState(_ state: Machine.Identity) throws -> String {
             let id = snapshotIDs[state] ?? snapshotIDs.count
             snapshotIDs[state] = id
             return try "\(machine.describeForReport(state)) [snapshot \(id)]"
         }
-        func step(_ action: Machine.Action?, _ state: Machine.Snapshot) throws -> String {
+        func step(_ action: Machine.Action?, _ state: Machine.Identity) throws -> String {
             let label = action.map { ".\($0)" } ?? "unchanged (implicit stutter)"
             let requests = action == nil ? [] : try machine.describeEffects(arrivingAt: state)
             let effects = requests.isEmpty ? "" : " · requested " + requests.joined(separator: ", ")
@@ -656,10 +644,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         let traceStart = dependsOnLevel ? "Observed traversal path from" : "From"
         if dependsOnLevel { lines.append("Checked transitions read the checking level") }
         var goals: [Machine.Property: Goal] = [:]
-        var goalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
+        var arrivalReceipts = partialFindings.receipts
         let selected = checking.properties.sorted { name($0) < name($1) }
         let selectedGoals = Set(Machine.reachabilityProperties).intersection(checking.properties)
-        var summary = SelectionSummary.noRequirements
+        var summary = CheckVerdict.Summary.noRequirements
         var propertyResults: [Machine.Property: SelectionResult] = [:]
         let deadlockIntent = requirements.deadlock == .violated ? " · expected deadlock" : " · expected no deadlock"
         let deadlockVerdict: ValidationExpectation?
@@ -668,10 +656,12 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                           refinementUnavailableReason: NativeRefinementUnavailableReason? = nil) {
             let explicitExpectation = requirements.properties[property]
             let isGoal = selectedGoals.contains(property)
-            let expected = CheckVerdict.expectedObservation(goal: isGoal, explicit: .init(explicitExpectation)).validationExpectation
-            propertyResults[property] = .init(observed: observed, expected: expected, temporalReason: temporalReason,
+            let expected = CheckVerdict.expectedObservation(goal: isGoal, explicit: .init(explicitExpectation))
+            propertyResults[property] = .init(observed: observed, expected: expected.validationExpectation, temporalReason: temporalReason,
                 refinementUnavailableReason: refinementUnavailableReason)
-            if let expected { summary.record(observed, expecting: expected) }
+            if expected != .undetermined {
+                summary = CheckVerdict.updateSummary(summary, observed: .init(observed), expecting: expected)
+            }
             let intent = switch (isGoal, explicitExpectation) {
             case (true, .some(.satisfied)): " · expected reachable"
             case (true, .some(.violated)): " · expected unreachable"
@@ -682,7 +672,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             lines.append("\(name(property))  \(verdict)\(intent)")
         }
         func appendReachedGoal(
-            _ property: Machine.Property, path: [(action: Machine.Action?, state: Machine.Snapshot)], boundary: Bool?
+            _ property: Machine.Property, path: [(action: Machine.Action?, state: Machine.Identity)], boundary: Bool?
         ) throws {
             goals[property] = .reached(path: path, atConstraintBoundary: boundary)
             let classification = boundary.map { $0 ? " · matched at constraint boundary" : "" }
@@ -692,13 +682,13 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if let first = path.first { lines.append(try "\(traceStart) \(describeTraceState(first.state))") }
             for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
         }
-        func appendPriorFinding(_ property: Machine.Property) throws -> Bool {
+        func appendPriorFinding(_ property: Machine.Property, describesStop: Bool = false) throws -> Bool {
             if let path = partialFindings.goals[property] {
-                if let receipts = partialFindings.receipts[property] { goalReceipts[property] = receipts }
                 try appendReachedGoal(property, path: path, boundary: nil)
             } else if let path = partialFindings.temporalSafety[property], let first = path.first {
-                appendResult(property, observed: .violated, verdict: "VIOLATED · outside the retained graph",
+                appendResult(property, observed: .violated, verdict: "VIOLATED · concrete safety prefix",
                     temporalReason: .violatingSafetyPrefix)
+                if describesStop { return true }
                 lines.append(try "\(traceStart) \(describeTraceState(first.state))")
                 for edge in path.dropFirst() { lines.append(try step(edge.action, edge.state)) }
             } else {
@@ -713,8 +703,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             lines.append("Counterexample arrival · " + witness.admission.reportDescription)
             effectiveFairness = nil
             for property in selected {
-                if try appendPriorFinding(property) { continue }
                 let violated = witness.violations.contains(.invariant(property))
+                if try appendPriorFinding(property, describesStop: violated) { continue }
                 appendResult(property, observed: violated ? .violated : nil,
                     verdict: violated ? "VIOLATED" : "UNDETERMINED · safety check stopped")
                 if let location = witness.invariantLocation(for: property) {
@@ -756,7 +746,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     switch graph.reachabilityResults[property] {
                     case .reached(let state):
                         let path = try graph.reportPath(to: state)
-                        if !path.receipts.isEmpty { goalReceipts[property] = path.receipts }
+                        if !path.receipts.isEmpty { arrivalReceipts[property] = path.receipts }
                         try appendReachedGoal(property, path: path.steps, boundary: !graph.contains(state))
                     case .unreachable:
                         goals[property] = .unreachable
@@ -834,7 +824,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         if checking.checkDeadlock {
             let expected = requirements.deadlock ?? .satisfied
             deadlockResult = .init(observed: deadlockVerdict, expected: expected)
-            summary.record(deadlockVerdict, expecting: expected)
+            summary = CheckVerdict.updateSummary(summary, observed: .init(deadlockVerdict), expecting: .init(expected))
             if deadlockVerdict == .satisfied { lines.append("Deadlock  ABSENT" + deadlockIntent) }
             if deadlockVerdict == nil { lines.append("Deadlock  UNDETERMINED" + deadlockIntent) }
         } else {
@@ -911,14 +901,26 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             deadlock: deadlockResult, publicActions: publicActions)
         if !omittedChecks.isEmpty { lines.append("Checks omitted · " + omittedChecks.joined(separator: ", ")) }
         for action in publicActions {
-            summary.record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)
+            summary = CheckVerdict.updateSummary(summary, observed: action.verdict == .passed ? .satisfied : .violated,
+                                                 expecting: .satisfied)
             lines.append("\(action.name)  \(action.verdict) · \(action.detail)")
         }
-        selectionSummary = summary
-        lines.append("Selected requirements · \(summary.label)")
+        selectionSummary = switch summary {
+        case .noRequirements: .noRequirements
+        case .metWithinScope: .metWithinScope
+        case .undetermined: .undetermined
+        case .failed: .failed
+        }
+        lines.append("Selected requirements · \(selectionSummary.label)")
         self.propertyResults = propertyResults
         self.goals = goals
-        self.goalReceipts = goalReceipts
+        self.violatedTemporalIds = if case .exhausted(let graph) = outcome {
+            graph.violatedTemporalIds
+        } else {
+            partialFindings.violatedTemporalIds
+        }
+        self.partialSafety = partialFindings.temporalSafety
+        self.arrivalReceipts = arrivalReceipts
         description = lines.joined(separator: "\n")
     }
 }

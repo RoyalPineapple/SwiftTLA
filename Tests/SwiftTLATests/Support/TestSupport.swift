@@ -89,6 +89,26 @@ func runExternalConsumer(_ product: String, arguments: [String] = []) throws -> 
 private final class ExternalConsumerBundleAnchor: NSObject {}
 #endif
 
+private var externalConsumerProducts: URL {
+    #if os(macOS)
+    Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
+    #else
+    URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+    #endif
+}
+
+private func macroPlugin(named name: String) throws -> URL {
+    let products = externalConsumerProducts
+    guard let executable = [name, name + "-tool"].map({ products.appendingPathComponent($0) })
+        .first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
+    return executable
+}
+
+func runMacroPlugin(_ name: String, message: Data) throws -> (status: Int32, output: String) {
+    let header = withUnsafeBytes(of: UInt64(message.count).littleEndian) { Data($0) }
+    return try runExternalConsumerProcess([macroPlugin(named: name).path], input: header + message)
+}
+
 func runExternalGeneratedConsumer(_ source: String, packageInternal: Bool = false) throws -> (status: Int32, output: String) {
     try runExternalGeneratedConsumer(files: [("GeneratedConsumer.swift", source)], packageInternal: packageInternal)
 }
@@ -126,7 +146,6 @@ func benchmarkSeed() -> Int {
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
                                   run: Bool = true,
-                                  linkedLibrary: (module: String, plugin: String)? = nil,
                                   benchmark: ExternalConsumerBenchmark? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
     if (recordBuild != nil || benchmark != nil), externalConsumerScratch == nil {
@@ -142,35 +161,31 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
         try file.source.write(to: input, atomically: true, encoding: .utf8)
         return input
     }
-    if benchmark?.linksSwiftTLA != false, let record = try gateRecord(for: inputs, module: "GeneratedConsumer", in: directory) {
-        inputs.append(record)
+    if benchmark?.linksSwiftTLA != false, let bindings = try generatedBindings(for: inputs, module: "GeneratedConsumer", in: directory) {
+        inputs.append(bindings)
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
-        packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
+        packageInternal: packageInternal, run: run,
         benchmark: benchmark, recordBuild: recordBuild)
 }
 
-/// The record the gate plugin compiles into a target, written by `swifttla-export` as the plugin runs it: a client
+/// The bindings the gate plugin compiles into a target, written by `swifttla-export` as the plugin runs it: a client
 /// built here goes through the gate as a package's target does. Nil when the gate refuses the sources, so the compile
 /// shows the macro's own diagnostics.
-private func gateRecord(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
-    let record = directory.appendingPathComponent("SwiftTLAGateRecord.swift")
-    let run = try runGate(on: inputs, module: module, record: record, in: directory)
-    return run.status == 0 && FileManager.default.fileExists(atPath: record.path) ? record : nil
+private func generatedBindings(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
+    let bindings = directory.appendingPathComponent("SwiftTLABindings.swift")
+    let run = try runGate(on: inputs, module: module, bindings: bindings, in: directory)
+    return run.status == 0 && FileManager.default.fileExists(atPath: bindings.path) ? bindings : nil
 }
 
-/// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the gate's record to `record`.
-private func runGate(on inputs: [URL], module: String, record: URL, in directory: URL) throws -> (status: Int32, output: String) {
-    #if os(macOS)
-    let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
-    #else
-    let products = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
-    #endif
+/// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the target's operation bindings.
+private func runGate(on inputs: [URL], module: String, bindings: URL, in directory: URL) throws -> (status: Int32, output: String) {
+    let products = externalConsumerProducts
     let exporter = products.appendingPathComponent("swifttla-export")
     guard FileManager.default.isExecutableFile(atPath: exporter.path) else { throw CocoaError(.fileNoSuchFile) }
     let exported = directory.appendingPathComponent("Exported")
-    return try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--record", record.path,
+    return try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--emit-swift", bindings.path,
                                            "--module", module] + inputs.map(\.path))
 }
 
@@ -187,45 +202,38 @@ func runGateOnly(files: [(name: String, source: String)]) throws -> (status: Int
         return input
     }
     return try runGate(on: inputs, module: "GeneratedConsumer",
-                       record: directory.appendingPathComponent("SwiftTLAGateRecord.swift"), in: directory)
+                       bindings: directory.appendingPathComponent("SwiftTLABindings.swift"), in: directory)
 }
 
 private func compileAgainstTestProducts(
     inputs: [URL], moduleName: String, parseAsLibrary: Bool, strict: Bool,
     packageInternal: Bool, run: Bool,
-    arguments: [String] = [], linkedLibrary: (module: String, plugin: String)? = nil,
+    arguments: [String] = [],
     benchmark: ExternalConsumerBenchmark? = nil,
     recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil
 ) throws -> (status: Int32, output: String) {
     try withSerializedExternalPackageBuild {
         let fm = FileManager.default
-        #if os(macOS)
-        let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
-        #else
-        let products = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
-        #endif
+        let products = externalConsumerProducts
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
         let linksSwiftTLA = benchmark?.linksSwiftTLA != false
-        var names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
-                     "SwiftTLAOutputGraph", "SwiftTLAFormalStrings", "TLAPlusSyntaxBuilder", "TLAPlusParserDiagnostics",
+        let names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
+                     "SwiftTLAFormalStrings", "TLAPlusSyntaxBuilder", "TLAPlusParserDiagnostics",
                      "TLAPlusBasicFormat", "TLAPlusDiagnostics",
                      "TLAPlusParser", "TLAPlusSyntax", "Crypto"] : []
         #if os(Linux)
-        if linksSwiftTLA { names.append("CryptoBoringWrapper") }
+        let objectModules = linksSwiftTLA ? names + ["CryptoBoringWrapper"] : []
+        #else
+        let objectModules = names
         #endif
-        var plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
+        let plugins = linksSwiftTLA && benchmark?.loadsModelPlugins != false
             ? ["SwiftTLADeclarationPlugin", "SwiftTLAModelPlugin"] : []
-        if let linkedLibrary {
-            names.append(linkedLibrary.module)
-            plugins.append(linkedLibrary.plugin)
-        }
-        let swiftLinkInputs = try names.flatMap {
+        let swiftLinkInputs = try objectModules.flatMap {
             try externalConsumerObjects($0, products: products, usesSwift: true)
         }
         let pluginArguments = try plugins.flatMap { name in
-            guard let executable = [name, name + "-tool"].map({ products.appendingPathComponent($0) })
-                .first(where: { fm.isExecutableFile(atPath: $0.path) }) else { throw CocoaError(.fileNoSuchFile) }
+            let executable = try macroPlugin(named: name)
             return ["-load-plugin-executable", executable.path + "#" + name]
         }
         let directory = (externalConsumerScratch ?? fm.temporaryDirectory)
@@ -393,14 +401,20 @@ private var externalConsumerScratch: URL? {
 private let externalConsumerPackage = packageRoot()
     .appendingPathComponent("Tests/Fixtures/ExternalConsumerContracts")
 
-private func runExternalConsumerProcess(_ command: [String]) throws -> (status: Int32, output: String) {
+private func runExternalConsumerProcess(_ command: [String], input: Data? = nil) throws -> (status: Int32, output: String) {
     let output = Pipe()
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.arguments = command
+    let pipe = input.map { _ in Pipe() }
+    if let pipe { process.standardInput = pipe }
     process.standardOutput = output
     process.standardError = output
     try process.run()
+    if let input, let pipe {
+        try pipe.fileHandleForWriting.write(contentsOf: input)
+        try pipe.fileHandleForWriting.close()
+    }
     let outputData = output.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
     return (process.terminationStatus, String(data: outputData, encoding: .utf8) ?? "")

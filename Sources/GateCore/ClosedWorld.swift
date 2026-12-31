@@ -45,8 +45,12 @@ struct ClosedWorld {
     let file: String
     let hasModel: Bool
     var libraries: Set<String> = []
-    var modelNames = Gate.builtInModels
     private(set) var refusals: [Refusal] = []
+
+    init(file: String, hasModel: Bool) {
+        self.file = file
+        self.hasModel = hasModel
+    }
 
     private func span(_ node: some SyntaxProtocol) -> SourceSpan {
         let start = node.positionAfterSkippingLeadingTrivia.utf8Offset
@@ -72,11 +76,10 @@ struct ClosedWorld {
 
     private final class Declarations: SyntaxVisitor {
         var models: [AttributeSyntax] = []
-        var modelNames: Set<String> = []
         /// The enums marked `@Outputs`, wherever they are written.
         var outputs: [EnumDeclSyntax] = []
         override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
-            if let name = attributeName(node), modelNames.contains(name) { models.append(node) }
+            if attributeName(node) == Vocabulary.model { models.append(node) }
             if attributeName(node) == Vocabulary.outputs, node.arguments == nil,
                let enumeration = node.parent?.parent?.as(EnumDeclSyntax.self) {
                 outputs.append(enumeration)
@@ -99,7 +102,6 @@ struct ClosedWorld {
 
     mutating func scan(_ tree: SourceFileSyntax, models: Set<SyntaxIdentifier> = []) {
         let all = Declarations(viewMode: .sourceAccurate)
-        all.modelNames = modelNames
         all.walk(tree)
         aliases = all.found
         if moduleNames.isEmpty { moduleNames = all.names }
@@ -310,13 +312,12 @@ struct ClosedWorld {
 
     /// The names the module's models reach: every name written in a model, and every name written in a type, protocol or
     /// extension that a reached name declares. Reading names, not types, can only reach more than the check compares.
-    static func lookup(in trees: [SourceFileSyntax], modelNames: Set<String>) -> Lookup {
+    static func lookup(in trees: [SourceFileSyntax]) -> Lookup {
         final class Types: SyntaxVisitor {
             var models: [Syntax] = []
             var declared: [String: [Syntax]] = [:]
-            var modelNames: Set<String> = []
             override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-                if Gate.modelAttribute(in: node, names: modelNames) != nil { models.append(Syntax(node)) }
+                if Gate.modelAttribute(in: node) != nil { models.append(Syntax(node)) }
                 declared[node.name.spelling, default: []].append(Syntax(node))
                 return .visitChildren
             }
@@ -340,7 +341,6 @@ struct ClosedWorld {
             }
         }
         let types = Types(viewMode: .sourceAccurate)
-        types.modelNames = modelNames
         var result = Lookup()
         for tree in trees {
             types.walk(tree)

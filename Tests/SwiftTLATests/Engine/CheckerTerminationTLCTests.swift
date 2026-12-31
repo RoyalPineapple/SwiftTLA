@@ -5,10 +5,12 @@ import UpstreamParity
 
 @Suite(.serialized, .enabled(if: pinnedTLCIsInstalled))
 struct CheckerTerminationTLCTests {
-    private typealias Machine = CheckerSelfCheck.Machine
+    private typealias Machine = _CheckedSubject<CheckerSelfCheck>
     static let imports = [
         "EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
-        "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker"
+        "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay",
+        "TemporalClaims", "TarjanSplitter", "GroupJudge", "FairLoopSearch", "FairCycleSearch",
+        "LassoSearch", "TemporalJudge", "Checker"
     ]
     static let subject = "SelfChecks/CheckerSelfCheck"
 
@@ -34,7 +36,7 @@ struct CheckerTerminationTLCTests {
         let spec = try checkedScenario(scenario, in: "../../Sources/EngineModels/\(Self.subject).swift",
                                       importing: Self.imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         let exploration = "checker_explore_exploration_terminates"
-        try #require(spec.temporalNames == ["answers", exploration])
+        try #require(spec.temporalNames == ["answers", exploration, "checker_judge_loops_finishes", "checker_judge_lassos_answers"])
         for claim in ["answers", exploration] {
             let bundle = try spec.tlaBundle(checking: [claim], checkDeadlock: false)
             let (outcome, log) = try pinnedTLCRun(bundle: bundle, id: "whole-checker-\(stalled)-\(claim)")

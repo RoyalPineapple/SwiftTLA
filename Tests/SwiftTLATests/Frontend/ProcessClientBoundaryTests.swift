@@ -32,14 +32,14 @@ struct ProcessClientBoundaryTests {
 
             @main struct Client {
                 static func main() async throws {
-                    var machine = try ClientCounter.Machine.makeMachine()
+                    var machine = try ClientCounter(configuredWith: .init())
                     let enabled = try machine.enabledActions()
                     precondition(enabled == [.advance])
                     try machine.step(.advance)
-                    precondition(machine.state.count == 1)
+                    precondition(machine.count == 1)
                     try machine.step(.finish)
                     let remaining = try machine.enabledActions()
-                    precondition(remaining == [.Terminating] && machine.state.count == 1)
+                    precondition(remaining == [.Terminating] && machine.count == 1)
                     print("generated turn committed")
                 }
             }
@@ -80,7 +80,7 @@ struct ProcessClientBoundaryTests {
             @main struct Client {
                 static func main() throws {
                     for value in 0...1 {
-                        var machine = try GuardBoundary.Machine.makeMachine(.init(value: value))
+                        var machine = try GuardBoundary(validating: .init(value: value))
                         let before = machine.snapshot
                         let expected: Set<GuardBoundary.Action> = value == 0 ? [.idle] : [.guarded, .idle]
                         let enabled = try machine.enabledActions()
@@ -103,7 +103,9 @@ struct ProcessClientBoundaryTests {
                             do {
                                 try machine.step(.guarded)
                                 preconditionFailure("The disabled action committed")
-                            } catch GeneratedMachineError.noMatchingSuccessor {}
+                            } catch {
+                                precondition(error == Refusal(reason: "value == 1 does not hold"))
+                            }
                         } else {
                             try machine.step(.guarded)
                         }

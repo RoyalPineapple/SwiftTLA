@@ -42,8 +42,69 @@ struct OwnedMemberExportTests {
         #expect(messages.contains("`chime` has outputs: take them in an `@Outputs(of: \\Self.chime)` method."), "\(messages)")
     }
 
-    /// The checker's own rule (`OwnedOutputGraph`), so the build plugin refuses the loop at build time, at the
-    /// `@Outputs` case where it starts, in the words the checker would use.
+    @Test func ownedOutputCycleThroughAHelper() throws {
+        func read(answer: String) -> Gate.Result {
+            Gate.check(source: #"""
+            @TLAModel
+            struct Repeater {
+                @Outputs
+                enum Output: Hashable, Sendable {
+                    case said
+                }
+
+                private(set) var heard = 0
+
+                @Action mutating func hear() {
+                    heard = (heard + 1) % 2
+                    outputs.said()
+                }
+            }
+
+            @TLAModel
+            struct EchoingPair {
+                @Owned private(set) var left = Repeater()
+                @Owned private(set) var right = Repeater()
+
+                @Action mutating func start() {
+                    left.hear()
+                }
+
+                @Outputs(of: \Self.left)
+                private mutating func leftSaid(_ output: Repeater.Output) {
+                    switch output {
+                    case .said: right.hear()
+                    }
+                }
+
+                @Outputs(of: \Self.right)
+                private mutating func rightSaid(_ output: Repeater.Output) {
+                    switch output {
+                    case .said: \#(answer)
+                    }
+                }
+
+                /// The loop also runs through the model's own methods.
+                private mutating func relay() {
+                    left.hear()
+                }
+            }
+            """#, file: "Echo.swift")
+        }
+        let accepted = read(answer: "break")
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let pair = try #require(accepted.memberRecords.first { $0.name == "EchoingPair" })
+        #expect(accepted.effects[pair.key]?.operations["start"]?.outputs == 0)
+
+        let refused = read(answer: "relay()")
+        let cycle = try #require(refused.diagnostics.first { $0.message.contains("In EchoingPair, owned members answer each other without end") })
+        #expect(cycle.span.file == "Echo.swift")
+        #expect(cycle.message.contains("left says .said, taken at Echo.swift:"))
+        #expect(cycle.message.contains("which calls right.hear()"))
+        #expect(cycle.message.contains("right says .said, taken at Echo.swift:"))
+        #expect(cycle.message.contains("which calls left.hear()"))
+        #expect(!refused.memberRecords.contains { $0.name == "EchoingPair" })
+    }
+
     @Test func handlersThatCallEachOtherForeverAreRefused() throws {
         let original = "case .chimed(let count): outputs.chimed(count: count)"
         let result = try Self.read(replacing: original, with: "case .chimed: try bell.press()")

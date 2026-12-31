@@ -8,17 +8,17 @@ struct ProjectionReviewModelTests {
     func firstFailingProbe() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 3, 3],
             targets: [1, 2, 2], redirects: [], projections: [0, 1], fairnessCount: 1, scope: .view, fairnessUnavailable: true)
-        var machine = try Search.Machine.makeMachine(configuration: config)
+        var machine = try Search(configuredWith: config)
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         try machine.step(.scanEdge)
-        #expect(machine.state.approvedEdges == 1 && machine.state.approvedProbes == 0)
+        #expect(machine.approvedEdges == 1 && machine.approvedProbes == 0)
         try machine.step(.scanEdge)
-        #expect(machine.state.phase == .probing && machine.state.edge == 1)
+        #expect(machine.phase == .probing && machine.edge == 1)
         try machine.step(.answerTransition(allowed: false))
-        #expect(machine.state.verdict == .transitionFailure)
-        #expect(machine.state.rejectedEdge == 1)
-        #expect(machine.state.phase == .done)
+        #expect(machine.verdict == .transitionFailure)
+        #expect(machine.rejectedEdge == 1)
+        #expect(machine.phase == .done)
     }
 
     @Test("Every possible observation sequence maintains the invariants and terminates",
@@ -27,14 +27,14 @@ struct ProjectionReviewModelTests {
         let configuration = Search.Configuration(initialAllowed: [true, true], offsets: [0, 3, 5],
             targets: [1, 2, 2, 2, 1], redirects: [], projections: [0, 1], fairnessCount: 2,
             scope: scope, fairnessUnavailable: unavailable)
-        let report = try CheckRequest<Search.Machine>("refinement", configuration: configuration,
-            checking: Set(Search.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
+        let report = try CheckRequest<Search>("refinement", configuration: configuration,
+            checking: Set(Search.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exhaustion failed: \(report)")
             return
         }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
-        let verdicts = Set(graph.transitions.keys.map(\.state.verdict))
+        let verdicts = Set(graph.transitions.keys.map(\.verdict))
         #expect(verdicts.contains(.transitionFailure))
         #expect(verdicts.contains(.pending))
         if scope == .traversal {
@@ -52,14 +52,14 @@ struct ProjectionReviewModelTests {
     func rejectsInitialBeforeAnyOtherObservation() throws {
         let config = Search.Configuration(initialAllowed: [true, false, false], offsets: [0, 1], targets: [1], redirects: [],
             projections: [0], fairnessCount: 2, scope: .traversal, fairnessUnavailable: true)
-        let report = try CheckRequest<Search.Machine>("invalid-initial", configuration: config,
-            checking: Set(Search.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
+        let report = try CheckRequest<Search>("invalid-initial", configuration: config,
+            checking: Set(Search.Property.allCases), deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exhaustion failed: \(report)")
             return
         }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
-        let finished = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
+        let finished = graph.transitions.keys.filter { $0.phase == .done }
         #expect(finished.count == 1)
         #expect(finished.first?.verdict == .initialFailure)
         #expect(finished.first?.initial == 1)
@@ -85,21 +85,17 @@ struct ProjectionReviewModelTests {
     func detectsFalseProgress() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1], targets: [1], redirects: [],
             projections: [0], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        var machine = try Search.Machine.makeMachine(configuration: config)
+        var machine = try Search(configuredWith: config)
         let actions: [Search.Action] = [.scanInitial, .scanInitial, .scanEdge, .scanEdge, .scanEdge]
         for action in actions {
             try machine.step(action)
         }
-        #expect(machine.state.verdict == .satisfied)
+        #expect(machine.verdict == .satisfied)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var skipped = machine.state
-        skipped.approvedEdges = 0
-        let noApproval = Search.Machine._machineForRefinement(skipped, configuration: config)
+        let noApproval = machine.replacing(approvedEdges: 0)
         #expect(try noApproval.violatedInvariants(checking: [.everyPreviousEdgeWasApproved], atLevel: 1)
             == [.everyPreviousEdgeWasApproved])
-        var premature = machine.state
-        premature.initial = 0
-        let noInitialApproval = Search.Machine._machineForRefinement(premature, configuration: config)
+        let noInitialApproval = machine.replacing(initial: 0)
         #expect(try noInitialApproval.violatedInvariants(checking: [.satisfiedExhaustsEveryCheck], atLevel: 1)
             == [.satisfiedExhaustsEveryCheck])
     }
@@ -110,10 +106,10 @@ struct ProjectionReviewModelTests {
         for (scope, redirects) in malformed {
             let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
                 redirects: redirects, projections: [0, 1], fairnessCount: 0, scope: scope, fairnessUnavailable: false)
-            let invalid = try Search.Machine.makeMachine(configuration: config)
+            let invalid = try Search(configuredWith: config)
             #expect(try !invalid.assumptionsHold())
-            let request = CheckRequest<Search.Machine>("invalidProjection", configuration: config,
-                checking: Set(Search.Machine.Property.allCases), deadlock: nil)
+            let request = CheckRequest<Search>("invalidProjection", configuration: config,
+                checking: Set(Search.Property.allCases), deadlock: nil)
             #expect(throws: ExplorationError.assumptionViolated) { try request.checkReport(maximumStates: 32) }
         }
     }
@@ -122,28 +118,26 @@ struct ProjectionReviewModelTests {
     func omittedMoveCannotProveRefinement() throws {
         let config = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
             redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .view, fairnessUnavailable: false)
-        var machine = try Search.Machine.makeMachine(configuration: config)
+        var machine = try Search(configuredWith: config)
         #expect(try machine.assumptionsHold())
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         for _ in 0..<4 { try machine.step(.scanEdge) }
-        #expect(machine.state.verdict == .viewOmitted)
-        #expect(machine.state.approvedProbes == 0)
+        #expect(machine.verdict == .viewOmitted)
+        #expect(machine.approvedProbes == 0)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
 
         // All cursors are exhausted, so omission alone must invalidate a forged full proof.
-        var forged = machine.state
-        forged.verdict = .satisfied
         let full = Search.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2],
-            redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        let falsePass = Search.Machine._machineForRefinement(forged, configuration: full)
+        redirects: [0], projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
+        let falsePass = machine.replacing(settings: full, verdict: .satisfied)
         #expect(try falsePass.violatedInvariants(checking: [.satisfiedExhaustsEveryCheck], atLevel: 1)
             == [.satisfiedExhaustsEveryCheck])
     }
 
     @Test("An omitted symmetric start limits a later mapping beyond the selected claims")
     func lateMappingNeedsEveryRepresentative() throws {
-        let machine = try Search.Machine.makeMachine(configuration: .init(
+        let machine = try Search(configuredWith: .init(
             initialAllowed: [true], offsets: [0, 0], targets: [], redirects: [], projections: [0],
             fairnessCount: 0, scope: .full, fairnessUnavailable: false))
         let checked = try CheckerRun.validate(initialMachines: [machine], maximumStates: 16,
@@ -156,7 +150,7 @@ struct ProjectionReviewModelTests {
             var graph = try ReachabilityGraph(machine: machine, starts: [machine], rows: rows,
                 checking: .init(properties: [], checkDeadlock: false), behavior: .initialAndNext,
                 fairness: [], firstFairVisit: nil, identityEvidence: identity, stateComparison: .exact, searchIdentity: .symmetry)
-            func query() throws -> RefinementFailure<Search.Machine.Snapshot, Search.Machine.Action>? {
+            func query() throws -> RefinementFailure<Search, Search.Action>? {
                 try graph.refinementFailure(initialMachines: [machine], abstractBehavior: .initialAndNext) { _ in machine }
             }
             if omitted {
@@ -171,11 +165,10 @@ struct ProjectionReviewModelTests {
     func mappedSlotSurvivesRedirect() throws {
         var run = _ModelRun(model: RetainedClaims(
             initialAllowed: [true], offsets: [0, 3, 3], targets: [2, 1, 2], redirects: [0],
-            projections: [0, 1], fairnessCount: 0, scope: .view, fairnessUnavailable: false))
-        var committed = 0
+            projections: [0, 1], fairnessCount: 0, scope: .view, fairnessUnavailable: false), schedule: _TurnOrder(guarded: false))
         var replies: [RetainedClaims.Output] = []
         func settle() throws {
-            let accepted = try run.drive(input: nil, guarded: false, committed: &committed, take: _checkingMove,
+            let accepted = try run.drive(take: _checkingMove,
                 publish: { model in
                     replies += model._said
                     model._said.removeAll()
@@ -191,5 +184,21 @@ struct ProjectionReviewModelTests {
         #expect(run.model.review.verdict == .transitionFailure)
         #expect(run.model.review.rejectedEdge == 2)
         #expect(run.model.review.approvedProbes == 0)
+    }
+}
+
+private extension ProjectionReview {
+    func replacing(settings settingsValue: Configuration? = nil, verdict verdictValue: Verdict? = nil,
+        initial initialValue: Int? = nil, approvedEdges approvedEdgesValue: Int? = nil) -> Self {
+        Self(initialAllowed: settingsValue?.initialAllowed ?? initialAllowed,
+            offsets: settingsValue?.offsets ?? offsets, targets: settingsValue?.targets ?? targets,
+            redirects: settingsValue?.redirects ?? redirects,
+            projections: settingsValue?.projections ?? projections,
+            fairnessCount: settingsValue?.fairnessCount ?? fairnessCount, scope: settingsValue?.scope ?? scope,
+            fairnessUnavailable: settingsValue?.fairnessUnavailable ?? fairnessUnavailable, phase: phase,
+            verdict: verdictValue ?? verdict, initial: initialValue ?? initial, source: source, edge: edge,
+            condition: condition, approvedEdges: approvedEdgesValue ?? approvedEdges,
+            approvedConditions: approvedConditions, approvedProbes: approvedProbes, rejectedEdge: rejectedEdge,
+            rejectedCondition: rejectedCondition, behaviorAnswer: behaviorAnswer)
     }
 }

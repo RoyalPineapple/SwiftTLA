@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import ModelRunSupport
 import Testing
@@ -27,7 +28,7 @@ struct PublicActionExpectationTests {
 
         let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
-        let rendered = try checkedScenario(scenario, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
+        let rendered = try checkedScenario(scenario, in: "../CheckFixtures/ConfiguredWideIntegerOutcomeFixtures.swift")
         try #require(rendered.tlaBundle.usesConfiguredInt64)
         let check = try #require(rendered.publicActionChecks.first)
         for file in check.bundle.files {
@@ -44,19 +45,19 @@ struct PublicActionExpectationTests {
     @Test("rejection cannot pass after only the hidden control location changes")
     func rejectedControlTransfer() throws {
         typealias Model = ScenarioFairnessSelectionModel
-        let start = try #require(Model.Machine.initialMachines().first)
+        let start = try #require(Model.initialMachines().first)
         let advanced = try #require(start.successors().first).machine
-        #expect(start.state == advanced.state)
+        #expect(start.entered == advanced.entered)
         try #require(start.snapshot != advanced.snapshot)
         let laterAction = try #require(advanced.successors().first).action
         let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
-                                                  from: start.state, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
-        let observed = expectation._check(make: { try Model.Machine.makeMachine($0) }, send: { machine, action in
-            do { try machine.step(action) } catch {
+                                                  from: start, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
+        let observed = expectation._check(make: { try Model(validating: $0) }, send: { machine, action in
+            do { try machine._step(action) } catch {
                 machine = advanced
                 throw error
             }
-        }, state: { $0.state })
+        }, state: { $0 })
         #expect(observed.verdict == .failed)
         #expect(observed.detail.contains("observed \(GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step"))"))
         #expect(observed.detail.hasSuffix("(snapshot changed)"))
@@ -78,7 +79,7 @@ struct PublicActionExpectationTests {
         typealias Model = NestedAdditionOverflowModel
         await #expect(processExitsWith: .success) {
             do {
-                var machine = try Model.Machine.makeMachine()
+                var machine = try Model(configuredWith: .init())
                 let before = machine.snapshot
                 do {
                     try machine.send(.advance)
@@ -90,13 +91,13 @@ struct PublicActionExpectationTests {
             }
         }
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try Model.Machine.makeMachine()
-            let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
-                from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
-            guard machine.state.count == .max - 1 else { return }
+            let machine = try Model(configuredWith: .init())
+            let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
+                from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+            guard machine.count == .max - 1 else { return }
             atTrap {
-                expected._check(make: { try Model.Machine.makeMachine($0) },
-                    send: { try $0.step($1) }, state: { $0.state })
+                expected._check(make: { try Model(validating: $0) },
+                    send: { try $0.step($1) }, state: { $0 })
             }
         })
     }
@@ -104,18 +105,18 @@ struct PublicActionExpectationTests {
 
     private func selectedOverflowExport() throws -> (
         rendered: any GraphSpecification,
-        expected: PublicActionExpectation<NestedAdditionOverflowModel.State, NestedAdditionOverflowModel.Action>
+        expected: PublicActionExpectation<NestedAdditionOverflowModel, NestedAdditionOverflowModel.Action>
     ) {
         typealias Model = NestedAdditionOverflowModel
-        let machine = try Model.Machine.makeMachine()
-        let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
-            from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+        let machine = try Model(configuredWith: .init())
+        let expected = PublicActionExpectation<Model, Model.Action>("later", sending: .advance,
+            from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         // The author's turn traps on the overflow, so the generated machine is checked by `overflowStopsTheProcess`.
         let contract = try expected._formalContract(state: { state in
-            let start = try Model.Machine.makeMachine(state)
+            let start = try Model(validating: state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try checkedPublicActions(Model.Machine.self, in: "OrderedStepFixtures.swift", contracts: [contract])
+        let rendered = try checkedPublicActions(Model.self, in: "OrderedStepFixtures.swift", contracts: [contract])
         return (rendered, expected)
     }
 
@@ -124,7 +125,7 @@ struct PublicActionExpectationTests {
         typealias Model = NestedAdditionOverflowModel
         let (rendered, expected) = try selectedOverflowExport()
         let check = try #require(rendered.publicActionChecks.first)
-        let request = CheckRequest<Model.Machine>("Selected", checking: [], interactions: .init([expected]))
+        let request = CheckRequest<Model>("Selected", checking: [], interactions: .init([expected]))
         let selected = try checkedScenario(request, in: "OrderedStepFixtures.swift")
         let visible = try #require(selected.publicActionChecks.first)
         #expect(selected.tlaBundle.root.tla == rendered.tlaBundle.root.tla)
@@ -146,7 +147,7 @@ struct PublicActionExpectationTests {
         #expect(try tlcVerdict(check, id: "later-overflow") == .satisfied)
     }
 
-    private func foldProjection(of state: StandardFoldLibraryModel.State) throws -> TLAStateProjection {
+    private func foldProjection(of state: StandardFoldLibraryModel) throws -> TLAStateProjection {
         let elements = try #require(TLAStateProjection.Token(validating: "elements"))
         let total = try #require(TLAStateProjection.Token(validating: "total"))
         // The successful targets are reached states. Their totals differ from the initial total of zero.
@@ -157,28 +158,26 @@ struct PublicActionExpectationTests {
     }
 
     private func foldExport() throws -> (
-        rendered: any GraphSpecification, expectations: [StandardFoldLibraryModel.Machine.Expect],
-        machine: StandardFoldLibraryModel.Machine
+        rendered: any GraphSpecification, expectations: [StandardFoldLibraryModel.Expect],
+        machine: StandardFoldLibraryModel
     ) {
         typealias Model = StandardFoldLibraryModel
-        typealias Expectation = PublicActionExpectation<Model.State, Model.Action>
-        let machine = try Model.Machine.makeMachine()
-        var empty = machine.state
-        empty.total = 5
-        var folded = machine.state
-        folded.total = -35
+        typealias Expectation = PublicActionExpectation<Model, Model.Action>
+        let machine = try Model(configuredWith: .init())
+        let empty = Model(elements: machine.elements, total: 5)
+        let folded = Model(elements: machine.elements, total: -35)
         let expectations: [Expectation] = [
-            .init("first-mapping", sending: .overflow, from: machine.state,
+            .init("first-mapping", sending: .overflow, from: machine,
                 toFailWith: .integerOverflow(.addition, operands: [.max, 3])),
-            .init("later-mapping", sending: .overflow, from: machine.state,
+            .init("later-mapping", sending: .overflow, from: machine,
                 toFailWith: .integerOverflow(.addition, operands: [.max, 2])),
-            .init("empty", sending: .empty, from: machine.state, toProduce: empty),
-            .init("folded", sending: .fold, from: machine.state, toProduce: folded)
+            .init("empty", sending: .empty, from: machine, toProduce: empty),
+            .init("folded", sending: .fold, from: machine, toProduce: folded)
         ]
         let contracts = try expectations.map { expectation in
             try expectation._formalContract(state: foldProjection(of:), call: machine.formalCall(for:))
         }
-        let rendered = try checkedPublicActions(Model.Machine.self, in: "StandardFoldLibraryFixtures.swift", contracts: contracts)
+        let rendered = try checkedPublicActions(Model.self, in: "StandardFoldLibraryFixtures.swift", contracts: contracts)
         return (rendered, expectations, machine)
     }
 
@@ -188,11 +187,11 @@ struct PublicActionExpectationTests {
         let (rendered, expectations, machine) = try foldExport()
         // A native send of the overflowing action stops the process, so only the successful sends run natively.
         let native = expectations.dropFirst(2).map {
-            $0._check(make: { try Model.Machine.makeMachine($0) },
-                send: { try $0.send($1) }, state: { $0.state }).verdict
+            $0._check(make: { try Model(validating: $0) },
+                send: { try $0.send($1) }, state: { $0 }).verdict
         }
         #expect(native == [.passed, .passed])
-        #expect(try foldProjection(of: machine.state) == machine.formalProjection(of: machine.snapshot))
+        #expect(try foldProjection(of: machine) == machine.formalProjection(of: machine.snapshot))
         #expect(rendered.publicActionChecks.map(\.name) == expectations.map(\.reference.name))
         let overflow = try machine.formalCall(for: .overflow).name
         let actual = try #require(rendered.tlaBundle.root.tla.split(separator: "\n").first { $0.hasPrefix("\(overflow) == ") })
@@ -236,17 +235,17 @@ struct PublicActionExpectationTests {
 
     private func impossibleOverflowExport() throws -> (
         check: RenderedPublicActionCheck,
-        expectation: PublicActionExpectation<GeneratedSkipFrameModel.State, GeneratedSkipFrameModel.Action>
+        expectation: PublicActionExpectation<GeneratedSkipFrameModel, GeneratedSkipFrameModel.Action>
     ) {
         typealias Model = GeneratedSkipFrameModel
-        let machine = try Model.Machine.makeMachine()
-        let impossible = PublicActionExpectation<Model.State, Model.Action>("impossible", sending: .stay,
-            from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+        let machine = try Model(configuredWith: .init())
+        let impossible = PublicActionExpectation<Model, Model.Action>("impossible", sending: .stay,
+            from: machine, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
         let contract = try impossible._formalContract(state: { state in
-            let start = try Model.Machine.makeMachine(state)
+            let start = try Model(validating: state)
             return try start.formalProjection(of: start.snapshot)
         }, call: machine.formalCall(for:))
-        let rendered = try checkedPublicActions(Model.Machine.self, in: "GeneratedSkipFrameFixtures.swift", contracts: [contract])
+        let rendered = try checkedPublicActions(Model.self, in: "GeneratedSkipFrameFixtures.swift", contracts: [contract])
         let check = try #require(rendered.publicActionChecks.first)
         return (check, impossible)
     }
@@ -255,8 +254,8 @@ struct PublicActionExpectationTests {
     func impossibleOverflowIsACheckedOutcome() throws {
         typealias Model = GeneratedSkipFrameModel
         let (check, impossible) = try impossibleOverflowExport()
-        let native = impossible._check(make: { try Model.Machine.makeMachine($0) },
-            send: { try $0.send($1) }, state: { $0.state })
+        let native = impossible._check(make: { try Model(validating: $0) },
+            send: { try $0.send($1) }, state: { $0 })
         #expect(native.verdict == .failed)
         #expect(check.name == "impossible")
         for file in check.bundle.files {
@@ -273,13 +272,16 @@ struct PublicActionExpectationTests {
     }
 
     private func configuredOverflowRows(in work: URL) throws -> [(key: String, check: RenderedPublicActionCheck)] {
-        typealias Machine = ConfiguredOverflowAccumulator.Machine
-        let overflow = Machine.Expect("overflow", sending: .add, from: .init(value: Int.max),
-            toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
-        let reversed = Machine.Expect("reversed", sending: .add, from: .init(value: Int.max),
-            toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-        let scenarios = [(1, [overflow]), (2, [overflow, reversed])].map { increment, expectations in
-            let configuration = ConfiguredOverflowAccumulator.Configuration(increment: increment)
+        typealias Machine = ConfiguredOverflowAccumulator
+        let scenarios = [1, 2].map { increment in
+            let configuration = Machine.Configuration(increment: increment)
+            let start = Machine(increment: increment, value: Int.max)
+            var expectations = [Machine.Expect("overflow", sending: .add, from: start,
+                toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))]
+            if increment == 2 {
+                expectations.append(.init("reversed", sending: .add, from: start,
+                    toFailWith: .integerOverflow(.addition, operands: [2, Int.max])))
+            }
             return CheckRequest<Machine>(increment == 1 ? "one" : "two", configuration: configuration, checking: [],
                 interactions: .init(expectations, configuration: configuration))
         }
@@ -382,29 +384,30 @@ struct PublicActionExpectationTests {
         let client = try runExternalGeneratedConsumer(camera + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let recordBeforeReady = CameraWorkflow.Machine.Expect("recordBeforeReady", sending: .record, from: .init(), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
-                let results = CameraWorkflow.Machine.Expect._checkAll([recordBeforeReady]) {
-                    try CameraWorkflow.Machine.makeMachine($0, configuration: .init(attemptLimit: 2, mediaLimit: 2))
+                let recordBeforeReady = CameraWorkflow.Expect("recordBeforeReady", sending: .record, from: .init(attemptLimit: 2, mediaLimit: 2), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
+                let results = CameraWorkflow.Expect._checkAll([recordBeforeReady]) {
+                    try CameraWorkflow(validating: $0, configuredWith: .init(attemptLimit: 2, mediaLimit: 2))
                 }
                 precondition(results.map(\.verdict) == [.passed])
-                let valid = CameraWorkflow.Machine.Expect("record", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
-                let wrong = CameraWorkflow.Machine.Expect("wrong", sending: .record, from: .init(phase: .starting, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .ambiguousAction)
-                var live = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+                let start = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
+                let valid = CameraWorkflow.Expect("record", sending: .record, from: start, toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
+                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: start, toFailWith: .ambiguousAction)
+                var live = start
                 try live.step(.start)
                 try live.step(.ready)
                 var calls = 0
-                func observe(_ expectation: CameraWorkflow.Machine.Expect, changeAfterRejection: Bool) -> PublicActionResult {
-                    expectation._check(make: { try CameraWorkflow.Machine.makeMachine($0, configuration: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
+                func observe(_ expectation: CameraWorkflow.Expect, changeAfterRejection: Bool) -> PublicActionResult {
+                    expectation._check(make: { try CameraWorkflow(validating: $0, configuredWith: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
                         calls += 1
-                        do { try machine.step(action) } catch {
+                        do { try machine._step(action) } catch {
                             if changeAfterRejection { machine = live }
                             throw error
                         }
-                    }, state: { $0.state })
+                    }, state: { $0 })
                 }
                 precondition(observe(wrong, changeAfterRejection: false).verdict == .failed && calls == 1)
                 precondition(observe(valid, changeAfterRejection: true).verdict == .failed && calls == 2)
-                let invalid = CameraWorkflow.Machine.Expect("invalid", sending: .record, from: .init(phase: .live, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0), toFailWith: .invalidInitialState)
+                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: live, toFailWith: .invalidInitialState)
                 precondition(observe(invalid, changeAfterRejection: false).verdict == .invalidStart && calls == 2)
             }
         }

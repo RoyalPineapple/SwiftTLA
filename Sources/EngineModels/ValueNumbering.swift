@@ -187,7 +187,8 @@ package struct ValueNumbering {
     ///
     /// The Swift name cannot be `number`, the class field's name; `@TLAName` keeps the formal action
     /// `number`, and the exporter then names the field `number2`. `ValueNumberingModelTests` pins both names.
-    @TLAName("number") @Step private mutating func numberNode() -> Bool {
+    @TLAName("number")
+    @Step private mutating func numberNode() -> Bool {
         if code[node - 1] == 0
             || !(offsets[node - 1]..<offsets[node])
                 .allSatisfy({ child in value[targets[child] - 1] > 0 }) {
@@ -245,34 +246,35 @@ package struct ValueNumbering {
     // its cursor read last, and no node is on the path twice.
     @Invariant var walkIsAPathOfOpenNodes: Bool {
         (0..<frames.count).allSatisfy { depth in
-            visited[frames[depth] - 1] && value[frames[depth] - 1] == 0
-                && !order.contains(frames[depth])
-                && ((depth + 1) == 1 || targets[cursors[depth - 1] - 1] == frames[depth])
-                && ((depth + 1)..<frames.count).allSatisfy { deeper in
-                    frames[deeper] != frames[depth]
-                }
+            let member: Int = frames[depth]
+            let isOpen: Bool = visited[member - 1] && value[member - 1] == 0 && !order.contains(member)
+            return isOpen && (depth == 0 || targets[cursors[depth - 1] - 1] == member)
+                && ((depth + 1)..<frames.count).allSatisfy { deeper in frames[deeper] != member }
         }
     }
 
     // Each numbered node is in `order` once, has a code, and has the class of its key; every
     // class has a numbered node, and two classes have different keys.
     @Invariant var classesAreTheKeysOfNumberedNodes: Bool {
-        (0..<order.count).allSatisfy { slot in
-            let member = order[slot]
-            return visited[member - 1] && code[member - 1] > 0
+        let numbered: Bool = (0..<order.count).allSatisfy { slot in
+            let member: Int = order[slot]
+            let eligible: Bool = visited[member - 1] && code[member - 1] > 0
                 && value[member - 1] >= 1 && value[member - 1] <= counts.count
-                && order.filter { other in other == member }.count == 1
-                && classes[[code[member - 1]] + (offsets[member - 1]..<offsets[member]).map { edge in
-                    value[targets[edge] - 1]
-                }, default: 0] == value[member - 1]
+            return eligible && order.filter { other in other == member }.count == 1 && hasMatchingClass(member)
         }
-        && (0..<count).allSatisfy { node in
+        let complete: Bool = numbered && (0..<count).allSatisfy { node in
             value[node] == 0 || order.contains((node + 1))
         }
-        && classes.keys.count == counts.count
-        && classes.keys.allSatisfy { key in
+        return complete && classes.keys.count == counts.count && classes.keys.allSatisfy { key in
             classes[key, default: 0] >= 1 && classes[key, default: 0] <= counts.count
         }
+    }
+
+    func hasMatchingClass(_ member: Int) -> Bool {
+        let key = [code[member - 1]] + (offsets[member - 1]..<offsets[member]).map { child in
+            value[targets[child] - 1]
+        }
+        return classes[key, default: 0] == value[member - 1]
     }
 
     // The table is a bijection between keys and their class numbers. At completion each class has a representative.

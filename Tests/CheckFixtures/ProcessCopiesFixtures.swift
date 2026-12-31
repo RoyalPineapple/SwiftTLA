@@ -121,3 +121,63 @@ struct Shift {
         }
     }
 }
+
+@TLAModel
+struct ScheduledWorker {
+    @Outputs enum Output: Hashable, Sendable { case ran(first: Bool) }
+    private(set) var ready = false
+    private(set) var first = false
+
+    @Action mutating func arm(first: Bool) {
+        ready = true
+        self.first = first
+    }
+
+    @Fair(.strong) @Process private static func run() async throws {
+        while true {
+            try await report()
+        }
+    }
+
+    @Step private mutating func report() throws {
+        try #when(ready)
+        ready = false
+        outputs.ran(first: first)
+    }
+}
+
+@TLAModel
+struct ScheduledShift {
+    @Owned private(set) var workers: [MemberID<ScheduledWorker>: ScheduledWorker] = [:]
+    private(set) var reports: [Bool] = []
+
+    @Action mutating func hire(_ id: MemberID<ScheduledWorker>) throws {
+        try #when(workers[id] == nil)
+        workers[id] = ScheduledWorker()
+    }
+
+    @Action mutating func end(_ id: MemberID<ScheduledWorker>) throws {
+        try #when(workers[id] != nil)
+        workers[id] = nil
+    }
+
+    @Action mutating func solo(_ id: MemberID<ScheduledWorker>) throws {
+        try #when(workers[id] != nil)
+        reports = []
+        workers[id]?.arm(first: true)
+    }
+
+    @Action mutating func race(_ left: MemberID<ScheduledWorker>, _ right: MemberID<ScheduledWorker>) throws {
+        try #when(left != right && workers[left] != nil && workers[right] != nil)
+        reports = []
+        workers[left]?.arm(first: true)
+        workers[right]?.arm(first: false)
+    }
+
+    @Outputs(of: \Self.workers)
+    private mutating func workerSaid(_ output: ScheduledWorker.Output, from id: MemberID<ScheduledWorker>) {
+        switch output {
+        case .ran(let first): reports.append(first)
+        }
+    }
+}

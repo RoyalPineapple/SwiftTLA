@@ -79,6 +79,7 @@ package struct NativeTypeDeclarations: Sendable {
                 pending.append(contentsOf: field.components)
             }
             return fields.allSatisfy { supportsPublicValueType($0.type, authoredRecords: authoredRecords) }
+        case .oneOf where type.optionalScalar != nil: return true
         case .oneOf(let first, let second):
             return supportsPublicValueType(first, authoredRecords: authoredRecords) && supportsPublicValueType(second, authoredRecords: authoredRecords)
         case .dictionary(let key, let value):
@@ -148,13 +149,13 @@ package struct NativeTypeDeclarations: Sendable {
             types += function.parameters.map(\.type) + [function.resultType]
         }
         self.init(types: types, literals: values, namedDomains: program.enums.domains, variants: program.enums.variants,
-                  authoredRecords: model.authoredStorageRecords,
+                  authoredNames: model.surface.authoredRecords.mapValues { $0.swiftName },
                   swiftCollections: model.swiftCollections, formalCollections: model.formalCollections,
                   zeroBasedCollections: model.zeroBasedCollections)
     }
 
     init(types: [CompiledValueType], literals: [CompiledValue], namedDomains: [String: Set<CompiledValue>],
-         variants: [String: CompiledVariantType] = [:], authoredRecords: Set<CompiledValueType> = [],
+         variants: [String: CompiledVariantType] = [:], authoredNames: [CompiledValueType: String] = [:],
          swiftCollections: Set<CompiledValueType> = [], formalCollections: Set<CompiledValueType> = [],
          zeroBasedCollections: Set<CompiledValueType> = []) {
         self.swiftCollections = swiftCollections
@@ -173,9 +174,10 @@ package struct NativeTypeDeclarations: Sendable {
         var pending = Array(types.reversed())
         // The authored record of each field shape; the first by name when two share one, so the choice is stable.
         var authoredShapes: [[CompiledFieldType]: String] = [:]
-        for case .nominalRecord(let name, let fields) in authoredRecords.sorted(by: { "\($0)" < "\($1)" })
-            where authoredShapes[fields] == nil {
-            authoredShapes[fields] = name
+        let authoredRecords = Set(authoredNames.keys)
+        for type in authoredRecords.sorted(by: { "\($0)" < "\($1)" }) {
+            guard case .nominalRecord(_, let fields) = type, authoredShapes[fields] == nil else { continue }
+            authoredShapes[fields] = authoredNames[type]
         }
         func formal(_ type: CompiledValueType) -> Bool {
             Self.usesFormalIdentity(type, swift: swiftCollections, formal: formalCollections, zeroBased: zeroBasedCollections)

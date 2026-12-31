@@ -1,5 +1,6 @@
 import SwiftParser
 import SwiftSyntax
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLACompiler
 
@@ -27,7 +28,7 @@ struct CopyConstructionSyntaxTests {
             }
             """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        return try WiredSystemSyntax.read(declaration)
+        return try WiredSystemSyntax.read(declaration, checked: Gate.check(declaration: declaration))
     }
 
     private static let back = "Caller(desk: \\Self.$back)"

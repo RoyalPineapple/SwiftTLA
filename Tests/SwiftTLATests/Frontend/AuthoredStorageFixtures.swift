@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Each piece of state is spelled in a way that once made generated code store or compute with a type of its own:
-/// a record with a `String` field, used in State and as an action payload; a record with a `String` field used
+/// a record with a `String` field, stored on the model and used as an action payload; a record with a `String` field used
 /// only as a payload; a `FormalDictionary` of integers; and a Swift dictionary of Swift sets keyed by the model's
 /// own enum.
 @TLAModel

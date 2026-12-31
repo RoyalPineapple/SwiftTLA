@@ -4,7 +4,7 @@ import Testing
 extension DroppedOutputTests {
     @Test func onlyTheEnabledCopyIsNonIdle() throws {
         for active in [1, 2] {
-            let starts = try BellCopies.Machine.initialMachines(copies: ["bells": 2])
+            let starts = try _CheckedSubject<BellCopies>.initialMachines(copies: ["bells": 2])
             var machine = try #require(starts.first)
             let first = MemberID<LoopBell>(number: 1)
             let second = MemberID<LoopBell>(number: 2)

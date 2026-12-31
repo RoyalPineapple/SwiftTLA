@@ -10,7 +10,7 @@ struct NestedWiredModelTests {
     private func shape<Machine: StateMachine>(_ graph: ReachabilityGraph<Machine>, presses: String, lit: String,
                                               call: (Machine.Action) throws -> String) throws
         -> (states: Set<[Int]>, transitions: [String]) {
-        func values(_ snapshot: Machine.Snapshot) throws -> [Int] {
+        func values(_ snapshot: Machine.Identity) throws -> [Int] {
             let projection = try graph.formalProjection(of: snapshot)
             let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
             guard case .int(let pressed)? = fields[presses], case .int(let shining)? = fields[lit] else {
@@ -32,23 +32,23 @@ struct NestedWiredModelTests {
         // The hand count. A state is (presses p, times lit l). The press leaves the remote, reaches the house's method
         // and lights the bulb inside the step of the tap, so l = p, and the button allows p <= 2: three states,
         // (0,0) (1,1) (2,2), and two taps. No model here has a wire, so none has an inside step.
-        #expect(House.Interleaving._systemInsideStepCount == 0)
-        #expect(Remote.Interleaving._systemInsideStepCount == 0)
-        #expect(Room.Interleaving._systemInsideStepCount == 0)
+        #expect(_CheckedSubject<House>._systemInsideStepCount == 0)
+        #expect(_CheckedSubject<Remote>._systemInsideStepCount == 0)
+        #expect(_CheckedSubject<Room>._systemInsideStepCount == 0)
 
-        let nested = try House.Interleaving.makeMachine()
+        let nested = try _CheckedSubject<House>(configuredWith: .init())
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 1_000)
-        let flat = try FlatHouse.Interleaving.makeMachine()
+        let flat = try _CheckedSubject<FlatHouse>(configuredWith: .init())
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let nestedGraph) = nested.outcome, case .exhausted(let flatGraph) = flat.outcome else {
             Issue.record("exploration did not finish:\n\(nested)\n\(flat)")
             return
         }
-        let start = try House.Interleaving.makeMachine()
+        let start = try _CheckedSubject<House>(configuredWith: .init())
         let house = try shape(nestedGraph, presses: "remoteButtonPresses", lit: "roomBulbLit") {
             try start.formalCall(for: $0).name
         }
-        let flatStart = try FlatHouse.Interleaving.makeMachine()
+        let flatStart = try _CheckedSubject<FlatHouse>(configuredWith: .init())
         let flatHouse = try shape(flatGraph, presses: "buttonPresses", lit: "bulbLit") {
             try flatStart.formalCall(for: $0).name
         }
@@ -60,23 +60,23 @@ struct NestedWiredModelTests {
 
     @Test("A running nested model takes the input in one step, and reports each part under its path")
     func runningNestedSystem() throws {
-        var house = try House.Interleaving.makeMachine()
+        var house = try _CheckedSubject<House>(configuredWith: .init())
         try house.step(.tap)
         #expect(house.snapshot.queues.isEmpty)
         #expect(try house._systemModel().room.bulb.lit == 1)
         let parts = try house.describeForReport(house.snapshot)
         #expect(parts.contains("remote.button: ") && parts.contains("room.bulb: "), "\(parts)")
 
-        var run = try House.Interleaving.makeMachine()
+        var run = try _CheckedSubject<House>(configuredWith: .init())
         #expect(try run.send(.tap).isEmpty)
         #expect(run.snapshot == house.snapshot)
-        #expect(House.Interleaving.propertyDisplayNames[.room(.litAtMostTwice)] == "room.litAtMostTwice")
+        #expect(_CheckedSubject<House>.propertyDisplayNames[.room(.litAtMostTwice)] == "room.litAtMostTwice")
     }
 
     @Test("An inner delivery is a weakly fair inside step of the outer model, named under the inner model's role")
     func innerDeliveryIsAnInsideStep() throws {
-        #expect(TickBox.Interleaving._systemInsideStepCount == 1)
-        let start = try TickBox.Interleaving.makeMachine()
+        #expect(_CheckedSubject<TickBox>._systemInsideStepCount == 1)
+        let start = try _CheckedSubject<TickBox>(configuredWith: .init())
         #expect(try start.formalCall(for: ._inside_counting(.deliver_self__send_counter)).name
             == "counting_deliver_self__send_counter")
         let fairness = try start.fairnessConditions()
@@ -86,7 +86,7 @@ struct NestedWiredModelTests {
 
         // Holding the model adds no state and no step: the same graph as the inner model checked alone.
         let outer = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 1_000)
-        let inner = try TickCounting.Interleaving.makeMachine()
+        let inner = try _CheckedSubject<TickCounting>(configuredWith: .init())
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 1_000)
         guard case .exhausted(let outerGraph) = outer.outcome, case .exhausted(let innerGraph) = inner.outcome else {
             Issue.record("exploration did not finish:\n\(outer)\n\(inner)")
@@ -99,11 +99,11 @@ struct NestedWiredModelTests {
 
     @Test("A claim of a model two walls in is checked on the top model and reported with its path")
     func innerClaimIsReportedWithItsPath() throws {
-        let claim = TickBox.Interleaving.Property.counting(.counter(.belowTwo))
-        #expect(TickBox.Interleaving.propertyDisplayNames[claim] == "counting.counter.belowTwo")
-        #expect(TickBox.Interleaving.formalPropertyNames[claim] == "counting_counter_belowTwo")
-        #expect(TickBox.Interleaving.invariantProperties.contains(claim))
-        let report = try TickBox.Interleaving.makeMachine()
+        let claim = _CheckedSubject<TickBox>.Property.counting(.counter(.belowTwo))
+        #expect(_CheckedSubject<TickBox>.propertyDisplayNames[claim] == "counting.counter.belowTwo")
+        #expect(_CheckedSubject<TickBox>.formalPropertyNames[claim] == "counting_counter_belowTwo")
+        #expect(_CheckedSubject<TickBox>.invariantProperties.contains(claim))
+        let report = try _CheckedSubject<TickBox>(configuredWith: .init())
             .checkReport(properties: [claim], checkDeadlock: false, maximumStates: 1_000)
         guard case .counterexample = report.outcome else {
             Issue.record("the counter reached two without a finding:\n\(report)")
@@ -147,10 +147,10 @@ struct NestedWiredModelTests {
 
             @main struct Client {
                 static func main() throws {
-                    var home = try Home.Interleaving.makeMachine()
+                    var home = try _CheckedSubject<Home>(configuredWith: .init())
                     _ = try home.send(.tapPair)
-                    guard let start = try Home.Machine.initialMachines().first else { fatalError("no start") }
-                    let report = try start.checkReport(properties: Set(Home.Machine.Property.allCases),
+                    guard let start = try _CheckedSubject<Home>.initialMachines().first else { fatalError("no start") }
+                    let report = try start.checkReport(properties: Set(_CheckedSubject<Home>.Property.allCases),
                         checkDeadlock: false, maximumStates: 1_000)
                     guard case .exhausted(let graph) = report.outcome else { fatalError("\\(report)") }
                     print("states: \\(graph.transitions.count)")
@@ -180,12 +180,12 @@ struct NestedWiredModelTests {
         // The hand count. The recorder's only field `last` starts at 0, and `record(value:)` sets it to a value of
         // 0...2 from any state: three states (last = 0, 1, 2), and from each three transitions, one for each value,
         // a self-loop included: nine. The box adds no state and no step.
-        let alone = try countStatesAndTransitions(Recorder.Machine.makeMachine())
-        let boxed = try countStatesAndTransitions(RecorderBox.Interleaving.makeMachine())
+        let alone = try countStatesAndTransitions(Recorder(configuredWith: .init()))
+        let boxed = try countStatesAndTransitions(_CheckedSubject<RecorderBox>(configuredWith: .init()))
         #expect(alone.states == 3 && alone.transitions == 9)
         #expect(boxed.states == 3 && boxed.transitions == 9)
 
-        var box = try RecorderBox.Interleaving.makeMachine()
+        var box = try _CheckedSubject<RecorderBox>(configuredWith: .init())
         #expect(try box.isEnabled(.record(value: 2)))
         #expect(try !box.isEnabled(.record(value: 3)))
         try box.step(.record(value: 2))
@@ -193,31 +193,31 @@ struct NestedWiredModelTests {
         #expect(try box.formalCall(for: .record(value: 2)) == FormalActionCall(name: "record", arguments: [.int(2)]))
         #expect(try box.actionCandidates().count == 3)
         // A trace shows the public name and the arguments.
-        #expect("\(RecorderBox.Interleaving.Action.record(value: 1))" == "record(value: 1)")
+        #expect("\(_CheckedSubject<RecorderBox>.Action.record(value: 1))" == "record(value: 1)")
     }
 
     @Test("A forwarding action with arguments has the name it is written with")
     func renamedPassthroughWithArguments() throws {
-        var box = try RenamedRecorderBox.Interleaving.makeMachine()
+        var box = try _CheckedSubject<RenamedRecorderBox>(configuredWith: .init())
         try box.step(.store(value: 1))
         #expect(try box._systemModel().recorder.last == 1)
         #expect(try box.formalCall(for: .store(value: 1)) == FormalActionCall(name: "store", arguments: [.int(1)]))
-        #expect("\(RenamedRecorderBox.Interleaving.Action.store(value: 1))" == "store(value: 1)")
-        let renamed = try countStatesAndTransitions(RenamedRecorderBox.Interleaving.makeMachine())
+        #expect("\(_CheckedSubject<RenamedRecorderBox>.Action.store(value: 1))" == "store(value: 1)")
+        let renamed = try countStatesAndTransitions(_CheckedSubject<RenamedRecorderBox>(configuredWith: .init()))
         #expect(renamed.states == 3 && renamed.transitions == 9)
     }
 
     @Test("A forwarding action with arguments crosses two walls with its arguments")
     func passthroughWithArgumentsTwoWallsOut() throws {
         // The same three states and nine transitions: neither wall adds a state or a step.
-        let shelved = try countStatesAndTransitions(RecorderShelf.Interleaving.makeMachine())
+        let shelved = try countStatesAndTransitions(_CheckedSubject<RecorderShelf>(configuredWith: .init()))
         #expect(shelved.states == 3 && shelved.transitions == 9)
 
-        var shelf = try RecorderShelf.Interleaving.makeMachine()
+        var shelf = try _CheckedSubject<RecorderShelf>(configuredWith: .init())
         try shelf.step(.keep(value: 2))
         #expect(try shelf._systemModel().box.recorder.last == 2)
         #expect(try shelf.formalCall(for: .keep(value: 2)) == FormalActionCall(name: "keep", arguments: [.int(2)]))
-        #expect("\(RecorderShelf.Interleaving.Action.keep(value: 0))" == "keep(value: 0)")
+        #expect("\(_CheckedSubject<RecorderShelf>.Action.keep(value: 0))" == "keep(value: 0)")
     }
 
     // MARK: - Every output of a member with members is taken

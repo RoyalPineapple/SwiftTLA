@@ -469,11 +469,11 @@ extension DeclarationGateTests {
             #expect(expansion.authored.checkedModel == model)
             #expect(expansion.authored.properties.map(\.claimIndex) == [0, 1])
             let surface = try #require(expansion.model.surface.authoredStruct)
-            #expect(surface.invariants.mapValues(\.query?.context) == ["DirectBound": .value, "DerivedBound": .value])
+            #expect(surface.invariants.mapValues(\.query?.checked) == ["DirectBound": false, "DerivedBound": false])
         }
-        // Both expansion hosts must emit the same State receiver for both claims.
-        let inferred = try sourceDriver.model.stateQueries().map(\.trimmedDescription)
-        let supplied = try explicit.model.stateQueries().map(\.trimmedDescription)
+        // Both expansion hosts must emit the same authored receiver for both claims.
+        let inferred = SwiftEmitter(model: sourceDriver.model).invariantQueries
+        let supplied = SwiftEmitter(model: explicit.model).invariantQueries
         #expect(!supplied.isEmpty)
         #expect(inferred == supplied)
     }
@@ -499,31 +499,5 @@ extension DeclarationGateTests {
             """)
         try #require(checked.model != nil, "\(checked.unresolved)")
         #expect(checked.inPlaceSteps == ["begin"])
-    }
-}
-
-extension DeclarationGateTests {
-    @Test("An in-place-only input model can dispatch or refuse without a machine step")
-    func completeHeldInputs() throws {
-        let source = """
-            @TLAModel struct Window {
-                private(set) var value = 0
-                @Action mutating func clear() { value = 0 }
-                @Action mutating func write(@In(1...2) slot: Int) throws {
-                    try #when(value == 0)
-                    value = slot
-                }
-            }
-            """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        let compilation = try ModelSourceCompiler.parseForExpansion(declaration).model
-        // Engine sources with linked helpers lack the isolated value-step surface.
-        var surface = compilation.surface
-        surface.emitsValueStep = false
-        let machine = try MacroCompilation(program: compilation.program, surface: surface)
-        var emitter = SwiftEmitter(model: machine)
-        let methods = try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }.map { $0.name.text }
-        try #require(methods.contains("_heldApply"))
-        #expect(!methods.contains("_heldStep"))
     }
 }

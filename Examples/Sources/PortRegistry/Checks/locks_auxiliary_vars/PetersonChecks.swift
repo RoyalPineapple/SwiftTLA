@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum PetersonChecks {
-    package typealias Run = PortCheck<PetersonModel.Machine>
+    package typealias Run = PortCheck<PetersonModel>
 
     package static let safety = Run("safety",
         label: "PetersonSafety",

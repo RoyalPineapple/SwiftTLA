@@ -9,9 +9,10 @@ struct M_PLN_Q {
     private(set) var asked = false
     private(set) var innerHeard = false
     @Linked var inner = Bell()
-    @Action mutating func ring() throws {
+    @Action mutating func ring() throws -> Bool {
         try $inner.send(.ring)
         rung = true
+        return rung
     }
     @Action mutating func ask() -> Bool {
         asked = true

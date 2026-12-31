@@ -98,6 +98,16 @@ struct ArrivalConstraintTrap {
     @Constraint var admitted: Bool { 2 / (2 - value) > 0 }
 }
 
+/// The holder's invariant traps on the second arrival. The trace must still end at its predecessor.
+@TLAModel
+struct ArrivalInvariantTrap {
+    @Owned private(set) var counter = CyclingCounter()
+
+    @Action mutating func advance() throws { try counter.advance() }
+
+    @Invariant var positiveShare: Bool { 2 / (2 - counter.value) > 0 }
+}
+
 /// The first candidate refuses. The next domain traps before a concrete action exists.
 @TLAModel
 struct FailingInputDomain {
@@ -113,6 +123,22 @@ struct FailingInputDomain {
 
     @Action mutating func select(@In(\Self.numbers) number: Int) throws {
         value = number
+    }
+}
+
+/// At value one, advance succeeds before the next domain traps. The source is still one.
+@TLAModel
+struct FailingOwnerInputDomain {
+    @Owned private(set) var counter = CyclingCounter()
+
+    @Action mutating func advance() throws { try counter.advance() }
+
+    var numbers: ClosedRange<Int> { 1...(1 - counter.value) }
+
+    @Action mutating func select(@In(\Self.numbers) number: Int) throws {
+        // The body accepts 2. Only the external domain rules it out.
+        try #when(number > 0)
+        try counter.advance()
     }
 }
 

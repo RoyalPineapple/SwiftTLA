@@ -54,4 +54,42 @@ struct MemberSettingGateTests {
         #expect(tla.contains(claim + " /\\ meter.count <= SettingMeter_cap"), "\(tla)")
         #expect(tla.contains("SettingMeter_cap == 3"))
     }
+
+    @Test func onlyOwnedPublicGettersAreVisible() throws {
+        func read(_ role: String, _ visibility: String, _ expression: String) -> Gate.Result {
+            Gate.check(source: """
+                @TLAModel struct Meter {
+                    private(set) var count = 0
+                    \(visibility) var empty: Bool { count == 0 }
+                    @Action mutating func tick() { count += 1 }
+                }
+                @TLAModel struct Panel {
+                    @\(role) private(set) var meter = Meter()
+                    private(set) var ready = false
+                    @Action mutating func start() { ready = true }
+                    @Invariant var observesMeter: Bool { \(expression) }
+                }
+                """, file: "Panel.swift")
+        }
+        for source in ["meter.empty", "self.meter.empty"] {
+            let result = read("Owned", "public", source)
+            try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+            let panel = try #require(result.models.first { $0.name.swift == "Panel" })
+            let claim = try #require(panel.claims.first { $0.name.swift == "observesMeter" })
+            guard case .call(let id, let arguments) = claim.condition.kind else {
+                Issue.record("The observation lost its checked getter.")
+                continue
+            }
+            #expect(arguments.isEmpty)
+            #expect(panel.helpers[id.index].name.swift == "meter.empty")
+        }
+        for (result, reason) in [
+            (read("Owned", "private", "meter.empty"), "`Meter` has no stored property `empty`."),
+            (read("Linked", "public", "meter.empty"), "`meter` is not a property, parameter or `let` of this model."),
+            (read("Owned", "public", "let meter = 0; return meter.empty"), "`.empty` on int is not in the subset.")
+        ] {
+            #expect(result.diagnostics.contains { $0.message == reason }, "\(result.diagnostics)")
+            #expect(!result.models.contains { $0.name.swift == "Panel" })
+        }
+    }
 }

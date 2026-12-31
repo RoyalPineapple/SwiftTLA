@@ -48,6 +48,8 @@ package struct StructModelSyntax {
     }
 
     package let model: StructDeclSyntax
+    /// Retain the original syntax nodes and owner ordinals, including every method body.
+    let layoutMembers: [MemberBlockItemSyntax]
     let state: [Gate.StoredProperty]
     let settings: [Gate.StoredProperty]
     var stateFields: [MemberBlockItemSyntax] { state.map(\.member) }
@@ -72,8 +74,8 @@ package struct StructModelSyntax {
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
     let enabledSites: [Gate.EnabledSite]
     let checkedModel: SwiftTLACheckedModel.Model?
-    /// A storage projection blanks member-reaching bodies. Their queries still
-    /// belong to the checked holder, whose field IDs do not describe this view.
+    /// Action queries belong to the complete holder, whose field indices
+    /// include owned roles outside the local layout.
     let actionOwner: SwiftTLACheckedModel.Model?
     let checkedInputs: [SwiftTLACheckedModel.Model.Action]?
     let libraryBodies: [String: String]
@@ -83,9 +85,10 @@ package struct StructModelSyntax {
     var throwingMethods: Set<String> = []
     let procedures: [FunctionDeclSyntax]
     let effectDeclaration: String?
+    let memberGetters: Set<String>
     /// Whether the model holds members (`@Owned` or `@Linked`). Such a model keeps no outputs in its state: what it says
     /// leaves it, so it has no `lastOutputs` a claim could read.
-    var holdsMembers: Bool
+    let holdsMembers: Bool
     let actions: [ActionMethod]
     let actionCases: [String: GeneratedSurface.ActionCase]
     let properties: [CheckingProperty]
@@ -107,12 +110,17 @@ package struct StructModelSyntax {
             let sent = Set(checked?.parameters.indices.filter { checked?.parameters[$0].domain == .sentByHolder } ?? [])
             return (input.name.unescapedSwift, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
-                    action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
-                        : Self.domainFunctionName(method: action.swiftName, parameter: $0)
+                    let parameter = action.parameters[$0]
+                    let name = Name.unescaped(parameter.name)
+                    if parameter.domain != nil {
+                        return (name, .authored(Self.domainFunctionName(method: action.swiftName, parameter: $0)))
+                    }
+                    return (name, parameter.isMemberID ? .copyID(parameter.type.trimmedDescription) : nil)
                 }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))
+        facts.reads = Gate.EnabledReads(model)
         let dependencies = checkedModel?.claimDependencies
         var moveNames: [String: String] = [:]
         for property in properties {
@@ -125,7 +133,7 @@ package struct StructModelSyntax {
             switch property.role {
             case .constraint: if let inputs { facts.constraintInputs.formUnion(inputs) }
             case .actionConstraint: if let inputs { facts.transitionInputs.formUnion(inputs) }
-            case .invariant where Gate.readsPrevious(property.body):
+            case .invariant where property.check.readsPrevious:
                 facts.moveClaims.insert(key)
                 moveNames[key] = name.unescapedSwift
             case .invariant:
@@ -138,47 +146,25 @@ package struct StructModelSyntax {
         }
         facts.turnIdentity = turnIdentity
         for process in processes {
-            facts.linkedReturns.merge(process.linkedReturns) { first, _ in first }
-            facts.linkedOperations.merge(process.linkedOperations) { first, _ in first }
+            for (region, call) in process.linkedCalls {
+                facts.linkedReplies[region] = (call.serviceType.trimmedDescription, call.invocation.name)
+            }
         }
         facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
-        facts.needsReplyContext = checkedModel == nil && actions.contains { $0.input?.result != nil }
         facts.constraints = claimNames(.constraint)
         facts.actionConstraints = claimNames(.actionConstraint)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)
         if let checkedModel {
-            let helpers = checkedModel.helpers
-            if helpers.contains(where: \.isStateView) {
-                let queries = SwiftTLACheckedModel.Model.helperQueries(helpers)
-                for (id, helper) in helpers.enumerated() where helper.isStateView {
-                    let swift = helper.name.unescapedSwift
-                    facts.views[helper.name.tla ?? swift] = (swift, !queries[id].isEmpty)
-                }
+            for helper in checkedModel.helpers where helper.isStateView {
+                let swift = helper.name.unescapedSwift
+                facts.views[helper.name.tla ?? swift] = swift
             }
         } else {
-            // A sibling may hide an action query. Supply its context without guessing from source text.
             for property in properties where property.role == .stateView {
-                facts.views[property.name] = (property.check.name.unescapedSwift, !actions.isEmpty)
+                facts.views[property.name] = property.check.name.unescapedSwift
             }
-        }
-        if let checkedModel {
-            let enums = checkedModel.valueSymmetries.map { symmetry in
-                var claims: [String: [Int]] = [:]
-                for (key, cases) in symmetry.claims {
-                    let name = switch key {
-                    case .claim(let index): checkedModel.claims[index].name
-                    case .temporal(let index): checkedModel.temporals[index].name
-                    }
-                    claims[name.tla ?? name.unescapedSwift] = cases.sorted()
-                }
-                return GeneratedSurface.ValueSymmetry.Enumeration(
-                    cases: symmetry.type.cases.map { ($0.text, $0.isModelValue) }, fixed: symmetry.fixed.sorted(),
-                    claims: claims, choosesAmong: symmetry.choosesAmong, isSymmetric: symmetry.isSymmetric,
-                    settings: symmetry.settings.map { checkedModel.settings[$0].name.unescapedSwift })
-            }
-            facts.valueSymmetry = .init(enums: enums, texts: checkedModel.valueTexts)
         }
         facts.fairnessGroups = claimProperties(.fairness)
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
@@ -200,11 +186,11 @@ package struct StructModelSyntax {
             return (property.name, property.parameters.map(\.callLabel))
         }) { first, _ in first }
         for property in properties where property.role == .temporal {
-            if let selection = property.temporalSelection {
-                facts.temporalSelections[property.name] = selection.name
+            if let method = property.temporalMove(in: model) {
+                facts.temporalMoves[property.name] = method.name
             }
         }
-        let entry = model.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
+        let entry = layoutMembers.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
         facts.startParameters = entry?.signature.parameterClause.parameters.map { Name.unescaped($0.firstName.text) }
             ?? settings.map(\.name)
         let defaults = state.filter { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
@@ -289,19 +275,6 @@ package struct StructModelSyntax {
         })
         // Each method is its own string: one string is parsed as one declaration.
         func function(_ name: String, _ parameter: Parameter) -> [String] {
-            // An id parameter without `@In` ranges over the check's pool of ids. The app may send any id it made.
-            if parameter.domain == nil, parameter.isMemberID {
-                let type = parameter.type.trimmedDescription
-                return ["""
-                private func \(name)() -> [\(type)] {
-                    SwiftTLA._memberIDPool(\(type).self)
-                }
-                """, """
-                private func \(name)(contains _: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                    true
-                }
-                """]
-            }
             guard let domain = parameter.domain else { return [] }
             // The author may name a `static let` constant bare, `@In(ballots)`; in an instance method Swift wants `Self.`.
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
@@ -339,15 +312,25 @@ package struct StructModelSyntax {
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
     var definitionNodes: [Syntax] {
-        stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + derived.map { Syntax($0.body) }
-            // In source order: helpers are numbered in the order these nodes first name them.
-            + initialValues.values.sorted { $0.position < $1.position }.map { Syntax($0) }
-            + actions.map { Syntax($0.function) }
-            + procedures.map { Syntax($0) }
-            + properties.map { Syntax($0.declaration) }
-            + refinements.map { Syntax($0.variable) }
+        var nodes: [Syntax] = []
+        for field in stateFields { nodes.append(Syntax(field)) }
+        for constant in constants { nodes.append(Syntax(constant)) }
+        for value in derived { nodes.append(Syntax(value.body)) }
+        // Helpers are numbered in the order these nodes first name them.
+        for value in initialValues.values.sorted(by: { $0.position < $1.position }) {
+            nodes.append(Syntax(value))
+        }
+        for action in actions {
+            nodes.append(holdsMembers ? Syntax(action.function.signature) : Syntax(action.function))
+        }
+        if !holdsMembers {
+            for procedure in procedures { nodes.append(Syntax(procedure)) }
+        }
+        for property in properties { nodes.append(Syntax(property.declaration)) }
+        for refinement in refinements { nodes.append(Syntax(refinement.variable)) }
+        return nodes
     }
-    package static let stateTypeName = "State"
+    package static let stateTypeName = "Self"
     package static let configurationTypeName = "Configuration"
     package static let actionTypeName = "Action"
 
@@ -361,49 +344,59 @@ package struct StructModelSyntax {
             configuration: settings.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration)
         header.serviceNeeds = serviceNeeds
-        header.servicesAnswerInPlace = Gate.answersEveryRequestInPlace(model)
         return header
     }
 
-    /// The protocols of the model's `@Service` properties, each once, in reading order.
-    /// The property's gateway field, and what its requests give in a check. The getter gives the gateway when the app
-    /// set one; otherwise `_SwiftTLAChoices_name`, whose requests answered in place give every reply, as `#oneOf` does.
-    /// Its awaited requests are never called: the gate makes each one a step of its own.
+    /// Keep the app's nonthrowing protocol intact. Its checked call site must
+    /// be able to reject a stale choice before the action can use the reply.
     static func serviceAnswers(
         for property: Gate.ServiceProperty, requests: [String: Gate.InPlaceRequest], in model: StructDeclSyntax, access: String
     ) -> String {
         guard let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
             .first(where: { $0.name.text == property.requirement }) else { return "" }
+        let connected = "_swiftTLAConnected_\(property.name)"
+        let service = "(any \(property.requirement) & Swift.Sendable)?"
+        let storage = "\(access)var \(connected): \(service) = nil\n"
+        guard !requests.isEmpty else { return storage }
+        let witness = "_SwiftTLAChoices_\(property.name)"
         var witnesses: [String] = []
         for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
-            let body: String
-            if let request = requests[requirement.name.text] {
-                // A struct rebuilt during an app's run asks the run's gateway; a check tries every reply.
-                let arguments = requirement.signature.parameterClause.parameters.map { parameter in
-                    let name = (parameter.secondName ?? parameter.firstName).text
-                    return parameter.firstName.tokenKind == .wildcard ? name : "\(parameter.firstName.text): \(name)"
-                }.joined(separator: ", ")
-                let checked = request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
-                body = "if let _gateway = SwiftTLA._inPlaceGateway((any \(property.requirement)).self) { "
-                    + "return _gateway.\(requirement.name.text)(\(arguments)) }; return \(checked)"
-            } else {
-                // Typed as `Never`, so a requirement that returns nothing needs no value either.
-                body = "let _: Never = SwiftTLA._serviceProperty()"
+            let name = requirement.name.text
+            guard let request = requests[name] else { continue }
+            // Bind the arguments once, in Swift order, even when checking without a gateway.
+            var parameters: [String] = [], arguments: [String] = []
+            for (index, parameter) in requirement.signature.parameterClause.parameters.enumerated() {
+                let label = parameter.firstName.text
+                parameters.append("\(label) _v\(index): \(parameter.type.trimmedDescription)")
+                arguments.append(label == "_" ? "_v\(index)" : "\(label): _v\(index)")
             }
-            witnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
+            let availability = requirement.attributes.compactMap { $0.as(AttributeSyntax.self) }
+                .filter { SourceDeclarationTypes.attributeName($0) == "available" }
+                .map { $0.trimmedDescription + " " }.joined()
+            let reply = request.reply.map { " -> " + $0 } ?? ""
+            let body = request.replies.map { "return try SwiftTLA._inPlaceRequest(\($0), choices: _choices)" }
+                ?? "SwiftTLA._inPlaceRequest(choices: _choices)"
+            witnesses.append("""
+                \(availability)func \(name)(\(parameters.joined(separator: ", "))) throws(SwiftTLA.Refusal)\(reply) {
+                    if let _gateway { return _gateway.\(name)(\(arguments.joined(separator: ", "))) }
+                    \(body)
+                }
+                """)
         }
-        return """
-            /// The app's gateway for `\(property.name)`, set by the machine that runs the model; until then, what a check
-            /// answers. It is not part of the state.
-            \(access)var _swiftTLAGateway_\(property.name): any \(property.requirement) = _SwiftTLAChoices_\(property.name)()
-            /// What `\(property.name)` answers in a check.
-            struct _SwiftTLAChoices_\(property.name): \(property.requirement) {
+        return storage + """
+            private func _swiftTLAGateway_\(property.name)(choices: SwiftTLA.ChoiceScript?) -> \(witness) {
+                \(witness)(_gateway: \(connected), _choices: choices)
+            }
+            private struct \(witness) {
+                let _gateway: \(service)
+                let _choices: SwiftTLA.ChoiceScript?
             \(witnesses.joined(separator: "\n"))
             }
 
             """
     }
 
+    /// The protocols of the model's `@Service` properties, each once, in reading order.
     var serviceNeeds: [String] {
         var seen: Set<String> = []
         return Gate.ServiceProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }
@@ -411,10 +404,11 @@ package struct StructModelSyntax {
 
     /// The driver has already normalized throwing methods and model words.
     static func read(
-        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult
+        _ declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult, holder: WiredSystemSyntax.System.Own?
     ) throws -> Self? {
-        guard let model = declaration.as(StructDeclSyntax.self), Gate.isStructModel(model, isSystem: checked.header?.isSystem) else { return nil }
-        let members = model.memberBlock.members
+        guard let model = declaration.as(StructDeclSyntax.self),
+              holder != nil || Gate.isStructModel(model, isSystem: checked.header?.isSystem) else { return nil }
+        let members = model.memberBlock.members.enumerated().filter { holder?.layout.contains($0.offset) != false }
         let primitives = ModelPrimitiveBindings(model: model)
         guard let header = checked.header else {
             if let diagnostic = checked.diagnostics.first {
@@ -422,7 +416,7 @@ package struct StructModelSyntax {
             }
             throw ModelMacroError.invalidHost
         }
-        let processes = try processMethods(header, in: model, checked: checked)
+        let processes = try processMethods(header, in: model, checked: checked, memberSteps: holder?.memberSteps ?? [])
         func owner(of method: FunctionDeclSyntax) -> ProcessMethod? {
             processes.first { $0.turnsByName[method.name.text] != nil }
         }
@@ -436,10 +430,10 @@ package struct StructModelSyntax {
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
         // A refusal for the requests themselves comes from the gate's reading of the header.
-        let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
+        let requests = holder == nil ? (try? Gate.inPlaceRequests(in: model)) ?? [:] : [:]
         var properties: [CheckingProperty] = []
         var refinements: [Gate.RefinementDeclaration.Binding] = []
-        for (index, member) in members.enumerated() {
+        for (index, member) in members {
             if let check = header.checks[index] {
                 let inputs = member.decl.as(FunctionDeclSyntax.self).map { header.parameters(of: $0, in: model) } ?? []
                 properties.append(try checkingDeclaration(member.decl, check: check, claimIndex: checked.claimIndices[index],
@@ -514,13 +508,16 @@ package struct StructModelSyntax {
             }
         }
         var initialValues: [String: ExprSyntax] = [:]
-        do {
-            for start in try header.initialization(in: model).state { initialValues[Name.unescaped(start.name)] = start.value }
-        } catch {
-            throw SourceParseDiagnostic(message: error.message, source: error.source)
+        if !header.isSystem {
+            do {
+                for start in try header.initialization(in: model).state { initialValues[Name.unescaped(start.name)] = start.value }
+            } catch {
+                throw SourceParseDiagnostic(message: error.message, source: error.source)
+            }
         }
         var initialDomains: [String: ExprSyntax] = [:]
-        let choices = checked.model.map { resolved in
+        let fieldOwner = holder == nil ? checked.model : nil
+        let choices = fieldOwner.map { resolved in
             Set(resolved.fields.compactMap { field -> String? in
                 guard case .anyOf = field.start else { return nil }
                 return Name.unescaped(field.name.swift)
@@ -531,15 +528,24 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
-        let identity = processes.isEmpty ? nil
-            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: checked.libraryBodies)
-        return Self(model: model, state: state, settings: configuration, constants: constants,
+        // Input and process references bind to the same complete owner.
+        let identity = processes.isEmpty && holder == nil ? nil
+            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: holder?.declaration ?? model,
+                members: [], dependencies: checked.libraryBodies)
+        let memberGetters = Set(model.memberBlock.members.enumerated().compactMap { index, item -> String? in
+            guard holder?.layout.contains(index) == false,
+                  let binding = item.decl.as(VariableDeclSyntax.self)?.bindings.first,
+                  binding.accessorBlock != nil else { return nil }
+            return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
+        })
+        return Self(model: model, layoutMembers: members.map(\.element), state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
-            enabledSites: checked.enabledSites,
-            checkedModel: checked.model, actionOwner: checked.resolvedOwner ?? checked.model,
+            enabledSites: checked.enabledSites.filter { holder == nil || $0.site.path.isEmpty },
+            checkedModel: fieldOwner, actionOwner: checked.model,
             checkedInputs: checked.authoredInputs,
             libraryBodies: checked.libraryBodies, turnIdentity: identity,
-            procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
+            procedures: procedures, effectDeclaration: effects?.name, memberGetters: memberGetters,
+            holdsMembers: holder != nil || header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
@@ -577,8 +583,14 @@ package struct StructModelSyntax {
     /// The same position type used by the process loader. Explicit refinements can change
     /// the waiting step of each family member when they translate one algorithm into another.
     package var refinementPositionType: String? {
-        guard let parameter = soleProcess?.parameter, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
-        return "[\(parameter.type.trimmedDescription): Position]"
+        Self.refinementPositionType(for: model, position: soleProcess?.position)
+    }
+
+    package static func refinementPositionType(
+        for model: StructDeclSyntax, position: Gate.NativeStorage.Position?
+    ) -> String? {
+        guard let position, position.family != nil, ModelSourceCompiler.isParameterlessRefinementTarget(model) else { return nil }
+        return position.storedType
     }
 
     /// The action enum and the dispatch table share the same case names and labels.
@@ -600,13 +612,12 @@ package struct StructModelSyntax {
     }
 
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
-    package func generatedDeclarations() throws -> [DeclSyntax] {
+    package func generatedDeclarations(targetBinding: Bool) throws -> [DeclSyntax] {
         let access = model.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
         func members(_ declarations: [DeclSyntax]) -> String {
             declarations.map { "    " + $0.trimmedDescription }.joined(separator: "\n")
         }
-        let publicState = state.map(recordField)
-        var source = hasMachine ? "\(access)struct \(Self.stateTypeName) {\n\(members(publicState))\n}\n" : ""
+        var source = ""
         if !settings.isEmpty {
             source += "\(access)struct \(Self.configurationTypeName) {\n\(members(settings.map(recordField)))\n}\n"
         }
@@ -630,7 +641,7 @@ package struct StructModelSyntax {
             // A model with state and no steps has an `Action` with no cases: nothing can be sent to it.
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
-        if !allActions.isEmpty { source += Self.enablednessDeclarations }
+        if !allActions.isEmpty && !holdsMembers { source += Self.enablednessDeclarations(targetBinding: targetBinding, holder: false) }
         if !serviceNeeds.isEmpty {
             source += """
                 /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
@@ -645,15 +656,6 @@ package struct StructModelSyntax {
                 source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
                 source += Self.serviceAnswers(for: property, requests: requests[property.name] ?? [:], in: model, access: access)
             }
-            // Whoever runs the model for an app connects it once, before its first step: each property's requests
-            // answered in place then go to the app's gateway, which conforms to `Services`.
-            source += """
-                /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
-                \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
-                \(properties.map { "    _swiftTLAGateway_\($0.name) = gateway" }.joined(separator: "\n"))
-                }
-
-                """
         }
         if let reason = notHoldableReason(typeName: typeName) {
             // A holder names each member's `_SwiftTLAHoldable`, so Swift refuses, at the holder, a member it cannot hold.
@@ -681,10 +683,15 @@ package struct StructModelSyntax {
         }
         for process in processes {
             source += process.declarations(actions.filter(\.isProcessTurn), procedures: procedures,
-                throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1)
+                throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1,
+                access: access)
+        }
+        let reads = Gate.EnabledReads(model)
+        for property in properties where property.role == .invariant && property.check.readsPrevious {
+            source += "\n" + PreviousReads.method(property.check.name.unescapedSwift, body: property.body, reads: reads) + "\n"
         }
         for property in properties where property.role == .temporal {
-            if let selector = property.temporalSelection { source += "\n" + selector.declaration + "\n" }
+            if let method = property.temporalMove(in: model) { source += "\n" + method.declaration + "\n" }
         }
         if processes.count > 1 { source += positionsDeclaration }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
@@ -872,32 +879,69 @@ private final class InPlaceRequestRewriter: SyntaxRewriter {
     }
 }
 
-extension StructModelSyntax.CheckingProperty {
-    /// A step reads just the argument of 'on:' at the other endpoint. Bind
-    /// that expression in the same lexical receiver and method parameters.
-    var temporalSelection: (name: String, declaration: String)? {
-        guard let expression = ParserSession.singleExpression(in: body) else { return nil }
-        guard let selections = TemporalSyntax(expression)?.selections else { return nil }
-        guard !selections.isEmpty else { return nil }
-        let name = "_swiftTLASelection_" + check.name.unescapedSwift
-        let inputs = parameters.map { "_ " + $0.name + ": " + $0.type.trimmedDescription }
-        return (name, """
-            fileprivate func \(name)(\(inputs.joined(separator: ", "))) -> [any Sendable] {
-                [\(selections.joined(separator: ", "))]
+/// Run the original getter body on the arriving value. Only a read through
+/// previous uses the source, including inside arguments to private helpers.
+final class PreviousReads: SyntaxRewriter {
+    private let parameter: String
+
+    private init(_ parameter: String) {
+        self.parameter = parameter
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    static func method(_ name: String, body: CodeBlockItemListSyntax, reads: Gate.EnabledReads, access: String = "fileprivate ") -> String {
+        var parameter = "_swiftTLAPrevious"
+        let used = Set(body.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) })
+        while used.contains(parameter) { parameter += "_" }
+        let block = CodeBlockSyntax(statements: PreviousReads(parameter).visit(body))
+        let statements = reads.rewriting(block.statements, query: "_query", endpoint: parameter)
+        return """
+            \(access)func _swiftTLAPrevious_\(name)(_ \(parameter): Self, reading _query: SwiftTLA._AuthoredCursor.Query) -> Swift.Bool {
+                \(statements.trimmedDescription)
             }
-            """)
+            """
+    }
+
+    override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
+        guard let base = node.base, Gate.previousBase(base) else { return super.visit(node) }
+        let source = DeclReferenceExprSyntax(baseName: .identifier(parameter,
+            leadingTrivia: base.leadingTrivia, trailingTrivia: base.trailingTrivia))
+        return ExprSyntax(node.with(\.base, ExprSyntax(source)))
     }
 }
 
-/// Native binding facts of a checked getter. Keep only the temporal words,
-/// their nesting, and successor selections. The author's predicate, including
-/// every step relation and conditional test, stays in the getter.
+extension StructModelSyntax.CheckingProperty {
+    func temporalMove(in owner: StructDeclSyntax) -> (name: String, declaration: String)? {
+        guard let expression = ParserSession.singleExpression(in: body),
+              let move = TemporalSyntax(expression, owner: owner, parameters: parameters)?.move else { return nil }
+        let name = "_swiftTLAMove_" + check.name.unescapedSwift
+        return (name, move.declaration(name, parameters: parameters))
+    }
+}
+
+/// Keep each step relation in its original lexical scope. Only its selected
+/// expression reads both receivers. The remaining arguments are ordinary Swift.
 package struct TemporalSyntax: Sendable {
     package let shape: String
-    package let selections: [String]
+    package let move: Move?
 
-    package init?(_ expression: ExprSyntax) {
-        var selected: [String] = []
+    package struct Move: Sendable {
+        let successor: String
+        let expression: String
+
+        package func declaration(_ name: String, parameters: [Gate.InputParameter], access: String = "fileprivate ") -> String {
+            let inputs = ["_ \(successor): Self"] + parameters.map { "_ " + $0.name + ": " + $0.type.trimmedDescription }
+            return """
+                \(access)func \(name)(\(inputs.joined(separator: ", ")),
+                                         reading _query: SwiftTLA._AuthoredCursor.Query) -> SwiftTLA.TemporalProperty {
+                    \(expression)
+                }
+                """
+        }
+    }
+
+    package init?(_ expression: ExprSyntax, owner: StructDeclSyntax, parameters: [Gate.InputParameter] = []) {
+        var steps = Set<SyntaxIdentifier>()
         func layout(_ expression: ExprSyntax) -> String? {
             guard let call = expression.as(FunctionCallExprSyntax.self),
                   let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return nil }
@@ -906,8 +950,8 @@ package struct TemporalSyntax: Sendable {
             let values = Array(call.arguments)
             switch word {
             case "alwaysStep":
-                guard let value = values.first else { return nil }
-                selected.append(value.expression.trimmedDescription)
+                guard values.count == 1, call.trailingClosure != nil else { return nil }
+                steps.insert(call.id)
                 return ".always(.move)"
             case "conditional":
                 guard values.count == 3, let yes = layout(values[1].expression), let no = layout(values[2].expression) else { return nil }
@@ -923,6 +967,51 @@ package struct TemporalSyntax: Sendable {
         }
         guard let shape = layout(expression) else { return nil }
         self.shape = shape
-        self.selections = selected
+        guard !steps.isEmpty else { move = nil; return }
+
+        var fields: Set<String> = ["position", "lastOutputs", "isIdle", "pendingDeliveries", "isEnabled"]
+        for item in owner.memberBlock.members {
+            if let variable = item.decl.as(VariableDeclSyntax.self),
+               !variable.modifiers.contains(where: { $0.name.text == "static" }) {
+                for binding in variable.bindings {
+                    if let id = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier {
+                        fields.insert(Name.unescaped(id.text))
+                    }
+                }
+            } else if let method = item.decl.as(FunctionDeclSyntax.self),
+                      !method.modifiers.contains(where: { $0.name.text == "static" }) {
+                fields.insert(Name.unescaped(method.name.text))
+            }
+        }
+        let names = Set(parameters.map { Name.unescaped($0.name) })
+        var successor = "_swiftTLANext"
+        let used = Set(expression.tokens(viewMode: .sourceAccurate).map { Name.unescaped($0.text) }).union(names)
+        while used.contains(successor) { successor += "_" }
+        let read = StepReads(steps, fields: fields.subtracting(names), successor: successor)
+        let bound = Gate.EnabledReads(owner).rewriting(
+            read.rewrite(expression), query: "_query", endpoint: successor, parameters: names
+        )
+        move = Move(successor: successor, expression: bound.trimmedDescription)
+    }
+
+    private final class StepReads: SyntaxRewriter {
+        let steps: Set<SyntaxIdentifier>
+        let fields: Set<String>
+        let successor: String
+
+        init(_ steps: Set<SyntaxIdentifier>, fields: Set<String>, successor: String) {
+            self.steps = steps
+            self.fields = fields
+            self.successor = successor
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
+            guard steps.contains(node.id), let selected = node.arguments.first?.expression,
+                  let relation = node.trailingClosure else { return super.visit(node) }
+            let next = Gate.boundValue(selected, fields: fields, reading: successor)
+            return ExprSyntax("._alwaysStep(on: \(selected.trimmed), next: \(raw: next)) \(relation.trimmed)")
+                .with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
+        }
     }
 }

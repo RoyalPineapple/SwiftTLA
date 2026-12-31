@@ -1,247 +1,179 @@
-/// The run loop of the one runtime: a running model is the author's struct, driven through the one model protocol
-/// (`_LinkedModel`), whose `_take` and `_apply` call the author's own methods in place. A model with `@Owned` members is
-/// the same kind of thing as one without: its turns include each member's turns, taken through the member's property,
-/// whose accessor hands what the member said to the holder's `@Outputs(of:)` method in the same step.
-///
-/// A machine (the generated one of a model, or the `SystemMachine` of a holder) hands the run its struct and stores the
-/// struct back when someone needs the machine: a handler gets the state after the step that said something, and the
-/// run leaves the state after its last step. The loop takes the input, if any, as one step, then the turns round robin,
-/// as `SystemScheduling` orders them, until none can run. Each step that said something delivers it with the machine
-/// at the state after that step.
-///
-/// False, with `machine` unchanged and nothing delivered, when the model does not run this way: its struct is not a
-/// `_LinkedModel` whose inputs are the machine's actions and whose sayings are the machine's outputs (a model with
-/// links says on them too). A supported run reports a refusal from the attempted input itself.
+/// Step the authored value in place. Publish a snapshot only when observed and
+/// restore the last committed value on every exit, including a failed callback.
 @_documentation(visibility: internal)
-public func _runOnModel<Machine: LiveMachine, Author>(
-    _ machine: inout Machine, input: Machine.Action?, admitted: Bool = false, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
-    loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
-    deliver: ([Machine.Output], Machine) throws -> Void
-) throws -> Bool {
-    // The caller may have taken the struct's collections out of `machine`, so that the run's struct holds their buffers
-    // alone and a step changes them where they are, with no copy. So every way out stores the struct back. A run that
-    // took no step stores it with `unmoved`, which keeps what the machine's last step said, so the machine is as it was.
-    func kept(_ model: Author) throws -> Machine { try unmoved?(model) ?? store(model) }
-    guard let type = Author.self as? any _LinkedModel.Type, type._holdsTurnState else {
-        machine = try kept(loaded)
-        return false
+public func _runOnModel<Machine: LiveMachine, Author: _LinkedModel>(
+    _ machine: inout Machine, input: Author._Input?, cursor: _AuthoredCursor, admitted: Bool = false, everyStep: Bool = false,
+    schedule: inout _TurnOrder, services: ServiceCalls?, loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
+    deliver: ([Author._Said], Machine) throws -> Void
+) throws {
+    let bind = services?.gateway == nil ? nil : Author._bindServices
+    func publish(_ value: Author, moved: Bool) throws -> Machine {
+        var model = value
+        try bind?(&model, nil)
+        if !moved, let unmoved { return try unmoved(model) }
+        return try store(model)
     }
-    let model = loaded as! any _LinkedModel
-    func opened<Model: _LinkedModel>(_ model: consuming Model) throws -> Bool {
-        guard Model._Input.self == Machine.Action.self, Model._Said.self == Machine.Output.self else {
-            machine = try kept(model as! Author)
-            return false
-        }
-        var run = _ModelRun(model: model)
-        // A run of the app answers a service call only from its gateway: without one it stops before any step, rather
-        // than wait for a reply that cannot come.
-        if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
-            machine = try kept(run.model as! Author)
-            throw ServiceWithoutGateway(call: "\(Author.self)")
-        }
-        do {
-            return try run.run(&machine, input: input.map { $0 as! Model._Input }, admitted: admitted, everyStep: everyStep, guarded: guarded,
-                               committed: &committed, store: { try store($0 as! Author) },
-                               unmoved: { try kept($0 as! Author) }, deliver: deliver)
-        } catch {
-            if !run.stored { machine = try run.moved ? store(run.model as! Author) : kept(run.model as! Author) }
-            throw error
-        }
+    var run = _ModelRun(model: loaded, schedule: schedule)
+    defer { schedule = run.schedule }
+    do {
+        try bind?(&run.model, services)
+    } catch {
+        // Unbinding cannot replace the original gateway error.
+        if let restored = try? publish(run.model, moved: false) { machine = restored }
+        throw error
     }
-    return try opened(model)
+    try run.run(&machine, input: input, picking: cursor.picker, admitted: admitted, everyStep: everyStep,
+                services: services, store: publish, deliver: deliver)
 }
 
 /// One run on a model's struct (`_runOnModel`).
 struct _ModelRun<Model: _LinkedModel> {
     var model: Model
+    var schedule = _TurnOrder()
     /// Fixed for the lifetime of this run. A dynamic population supplies nil.
     var fixedTurns: [Model._Turn]? = Model._fixedTurns
-    /// Whether the run has left `machine` at a state of its own; until then whoever ran it stores the struct there.
-    var stored = false
-    /// Whether the run has taken a step.
-    var moved = false
 
-    /// Whether no turn of the model can move now: each is tried on a copy. A turn that writes a collection answers that
-    /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it read a reply, said
-    /// something or the stored state differs.
-    func isQuiet(_ turns: [Model._Turn], taking take: (inout Model, Model._Turn) throws -> Bool = {
-        try $0._take($1, includeStutters: false)
-    }) throws -> Bool {
-        // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
-        let services = ServiceCalls.current
-        services?.reading(0)
-        for turn in turns {
-            let moves = try firstBinding {
-                let read = services?.answersRead
-                var copy = model
-                let ran = try take(&copy, turn)
-                if services?.answersRead != read { return true }
-                return ran && (!copy._said.isEmpty || !model._sameTurnState(as: copy))
-            }
-            if moves { return false }
-        }
-        return true
-    }
-
-    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
-                                            store: (Model) throws -> Machine, unmoved: (Model) throws -> Machine,
-                                            deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
+    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, picking picker: ChoicePicker?, admitted: Bool, everyStep: Bool,
+                                            services: ServiceCalls?, store: (Model, Bool) throws -> Machine,
+                                            deliver: ([Model._Said], Machine) throws -> Void) throws {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
-        // The root actor already checked the fixed external domain. Keep legacy
-        // retry admission until the busy and internal-domain comparison.
-        var alreadyAdmitted = admitted
-        var refusal = RefusalReasons.unexplained
-        let accepted = try drive(input: input, guarded: guarded, committed: &committed, apply: { model, input in
-            let (ran, reason) = RefusalReasons.collecting { model._apply(input, admitted: alreadyAdmitted) }
-            alreadyAdmitted = false
-            if !ran { refusal = reason }
-            return ran
+        let refusals = input.map { _ in RefusalReasons() }
+        let apply: ((inout Model, ChoiceScript) throws -> Bool)? = input.map { input in
+            { model, choices in model._apply(input, admitted: admitted, choices: choices, assertions: nil) }
+        }
+        let accepted = try Self.advance(&model, fixed: fixedTurns, order: &schedule, picking: picker, services: services,
+                                        apply: apply, refusals: refusals, take: {
+            try $0._take($1, includeStutters: false, services: services, choices: $2, assertions: nil)
         }, publish: { model in
             let said = !model._said.isEmpty
-            let after = said || everyStep ? try store(model) : nil
-            last = said ? after : nil
-            let outputs = said ? model._said as! [Machine.Output] : []
+            last = nil
+            let after = said || everyStep ? try store(model, true) : nil
+            if said { last = after }
+            let outputs = model._said
             model._said.removeAll(keepingCapacity: true)
-            if let after { try deliver(outputs, after) }
+            if let after {
+                do { try deliver(outputs, after) } catch {
+                    // Reuse even a silent, observed snapshot if its observer failed.
+                    last = after
+                    throw error
+                }
+            }
         }, settle: { model, moved in
-            machine = try last ?? (moved ? store(model) : unmoved(model))
+            machine = try last ?? store(model, moved)
         })
-        guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
-        return true
+        guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusals?.reason ?? RefusalReasons.unexplained) }
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
-    /// Only the quietness probe compares states, and only after a silent turn could have moved.
-    mutating func drive(input: Model._Input?, guarded: Bool, committed: inout Int,
-                        apply: (inout Model, Model._Input) throws -> Bool = { $0._apply($1) },
-                        take: (inout Model, Model._Turn) throws -> Bool = { try $0._take($1, includeStutters: false) },
+    mutating func drive(services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
+                        apply: ((inout Model, ChoiceScript) throws -> Bool)? = nil,
+                        take: (inout Model, Model._Turn, ChoiceScript) throws -> Bool,
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
-        var roster = TurnRoster(model, fixed: fixedTurns)
-        var order = roster.count == 0 ? [] : SystemScheduling.firstOrder(count: roster.count)
-        var taken = 0
-        func settled() throws {
-            try settle(model, moved)
-            stored = true
+        try schedule.withRun(.actor) { active in
+            try Self.advance(&model, fixed: fixedTurns, order: &active, picking: picker, services: services,
+                             apply: apply, take: take, publish: step, settle: settle)
         }
+    }
+
+    private static func advance(_ model: inout Model, fixed: [Model._Turn]?, order: inout _TurnOrder,
+                                picking picker: ChoicePicker?, services: ServiceCalls?, apply: ((inout Model, ChoiceScript) throws -> Bool)?,
+                                refusals: RefusalReasons? = nil,
+                                take: (inout Model, Model._Turn, ChoiceScript) throws -> Bool,
+                                publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
+        var roster = TurnRoster(model, fixed: fixed)
+        let oldest = Model._requiresOldestFirst
         func publish() throws {
-            moved = true
             try step(&model)
             // An input or an internal turn can replace a copy without changing
             // the number of turns. Keep the order, but use the new bindings.
             if !roster.fixed {
                 roster = TurnRoster(model, fixed: nil)
-                if order.count != roster.count { order = SystemScheduling.firstOrder(count: roster.count) }
             }
         }
         // A run without a picker, as the checker runs its engine models, takes only steps with one outcome: a step that
         // had several stops the run before it, with `ambiguousAction`.
-        let attempts = ChoicePicker.picking.map(ChoicePicker.Attempts.init)
-        let ambiguity = attempts == nil ? Locked(false) : nil
-        func taking(_ step: (inout Model) throws -> Bool) throws -> Bool {
-            if let attempts { return try attempts.take { try step(&model) } }
-            guard let ambiguity else { return false }
-            // Such a step leaves the struct as it was, so the run stops at the state before it.
-            let ran = try _PickWithoutPicker.$ambiguous.withValue(ambiguity) { try step(&model) }
-            if ambiguity.withLock({ $0 }) {
-                try settled()
-                throw GeneratedMachineError.ambiguousAction
-            }
+        let attempts = picker.map(ChoicePicker.Attempts.init)
+        lazy var strict = ChoiceScript(single: true)
+        func taking(_ step: (inout Model, ChoicePicker?) throws -> Bool) throws -> Bool {
+            if let attempts { return try attempts.take { try step(&model, $0) } }
+            return try checked(strict) { try step(&model, nil) }
+        }
+        func checked(_ script: ChoiceScript, _ step: () throws -> Bool) throws -> Bool {
+            // The single-choice cursor refuses the first ambiguous pick. A generated
+            // guard may translate that refusal to false, so inspect it before commit.
+            let ran = try step()
+            if script.ambiguous { throw GeneratedMachineError.ambiguousAction }
             return ran
         }
         // A turn that changes nothing and says nothing is no step: the checker sees it as stuttering. Each turn says
-        // so itself: `_take` is false for it, in place (`_authoredTurn` compares what it wrote) and on a copy (which
-        // keeps only the outcomes that move). So `taken` counts steps, and at the guard the run stops only when a turn
+        // so itself: `_take` is false for it, in place (`_heldTake` compares what it wrote) and on a copy (which
+        // keeps only the outcomes that move). So the budget counts steps, and at the guard the run stops only when a turn
         // could still move.
         // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
-        // taking it uses the reply up: its process asks again (`MachineRun.moves`).
-        let services = ServiceCalls.current
+        // taking it uses the reply up: its process asks again.
         func turn(_ position: Int) throws -> Bool {
-            guard let services else { return try taking { try roster.take(position, on: &$0, using: take) } }
-            services.reading(position)
-            let read = services.answersRead
-            guard try taking({ try roster.take(position, on: &$0, using: take) || services.answersRead > read }) else { return false }
-            services.taken(position)
+            guard let services else {
+                return try taking { try roster.take(position, on: &$0, picking: $1, strict: strict, using: take) }
+            }
+            var consumed: ServiceCalls.Reads = [:]
+            let moved = try taking { model, trial in
+                try roster.take(position, on: &model, picking: trial, strict: strict) { value, binding, choices in
+                    let (ran, replies) = try services.reading(position) { try take(&value, binding, choices) }
+                    guard ran || !replies.isEmpty else { return false }
+                    consumed = replies
+                    return true
+                }
+            }
+            guard moved else { return false }
+            services.taken(consumed)
             return true
         }
-        func runTurns() throws {
-            guard roster.count != 0 else { return }
-            running: while true {
-                // At the budget the run stops before taking another step, so the steps it took stand and no more.
-                if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
-                    if try isQuiet(roster.turns, taking: take) { return }
-                    try settled()
-                    throw MachineRunError.stillRunning(steps: taken)
+        return try order.drive(input: apply) { apply in
+            if let attempts {
+                return try attempts.take { trial in
+                    try firstBinding(picking: trial, refusals: refusals) { try apply(&model, $0) }
                 }
-                for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where try turn(position) {
-                    order = SystemScheduling.afterRunning(position, in: order)
-                    taken += 1
-                    committed += 1
-                    try publish()
-                    continue running
-                }
-                return
             }
-        }
-        if let input {
-            // A model takes no input while a turn that holds back its actions can move (`_LinkedModel._holdsActions`,
-            // an owned member's): its turns run first, until none can, and the input after them, as the check allows.
-            // Only an input that the busy rule alone holds back waits for them: one the model refuses for its own reason
-            // is refused with the machine as it was, and the turns stay pending (tried on a copy, which a refusal leaves
-            // unwritten anyway).
-            if try roster.count != 0 && !isQuiet(roster.turns.filter(Model._holdsActions), taking: take) {
-                let possible = try firstBinding {
-                    var trial = model
-                    return try apply(&trial, input)
+            let choices = refusals.map { ChoiceScript(single: true, refusals: $0) } ?? strict
+            return try checked(choices) { try apply(&model, choices) }
+        } turn: { active in
+            if let addresses = roster.addresses { try active.reconcile(addresses) }
+            let selected = try active.execution.next(count: roster.count, oldestFirst: oldest) { position, admitted -> Void? in
+                if !admitted {
+                    guard try roster.canMove(at: position, on: model, services: services, using: take) else { return nil }
+                    return ()
                 }
-                guard possible else {
-                    try settled()
-                    return false
-                }
-                try runTurns()
+                return try turn(position) ? () : nil
             }
-            guard try taking({ try apply(&$0, input) }) else {
-                // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
-                // struct is the state after the turns, which the check also reaches, with what the last step said. When
-                // no turn ran, that is the machine exactly as it was.
-                try settled()
-                return false
-            }
-            committed += 1
+            return selected != nil
+        } publish: {
             try publish()
+        } settle: { moved in
+            try settle(model, moved)
         }
-        try runTurns()
-        try settled()
-        return true
     }
 }
 
-/// Whether a step with several outcomes was taken by a run without a picker, which must stop before it.
-enum _PickWithoutPicker {
-    @TaskLocal static var ambiguous: Locked<Bool>?
-}
-
-/// Whether the current run takes only steps with one outcome (`_PickWithoutPicker`).
-@usableFromInline var _tracksAmbiguousPicks: Bool { _PickWithoutPicker.ambiguous != nil }
-
-/// Records that a step with several outcomes was refused in a run that takes only steps with one.
-@usableFromInline func _noteAmbiguousPick() { _PickWithoutPicker.ambiguous?.withLock { $0 = true } }
-
-/// Whether a turn that ran is a step (`SystemScheduling.isMove`): it changed the state or said something.
-@_documentation(visibility: internal)
-public func _isMove(changed: Bool, said: Bool) -> Bool {
-    SystemScheduling.isMove(changed: changed, said: said)
+extension _OwnedTurn {
+    /// A process family can have no bindings, or many bindings at the one site.
+    func record(in addresses: inout [_OwnedTurn?]) {
+        guard number > addresses.count else { return }
+        while number > addresses.count + 1 { addresses.append(nil) }
+        addresses.append(self)
+    }
 }
 
 /// The scheduler rotates sites. Bindings of one site are alternatives, including
 /// when the site is reached through several owned members or has no instances.
 struct TurnRoster<Model: _LinkedModel> {
     let count: Int
-    let turns: [Model._Turn]
+    private let turns: [Model._Turn]
     private let offsets: [Int]
     let fixed: Bool
+    let addresses: [_OwnedTurn?]?
 
     init(_ model: borrowing Model, fixed sites: [Model._Turn]?) {
         if let sites {
@@ -249,14 +181,18 @@ struct TurnRoster<Model: _LinkedModel> {
             count = sites.count
             offsets = []
             fixed = true
+            addresses = nil
             return
         }
         fixed = false
+        let identifying = Model._requiresOldestFirst && Model._Turn.self == _OwnedTurn.self
+        var sites: [_OwnedTurn?] = []
         var list: [Model._Turn] = []
         var starts: [Int] = []
         let width = model._turnSites { turn in
             let index = list.count
             if Model._Turn.self == _OwnedTurn.self, let owned = turn as? _OwnedTurn {
+                if identifying { owned.record(in: &sites) }
                 let position = owned.number - 1
                 if position != index || !starts.isEmpty {
                     if starts.isEmpty { starts = Array(0...index) }
@@ -270,37 +206,71 @@ struct TurnRoster<Model: _LinkedModel> {
             }
             list.append(turn)
         }
+        if identifying { while sites.count < width { sites.append(nil) } }
+        addresses = identifying ? sites : nil
         count = width
         turns = list
         offsets = starts
     }
 
-    func take(_ position: Int, on model: inout Model, using attempt: (inout Model, Model._Turn) throws -> Bool) throws -> Bool {
+    private func bindings(at position: Int) -> ArraySlice<Model._Turn> {
         let index = position - 1
-        if offsets.isEmpty { return try index < turns.count && attempt(&model, turns[index]) }
-        guard offsets.indices.contains(position) else { return false }
-        let range = offsets[index]..<offsets[position]
-        if range.isEmpty { return false }
-        if range.count == 1 { return try attempt(&model, turns[range.lowerBound]) }
-        if let picker = ChoicePicker.picking {
-            let start = picker.index(below: range.count)
-            for offset in 0..<range.count {
-                let binding = range.lowerBound + (start + offset) % range.count
-                if try attempt(&model, turns[binding]) { return true }
+        if offsets.isEmpty { return turns.dropFirst(index).prefix(1) }
+        guard offsets.indices.contains(position) else { return [] }
+        return turns[offsets[index]..<offsets[position]]
+    }
+
+    /// The scheduler still asks the same site at the budget boundary. A
+    /// possible move on a detached value is enough. Never draw or consume.
+    func canMove(at position: Int, on model: Model, services: ServiceCalls? = nil,
+                 using attempt: (inout Model, Model._Turn, ChoiceScript) throws -> Bool) throws -> Bool {
+        for turn in bindings(at: position) {
+            let moves = try firstBinding { choices in
+                var copy = model
+                if let services {
+                    let (ran, replies) = try services.reading(position) { try attempt(&copy, turn, choices) }
+                    return ran || !replies.isEmpty
+                }
+                return try attempt(&copy, turn, choices)
             }
-            return false
+            if moves { return true }
         }
+        return false
+    }
+
+    func visit(at position: Int, picking picker: ChoicePicker?, _ offer: (Model._Turn) throws -> Bool) rethrows {
+        let bindings = bindings(at: position)
+        let offset = bindings.count > 1 ? picker?.index(below: bindings.count) ?? 0 : 0
+        for binding in bindings.dropFirst(offset) {
+            if try !offer(binding) { return }
+        }
+        for binding in bindings.prefix(offset) {
+            if try !offer(binding) { return }
+        }
+    }
+
+    func take(_ position: Int, on model: inout Model, picking picker: ChoicePicker?, strict: @autoclosure () -> ChoiceScript,
+              using attempt: (inout Model, Model._Turn, ChoiceScript) throws -> Bool) throws -> Bool {
+        let bindings = bindings(at: position)
+        guard let first = bindings.first else { return false }
+        if let picker {
+            var moved = false
+            try visit(at: position, picking: picker) { turn in
+                moved = try firstBinding(picking: picker) { try attempt(&model, turn, $0) }
+                return !moved
+            }
+            return moved
+        }
+        let choices = strict()
+        if bindings.count == 1 { return try attempt(&model, first, choices) }
         // Without a picker only a unique legal outcome may commit.
         var chosen: Model?
-        for turn in turns[range] {
+        for turn in bindings {
             var next = model
-            let ran = try attempt(&next, turn)
-            if _PickWithoutPicker.ambiguous?.withLock({ $0 }) == true { return false }
+            let ran = try attempt(&next, turn, choices)
+            if choices.ambiguous { return false }
             guard ran else { continue }
-            if chosen != nil {
-                _noteAmbiguousPick()
-                return false
-            }
+            if chosen != nil { throw GeneratedMachineError.ambiguousAction }
             chosen = next
         }
         guard let chosen else { return false }

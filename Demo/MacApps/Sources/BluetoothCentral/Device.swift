@@ -10,14 +10,14 @@ import SwiftTLA
 public final class Device: NSObject, ObservableObject, Identifiable, @preconcurrency CBPeripheralDelegate {
     public nonisolated let id: UUID
     private let peripheral: CBPeripheral
-    private let session: MachineSession<BluetoothLink.Device.Machine>
+    private let session: MachineSession<BluetoothLink.Device>
     @Published public private(set) var services: [CBUUID] = []
     @Published public private(set) var diagnostic: String?
 
     init(peripheral: CBPeripheral, central: CBCentralManager, requestLink: @escaping @MainActor @Sendable (CBPeripheral) -> Void) throws {
         id = peripheral.identifier
         self.peripheral = peripheral
-        session = try BluetoothLink.Device.Machine.live().connect { effect, _ in
+        session = try BluetoothLink.Device(configuredWith: .init()).connect { effect, _ in
             switch effect {
             // Passes the request to the central's machine, which opens the connection or refuses.
             case .requestLink: requestLink(peripheral)
@@ -30,7 +30,7 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
     }
 
     public var name: String { peripheral.name ?? "Unnamed device" }
-    public var phase: BluetoothLink.Device.Phase { session.machine.state.phase }
+    public var phase: BluetoothLink.Device.Phase { session.machine.phase }
     public func isEnabled(_ action: BluetoothLink.Device.Action) -> Bool {
         owns(peripheral) && (try? session.machine.isEnabled(action)) == true
     }

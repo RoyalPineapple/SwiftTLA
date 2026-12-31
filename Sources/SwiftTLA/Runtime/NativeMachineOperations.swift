@@ -169,11 +169,6 @@ public struct InitialEvaluationFailure: Error, Sendable {
     public enum Site: Equatable, Sendable {
         case initializer(Int)
         case selectedInvariant
-
-        package var initializerOrdinal: Int? {
-            if case .initializer(let ordinal) = self { return ordinal }
-            return nil
-        }
     }
 
     public let site: Site
@@ -227,30 +222,13 @@ public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
 public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
     case none, one(Snapshot), many
 
-    public var isEnabled: Bool {
-        if case .none = self { return false }
-        return true
-    }
-
     /// The one successor. `reason` says why the step was refused, for the error when there is none.
-    public func selected(reason: String) throws -> Snapshot {
+    public func selected(reason: @autoclosure () -> String) throws -> Snapshot {
         switch self {
-        case .none: throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
+        case .none: throw GeneratedMachineError.noMatchingSuccessor(reason: reason())
         case .many: throw GeneratedMachineError.ambiguousAction
         case .one(let first): return first
         }
-    }
-}
-
-/// Select one generated outcome without calling caller collection overloads.
-@_documentation(visibility: internal)
-public func _singleNativeOutcome<Outcome: Sendable>(
-    _ outcomes: [Outcome], missing: GeneratedMachineError, ambiguous: GeneratedMachineError
-) throws -> Outcome {
-    switch OutcomeDispatch.classify(successes: outcomes.count) {
-    case .missing: throw missing
-    case .ambiguous: throw ambiguous
-    case .one: return outcomes[0]
     }
 }
 
@@ -261,16 +239,25 @@ public typealias _NativeRandomNumberGenerator = RandomNumberGenerator
 @_documentation(visibility: internal)
 public typealias _NativeSystemGenerator = SystemRandomNumberGenerator
 
-/// One of `outcomes`, each equally likely, drawn from `generator`: an application's start of a model with several
-/// initial states. None throws `missing`.
-@_documentation(visibility: internal)
-public func _randomNativeOutcome<Outcome: Sendable>(
-    _ outcomes: [Outcome], missing: GeneratedMachineError, using generator: inout some RandomNumberGenerator
-) throws -> Outcome {
-    switch OutcomeDispatch.classify(successes: outcomes.count) {
-    case .missing: throw missing
-    case .one: return outcomes[0]
-    case .ambiguous: return outcomes[Int.random(in: 0..<outcomes.count, using: &generator)]
+// Delegate initialization to a generic context. Assigning self inside a concrete
+// model initializer would initialize an authored let with a default twice.
+extension StateMachine {
+    @_documentation(visibility: internal)
+    public init(_swiftTLAValidating starts: [Self]) throws {
+        switch OutcomeDispatch.classify(successes: starts.count) {
+        case .missing: throw GeneratedMachineError.invalidInitialState
+        case .ambiguous: throw GeneratedMachineError.ambiguousInitialState
+        case .one: self = starts[0]
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public init(_swiftTLAStarts starts: [Self], using generator: inout some RandomNumberGenerator) throws {
+        switch OutcomeDispatch.classify(successes: starts.count) {
+        case .missing: throw GeneratedMachineError.noInitialState
+        case .one: self = starts[0]
+        case .ambiguous: self = starts[Int.random(in: 0..<starts.count, using: &generator)]
+        }
     }
 }
 
@@ -341,13 +328,6 @@ public func _checkedInitialValue<Value>(
 public func _initialMembers<Value: Hashable>(_ values: [Value]) -> [Value] {
     var seen: Set<Value> = []
     return values.filter { seen.insert($0).inserted }
-}
-
-/// Keep selected-state equality in library scope, away from caller-local overloads.
-@_documentation(visibility: internal)
-public func _nativeInitialMatches<State: Equatable>(_ selected: State?, _ value: State) -> Bool {
-    guard let selected else { return true }
-    return selected == value
 }
 
 /// Value operations emitted by the native machine generator.
@@ -567,13 +547,13 @@ public enum _NativeMachineOperations: Sendable {
 
     public static func sum(_ values: [Int]) throws -> Int {
         let operands = values.sorted()
-        var fold = try NumericFold.Machine.makeMachine(configuration: .init(
+        var fold = try NumericFold(configuredWith: .init(
             operands: operands, minimum: Int.min, maximum: Int.max))
-        _ = try withoutPicking { try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max)) }
-        guard !fold.state.overflow else {
+        _ = try fold.runToCompletion(maximumSteps: NumericFold.steps(for: operands.count, cap: Int.max))
+        guard !fold.overflow else {
             throw NativeMachineEvaluationError.integerOverflow(.summation, operands: operands)
         }
-        return fold.state.total
+        return fold.total
     }
 
     public static func integerRange(_ lower: Int, _ upper: Int) throws -> Set<Int> {
@@ -759,9 +739,6 @@ public enum _NativeMachineOperations: Sendable {
     ) throws -> Element {
         guard let index = try firstMatchingIndex(orderedValues, satisfying: predicate) else {
             throw NativeMachineEvaluationError.noSatisfyingChoice
-        }
-        if ChoiceAmbiguity.isWatching, try orderedValues[(index + 1)...].contains(where: predicate) {
-            ChoiceAmbiguity.recordAmbiguous()
         }
         return orderedValues[index]
     }

@@ -11,9 +11,10 @@ struct M_POA_Q {
     private(set) var reply = false
     @Owned private(set) var inner = Bell()
     @Linked var svc: Svc
-    @Action mutating func ring() {
+    @Action mutating func ring() -> Bool {
         inner.ring()
         rung = true
+        return rung
     }
     @Action mutating func ask() -> Bool {
         asked = true

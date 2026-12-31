@@ -20,7 +20,7 @@ struct BroadcastAndConsensusTests {
         let proposals = try election.machine.successors()
         #expect(!proposals.contains { $0.action == .send(prospect: .n2) })
         let proposal = try #require(proposals.first { $0.action == .send(prospect: .n3) })
-        #expect(proposal.machine.state.replicatedLog[.n2].first == .n3)
+        #expect(proposal.machine.replicatedLog[.n2].first == .n3)
 
         let isolated = try #require(choices.first { $0.action == .networkFailure(src: .n3, dst: .n1) })
         let remaining = try isolated.machine.successors()
@@ -36,31 +36,31 @@ struct BroadcastAndConsensusTests {
 
     @Test func receiveCanRelayAnEchoOrCrash() throws {
         let start = try #require(FolkloreBroadcastChecks.threeProcesses.request.initialMachines().first {
-            $0.state.phases[1] == .v1 && $0.state.phases[2] == .v0 && $0.state.phases[3] == .v0
+            $0.phases[1] == .v1 && $0.phases[2] == .v0 && $0.phases[3] == .v0
         })
         let broadcast = try #require(start.successors().first {
-            $0.action == .deliverOrCrash(process: 1) && $0.machine.state.phases[1] == .ac
+            $0.action == .deliverOrCrash(process: 1) && $0.machine.phases[1] == .ac
         })
         let replies = try broadcast.machine.successors().filter { $0.action == .deliverOrCrash(process: 2) }
-        let delivered = replies.filter { !$0.machine.state.inboxes[2].isEmpty }
-        let delayed = replies.filter { $0.machine.state.inboxes[2].isEmpty }
-        #expect(Set(delivered.map { $0.machine.state.phases[2] }) == [.v0, .ac, .cr])
-        #expect(Set(delayed.map { $0.machine.state.phases[2] }) == [.v0, .cr])
-        #expect(delivered.allSatisfy { $0.machine.state.sent.count == ($0.machine.state.phases[2] == .ac ? 2 : 1) })
+        let delivered = replies.filter { !$0.machine.inboxes[2].isEmpty }
+        let delayed = replies.filter { $0.machine.inboxes[2].isEmpty }
+        #expect(Set(delivered.map { $0.machine.phases[2] }) == [.v0, .ac, .cr])
+        #expect(Set(delayed.map { $0.machine.phases[2] }) == [.v0, .cr])
+        #expect(delivered.allSatisfy { $0.machine.sent.count == ($0.machine.phases[2] == .ac ? 2 : 1) })
     }
 
     @Test func byzantineVotesFromOneSenderDoNotMakeAQuorum() throws {
         let start = try #require(BoscoChecks.fourProcesses.request.initialMachines().first {
-            $0.state.phase.values.allSatisfy { $0 == .v0 }
+            $0.phase.values.allSatisfy { $0 == .v0 }
         })
         let proposal = try #require(start.successors().first {
-            $0.action == .receiveAndAdvance(process: 1) && $0.machine.state.phase[1] == .s0
-                && $0.machine.state.received[1].isEmpty
+            $0.action == .receiveAndAdvance(process: 1) && $0.machine.phase[1] == .s0
+                && $0.machine.received[1].isEmpty
         })
         let steps = try proposal.machine.successors().filter {
-            $0.action == .receiveAndAdvance(process: 1) && $0.machine.state.received[1].count == 3
+            $0.action == .receiveAndAdvance(process: 1) && $0.machine.received[1].count == 3
         }
         #expect(!steps.isEmpty)
-        #expect(steps.allSatisfy { $0.machine.state.phase[1] == .s0 })
+        #expect(steps.allSatisfy { $0.machine.phase[1] == .s0 })
     }
 }

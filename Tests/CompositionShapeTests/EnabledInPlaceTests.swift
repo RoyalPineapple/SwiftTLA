@@ -5,41 +5,46 @@ import Testing
 struct EnabledInPlaceTests {
     @Test("An enabled input blocks the turn, and a disabled input lets it run exactly once")
     func processAsksTheStruct() throws {
-        typealias Machine = WaitsForOpening.Machine
+        typealias Machine = WaitsForOpening
         var model = WaitsForOpening()
         let turn = try #require(Machine._heldTurns.first)
-        #expect(try Machine._heldMachine(model).isEnabled(.open))
-        #expect(try !Machine._heldTake(turn, on: &model))
+        #expect(try model.isEnabled(.open))
+        #expect(try !Machine._heldTake(turn, on: &model, choices: nil, assertions: nil))
         #expect(!model.ready && model.count == 0)
-        #expect(Machine._heldApply(.open, on: &model))
-        #expect(try !Machine._heldMachine(model).isEnabled(.open))
-        #expect(!Machine._heldApply(.open, on: &model))
-        #expect(try Machine._heldTake(turn, on: &model))
+        let opened = model._apply(.open)
+        #expect(opened)
+        #expect(try !model.isEnabled(.open))
+        let repeated = model._apply(.open)
+        #expect(!repeated)
+        #expect(try Machine._heldTake(turn, on: &model, choices: nil, assertions: nil))
         #expect(model.ready && model.count == 1)
-        #expect(try Machine._heldTake(turn, on: &model))
-        #expect(try !Machine._heldTake(turn, on: &model))
+        #expect(try Machine._heldTake(turn, on: &model, choices: nil, assertions: nil))
+        #expect(try !Machine._heldTake(turn, on: &model, choices: nil, assertions: nil))
         #expect(model.count == 2)
     }
 
     /// The input runs on the struct: refused while `open` could still run, taken once it cannot.
     @Test func inputAsksTheStruct() {
         var model = AsksAboutOpening()
-        #expect(!AsksAboutOpening.Machine._heldApply(.step, on: &model))
+        let early = model._apply(.step)
+        #expect(!early)
         #expect(model.count == 0)
-        #expect(AsksAboutOpening.Machine._heldApply(.open, on: &model))
-        #expect(AsksAboutOpening.Machine._heldApply(.step, on: &model))
+        let opened = model._apply(.open)
+        #expect(opened)
+        let advanced = model._apply(.step)
+        #expect(advanced)
         #expect(model.count == 1)
     }
 
     /// The machine path gives the same answers.
     @Test func machineAgrees() throws {
-        var machine = try AsksAboutOpening.Machine.makeMachine()
+        var machine = try AsksAboutOpening(configuredWith: .init())
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!isEnabled(.action(.open)) && count < 3 does not hold")) {
             try machine.send(.step)
         }
         try machine.send(.open)
         try machine.send(.step)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
     }
 
     @Test("An own-only input makes a choice before its guard and preserves the member")

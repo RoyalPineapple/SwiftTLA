@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SimplifiedPaxosChecks {
-    package typealias Run = PortCheck<SimplifiedPaxosModel.Machine>
+    package typealias Run = PortCheck<SimplifiedPaxosModel>
 
     package static var published: Run {
         get throws {

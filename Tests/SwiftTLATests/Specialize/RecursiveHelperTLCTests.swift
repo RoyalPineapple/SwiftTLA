@@ -10,7 +10,7 @@ struct RecursiveHelperTLCTests {
     @Test("TLC checks the exported recursive helpers and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled))
     func tlcFindsTheLedgerStates() throws {
-        typealias Machine = RecursiveHelperLedger.Machine
+        typealias Machine = RecursiveHelperLedger
         let scenario = CheckRequest<Machine>("Ledger", checking: Set(Machine.Property.allCases))
         let graph = try scenario.explore(maximumStates: 1_000)
         #expect(graph.safetyViolations.isEmpty)

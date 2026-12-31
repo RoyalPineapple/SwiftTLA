@@ -8,9 +8,9 @@ struct RecursiveStepTests {
         let scenario = try #require(RecursiveStep.scenarios().first)
         #expect(try renderCorpusValidation(scenario) is CheckedGraphSpecification)
         var machine = try #require(scenario.initialMachines().first)
-        #expect(machine.state.total == 0)
+        #expect(machine.total == 0)
         try machine.send(.compute)
-        #expect(machine.state.total == 10)
+        #expect(machine.total == 10)
         #expect(try machine.enabledActions().isEmpty)
 
         let graph = try scenario.explore(maximumStates: 3)

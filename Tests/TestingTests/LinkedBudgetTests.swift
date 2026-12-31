@@ -7,7 +7,7 @@ import Testing
 struct LinkedBudgetTests {
     @Test("An interrupted first row installs no partial reduction, and a limit that covers discovery and refinement is enough")
     func partialRow() throws {
-        typealias Machine = WideBudgetOwner.Machine
+        typealias Machine = _CheckedSubject<WideBudgetOwner>
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
         let root = try #require(starts.first)
         let nodes = try root.topology(starts.map(\.snapshot), selection: [], prefix: "")
@@ -37,9 +37,50 @@ struct LinkedBudgetTests {
         #expect(restored.discoveryStates == 0)
     }
 
+    @Test("An owner’s captured input retains its directed reply when independently rebound as a member")
+    func capturedOwnerReply() throws {
+        typealias Machine = _CheckedSubject<OrderedPosts>
+        let request = CheckRequest<Machine>("OrderedPosts", checking: [], deadlock: nil)
+        let starts = try Machine.initialMachines()
+        let limit = defaultCheckStateLimit
+        let preparation = LinkedCapture<Machine>.prepare(request, initial: starts, maximumStates: limit, plan: try LinkedSearch())
+        guard case .capture(let observer) = preparation else {
+            Issue.record("Expected an open graph for OrderedPosts: \(preparation)")
+            return
+        }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = ReductionStorage(root: directory)
+        let collect = CheckerRun.recordingSearch(observer, initial: starts, maximumStates: limit)
+        var moves: [Machine.Action] = []
+        _ = try collect(request.checking, false, false, [], true) { item in
+            if case .edge(_, let action, _) = item.event { moves.append(action) }
+        }
+        #expect(moves.count == 9 && moves.filter { $0 == .post }.count == 2)
+        let capture = try #require(try observer.publish(storage: storage))
+        #expect(capture.operations == ["post"])
+        // The reduction compares distinct labelled results. Both physical
+        // post arms put the same messages in each FIFO and return true.
+        #expect(capture.states == 7 && capture.edges == 8)
+
+        // Rebinding checks both actual replies against the stored output batch.
+        let route = SystemLink(role: "owner", producers: [], receives: true, handler: nil,
+                               dropped: [], capacity: 1, returns: true, operations: ["post"])
+        let node = LinkedNode(path: "owner", index: 0, starts: starts.map { SystemMemberState($0) },
+                              route: route, copies: false, bounds: [:], selection: [], children: [], reason: nil) { state, _, query in
+            let machine = try state.machine(as: Machine.self)
+            return LinkedObservation(refused: [], failed: [], reached: [], idle: try machine.isIdle(reading: query),
+                                     unfinished: try machine._hasUnfinishedProcess, queues: machine.snapshot.queues.map(\.pending))
+        }
+        let rebind = try LinkedSearch([node], limit: limit, storage: storage)
+        let result = try #require(rebind.roles.first?.reduction)
+        #expect(result.loaded && result.handle == capture.handle && result.behavior == capture.behavior)
+        #expect(rebind.discoveryStates == 0)
+    }
+
     @Test("The linked plan identifies concrete redirects with or without parent recording")
     func captureDoesNotDetermineRedirects() throws {
-        typealias Machine = WideBudgetOwner.Machine
+        typealias Machine = _CheckedSubject<WideBudgetOwner>
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 3, wrongReplyAt: -1))
         let selection = try ClaimSelection<Machine>(model: "WideBudgetOwner", selection: [])
         let request = CheckRequest<Machine>("WideBudgetOwner", checking: selection.checked, deadlock: nil, starts: { _ in starts })
@@ -65,6 +106,11 @@ struct LinkedBudgetTests {
             // All three asks return true. Only the first concrete choice is
             // the stored representative of that service class.
             #expect(identity.redirectedEdges.count == 2)
+            if let recorder {
+                let receipt = try #require(try recorder.publish(storage: ReductionStorage(root: directory)))
+                #expect(receipt.states == result.summary.states)
+                #expect(receipt.operations == [])
+            }
             rows.append(actions)
             redirected.append(identity.redirectedEdges)
         }
@@ -73,10 +119,10 @@ struct LinkedBudgetTests {
     }
 
     private func prepared<Spec: SystemSpecification>(
-        _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
+        _: SystemSnapshot<Spec>.Type, name: String, starts: [SystemSnapshot<Spec>],
         expectedStates: Int, expectedEdges: Int, expectedClasses: Int, reply: TLAValue
     ) throws {
-        typealias Machine = SystemMachine<Spec>
+        typealias Machine = SystemSnapshot<Spec>
         let root = try #require(starts.first)
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
         let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
@@ -102,11 +148,9 @@ struct LinkedBudgetTests {
         #expect(cached.handle == handle && cached.behavior == built.behavior)
         #expect(cached.loaded && !cached.built && !cached.partitioned)
 
-        let (concrete, reduced, reused) = try TurnReceipt.recording(for: Machine.self) {
-            (try request.checkReport(initial: starts, maximumStates: 1_000),
-             try request.checkReport(initial: starts, maximumStates: 1_000, plan: cold),
-             try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm))
-        }
+        let concrete = try request.checkReport(initial: starts, maximumStates: 1_000)
+        let reduced = try request.checkReport(initial: starts, maximumStates: 1_000, plan: cold)
+        let reused = try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm)
         guard case .exhausted(let full) = concrete.outcome,
               case .exhausted(let projected) = reduced.outcome,
               case .exhausted(let loaded) = reused.outcome else {
@@ -134,7 +178,7 @@ struct LinkedBudgetTests {
             #expect(replies.count == 1)
             #expect(replies.map(\.receiver) == ["client"])
             #expect(replies.map(\.arguments) == [[reply]])
-            try request.verifyLinkedWitness(on: root, property: goal, turns: turns)
+            try request.verifyLinkedWitness(initial: starts, property: goal, turns: turns)
         }
         #expect(reports[1].witnesses == reports[2].witnesses)
     }
@@ -142,7 +186,7 @@ struct LinkedBudgetTests {
     @Test("The ordinary preparation and warm restoration cover 63, 64, 65 and 81 actual service states",
           arguments: [62, 63, 64, 80])
     func widePreparation(alternatives: Int) throws {
-        typealias Machine = WideBudgetOwner.Machine
+        typealias Machine = _CheckedSubject<WideBudgetOwner>
         let starts = try Machine.initialMachines(configuration: .init(alternatives: alternatives, wrongReplyAt: -1))
         try prepared(Machine.self, name: "WideBudgetOwner", starts: starts,
                      expectedStates: alternatives + 1, expectedEdges: alternatives, expectedClasses: 2, reply: .bool(true))
@@ -150,7 +194,7 @@ struct LinkedBudgetTests {
 
     @Test("The two-state dense typed domain has 1,200 edges even though its cutoff used to count only 1,024 units of work")
     func densePreparation() throws {
-        typealias Machine = DenseBudgetOwner.Machine
+        typealias Machine = _CheckedSubject<DenseBudgetOwner>
         let starts = try Machine.initialMachines()
         try prepared(Machine.self, name: "DenseBudgetOwner", starts: starts,
                      expectedStates: 2, expectedEdges: 1_200, expectedClasses: 1, reply: .int(0))
@@ -200,10 +244,10 @@ struct LinkedBudgetTests {
         let turns = witness.steps.compactMap(\.turn)
         let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "service" }
         #expect(replies.map(\.arguments) == [[.int(0)]])
-        typealias Machine = DenseBudgetOwner.Machine
-        let start = try Machine.makeMachine()
-        let property = try #require(Machine.Property.allCases.firstIndex { Machine.formalPropertyNames[$0] == "completed" })
-        try start.verify(turns, property: property)
+        typealias Machine = _CheckedSubject<DenseBudgetOwner>
+        let start = try Machine(configuredWith: .init())
+        let property = try #require(Machine.Property.allCases.first { Machine.formalPropertyNames[$0] == "completed" })
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 
     private static func plantedReplyReport() async throws -> SwiftTLATesting.CheckReport {
@@ -226,12 +270,12 @@ struct LinkedBudgetTests {
         let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "service" }
         #expect(replies.map(\.receiver) == ["client"])
         #expect(replies.map(\.arguments) == [[.bool(false)]])
-        typealias Machine = WideBudgetOwner.Machine
-        let machine = try Machine.makeMachine(configuration: .init(alternatives: 80, wrongReplyAt: 80))
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        typealias Machine = _CheckedSubject<WideBudgetOwner>
+        let machine = try Machine(configuredWith: .init(alternatives: 80, wrongReplyAt: 80))
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == "successfulIfFinished"
         })
-        try machine.verify(turns, property: property)
+        try type(of: machine).verify(initial: [machine], property: property, turns: turns)
     }
 
     @Test("An explicitly limited check remains concrete and a capped leaf does not publish an exhausted reduction")
@@ -257,7 +301,7 @@ struct LinkedBudgetTests {
 
     @Test("A cancelled discovery of a wide leaf cannot publish cached evidence")
     func cancelledWideDiscovery() async throws {
-        typealias Machine = WideBudgetOwner.Machine
+        typealias Machine = _CheckedSubject<WideBudgetOwner>
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
         let request = CheckRequest<Machine>("WideBudgetOwner", checking: Set(Machine.Property.allCases), deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

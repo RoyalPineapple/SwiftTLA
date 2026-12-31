@@ -7,10 +7,15 @@ struct Scope {
     private(set) var fields: [(name: String, type: ModelType)] = []
     private(set) var settings: [(name: String, type: ModelType)] = []
     var positionDomain: Expr?
+    /// A named physical publication bound in the action currently being bound.
+    var batchOperation: String?
+    var batchReads: [BatchRead] = []
+
     /// A claim's actual local physical wires, supplied by the resolved owner layout.
     var pendingDeliveryQueues: [Holding.Wire]?
-    /// True only when the owner layout proves that all internal work is on these wires.
-    var onlyLocalDeliveries = false
+    /// Nil when some internal work is outside the checked wires and fixed local turns.
+    var idleTurns: [MemberOfferID]?
+    var readsIdle = false
     var library: String?
     var parameters: [(name: String, type: ModelType)] = []
     /// A helper as its callers see it. `labels` is `nil` for a computed property.
@@ -18,6 +23,7 @@ struct Scope {
         let name: String, labels: [String?]?, types: [ModelType], result: ModelType
     }
     private(set) var helpers: [Helper] = []
+    var ownedProperties: Set<HelperID> = []
     /// Every `let` and closure parameter of the model, in the order met.
     private(set) var locals: [Model.Local] = []
     /// The locals that can be named at this point, innermost last.

@@ -15,10 +15,10 @@ struct ForkOrderingTests {
         ])
         try table.send(.takeLeft(seat: 5))
         try table.send(.takeRight(seat: 5))
-        #expect(table.state.held[5] == [1, 5])
+        #expect(table.held[5] == [1, 5])
         #expect(try table.successors(for: .takeLeft(seat: 1)).isEmpty)
         try table.send(.release(seat: 5))
-        #expect(table.state.available == [1, 2, 3, 4, 5])
+        #expect(table.available == [1, 2, 3, 4, 5])
     }
 
     @Test("The animation keeps all fork transitions and selects no named claims")

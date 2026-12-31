@@ -43,7 +43,7 @@ For a command-line executable that uses top-level statements, name its entry fil
 
 At build time, `SwiftTLAGate` checks all Swift files in the target. It writes the TLA+ files to the build folder. If it finds an unsupported operation, the build stops at the source line.
 
-After a successful build, the model carries a record of the check. If the record is missing or out of date, `#check` fails the test and gives no report. Its message shows the `plugins:` line to add to the target that declares the model. Add it and rebuild.
+The plugin also generates the typed Swift declarations that `#check` requires. If the check fails to compile because a declaration is missing, verify the plugin is on the target that declares the model, then rebuild.
 
 Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. A model with a `@Process` runs on macOS 15, iOS 18 or later. The project also exercises the portable package on Ubuntu 24.04.
 
@@ -157,16 +157,16 @@ Here's the ordinary Swift test you can keep alongside the exploration test.
 
 ```swift
 @Test func finishingAnOlderSaveLeavesNewEditsUnsaved() throws {
-    var editor = try SaveBadge.Machine.makeMachine()
+    var editor = try SaveBadge(configuredWith: .init())
 
     try editor.send(.edit)
     try editor.send(.save)
     try editor.send(.edit)
     try editor.send(.finished)
 
-    #expect(editor.state.saved == 1)
-    #expect(editor.state.edited == 2)
-    #expect(!editor.state.clean)
+    #expect(editor.saved == 1)
+    #expect(editor.edited == 2)
+    #expect(!editor.clean)
 }
 ```
 
@@ -189,7 +189,7 @@ import Testing
 
 ## Put the machine in your app
 
-Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA and SwiftTLATesting in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.state.clean` to draw the badge.
+Move `SaveBadge` to your feature target and add `SwiftTLA`, `SwiftTLAMacros` and the `SwiftTLAGate` build plugin there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA and SwiftTLATesting in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.clean` to draw the badge.
 
 When the user taps Save, call `try editor.send(.save)` and capture the revision and document contents before starting the write. When the write succeeds, send `.finished` back to that same owner. The generated machine runs your own `finished()` method, the one the checker explored. Your app handles the actual file write.
 
@@ -203,14 +203,14 @@ A check covers the starts, the configuration and the state limit it was given, a
 
 | Outcome | What you can say |
 |---|---|
-| `.violated(claim)` | "These steps break the claim." The issue at the `#check` shows the trace. |
+| `.violated(claim)` | "These steps break the claim." Read the trace in the report. |
 | `.stopped` | "A process has not finished and no step is possible." The trace leads to it. |
-| `.crashed(crash)` | "The model's own code stopped the process here." The trace leads to the state it started from. |
+| `.crashed(crash)` | "The model's own code stopped the process here." Check the report for the last recorded operation. |
 | `.held` | "Every checked claim held in every state this search could reach, from these starts and with this configuration." |
-| `.stateLimitReached` | "The search stopped with work left." Nothing is established. |
+| `.stateLimitReached` | "The search stopped with work left." The search cannot establish that all claims hold. |
 | `.undetermined(claim)` | "The search finished, but the checker could not decide this claim." |
 
-A `@Reachable` claim is `.reached` when the search reached it, with its trace in `witnesses`; one the finished search did not reach is `.notReached` and does not change the outcome. Claims that `claims:` left out establish nothing. Constraints and fairness limit what was explored: the report lists both.
+Read reachability results separately. A `.reached` goal has a trace in `witnesses`. A goal that the completed search missed is `.notReached` and leaves the outcome unchanged. The checker selects claims named in either `claims:` or `failing:`. Omit both lists to check every claim. The report lists the constraints and fairness assumptions that apply.
 
 ## Next steps
 

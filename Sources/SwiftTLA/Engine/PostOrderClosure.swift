@@ -208,34 +208,7 @@ package struct PostOrderClosure {
     /// finishes the node on top. False when every root is searched, or at an edge to a node on the stack:
     /// that edge closes a cycle.
     private mutating func walk() -> Bool {
-        if depth == 0 {
-            rootsRead = firstUnenteredRoot(from: rootsRead)
-            if rootsRead == roots.count {
-                return false
-            }
-            rootsRead += 1
-            candidate = roots[rootsRead - 1]
-            enter()
-            return true
-        }
-        let top = stack[depth - 1]
-        if cursor[top - 1] == offsets[top] {
-            order.append(top)
-            onStack[top - 1] = 0
-            depth -= 1
-            return true
-        }
-        candidate = targets[cursor[top - 1]]
-        cursor[top - 1] += 1
-        edges.append(cursor[top - 1])
-        if onStack[candidate - 1] > 0 {
-            return false
-        }
-        if discovered[candidate - 1] == 0 {
-            foundBy[candidate - 1] = cursor[top - 1]
-            enter()
-        }
-        return true
+        return self.walk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Pushes `candidate` and starts reading its edges.
@@ -251,22 +224,12 @@ package struct PostOrderClosure {
     /// Whether the walk stopped at an edge that closes a cycle, which leaves its nodes on the stack. The copy
     /// then starts where the edge's target is on the stack.
     private mutating func stoppedAtCycle() -> Bool {
-        if depth == 0 {
-            return false
-        }
-        copied = onStack[candidate - 1]
-        return true
+        return self.stoppedAtCycle(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Copies the next node of the stack into `cycle`, then closes it with the candidate.
     private mutating func copy() -> Bool {
-        if copied <= depth {
-            cycle.append(stack[copied - 1])
-            copied += 1
-            return true
-        }
-        cycle.append(candidate)
-        return false
+        return self.copy(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var cursorsStayInRange: Bool {
@@ -286,55 +249,56 @@ package struct PostOrderClosure {
 
     // The stack is a path of edges from the root read last, each node on it once, at its position.
     var stackIsAPathFromTheRoot: Bool {
-        (depth == 0 || stack[0] == roots[rootsRead - 1])
-            && (0..<depth).allSatisfy { slot in
-                onStack[stack[slot] - 1] == (slot + 1)
-                    && discovered[stack[slot] - 1] > 0
-            }
-            && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { slot in
-                foundBy[stack[slot - 1] - 1] > offsets[stack[slot - 2] - 1]
-                    && foundBy[stack[slot - 1] - 1] <= cursor[stack[slot - 2] - 1]
-                    && targets[foundBy[stack[slot - 1] - 1] - 1] == stack[slot - 1]
-            }
-            && (0..<count).allSatisfy { number in
-                onStack[number] == 0
-                    || (onStack[number] <= depth && stack[onStack[number] - 1] == (number + 1))
-            }
+        let rooted: Bool = depth == 0 || stack[0] == roots[rootsRead - 1]
+        let numbered: Bool = rooted && (0..<depth).allSatisfy { slot in
+            let node: Int = stack[slot] - 1
+            return onStack[node] == slot + 1 && discovered[node] > 0
+        }
+        let connected: Bool = numbered && (2..<(2 < depth + 1 ? depth + 1 : 2)).allSatisfy { slot in
+            let child: Int = stack[slot - 1]
+            let edge: Int = foundBy[child - 1]
+            let parent: Int = stack[slot - 2] - 1
+            return edge > offsets[parent] && edge <= cursor[parent] && targets[edge - 1] == child
+        }
+        return connected && (0..<count).allSatisfy { number in
+            let slot: Int = onStack[number]
+            return slot == 0 || (slot <= depth && stack[slot - 1] == number + 1)
+        }
     }
 
     // Each entered node is in the preorder once, at its position. It is a root read so far,
     // entered by no edge, or it was entered by an edge of a node entered before it.
     var everyEnteredNodeIsARootOrFoundByAnEdge: Bool {
-        (0..<preorder.count).allSatisfy { slot in
-            discovered[preorder[slot] - 1] == (slot + 1)
-                && ((foundBy[preorder[slot] - 1] == 0
-                        && (0..<rootsRead).contains { root in
-                            roots[root] == preorder[slot]
-                        })
-                    || (foundBy[preorder[slot] - 1] > 0
-                        && targets[foundBy[preorder[slot] - 1] - 1] == preorder[slot]
-                        && (1..<(slot + 1)).contains { earlier in
-                            foundBy[preorder[slot] - 1] > offsets[preorder[earlier - 1] - 1]
-                                && foundBy[preorder[slot] - 1]
-                                    <= offsets[preorder[earlier - 1]]
-                        }))
+        let entered: Bool = (0..<preorder.count).allSatisfy { slot in
+            let node: Int = preorder[slot]
+            return discovered[node - 1] == slot + 1 && enteredFromRootOrEdge(node, at: slot)
         }
-        && (0..<count).allSatisfy { number in
-            discovered[number] >= 0 && discovered[number] <= preorder.count
-                && (discovered[number] == 0 || preorder[discovered[number] - 1] == number + 1)
+        return entered && (0..<count).allSatisfy { number in
+            let rank: Int = discovered[number]
+            return rank >= 0 && rank <= preorder.count && (rank == 0 || preorder[rank - 1] == number + 1)
         }
+    }
+
+    func enteredFromRootOrEdge(_ node: Int, at slot: Int) -> Bool {
+        let edge: Int = foundBy[node - 1]
+        let isRoot: Bool = edge == 0 && (0..<rootsRead).contains { root in roots[root] == node }
+        return isRoot || (edge > 0 && targets[edge - 1] == node
+            && (1..<(slot + 1)).contains { earlier in
+                let parent: Int = preorder[earlier - 1]
+                return edge > offsets[parent - 1] && edge <= offsets[parent]
+            })
     }
 
     // The edges read are the first edges of each entered node up to its cursor, each once.
     var edgesHoldEachReadEdgeOnce: Bool {
-        (0..<edges.count).allSatisfy { slot in
-            edges.filter { edge in edge == edges[slot] }.count == 1
-                && (0..<count).contains { number in
-                    discovered[number] > 0 && edges[slot] > offsets[number]
-                        && edges[slot] <= cursor[number]
-                }
+        let readOnce: Bool = (0..<edges.count).allSatisfy { slot in
+            let read: Int = edges[slot]
+            let occurrences: Int = edges.filter { edge in edge == read }.count
+            return occurrences == 1 && (0..<count).contains { number in
+                discovered[number] > 0 && read > offsets[number] && read <= cursor[number]
+            }
         }
-        && (0..<count).allSatisfy { number in
+        return readOnce && (0..<count).allSatisfy { number in
             discovered[number] == 0
                 || (offsets[number]..<cursor[number]).allSatisfy { edge in
                     edges.contains((edge + 1))
@@ -346,9 +310,10 @@ package struct PostOrderClosure {
     // has leads to a node finished before it. Every entered node off the stack is finished.
     var finishedEdgesLeadToEarlierNodes: Bool {
         (0..<order.count).allSatisfy { slot in
-            discovered[order[slot] - 1] > 0 && onStack[order[slot] - 1] == 0
-                && order.filter { number in number == order[slot] }.count == 1
-                && (offsets[order[slot] - 1]..<offsets[order[slot]]).allSatisfy { edge in
+            let node: Int = order[slot]
+            return discovered[node - 1] > 0 && onStack[node - 1] == 0
+                && order.filter { number in number == node }.count == 1
+                && (offsets[node - 1]..<offsets[node]).allSatisfy { edge in
                     (1..<(slot + 1)).contains { earlier in
                         order[earlier - 1] == targets[edge]
                     }
@@ -386,67 +351,29 @@ package struct PostOrderClosure {
 
     var edgesFromEachNodeAreReadInOrder: Bool {
         (0..<edges.count).allSatisfy { slot in
-            (0..<count).allSatisfy { number in
-                edges[slot] <= offsets[number] + 1 || edges[slot] > offsets[number + 1]
-                    || (0..<slot).contains { previous in edges[previous] == edges[slot] - 1 }
+            let read: Int = edges[slot]
+            return (0..<count).allSatisfy { number in
+                let outsideRowOrFirst: Bool = read <= offsets[number] + 1 || read > offsets[number + 1]
+                return outsideRowOrFirst || (0..<slot).contains { previous in edges[previous] == read - 1 }
             }
         }
     }
 
     var cycleIsClosingEdgeAndStackSuffix: Bool {
         position != .finished || cycle.isEmpty || (depth > 0 && candidate >= 1 && candidate <= count
-            && onStack[candidate - 1] > 0 && cycle.count == depth - onStack[candidate - 1] + 2
-            && cycle[cycle.count - 1] == candidate
-            && (0..<cycle.count - 1).allSatisfy { slot in
-                cycle[slot] == stack[onStack[candidate - 1] + slot - 1]
-            }
+            && matchesCycleSuffix(from: onStack[candidate - 1])
             && edges.count > 0 && edges[edges.count - 1] == cursor[stack[depth - 1] - 1]
             && targets[edges[edges.count - 1] - 1] == candidate)
     }
 
-    var terminates: TemporalProperty { .eventually(position == .finished) }
-
-    package struct State : SwiftTLA._AuthoredModelState {
-        package var discovered: [Int]
-        package var onStack: [Int]
-        package var cursor: [Int]
-        package var foundBy: [Int]
-        package var stack: [Int]
-        package var depth: Int
-        package var preorder: [Int]
-        package var order: [Int]
-        package var edges: [Int]
-        package var rootsRead: Int
-        package var candidate: Int
-        package var copied: Int
-        package var cycle: [Int]
-        public init(discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int = 0, preorder: [Int] = [], order: [Int] = [], edges: [Int] = [], rootsRead: Int = 0, candidate: Int = 0, copied: Int = 0, cycle: [Int] = []) {
-            self.discovered = discovered
-            self.onStack = onStack
-            self.cursor = cursor
-            self.foundBy = foundBy
-            self.stack = stack
-            self.depth = depth
-            self.preorder = preorder
-            self.order = order
-            self.edges = edges
-            self.rootsRead = rootsRead
-            self.candidate = candidate
-            self.copied = copied
-            self.cycle = cycle
-        }
-        public typealias Effects = Never
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.onStack: .init(swiftName: "onStack", formalName: "onStack"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.foundBy: .init(swiftName: "foundBy", formalName: "foundBy"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.depth: .init(swiftName: "depth", formalName: "depth"), \State.preorder: .init(swiftName: "preorder", formalName: "preorder"), \State.order: .init(swiftName: "order", formalName: "order"), \State.edges: .init(swiftName: "edges", formalName: "edges"), \State.rootsRead: .init(swiftName: "rootsRead", formalName: "rootsRead"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.copied: .init(swiftName: "copied", formalName: "copied"), \State.cycle: .init(swiftName: "cycle", formalName: "cycle")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.discovered: "discovered", \State.onStack: "onStack", \State.cursor: "cursor", \State.foundBy: "foundBy", \State.stack: "stack", \State.depth: "depth", \State.preorder: "preorder", \State.order: "order", \State.edges: "edges", \State.rootsRead: "rootsRead", \State.candidate: "candidate", \State.copied: "copied", \State.cycle: "cycle"]
-        }
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = PostOrderClosure(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
+    func matchesCycleSuffix(from start: Int) -> Bool {
+        let closes: Bool = start > 0 && cycle.count == depth - start + 2 && cycle[cycle.count - 1] == candidate
+        return closes && (0..<cycle.count - 1).allSatisfy { slot in
+            cycle[slot] == stack[start + slot - 1]
         }
     }
+
+    var terminates: TemporalProperty { .eventually(position == .finished) }
 
     package struct Configuration {
         package let count: Int
@@ -466,15 +393,15 @@ package struct PostOrderClosure {
          }
 
         public static var modelCompilationIdentity: String? {
-            PostOrderClosure.Machine._configurationIdentity
+            PostOrderClosure._configurationIdentity
         }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            PostOrderClosure.Machine._configurationFields
+            PostOrderClosure._configurationFields
         }
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-            try PostOrderClosure.Machine._projectConfiguration(self)
+            try PostOrderClosure._projectConfiguration(self)
         }
     }
 
@@ -490,10 +417,14 @@ package struct PostOrderClosure {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
+            }
         }
     }
 
@@ -528,1327 +459,1540 @@ package struct PostOrderClosure {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
-        public typealias State = PostOrderClosure.State
-        public typealias Action = PostOrderClosure.Action
-        public typealias Configuration = PostOrderClosure.Configuration
-        fileprivate static var _configurationIdentity: String {
-            "55b83e04ebbfcaf28e782c5d4ac288e4a9c7f7e2e1ef9f3acb9f48eb9e8a18af"
-        }
-        fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-            [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
-                \Configuration.`offsets`: .init(swiftName: "offsets", formalName: "offsets"),
-                \Configuration.`targets`: .init(swiftName: "targets", formalName: "targets"),
-                \Configuration.`roots`: .init(swiftName: "roots", formalName: "roots")]
-        }
-        fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "count")!, value: SwiftTLA._nativeFormalInt(input.`count`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try PostOrderClosure.Machine._nativeFormalValue0(input.`offsets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try PostOrderClosure.Machine._nativeFormalValue0(input.`targets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, value: try PostOrderClosure.Machine._nativeFormalValue0(input.`roots`))])
-        }
-        public let configuration: Configuration
-        public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
-            configuration._nativeReportFields
-        }
-        public enum Property: Hashable, CaseIterable, Sendable {
-            case cursorsStayInRange
-            case stackIsAPathFromTheRoot
-            case everyEnteredNodeIsARootOrFoundByAnEdge
-            case edgesHoldEachReadEdgeOnce
-            case everyEdgeOfAFinishedNodeLeadsToAnEarlierOne
-            case finishedRunHasAnOrderOrACycle
-            case edgesFromEachNodeAreReadInOrder
-            case cycleIsClosingEdgeAndStackSuffix
-            case terminates
-        }
-        public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .stackIsAPathFromTheRoot: "stackIsAPathFromTheRoot",
-                .everyEnteredNodeIsARootOrFoundByAnEdge: "everyEnteredNodeIsARootOrFoundByAnEdge",
-                .edgesHoldEachReadEdgeOnce: "edgesHoldEachReadEdgeOnce",
-                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: "everyEdgeOfAFinishedNodeLeadsToAnEarlierOne",
-                .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
-                .edgesFromEachNodeAreReadInOrder: "edgesFromEachNodeAreReadInOrder",
-                .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
-                .terminates: "terminates"]
-        }
-        public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .stackIsAPathFromTheRoot: "stackIsAPathFromTheRoot",
-                .everyEnteredNodeIsARootOrFoundByAnEdge: "everyEnteredNodeIsARootOrFoundByAnEdge",
-                .edgesHoldEachReadEdgeOnce: "edgesHoldEachReadEdgeOnce",
-                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: "everyEdgeOfAFinishedNodeLeadsToAnEarlierOne",
-                .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
-                .edgesFromEachNodeAreReadInOrder: "edgesFromEachNodeAreReadInOrder",
-                .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
-                .terminates: "terminates"]
-        }
-        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .stackIsAPathFromTheRoot: "stackIsAPathFromTheRoot",
-                .everyEnteredNodeIsARootOrFoundByAnEdge: "everyEnteredNodeIsARootOrFoundByAnEdge",
-                .edgesHoldEachReadEdgeOnce: "edgesHoldEachReadEdgeOnce",
-                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: "finishedEdgesLeadToEarlierNodes",
-                .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
-                .edgesFromEachNodeAreReadInOrder: "edgesFromEachNodeAreReadInOrder",
-                .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
-                .terminates: "terminates"]
-        }
-        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("stoppedAtCycle"), SwiftTLA.TLAValue.string("copy"), SwiftTLA.TLAValue.string("Done")],
-            fixed: [],
-            claims: [:],
-            choosesAmong: false, isSymmetric: false,
-            settings: [])], texts: ["Done", "copy", "stoppedAtCycle", "walk"])
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 184, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 200, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .everyEnteredNodeIsARootOrFoundByAnEdge: .init(file: "PostOrderClosure.swift", line: 219, column: 5, endLine: 238, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .edgesHoldEachReadEdgeOnce: .init(file: "PostOrderClosure.swift", line: 241, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 259, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 277, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .edgesFromEachNodeAreReadInOrder: .init(file: "PostOrderClosure.swift", line: 299, column: 5, endLine: 306, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                .cycleIsClosingEdgeAndStackSuffix: .init(file: "PostOrderClosure.swift", line: 308, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
-        }
-        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-            "PostOrderClosure"
-        }
-        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "55b83e04ebbfcaf28e782c5d4ac288e4a9c7f7e2e1ef9f3acb9f48eb9e8a18af"
-        }
-        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> [Self] {
-
-            return try Self.initialMachines(configuration: configuration)
-        }
-        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.discovered)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.onStack)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cursor)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.foundBy)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.stack)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.preorder)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.order)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.edges)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, value: SwiftTLA._nativeFormalInt(state.rootsRead)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, value: SwiftTLA._nativeFormalInt(state.copied)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try PostOrderClosure.Machine._nativeFormalValue0(state.cycle))])
-        }
-        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try Self.__swifttlaInteractionProjection(state)
-        }
-        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try Self._formalCall(for: action)
-        }
-        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
-            try Self.makeMachine(state, configuration: configuration)
-        }
-        public func _checkArrivalEvaluation() throws {
-            try visitOutcomes(for: nil) { _ in
-                true
-            }
-        }
-        public struct Snapshot: Hashable, Sendable {
-            public let state: State
-            let _value_pc_13: _ControlLocation
-            typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
-            var _swiftTLACarried: _Carried {
-                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-                switch value {
-                case .location0:
-                return "walk"
-            case .location1:
-                return "stoppedAtCycle"
-            case .location2:
-                return "copy"
-            case .location3:
-                return "Done"
-                }
-            }
-                return (identity: (), stored_pc: label(_value_pc_13))
-            }
-            public func satisfies(_ invariant: SnapshotInvariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = try Machine._authoredModel(self, configuration: configuration)
-            return invariant._read(_value)
-            }
-            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _value = try Machine._authoredModel(self, configuration: configuration)
-                var _all = true
-                if !Machine._readInvariant0(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant1(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant2(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant3(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant4(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant5(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant6(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant7(_value) {
-                    _all = false
-                }
-                return _all
-            }
-        }
-        private var _execution: Snapshot
-        private init(execution: Snapshot, configuration: Configuration) {
-            _execution = execution
-            self.configuration = configuration
-        }
-        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
-            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-            switch label {
-            case "walk":
-                return .location0
-            case "stoppedAtCycle":
-                return .location1
-            case "copy":
-                return .location2
-            case "Done":
-                return .location3
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
-            }
-            }
-            return Self(execution: Snapshot(state: state, _value_pc_13: try location(carried.stored_pc)), configuration: configuration)
-        }
-        public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
-            snapshot.state._nativeReportFields
-        }
-        public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
-            snapshot.state._nativeReportFieldList
-        }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try configuration.formalParameters()
-        }
-        public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            configuration == other.configuration
-        }
-        public var state: State {
-            _execution.state
-        }
-        public var snapshot: Snapshot {
-            _execution
-        }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
-        }
-        public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.candidate, PostOrderClosure.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.copied, PostOrderClosure.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.cursor, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.cycle, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.depth, PostOrderClosure.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.discovered, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.edges, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.foundBy, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.onStack, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.order, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot._value_pc_13, PostOrderClosure.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.preorder, PostOrderClosure.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.rootsRead, PostOrderClosure.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.stack, PostOrderClosure.Machine._nativeFormalVisit2)
-            return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: PostOrderClosure, _ right: PostOrderClosure, into visitor: inout Visitor
-        ) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.candidate, right.candidate, PostOrderClosure.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.copied, right.copied, PostOrderClosure.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.cursor, right.cursor, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.cycle, right.cycle, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.depth, right.depth, PostOrderClosure.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.discovered, right.discovered, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.edges, right.edges, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.foundBy, right.foundBy, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.onStack, right.onStack, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.order, right.order, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), PostOrderClosure.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.preorder, right.preorder, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.rootsRead, right.rootsRead, PostOrderClosure.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.stack, right.stack, PostOrderClosure.Machine._nativeFormalVisit2)
-            try visitor.setting(left.`count`, right.`count`)
-            try visitor.setting(left.`offsets`, right.`offsets`)
-            try visitor.setting(left.`targets`, right.`targets`)
-            try visitor.setting(left.`roots`, right.`roots`)
-        }
-        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["copy": .init(file: "PostOrderClosure.swift", line: 174, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                "stoppedAtCycle": .init(file: "PostOrderClosure.swift", line: 165, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
-                "walk": .init(file: "PostOrderClosure.swift", line: 122, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
-        }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
-            var result: [Snapshot] = []
-            let _choices = SwiftTLA._InitialChoices(checking: _checking)
-            repeat {
-                _choices.begin()
-                let _model = PostOrderClosure(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`, roots: configuration.`roots`)
-                let _start = State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle)
-                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
-                    continue
-                }
-                let _value_pc_13: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
-                        try SwiftTLA._nativeFormalProjection([])
-                    }) {
-                    _ControlLocation.location0
-                }
-                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start, _value_pc_13: _value_pc_13))
-
-            } while _choices.advance()
-            return result
-        }
-        public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration) as [Snapshot]) {
-                Self(execution: $0, configuration: configuration)
-            }
-        }
-        public static func makeMachine(configuration: Configuration) throws -> Self {
-            var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(configuration: configuration, using: &generator)
-        }
-        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(configuration: Configuration, using generator:
-            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
-            missing: .noInitialState, using: &generator)
-            return Self(execution: execution, configuration: configuration)
-        }
-        public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution, configuration: configuration)
-        }
-        private struct _StopSuccessorTraversal: Error {
-            let cause: (any Error)?
-            init(cause: (any Error)? = nil) {
-                self.cause = cause
-            }
-        }
-        private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location0
-            } else {
-                _to = _ControlLocation.location1
-            }
-                let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: _to)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`stoppedAtCycle`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location2
-            } else {
-                _to = _ControlLocation.location3
-            }
-                let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: _to)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-            var _turn: (Bool)?
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`copy`()))
-                }) { _next in
-                let _to: _ControlLocation
-            if SwiftTLA._handedValue(_turn) {
-                _to = _ControlLocation.location2
-            } else {
-                _to = _ControlLocation.location3
-            }
-                let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: _to)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-                }) { _next in
-
-                let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle), _value_pc_13: state._value_pc_13)
-                try visit(candidate, nil)
-            }
-
-        }
-        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> PostOrderClosure {
-            return PostOrderClosure(_swiftTLALoading: state.state, configuration: configuration, position: Self._authoredPosition(state._value_pc_13))
-        }
-        private static func _authoredPosition(_ location: _ControlLocation) -> PostOrderClosure.Position {
-            switch location {
-            case .location0:
-                return .`walk`
-            case .location1:
-                return .`stoppedAtCycle`
-            case .location2:
-                return .`copy`
-            case .location3:
-                return .finished
-            }
-        }
-        private static func _authoredLocation(_ position: PostOrderClosure.Position)
-            -> _ControlLocation {
-            switch position {
-            case .`walk`:
-                return .location0
-            case .`stoppedAtCycle`:
-                return .location1
-            case .`copy`:
-                return .location2
-            case .finished:
-                return .location3
-
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "walk" where call.arguments.count == 0:
-                return .walk
-            case "stoppedAtCycle" where call.arguments.count == 0:
-                return .stoppedAtCycle
-            case "copy" where call.arguments.count == 0:
-                return .copy
-            case "Terminating" where call.arguments.count == 0:
-                return .Terminating
-            default:
-                return nil
-            }
-        }
-        public func formalCall(for action: Action) throws -> FormalActionCall {
-                try Self._formalCall(for: action)
-        }
-        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-            switch action {
-                case .walk:
-                return FormalActionCall(name: "walk", arguments: [])
-            case .stoppedAtCycle:
-                return FormalActionCall(name: "stoppedAtCycle", arguments: [])
-            case .copy:
-                return FormalActionCall(name: "copy", arguments: [])
-            case .Terminating:
-                return FormalActionCall(name: "Terminating", arguments: [])
-            }
-        }
-        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-        /// writes them as a record (`_LinkedFormal.message`).
-        @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
-            switch action {
-            case .walk:
-                []
-            case .stoppedAtCycle:
-                []
-            case .copy:
-                []
-            case .Terminating:
-                []
-            }
-        }
-        private func _loadedModel() -> SwiftTLA._AuthoredLoad<PostOrderClosure> {
-            SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution, configuration: configuration)
-            }
-        }
-
-        private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>,
-                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
-                case .walk:
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
-            case .stoppedAtCycle:
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
-            case .copy:
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
-            case .Terminating:
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
-            }
-        }
-        public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        public func actionCandidates() throws -> [Action] {
-            var result: [Action] = []
-            try Self._visitActionCandidates(model: _loadedModel()) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            return result
-        }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            let _loaded = _loadedModel()
-            do {
-                func _visitAction(_ action: Action) throws {
-                    guard try visit(.attempt(action)) else {
-                        throw _StopSuccessorTraversal()
-                    }
-                    var callbackFailed = false
-                    do {
-                        try _visitOutcomes(for: action, model: _loaded, { execution, reply in
-                            let next = Self(execution: execution, configuration: configuration)
-                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
-                            do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: [],
-                                    reply: reply, branch: branch))) else {
-                                    throw _StopSuccessorTraversal()
-                                }
-                            } catch {
-                                callbackFailed = true
-                                throw error
-                            }
-                        })
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        throw MachineActionEvaluationFailure(action: action, reason: reason)
-                    }
-                }
-                if let selected {
-                    try _visitAction(selected)
-                }
-                else {
-                    try Self._visitActionCandidates(model: _loaded, _visitAction)
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-        }
-        public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) {
-                try isEnabled($0)
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, model: _loadedModel(), { execution, reply in
-                    visit(execution, reply)
-                })
-            }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            _execution = next
-        }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-        public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
-            try _applySelected(action)
-        }
-        /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
-        /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
-        /// takes one at random.
-        ///
-        /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
-        /// `maximumSteps` steps did not reach the end. Throws
-        /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
-        /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
-        /// the first.
-        /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
-        ///
-        /// After an error the machine holds the state after its last completed step. No step is half applied.
-        @discardableResult
-        public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-            var _model = try Self._authoredModel(_execution, configuration: configuration)
-            var _at = _execution._value_pc_13
-            _execution = Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _model.depth, preorder: [], order: [], edges: [], rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: []), _value_pc_13: _at)
-            defer {
-                _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: _at)
-            }
-            var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
-            while true {
-                switch _at {
-                case .location0:
-            try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
-            var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
-                _turn = try SwiftTLA._authoredResult(_model.`walk`())
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location1:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "stoppedAtCycle")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "stoppedAtCycle") {
-                _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location2:
-                    try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
-                    var _turn = false
-            try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
-                _turn = try SwiftTLA._authoredResult(_model.`copy`())
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                    _model._swiftTLAPosition = Self._authoredPosition(_at)
-                case .location3:
-                    return steps
-                }
-                steps += 1
-            }
-        }
-        public typealias Output = Never
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            throw SwiftTLA.TransitionEffectError.invalidRequest
-        }
-        @_documentation(visibility: internal)
-        public var _liveState: State {
-            state
-        }
-        @_documentation(visibility: internal)
-        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard Self._isInput(action) else {
-                return false
-            }
-            return try actionCandidates().contains(action)
-        }
-        @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            3
-        }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            var next = self
-            try next._step(action)
-            return [(machine: next, requests: [])]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomes({
-                        if case .walk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 2:
-                return try _liveTurnOutcomes({
-                        if case .stoppedAtCycle = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 3:
-                return try _liveTurnOutcomes({
-                        if case .copy = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .walk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .stoppedAtCycle = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .copy = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        []
-                    })
-            default:
-                return []
-            }
-        }
-        public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
-        public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        @_documentation(visibility: internal)
-        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution._value_pc_13 != _ControlLocation.location3
-        }
-        public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _readInvariant0(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cursorsStayInRange`
-        }
-        private static func _invariant0(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`stackIsAPathFromTheRoot`
-        }
-        private static func _invariant1(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`everyEnteredNodeIsARootOrFoundByAnEdge`
-        }
-        private static func _invariant2(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`edgesHoldEachReadEdgeOnce`
-        }
-        private static func _invariant3(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        fileprivate static func _readInvariant4(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedEdgesLeadToEarlierNodes`
-        }
-        private static func _invariant4(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant4(_model)
-        }
-        fileprivate static func _readInvariant5(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`finishedRunHasAnOrderOrACycle`
-        }
-        private static func _invariant5(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant5(_model)
-        }
-        fileprivate static func _readInvariant6(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`edgesFromEachNodeAreReadInOrder`
-        }
-        private static func _invariant6(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant6(_model)
-        }
-        fileprivate static func _readInvariant7(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`cycleIsClosingEdgeAndStackSuffix`
-        }
-        private static func _invariant7(in state: Snapshot, model _model: PostOrderClosure,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant7(_model)
-        }
-        public static var invariantProperties: [Property] {
-            [.cursorsStayInRange, .stackIsAPathFromTheRoot, .everyEnteredNodeIsARootOrFoundByAnEdge, .edgesHoldEachReadEdgeOnce, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, .finishedRunHasAnOrderOrACycle, .edgesFromEachNodeAreReadInOrder, .cycleIsClosingEdgeAndStackSuffix]
-        }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
-            var result: [Property] = []
-            let _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure> = SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution, configuration: configuration)
-            }
-            if SwiftTLA._nativeSetContains(checking, .cursorsStayInRange), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
-            }
-            if SwiftTLA._nativeSetContains(checking, .stackIsAPathFromTheRoot), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .stackIsAPathFromTheRoot)
-            }
-            if SwiftTLA._nativeSetContains(checking, .everyEnteredNodeIsARootOrFoundByAnEdge), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .everyEnteredNodeIsARootOrFoundByAnEdge)
-            }
-            if SwiftTLA._nativeSetContains(checking, .edgesHoldEachReadEdgeOnce), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .edgesHoldEachReadEdgeOnce)
-            }
-            if SwiftTLA._nativeSetContains(checking, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne), try !Self._invariant4(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne)
-            }
-            if SwiftTLA._nativeSetContains(checking, .finishedRunHasAnOrderOrACycle), try !Self._invariant5(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .finishedRunHasAnOrderOrACycle)
-            }
-            if SwiftTLA._nativeSetContains(checking, .edgesFromEachNodeAreReadInOrder), try !Self._invariant6(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .edgesFromEachNodeAreReadInOrder)
-            }
-            if SwiftTLA._nativeSetContains(checking, .cycleIsClosingEdgeAndStackSuffix), try !Self._invariant7(in: _execution, model: _loaded.get(), atLevel: level, configuration: configuration) {
-                SwiftTLA._appendNativeOutcome(&result, .cycleIsClosingEdgeAndStackSuffix)
-            }
-            return result
-        }
-        public static var reachabilityProperties: [Property] {
-            []
-        }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
-            return []
-        }
-        private static func _temporal8(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            let _model = try Self._authoredModel(state, configuration: configuration)
-            return _model.`terminates`
-        }
-        @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
-            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
-            if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
-                    try Self._temporal8(in: state, nextState: nextState, configuration: configuration)
-                }
-            }
-            return result
-        }
-
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            try _temporalBindings(checking: checking).mapValues {
-                $0._predicates()
-            }
-        }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "walk or stoppedAtCycle or copy", isStrong: false, matches: { action in
-                        if case .walk = action {
-                            return true
-                        };
-                        if case .stoppedAtCycle = action {
-                            return true
-                        };
-                        if case .copy = action {
-                            return true
-                        };
-                        return false
-                    }, changes: nil)]
-
-            return _fairness.sorted {
-                $0.name < $1.name
-            }
-        }
-        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
-            "validConfiguration"
-        }
-        private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
-            return _model.`validConfiguration`
-        }
-        public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try Self._assumptionsHold(in: _execution, configuration: configuration)
-        }
-        public static var refinementProperties: [Property] {
-            []
-        }
-        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
-
-        }
-        public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            get throws {
-                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-            }
-        }
-        public typealias Actor = SwiftTLA.MachineActor<Self>
-        @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-            case location0 = 0
-            case location1 = 1
-            case location2 = 2
-            case location3 = 3
-        }
-        public typealias SystemModel = PostOrderClosure
-        public typealias SystemEffects = SwiftTLA.NoWiredEffects
-        @_documentation(visibility: internal)
-        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            [:]
-        }
-        @_documentation(visibility: internal)
-        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
-            ("position", nil)
-        }
-
-        @_documentation(visibility: internal)
-        public typealias _OwnedState = State
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ machine: Self) -> State {
-            machine.state
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ _model: SystemModel) -> State {
-            State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle)
-        }
-
-
-        @_documentation(visibility: internal)
-        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            return try _formalCall(for: action)
-        }
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (self, [])
-        }
-        @_documentation(visibility: internal)
-        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            3
-        }
-        @_documentation(visibility: internal)
-        public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            switch number {
-            case 1:
-                return try _visitSystemTurn(of: .walk, for: selected, visit)
-            case 2:
-                return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, visit)
-            case 3:
-                return try _visitSystemTurn(of: .copy, for: selected, visit)
-            default:
-                return
-            }
-        }
-        @_documentation(visibility: internal)
-        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = _execution._value_pc_13
-            switch number {
-            case 1:
-            guard case .location0 = _at else {
-                return false
-            }
-            var _model = try Self._authoredModel(_execution, configuration: configuration)
-            _execution = Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _model.depth, preorder: [], order: [], edges: [], rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: []), _value_pc_13: _at)
-            defer {
-                _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: _at)
-            }
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _model.depth, preorder: [], order: [], edges: [], rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: []), _value_pc_13: _at)
-                defer {
-                _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard case .location2 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _model.depth, preorder: [], order: [], edges: [], rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: []), _value_pc_13: _at)
-                defer {
-                _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
-            }
-        }
-        @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
-                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            switch number {
-            case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-                return false
-            }
-            var _at = _ControlLocation.location0
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+    private mutating func walk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if depth == 0 {
+                rootsRead = firstUnenteredRoot(from: rootsRead)
+                if rootsRead == roots.count {
                     return false
                 }
-                var _at = _ControlLocation.location1
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
-                }) else {
+                rootsRead += 1
+                candidate = roots[rootsRead - 1]
+                enter()
+                return true
+            }
+            let top = stack[depth - 1]
+            if cursor[top - 1] == offsets[top] {
+                order.append(top)
+                onStack[top - 1] = 0
+                depth -= 1
+                return true
+            }
+            candidate = targets[cursor[top - 1]]
+            cursor[top - 1] += 1
+            edges.append(cursor[top - 1])
+            if onStack[candidate - 1] > 0 {
                 return false
             }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                    return false
-                }
-                var _at = _ControlLocation.location2
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
-                }) else {
+            if discovered[candidate - 1] == 0 {
+                foundBy[candidate - 1] = cursor[top - 1]
+                enter()
+            }
+            return true
+        }
+
+    private mutating func stoppedAtCycle(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if depth == 0 {
                 return false
             }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
+            copied = onStack[candidate - 1]
+            return true
+        }
+
+    private mutating func copy(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if copied <= depth {
+                cycle.append(stack[copied - 1])
+                copied += 1
                 return true
-            default:
-                return nil
             }
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> PostOrderClosure {
-            try Self._authoredModel(_execution, configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: PostOrderClosure) throws -> Self {
-            Self(execution: Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _loaded = try _systemModel()
-            var _released = _loaded
-            _released.discovered = []
-            _released.onStack = []
-            _released.cursor = []
-            _released.foundBy = []
-            _released.stack = []
-            _released.preorder = []
-            _released.order = []
-            _released.edges = []
-            _released.cycle = []
-            self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                         committed: &_committed, loaded: _loaded, store: {
-                    Self._heldMachine($0)
-                },
-                                         deliver: _deliver)
-        }
-
-        @_documentation(visibility: internal)
-        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            .init(1 ... 3)
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
-                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
-            } catch is SwiftTLA.Refusal {
+            cycle.append(candidate)
             return false
+        }
+
+    fileprivate static var _configurationIdentity: String {
+        "a82f3720d9ca3cd64e67d69eae3e095defe2fb5a49298fddfefbfbce741fc846"
+    }
+
+    fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+        [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
+            \Configuration.`offsets`: .init(swiftName: "offsets", formalName: "offsets"),
+            \Configuration.`targets`: .init(swiftName: "targets", formalName: "targets"),
+            \Configuration.`roots`: .init(swiftName: "roots", formalName: "roots")]
+    }
+
+    fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "count")!, value: SwiftTLA._nativeFormalInt(input.`count`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try PostOrderClosure._nativeFormalValue0(input.`offsets`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try PostOrderClosure._nativeFormalValue0(input.`targets`)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, value: try PostOrderClosure._nativeFormalValue0(input.`roots`))])
+    }
+
+    public var configuration: Configuration {
+        Configuration(count: self.`count`, offsets: self.`offsets`, targets: self.`targets`, roots: self.`roots`)
+    }
+
+    public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
+        configuration._nativeReportFields
+    }
+
+    public enum Property: Hashable, CaseIterable, Sendable {
+        case cursorsStayInRange
+        case stackIsAPathFromTheRoot
+        case everyEnteredNodeIsARootOrFoundByAnEdge
+        case edgesHoldEachReadEdgeOnce
+        case everyEdgeOfAFinishedNodeLeadsToAnEarlierOne
+        case finishedRunHasAnOrderOrACycle
+        case edgesFromEachNodeAreReadInOrder
+        case cycleIsClosingEdgeAndStackSuffix
+        case terminates
+    }
+
+    public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .stackIsAPathFromTheRoot: "stackIsAPathFromTheRoot",
+            .everyEnteredNodeIsARootOrFoundByAnEdge: "everyEnteredNodeIsARootOrFoundByAnEdge",
+            .edgesHoldEachReadEdgeOnce: "edgesHoldEachReadEdgeOnce",
+            .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: "everyEdgeOfAFinishedNodeLeadsToAnEarlierOne",
+            .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
+            .edgesFromEachNodeAreReadInOrder: "edgesFromEachNodeAreReadInOrder",
+            .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
+            .terminates: "terminates"]
+    }
+
+    public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .stackIsAPathFromTheRoot: "stackIsAPathFromTheRoot",
+            .everyEnteredNodeIsARootOrFoundByAnEdge: "everyEnteredNodeIsARootOrFoundByAnEdge",
+            .edgesHoldEachReadEdgeOnce: "edgesHoldEachReadEdgeOnce",
+            .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: "everyEdgeOfAFinishedNodeLeadsToAnEarlierOne",
+            .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
+            .edgesFromEachNodeAreReadInOrder: "edgesFromEachNodeAreReadInOrder",
+            .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
+            .terminates: "terminates"]
+    }
+
+    public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.cursorsStayInRange: "cursorsStayInRange",
+            .stackIsAPathFromTheRoot: "stackIsAPathFromTheRoot",
+            .everyEnteredNodeIsARootOrFoundByAnEdge: "everyEnteredNodeIsARootOrFoundByAnEdge",
+            .edgesHoldEachReadEdgeOnce: "edgesHoldEachReadEdgeOnce",
+            .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: "finishedEdgesLeadToEarlierNodes",
+            .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
+            .edgesFromEachNodeAreReadInOrder: "edgesFromEachNodeAreReadInOrder",
+            .cycleIsClosingEdgeAndStackSuffix: "cycleIsClosingEdgeAndStackSuffix",
+            .terminates: "terminates"]
+    }
+
+    public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
+        }
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
+    }
+
+    public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+        [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 184, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 200, column: 5, endLine: 216, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .everyEnteredNodeIsARootOrFoundByAnEdge: .init(file: "PostOrderClosure.swift", line: 220, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .edgesHoldEachReadEdgeOnce: .init(file: "PostOrderClosure.swift", line: 242, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 260, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 279, column: 5, endLine: 299, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .edgesFromEachNodeAreReadInOrder: .init(file: "PostOrderClosure.swift", line: 301, column: 5, endLine: 309, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            .cycleIsClosingEdgeAndStackSuffix: .init(file: "PostOrderClosure.swift", line: 311, column: 5, endLine: 316, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
+    }
+
+    public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+        "PostOrderClosure"
+    }
+
+    public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+        "a82f3720d9ca3cd64e67d69eae3e095defe2fb5a49298fddfefbfbce741fc846"
+    }
+
+    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> [Self] {
+
+        return try Self.initialMachines(configuration: configuration)
+    }
+
+    private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: try PostOrderClosure._nativeFormalValue0(state.discovered)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, value: try PostOrderClosure._nativeFormalValue0(state.onStack)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try PostOrderClosure._nativeFormalValue0(state.cursor)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, value: try PostOrderClosure._nativeFormalValue0(state.foundBy)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try PostOrderClosure._nativeFormalValue0(state.stack)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, value: try PostOrderClosure._nativeFormalValue0(state.preorder)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try PostOrderClosure._nativeFormalValue0(state.order)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, value: try PostOrderClosure._nativeFormalValue0(state.edges)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, value: SwiftTLA._nativeFormalInt(state.rootsRead)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, value: SwiftTLA._nativeFormalInt(state.copied)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try PostOrderClosure._nativeFormalValue0(state.cycle))])
+    }
+
+    public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try Self.__swifttlaInteractionProjection(state)
+    }
+
+    public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try Self._formalCall(for: action)
+    }
+
+    public static func _interactionMachine(_ state: Self, configuration: Configuration) throws -> Self {
+        try Self(validating: state, configuredWith: configuration)
+    }
+
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    var _value_pc_13: _ControlLocation {
+        Self._authoredLocation(self._swiftTLAPosition)
+    }
+
+    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+
+    var _swiftTLACarried: _Carried {
+        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch value {
+        case .location0:
+            return "walk"
+        case .location1:
+            return "stoppedAtCycle"
+        case .location2:
+            return "copy"
+        case .location3:
+            return "Done"
+        }
+        }
+        return (identity: (), stored_pc: label(_value_pc_13))
+    }
+
+    private static func _binding(_value: Self, _value_pc_13: _ControlLocation) -> Self {
+        var _subject = _value
+
+        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_13)
+        return _subject
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard lhs.discovered == rhs.discovered else {
+            return false
+        }
+        guard lhs.onStack == rhs.onStack else {
+            return false
+        }
+        guard lhs.cursor == rhs.cursor else {
+            return false
+        }
+        guard lhs.foundBy == rhs.foundBy else {
+            return false
+        }
+        guard lhs.stack == rhs.stack else {
+            return false
+        }
+        guard lhs.depth == rhs.depth else {
+            return false
+        }
+        guard lhs.preorder == rhs.preorder else {
+            return false
+        }
+        guard lhs.order == rhs.order else {
+            return false
+        }
+        guard lhs.edges == rhs.edges else {
+            return false
+        }
+        guard lhs.rootsRead == rhs.rootsRead else {
+            return false
+        }
+        guard lhs.candidate == rhs.candidate else {
+            return false
+        }
+        guard lhs.copied == rhs.copied else {
+            return false
+        }
+        guard lhs.cycle == rhs.cycle else {
+            return false
+        }
+        guard (lhs.`_value_pc_13` == rhs.`_value_pc_13`) else {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+        hasher.combine(self.discovered)
+        hasher.combine(self.onStack)
+        hasher.combine(self.cursor)
+        hasher.combine(self.foundBy)
+        hasher.combine(self.stack)
+        hasher.combine(self.depth)
+        hasher.combine(self.preorder)
+        hasher.combine(self.order)
+        hasher.combine(self.edges)
+        hasher.combine(self.rootsRead)
+        hasher.combine(self.candidate)
+        hasher.combine(self.copied)
+        hasher.combine(self.cycle)
+        hasher.combine(self.`_value_pc_13`)
+    }
+
+    static func _machineForRefinement(_ state: Self, carrying carried: _Carried, configuration: Configuration) throws -> Self {
+        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+        switch label {
+        case "walk":
+            return .location0
+        case "stoppedAtCycle":
+            return .location1
+        case "copy":
+            return .location2
+        case "Done":
+            return .location3
+        default:
+            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+        }
+        }
+        return Self._binding(_value: state, _value_pc_13: try location(carried.stored_pc))
+    }
+
+    public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
+        snapshot._nativeReportFields
+    }
+
+    public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        snapshot._nativeReportFieldList
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        return try configuration.formalParameters()
+    }
+
+    public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        configuration == other.configuration
+    }
+
+    public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+        [\Self.discovered: "discovered",
+            \Self.onStack: "onStack",
+            \Self.cursor: "cursor",
+            \Self.foundBy: "foundBy",
+            \Self.stack: "stack",
+            \Self.depth: "depth",
+            \Self.preorder: "preorder",
+            \Self.order: "order",
+            \Self.edges: "edges",
+            \Self.rootsRead: "rootsRead",
+            \Self.candidate: "candidate",
+            \Self.copied: "copied",
+            \Self.cycle: "cycle"]
+    }
+
+    public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+        [\Self.discovered: .init(swiftName: "discovered", formalName: "discovered"),
+            \Self.onStack: .init(swiftName: "onStack", formalName: "onStack"),
+            \Self.cursor: .init(swiftName: "cursor", formalName: "cursor"),
+            \Self.foundBy: .init(swiftName: "foundBy", formalName: "foundBy"),
+            \Self.stack: .init(swiftName: "stack", formalName: "stack"),
+            \Self.depth: .init(swiftName: "depth", formalName: "depth"),
+            \Self.preorder: .init(swiftName: "preorder", formalName: "preorder"),
+            \Self.order: .init(swiftName: "order", formalName: "order"),
+            \Self.edges: .init(swiftName: "edges", formalName: "edges"),
+            \Self.rootsRead: .init(swiftName: "rootsRead", formalName: "rootsRead"),
+            \Self.candidate: .init(swiftName: "candidate", formalName: "candidate"),
+            \Self.copied: .init(swiftName: "copied", formalName: "copied"),
+            \Self.cycle: .init(swiftName: "cycle", formalName: "cycle")]
+    }
+
+    public var snapshot: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sameFields(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard lhs.discovered == rhs.discovered else {
+            return false
+        }
+        guard lhs.onStack == rhs.onStack else {
+            return false
+        }
+        guard lhs.cursor == rhs.cursor else {
+            return false
+        }
+        guard lhs.foundBy == rhs.foundBy else {
+            return false
+        }
+        guard lhs.stack == rhs.stack else {
+            return false
+        }
+        guard lhs.depth == rhs.depth else {
+            return false
+        }
+        guard lhs.preorder == rhs.preorder else {
+            return false
+        }
+        guard lhs.order == rhs.order else {
+            return false
+        }
+        guard lhs.edges == rhs.edges else {
+            return false
+        }
+        guard lhs.rootsRead == rhs.rootsRead else {
+            return false
+        }
+        guard lhs.candidate == rhs.candidate else {
+            return false
+        }
+        guard lhs.copied == rhs.copied else {
+            return false
+        }
+        guard lhs.cycle == rhs.cycle else {
+            return false
+        }
+        return true
+    }
+
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+
+    public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
+        var sink = SwiftTLA._NativeProjectionCollector()
+        _ = try _visitFormalProjection(of: snapshot, into: &sink)
+        return try sink.projection()
+    }
+
+    public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<PostOrderClosure>>(
+        into visitor: inout Visitor
+    ) throws(Visitor.Failure) {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.candidate
+            }, PostOrderClosure._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.copied
+            }, PostOrderClosure._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.cursor
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.cycle
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.depth
+            }, PostOrderClosure._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.discovered
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.edges
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.foundBy
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.onStack
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.order
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
+                model._value_pc_13
+            }, PostOrderClosure._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.preorder
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.rootsRead
+            }, PostOrderClosure._nativeFormalVisit1)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.stack
+            }, PostOrderClosure._nativeFormalVisit2)
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
+            $0.`count`
+        }
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
+            $0.`offsets`
+        }
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
+            $0.`targets`
+        }
+        if visitor.finished {
+            return
+        }
+        visitor.setting {
+            $0.`roots`
+        }
+    }
+
+    public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+        ["copy": .init(file: "PostOrderClosure.swift", line: 174, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            "stoppedAtCycle": .init(file: "PostOrderClosure.swift", line: 165, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+            "walk": .init(file: "PostOrderClosure.swift", line: 122, column: 5, endLine: 151, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
+    }
+
+    private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: _checking)
+        repeat {
+            _choices.begin()
+            let _model = PostOrderClosure(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`, roots: configuration.`roots`)
+            if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
+                continue
+            }
+            let _value_pc_13: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
+                    try SwiftTLA._nativeFormalProjection([])
+                }) {
+                _ControlLocation.location0
+            }
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value_pc_13: _value_pc_13))
+
+        } while _choices.advance()
+        return result
+    }
+
+    public static func initialMachines(configuration: Configuration) throws -> [Self] {
+        try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, configuration: configuration)
+    }
+
+    public init(configuredWith configuration: Configuration) throws {
+        var generator = SwiftTLA._NativeSystemGenerator()
+        try self.init(configuredWith: configuration, using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public init(configuredWith configuration: Configuration, using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        try self.init(_swiftTLAStarts:
+            Self._initialStates(_selectedInitial: nil as Self?, _checking: false, configuration: configuration) as [Self],
+            using: &generator)
+    }
+
+    public init(validating initial: Self, configuredWith configuration: Configuration) throws {
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false, configuration: configuration) as [Self])
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: Configuration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved, configuration: configuration)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+        guard _saved.entries.count == 14 else {
+            return nil
+        }
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), discovered: _decoded0, onStack: _decoded1, cursor: _decoded2, foundBy: _decoded3, stack: _decoded4, depth: _decoded5, preorder: _decoded6, order: _decoded7, edges: _decoded8, rootsRead: _decoded9, candidate: _decoded10, copied: _decoded11, cycle: _decoded12, configuration: configuration), configuredWith: configuration)
+        guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
+            return nil
+        }
+        return _initial
+    }
+
+    private struct _StopSuccessorTraversal: Error {
+        let cause: (any Error)?
+        init(cause: (any Error)? = nil) {
+            self.cause = cause
+        }
+    }
+
+    private static func _visitSuccessors0(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
+        _cursor?.refusals?.record("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_13: _to)
+            try visit(candidate, nil, _choices)
+        }
+    }
+
+    private static func _visitSuccessors1(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
+        _cursor?.refusals?.record("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`stoppedAtCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_13: _to)
+            try visit(candidate, nil, _choices)
+        }
+    }
+
+    private static func _visitSuccessors2(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
+        _cursor?.refusals?.record("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }) { _next, _choices in
+            let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+            let candidate = Self._binding(_value: _next, _value_pc_13: _to)
+            try visit(candidate, nil, _choices)
+        }
+    }
+
+    private static func _visitSuccessors3(
+        from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }) { _next, _choices in
+
+            let candidate = Self._binding(_value: _next, _value_pc_13: state._value_pc_13)
+            try visit(candidate, nil, _choices)
+        }
+    }
+
+    private static func _authoredPosition(_ location: _ControlLocation) -> PostOrderClosure.Position {
+        switch location {
+        case .location0:
+            return .`walk`
+        case .location1:
+            return .`stoppedAtCycle`
+        case .location2:
+            return .`copy`
+        case .location3:
+            return .finished
+        }
+    }
+
+    private static func _authoredLocation(_ position: PostOrderClosure.Position)
+        -> _ControlLocation {
+        switch position {
+        case .`walk`:
+            return .location0
+        case .`stoppedAtCycle`:
+            return .location1
+        case .`copy`:
+            return .location2
+        case .finished:
+            return .location3
+
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+        switch call.name {
+        case "walk" where call.arguments.count == 0:
+            return .walk
+        case "stoppedAtCycle" where call.arguments.count == 0:
+            return .stoppedAtCycle
+        case "copy" where call.arguments.count == 0:
+            return .copy
+        case "Terminating" where call.arguments.count == 0:
+            return .Terminating
+        default:
+            return nil
+        }
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
+            try Self._formalCall(for: action)
+    }
+
+    fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        switch action {
+            case .walk:
+            return FormalActionCall(name: "walk", arguments: [])
+        case .stoppedAtCycle:
+            return FormalActionCall(name: "stoppedAtCycle", arguments: [])
+        case .copy:
+            return FormalActionCall(name: "copy", arguments: [])
+        case .Terminating:
+            return FormalActionCall(name: "Terminating", arguments: [])
+        }
+    }
+
+    /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+    /// writes them as a record.
+    @_documentation(visibility: internal)
+    public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+        switch action {
+        case .walk:
+            []
+        case .stoppedAtCycle:
+            []
+        case .copy:
+            []
+        case .Terminating:
+            []
+        }
+    }
+
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
+        switch action {
+            case .walk:
+        return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
+        case .stoppedAtCycle:
+            return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
+        case .copy:
+            return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
+        case .Terminating:
+            return try Self._visitSuccessors3(from: self, configuration: configuration, resuming: _cursor, visit)
+        }
+    }
+
+    public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
+
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
+        }
+    }
+
+    public func actionCandidates() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) {
+            SwiftTLA._appendNativeOutcome(&result, $0)
+        }
+        return result
+    }
+
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        do {
+            func _visitAction(_ action: Action) throws {
+                guard try visit(.attempt(action)) else {
+                    throw _StopSuccessorTraversal()
+                }
+                var callbackFailed = false
+                do {
+
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply, _choices in
+                        let branch = SwiftTLA.NativeBranchYield(arm: nil)
+                        do {
+                            guard try visit(.step(.init(action: action, successor: next, outputs: [],
+                                reply: reply, branch: branch, choices: _choices))) else {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    })
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                    throw MachineActionEvaluationFailure(action: action, reason: reason)
+                }
+            }
+            if let selected {
+                try _visitAction(selected)
+            }
+            else {
+                try Self._visitActionCandidates(model: self, _visitAction)
+            }
+        } catch is _StopSuccessorTraversal {
+        }
+    }
+
+    public func enabledActions() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            if try _hasOutcome(for: action) {
+                SwiftTLA._appendNativeOutcome(&result, action)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: PostOrderClosure) -> Self {
-            Self(execution: Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`, roots: _model.`roots`))
+        return result
+    }
+
+    private func _sendOutcome(for action: Action,
+                              resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
+
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
         }
-        @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout PostOrderClosure, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
+    }
+
+    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+    @_disfavoredOverload
+    public mutating func step(_ action: Action) throws {
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random()) {
+            try _sendOutcome(for: action, resuming: $0)
         }
-        private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA._nativeFormalInt(element)
-                })
+    }
+
+    /// Selects a checked action or process turn using `generator` for its random choices.
+    public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+        throws {
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
         }
-        private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
+    }
+
+    /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
+    public mutating func _step(_ action: Action) throws {
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
         }
-        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, PostOrderClosure.Machine._nativeFormalVisit1)
+    }
+
+    /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
+    /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
+    /// takes one at random.
+    ///
+    /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
+    /// `maximumSteps` steps did not reach the end. Throws
+    /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
+    /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
+    /// the first.
+    /// Rethrows the evaluation error of a step, such as an arithmetic overflow.
+    ///
+    /// After an error the machine holds the state after its last completed step. No step is half applied.
+    @discardableResult
+    public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
+        var _model = self
+        var _at = self._value_pc_13
+        self.discovered = []
+        self.onStack = []
+        self.cursor = []
+        self.foundBy = []
+        self.stack = []
+        self.preorder = []
+        self.order = []
+        self.edges = []
+        self.cycle = []
+        defer {
+            self = Self._binding(_value: _model, _value_pc_13: _at)
         }
-        private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
-        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stoppedAtCycle"))
-        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("copy"))
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
+        var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
+        while true {
+            switch _at {
             case .location0:
-                try out.literal(PostOrderClosure.Machine._nativeFormalLiteral3)
+        try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
+        var _turn: (Bool)?
+        try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
+        }
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _at = _to
+        _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location1:
-                try out.literal(PostOrderClosure.Machine._nativeFormalLiteral4)
+                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "stoppedAtCycle")
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "stoppedAtCycle") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
+        }
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location2:
-                try out.literal(PostOrderClosure.Machine._nativeFormalLiteral5)
+                try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
+                var _turn: (Bool)?
+                try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
+            _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
+        }
+                let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+                _at = _to
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
             case .location3:
-                try out.literal(PostOrderClosure.Machine._nativeFormalLiteral6)
+                return steps
             }
+            steps += 1
         }
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action,
-                                    on _load: @autoclosure () throws -> PostOrderClosure) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
+    }
+
+    public typealias Output = Never
+
+    @_documentation(visibility: internal)
+    public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+        throw SwiftTLA.TransitionEffectError.invalidRequest
+    }
+
+    @_documentation(visibility: internal)
+    public var _liveState: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
+    }
+
+    public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
+
+    public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        self._value_pc_13 != _ControlLocation.location3
+    }
+
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
+    }
+
+    fileprivate static func _readInvariant0(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`cursorsStayInRange`
+    }
+
+    fileprivate static func _readInvariant1(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`stackIsAPathFromTheRoot`
+    }
+
+    fileprivate static func _readInvariant2(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`everyEnteredNodeIsARootOrFoundByAnEdge`
+    }
+
+    fileprivate static func _readInvariant3(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`edgesHoldEachReadEdgeOnce`
+    }
+
+    fileprivate static func _readInvariant4(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`finishedEdgesLeadToEarlierNodes`
+    }
+
+    fileprivate static func _readInvariant6(_ _model: PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`edgesFromEachNodeAreReadInOrder`
+    }
+
+    public static var invariantProperties: [Property] {
+        [.cursorsStayInRange, .stackIsAPathFromTheRoot, .everyEnteredNodeIsARootOrFoundByAnEdge, .edgesHoldEachReadEdgeOnce, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, .finishedRunHasAnOrderOrACycle, .edgesFromEachNodeAreReadInOrder, .cycleIsClosingEdgeAndStackSuffix]
+    }
+
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
+        var result: [Property] = []
+        if Self._checksInvariant(.cursorsStayInRange, named: "cursorsStayInRange", in: checking), !Self._readInvariant0(self) {
+            SwiftTLA._appendNativeOutcome(&result, .cursorsStayInRange)
         }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.walk)
-            }
-
-            do {
-                try visit(.stoppedAtCycle)
-            }
-
-            do {
-                try visit(.copy)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
+        if Self._checksInvariant(.stackIsAPathFromTheRoot, named: "stackIsAPathFromTheRoot", in: checking), !Self._readInvariant1(self) {
+            SwiftTLA._appendNativeOutcome(&result, .stackIsAPathFromTheRoot)
         }
+        if Self._checksInvariant(.everyEnteredNodeIsARootOrFoundByAnEdge, named: "everyEnteredNodeIsARootOrFoundByAnEdge", in: checking), !Self._readInvariant2(self) {
+            SwiftTLA._appendNativeOutcome(&result, .everyEnteredNodeIsARootOrFoundByAnEdge)
+        }
+        if Self._checksInvariant(.edgesHoldEachReadEdgeOnce, named: "edgesHoldEachReadEdgeOnce", in: checking), !Self._readInvariant3(self) {
+            SwiftTLA._appendNativeOutcome(&result, .edgesHoldEachReadEdgeOnce)
+        }
+        if Self._checksInvariant(.everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, named: "finishedEdgesLeadToEarlierNodes", in: checking), !Self._readInvariant4(self) {
+            SwiftTLA._appendNativeOutcome(&result, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne)
+        }
+        if Self._checksInvariant(.finishedRunHasAnOrderOrACycle, named: "finishedRunHasAnOrderOrACycle", in: checking), !self.`finishedRunHasAnOrderOrACycle` {
+            SwiftTLA._appendNativeOutcome(&result, .finishedRunHasAnOrderOrACycle)
+        }
+        if Self._checksInvariant(.edgesFromEachNodeAreReadInOrder, named: "edgesFromEachNodeAreReadInOrder", in: checking), !Self._readInvariant6(self) {
+            SwiftTLA._appendNativeOutcome(&result, .edgesFromEachNodeAreReadInOrder)
+        }
+        if Self._checksInvariant(.cycleIsClosingEdgeAndStackSuffix, named: "cycleIsClosingEdgeAndStackSuffix", in: checking), !self.`cycleIsClosingEdgeAndStackSuffix` {
+            SwiftTLA._appendNativeOutcome(&result, .cycleIsClosingEdgeAndStackSuffix)
+        }
+        return result
+    }
+
+    public static var reachabilityProperties: [Property] {
+        []
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
+        return []
+    }
+
+    private static func _temporal8(in state: Self, nextState: Self, configuration: Configuration,
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
+        let _model = state
+        return _model.`terminates`
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
+        var result: [Property: SwiftTLA._TemporalBinding<Self>] = [:]
+        if SwiftTLA._nativeSetContains(checking, .terminates) {
+            result[.terminates] = (SwiftTLA._TemporalPredicate<Self>.bind(.eventually(.state)) { [configuration] state, nextState, query in
+                    try Self._temporal8(in: state, nextState: nextState, configuration: configuration, reading: query)
+                }, nil)
+        }
+        return result
+    }
+
+    public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        try _temporalBindings(checking: checking).mapValues {
+            $0.condition._predicates()
+        }
+    }
+
+    public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: configuration, pools: .unbounded)
+    }
+
+    public static func _memberFairness(configuration: Configuration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
+        let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "walk or stoppedAtCycle or copy", isStrong: false, matches: { action in
+                    if case .walk = action {
+                        return true
+                    };
+                    if case .stoppedAtCycle = action {
+                        return true
+                    };
+                    if case .copy = action {
+                        return true
+                    };
+                    return false
+                }, changes: nil)]
+
+        return _fairness.sorted {
+            $0.name < $1.name
+        }
+    }
+
+    public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+        "validConfiguration"
+    }
+
+    private static func _assumptionsHold(in state: Self, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _model = state
+        return _model.`validConfiguration`
+    }
+
+    public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._assumptionsHold(in: self, configuration: configuration)
+    }
+
+    public static var refinementProperties: [Property] {
+        []
+    }
+
+    public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
+    }
+
+    public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    @_documentation(visibility: internal)
+    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        case location0 = 0
+        case location1 = 1
+        case location2 = 2
+        case location3 = 3
+    }
+
+    public typealias SystemModel = PostOrderClosure
+
+    public typealias SystemEffects = SwiftTLA.NoWiredEffects
+
+    @_documentation(visibility: internal)
+    public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+        [:]
+    }
+
+    @_documentation(visibility: internal)
+    public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+        ("position", nil)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        return try _formalCall(for: action)
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+        (self, [])
+    }
+
+    @_documentation(visibility: internal)
+    public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        3
+    }
+
+    @_documentation(visibility: internal)
+    public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     resuming _cursor: SwiftTLA._AuthoredCursor?, services _: SwiftTLA.ServiceCalls? = nil,
+                                     room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+                                     _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        switch number {
+        case 1:
+            return try _visitSystemTurn(of: .walk, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location0), visit)
+        case 2:
+            return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location1), visit)
+        case 3:
+            return try _visitSystemTurn(of: .copy, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location2), visit)
+        default:
+            return
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
+                                         admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
+        let _loaded = self
+        self.discovered = []
+        self.onStack = []
+        self.cursor = []
+        self.foundBy = []
+        self.stack = []
+        self.preorder = []
+        self.order = []
+        self.edges = []
+        self.cycle = []
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                $0
+            },
+                                     deliver: _deliver)
+    }
+
+    @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 3)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        switch _turn {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+            return false
+        }
+        let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location0
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            return false
+        }
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 3:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
+            return false
+        }
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+            return false
+        }
+        return true
+        default:
+            return false
+        }
+        } catch is SwiftTLA.Refusal {
+        return false
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return false
+    }
+
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.integer(value)
+    }
+
+    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.sequence(value, PostOrderClosure._nativeFormalVisit1)
+    }
+
+    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
+
+    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stoppedAtCycle"))
+
+    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("copy"))
+
+    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+
+    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        switch value {
+        case .location0:
+            try out.literal(PostOrderClosure._nativeFormalLiteral3)
+        case .location1:
+            try out.literal(PostOrderClosure._nativeFormalLiteral4)
+        case .location2:
+            try out.literal(PostOrderClosure._nativeFormalLiteral5)
+        case .location3:
+            try out.literal(PostOrderClosure._nativeFormalLiteral6)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> PostOrderClosure,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _visitActionCandidates(model _model: PostOrderClosure, _ visit: (Action) throws -> Void) throws {
+        do {
+            try visit(.walk)
+        }
+
+        do {
+            try visit(.stoppedAtCycle)
+        }
+
+        do {
+            try visit(.copy)
+        }
+
+        do {
+            try visit(.Terminating)
+        }
+
     }
 
     public enum StepInput: Sendable {
     }
 
-    public enum StepReply: Sendable {
+    public enum StepReply: SwiftTLA._LinkedReply {
     }
 
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ action: Action) -> StepInput? {
+        nil
+    }
+
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
+    public static var _checkerSubject: Self.Type {
+        Self.self
+    }
+
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: PostOrderClosure.Property
         fileprivate let _read: @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: PostOrderClosure.Property, read: @escaping @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `cursorsStayInRange`: Self {
             Self(.cursorsStayInRange, read: {
-                    Machine._readInvariant0($0)
+                    PostOrderClosure._readInvariant0($0)
                 })
         }
         static var `stackIsAPathFromTheRoot`: Self {
             Self(.stackIsAPathFromTheRoot, read: {
-                    Machine._readInvariant1($0)
+                    PostOrderClosure._readInvariant1($0)
                 })
         }
         static var `everyEnteredNodeIsARootOrFoundByAnEdge`: Self {
             Self(.everyEnteredNodeIsARootOrFoundByAnEdge, read: {
-                    Machine._readInvariant2($0)
+                    PostOrderClosure._readInvariant2($0)
                 })
         }
         static var `edgesHoldEachReadEdgeOnce`: Self {
             Self(.edgesHoldEachReadEdgeOnce, read: {
-                    Machine._readInvariant3($0)
+                    PostOrderClosure._readInvariant3($0)
                 })
         }
         static var `finishedEdgesLeadToEarlierNodes`: Self {
             Self(.everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, read: {
-                    Machine._readInvariant4($0)
+                    PostOrderClosure._readInvariant4($0)
                 })
         }
         static var `edgesFromEachNodeAreReadInOrder`: Self {
             Self(.edgesFromEachNodeAreReadInOrder, read: {
-                    Machine._readInvariant6($0)
+                    PostOrderClosure._readInvariant6($0)
                 })
         }
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
-    public struct SnapshotInvariant: Sendable {
-        fileprivate let _property: Machine.Property
-        fileprivate let _read: @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (PostOrderClosure) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+    public struct CheckedInvariant: Sendable {
+        fileprivate let _property: PostOrderClosure.Property
+
+        private init(_ property: PostOrderClosure.Property) {
             self._property = property
-            self._read = read
-        }
-        static var `cursorsStayInRange`: Self {
-            Self(.cursorsStayInRange, read: {
-                    Machine._readInvariant0($0)
-                })
-        }
-        static var `stackIsAPathFromTheRoot`: Self {
-            Self(.stackIsAPathFromTheRoot, read: {
-                    Machine._readInvariant1($0)
-                })
-        }
-        static var `everyEnteredNodeIsARootOrFoundByAnEdge`: Self {
-            Self(.everyEnteredNodeIsARootOrFoundByAnEdge, read: {
-                    Machine._readInvariant2($0)
-                })
-        }
-        static var `edgesHoldEachReadEdgeOnce`: Self {
-            Self(.edgesHoldEachReadEdgeOnce, read: {
-                    Machine._readInvariant3($0)
-                })
-        }
-        static var `finishedEdgesLeadToEarlierNodes`: Self {
-            Self(.everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, read: {
-                    Machine._readInvariant4($0)
-                })
+
         }
         static var `finishedRunHasAnOrderOrACycle`: Self {
-            Self(.finishedRunHasAnOrderOrACycle, read: {
-                    Machine._readInvariant5($0)
-                })
-        }
-        static var `edgesFromEachNodeAreReadInOrder`: Self {
-            Self(.edgesFromEachNodeAreReadInOrder, read: {
-                    Machine._readInvariant6($0)
-                })
+            Self(.finishedRunHasAnOrderOrACycle)
         }
         static var `cycleIsClosingEdgeAndStackSuffix`: Self {
-            Self(.cycleIsClosingEdgeAndStackSuffix, read: {
-                    Machine._readInvariant7($0)
-                })
+            Self(.cycleIsClosingEdgeAndStackSuffix)
         }
     }
 
-    public typealias _Input = Machine.Action
+    public func satisfies(_ invariant: CheckedInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        get throws {
+            try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        nil
+    }
+
+    public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
     public typealias _Said = SwiftTLA._NoOutput
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
 
     public var _said: [_Said] {
         get {
@@ -1860,11 +2004,11 @@ package struct PostOrderClosure {
     }
 
     public static var _fixedTurns: [_Turn]? {
-        Machine._heldTurns
+        Self._heldTurns
     }
 
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
+        for _turn in Self._heldTurns {
             try _visit(_turn)
         }
     }
@@ -1878,54 +2022,18 @@ package struct PostOrderClosure {
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try Machine._heldFields(_left, _right, into: &_visitor)
-    }
-
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
             .walk
@@ -1951,39 +2059,12 @@ package struct PostOrderClosure {
         }
     }
 
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
 
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
-    }
-
-    init(count: Int, offsets: [Int], targets: [Int], roots: [Int], discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int, preorder: [Int], order: [Int], edges: [Int], rootsRead: Int, candidate: Int, copied: Int, cycle: [Int]) {
+    package init(count: Int, offsets: [Int], targets: [Int], roots: [Int], discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int, preorder: [Int], order: [Int], edges: [Int], rootsRead: Int, candidate: Int, copied: Int, cycle: [Int]) {
         self.count = count
         self.offsets = offsets
         self.targets = targets
@@ -2051,14 +2132,34 @@ package struct PostOrderClosure {
         []
     }
 
+    private init(_swiftTLAFields _: (), discovered: [Int], onStack: [Int], cursor: [Int], foundBy: [Int], stack: [Int], depth: Int, preorder: [Int], order: [Int], edges: [Int], rootsRead: Int, candidate: Int, copied: Int, cycle: [Int], configuration: Configuration) {
+        self.discovered = discovered
+        self.onStack = onStack
+        self.cursor = cursor
+        self.foundBy = foundBy
+        self.stack = stack
+        self._swiftTLAState_depth = depth
+        self._swiftTLAState_preorder = preorder
+        self._swiftTLAState_order = order
+        self._swiftTLAState_edges = edges
+        self._swiftTLAState_rootsRead = rootsRead
+        self._swiftTLAState_candidate = candidate
+        self._swiftTLAState_copied = copied
+        self._swiftTLAState_cycle = cycle
+        self.count = configuration.count
+        self.offsets = configuration.offsets
+        self.targets = configuration.targets
+        self.roots = configuration.roots
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], roots _field3: (()) throws -> [Int], discovered _field4: @escaping (_Source) throws -> [Int], onStack _field5: @escaping (_Source) throws -> [Int], cursor _field6: @escaping (_Source) throws -> [Int], foundBy _field7: @escaping (_Source) throws -> [Int], stack _field8: @escaping (_Source) throws -> [Int], depth _field9: @escaping (_Source) throws -> Int, preorder _field10: @escaping (_Source) throws -> [Int], order _field11: @escaping (_Source) throws -> [Int], edges _field12: @escaping (_Source) throws -> [Int], rootsRead _field13: @escaping (_Source) throws -> Int, candidate _field14: @escaping (_Source) throws -> Int, copied _field15: @escaping (_Source) throws -> Int, cycle _field16: @escaping (_Source) throws -> [Int],
-        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], roots _field3: (()) throws -> [Int], discovered _field4: @escaping (_Source) throws -> [Int], onStack _field5: @escaping (_Source) throws -> [Int], cursor _field6: @escaping (_Source) throws -> [Int], foundBy _field7: @escaping (_Source) throws -> [Int], stack _field8: @escaping (_Source) throws -> [Int], depth _field9: @escaping (_Source) throws -> Int, preorder _field10: @escaping (_Source) throws -> [Int], order _field11: @escaping (_Source) throws -> [Int], edges _field12: @escaping (_Source) throws -> [Int], rootsRead _field13: @escaping (_Source) throws -> Int, candidate _field14: @escaping (_Source) throws -> Int, copied _field15: @escaping (_Source) throws -> Int, cycle _field16: @escaping (_Source) throws -> [Int],
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()), roots: _field3(()))
-        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try State(discovered: _field4(_snapshot), onStack: _field5(_snapshot), cursor: _field6(_snapshot), foundBy: _field7(_snapshot), stack: _field8(_snapshot), depth: _field9(_snapshot), preorder: _field10(_snapshot), order: _field11(_snapshot), edges: _field12(_snapshot), rootsRead: _field13(_snapshot), candidate: _field14(_snapshot), copied: _field15(_snapshot), cycle: _field16(_snapshot))
-            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let state = try Self(_swiftTLAFields: (), discovered: _field4(_snapshot), onStack: _field5(_snapshot), cursor: _field6(_snapshot), foundBy: _field7(_snapshot), stack: _field8(_snapshot), depth: _field9(_snapshot), preorder: _field10(_snapshot), order: _field11(_snapshot), edges: _field12(_snapshot), rootsRead: _field13(_snapshot), candidate: _field14(_snapshot), copied: _field15(_snapshot), cycle: _field16(_snapshot), configuration: _configuration)
+            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
         }
     }
 
@@ -2070,35 +2171,17 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("68aad54044d085f22ce9ebb8e05720a0c09fb7d13ab8197e5767c11f7a78c6ab", _build, [])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-            model: "PostOrderClosure",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
-        )
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("PostOrderClosure.swift:PostOrderClosure:5213f9ad5370f38f")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["PostOrderClosure.swift:PostOrderClosure:5213f9ad5370f38f"]
+        return ("b3484ef7b219ea44fc6f3b0c2acc43cc3bd1b6a7c7381607fd3774349fae0936", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PostOrderClosure", "5213f9ad5370f38f")
+        ("PostOrderClosure", "659ae6f21f230ab4")
+    }
+
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "PostOrderClosure", digest: "659ae6f21f230ab4",
+              symmetry: .init(enums: [.init(cases: [.string("walk"), .string("stoppedAtCycle"), .string("copy"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "copy", "stoppedAtCycle", "walk"]))
     }
 }
 
@@ -2121,36 +2204,23 @@ extension PostOrderClosure.Configuration {
 extension PostOrderClosure.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
-extension PostOrderClosure: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
-}
-
-extension PostOrderClosure {
-    private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`discovered` = _swiftTLAState.`discovered`
-        self.`onStack` = _swiftTLAState.`onStack`
-        self.`cursor` = _swiftTLAState.`cursor`
-        self.`foundBy` = _swiftTLAState.`foundBy`
-        self.`stack` = _swiftTLAState.`stack`
-        self.`_swiftTLAState_depth` = _swiftTLAState.`depth`
-        self.`_swiftTLAState_preorder` = _swiftTLAState.`preorder`
-        self.`_swiftTLAState_order` = _swiftTLAState.`order`
-        self.`_swiftTLAState_edges` = _swiftTLAState.`edges`
-        self.`_swiftTLAState_rootsRead` = _swiftTLAState.`rootsRead`
-        self.`_swiftTLAState_candidate` = _swiftTLAState.`candidate`
-        self.`_swiftTLAState_copied` = _swiftTLAState.`copied`
-        self.`_swiftTLAState_cycle` = _swiftTLAState.`cycle`
-        self.`count` = _swiftTLAConfiguration.`count`
-        self.`offsets` = _swiftTLAConfiguration.`offsets`
-        self.`targets` = _swiftTLAConfiguration.`targets`
-        self.`roots` = _swiftTLAConfiguration.`roots`
-        if let _swiftTLALoadedPosition {
-            self._swiftTLAPosition = _swiftTLALoadedPosition
-        }
-    }
+extension PostOrderClosure: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
 extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
-extension PostOrderClosure: SwiftTLA.Model, SwiftTLA._HeldFields {
+extension PostOrderClosure: SwiftTLA.Model {
+}
+
+extension PostOrderClosure: SwiftTLA.CheckableModel {
+}
+
+extension PostOrderClosure: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension PostOrderClosure: Swift.Sendable {
+}
+
+extension PostOrderClosure: SwiftTLA._SaysOutputs {
 }

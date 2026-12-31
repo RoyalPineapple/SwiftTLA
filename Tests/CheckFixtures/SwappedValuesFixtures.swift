@@ -241,3 +241,57 @@ struct SwapLeastMapTill {
 
     @Invariant var ownerLeftOut: Bool { !started || !pick[owner] }
 }
+
+/// Only the holder knows that a BLT matters. The owned shelf records every
+/// delivery without distinguishing fillings.
+@TLAModel
+struct SwapCounter {
+    enum Filling: String, CaseIterable, Hashable, Sendable { case blt, grilledCheese, reuben }
+
+    @TLAModel
+    struct Shelf {
+        private(set) var stocked = false
+
+        @Action mutating func fill() { stocked = true }
+    }
+
+    @Owned private(set) var shelf = Shelf()
+    private(set) var order: [Filling] = []
+
+    @Action mutating func place(_ filling: Filling) {
+        shelf.fill()
+        order = [filling]
+    }
+
+    @Invariant var bltOnShelf: Bool { !order.contains(.blt) || shelf.stocked }
+}
+
+/// The two settings produce the same reachable states. Only one reaches
+/// a nonunique deterministic selection before refusing the action.
+@TLAModel
+struct SwapRefusingTill {
+    enum Filling: String, CaseIterable, Hashable, Sendable { case blt, reuben }
+    let menu: Set<Filling>
+    let inspect: Bool
+    private(set) var order: Set<Filling> = []
+
+    init(menu: Set<Filling>, inspect: Bool) {
+        self.menu = menu
+        self.inspect = inspect
+    }
+
+    @Action mutating func cook() throws {
+        try #when(order.isEmpty)
+        let item = try #oneOf(menu)
+        order.insert(item)
+    }
+
+    @Action mutating func reject() throws {
+        try #when(inspect && !menu.isEmpty)
+        let item = #choose(from: menu) { _ in true }
+        try #when(!menu.contains(item))
+        order.insert(item)
+    }
+
+    @Invariant var oneAtATime: Bool { order.count <= 1 }
+}

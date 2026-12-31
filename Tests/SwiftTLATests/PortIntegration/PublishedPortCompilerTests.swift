@@ -45,10 +45,11 @@ struct PublishedPortCompilerTests {
         let model = try portDeclaration(path, named: declaration)
         let compiled = try CompiledModel(declaration: model, fileName: path)
         let declarations = try compiled.nativeMembers()
-        let machine = try #require(declarations.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let members = machine.memberBlock.members.map(\.decl)
-        let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
-        #expect(alias.initializer.value.trimmedDescription == "\(declaration).Action")
+        let visit = try #require(declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "visitOutcomes" })
+        let input = try #require(visit.signature.parameterClause.parameters.first)
+        #expect(input.firstName.text == "for")
+        #expect(input.type.trimmedDescription == "Action?")
     }
 
     @Test("HourClock preserves all twelve initial states and labeled transitions without control state")
@@ -61,7 +62,7 @@ struct PublishedPortCompilerTests {
         #expect(graph.deadlockedStates.isEmpty)
         for (source, successors) in graph.transitions {
             let successor = try #require(successors.first)
-            #expect(successor.target.state.hr == (source.state.hr == 12 ? 1 : source.state.hr + 1))
+            #expect(successor.target.hr == (source.hr == 12 ? 1 : source.hr + 1))
             #expect(successor.action == .tick)
         }
         let run = try NativeScenarioRun(scenario, maximumStates: 12)
@@ -156,7 +157,7 @@ struct PublishedPortCompilerTests {
     @Test("refinement mappings preserve nested resource sets and reject values from the wrong domain")
     func projectsAllocatedResources() throws {
         func project<Source: TLAValueType, Target: TLAValueType>(
-            _ source: Source, into _: KeyPath<SimpleAllocatorModel.Machine.State, Target>
+            _ source: Source, into _: KeyPath<SimpleAllocatorModel, Target>
         ) throws -> Target {
             try _NativeMachineOperations.checkedProjection(source)
         }

@@ -13,7 +13,7 @@ private var profileRequested: Bool {
 struct NativeGraphPhaseBenchmarkTests {
     @Test("Published EWD840 graph storage and query costs", .enabled(if: profileRequested))
     func ewd840GraphPhases() throws {
-        typealias Machine = EWD840Model.Machine
+        typealias Machine = EWD840Model
         let scenario = EWD840Checks.ewd840.request
         let starts = try scenario.initialMachines()
         let source = try #require(starts.first)

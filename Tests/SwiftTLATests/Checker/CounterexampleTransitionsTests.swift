@@ -3,11 +3,11 @@
 import Testing
 
 struct CounterexampleTransitionsTests {
-    private typealias Machine = BranchingControl.Machine
+    private typealias Machine = BranchingControl
 
     @Test("An empty witness and a single initial snapshot have no transitions")
     func initialSnapshotIsSeparate() throws {
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         let empty = witness(from: start, trace: [])
         #expect(empty.transitions.isEmpty)
         #expect(empty.transitions.initialSnapshot == nil)
@@ -18,7 +18,7 @@ struct CounterexampleTransitionsTests {
 
     @Test("Transition traversal keeps a missing action at its original index")
     func malformedTracesStillFailAtTheOriginalStep() throws {
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         let missingAction = witness(from: start, trace: [(nil, start.snapshot), (nil, start.snapshot)])
         let transition = try #require(missingAction.transitions.first)
         #expect(transition.id == 1)
@@ -28,7 +28,7 @@ struct CounterexampleTransitionsTests {
 
     @Test("Repeated equal transitions keep witness-local arrival indices")
     func equalOccurrencesKeepDistinctIndices() throws {
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         let fixture = witness(from: start, trace: [(nil, start.snapshot), (.enter, start.snapshot), (.enter, start.snapshot)])
         let transitions = fixture.transitions
         #expect(transitions.count == 2)
@@ -46,7 +46,7 @@ struct CounterexampleTransitionsTests {
 
     @Test("A checking witness retains hidden control")
     func checkingPathKeepsCompleteSnapshots() throws {
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         guard case .counterexample(let witness) = try start.check(
             properties: [.AtMostOne], checkDeadlock: false, maximumStates: 10
         ) else {
@@ -57,7 +57,7 @@ struct CounterexampleTransitionsTests {
         try #require(transitions.count == 2)
         let enter = transitions[1]
         let choose = transitions[2]
-        #expect(enter.before.state == enter.after.state)
+        #expect(enter.before.value == enter.after.value)
         #expect(enter.before != enter.after)
         #expect(enter.after == choose.before)
         #expect(choose.action == .choose)
@@ -67,7 +67,7 @@ struct CounterexampleTransitionsTests {
 
     @Test("The witness records only the decisive occurrence when two arms reach the same state")
     func recordedSourceAndYields() throws {
-        let start = try ConstrainedReplayCounter.Machine.makeMachine()
+        let start = try ConstrainedReplayCounter(configuredWith: .init())
         let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("Expected a checked arrival at value three")
@@ -77,10 +77,10 @@ struct CounterexampleTransitionsTests {
         #expect(step.action == .finish)
         #expect(step.id == 2)
         #expect(step.recordedYields == [NativeBranchYield(arm: nil)])
-        #expect(step.after.state.value == 3)
+        #expect(step.after.value == 3)
     }
 
-    private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Snapshot)])
+    private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Identity)])
         -> SafetyCounterexample<Machine> {
         SafetyCounterexample(violations: [], trace: trace, checking: .init(properties: []), configurationSource: machine)
     }

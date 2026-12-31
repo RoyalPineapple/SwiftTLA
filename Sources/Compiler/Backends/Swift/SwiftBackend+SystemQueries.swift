@@ -10,7 +10,7 @@ extension SwiftBackend {
         let specification: String
         let conformances: String
 
-        init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?) {
+        init(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, own: MacroCompilation?) throws {
             let ownerName = host.name.text
             var readers: [String] = []
             var invariants: [InvariantQueries.Selection] = []
@@ -35,7 +35,7 @@ extension SwiftBackend {
                 model.settings.isEmpty && system.members.allSatisfy { $0.configuration == nil }
                     && model.fields.allSatisfy { Self.owned($0.storage) }
             } ?? false
-            let projection = Self.projection(system, owner: ownerName, own: own, complete: complete, queries: !accessible.isEmpty)
+            let projection = try Self.projection(system, host: host, own: own, complete: complete, queries: !accessible.isEmpty)
             var ownerParts = [projection.owner]
             var specParts = readers + [projection.specification]
             var protocols = [complete ? "SwiftTLA._OwnedSystemLoading" : "SwiftTLA._OwnedSystemProjection"]
@@ -43,7 +43,8 @@ extension SwiftBackend {
                 protocols.append("SwiftTLA._SystemInvariantAggregate")
             }
             if !accessible.isEmpty {
-                ownerParts.append(InvariantQueries.selector("Invariant", for: accessible, owner: ownerName, readable: true))
+                ownerParts.append(InvariantQueries.selector("Invariant", for: accessible, owner: ownerName,
+                    subject: "SwiftTLA._CheckedSubject<" + ownerName + ">", readable: true))
                 ownerParts.append("""
                     public func satisfies(_ invariant: Invariant) -> \(nativeBoolType) {
                         invariant._read(self)
@@ -53,7 +54,8 @@ extension SwiftBackend {
             if !invariants.isEmpty {
                 let selector = accessible.count == invariants.count ? "Invariant" : "MachineInvariant"
                 if selector != "Invariant" {
-                    ownerParts.append(InvariantQueries.selector(selector, for: invariants, owner: ownerName, readable: false))
+                    ownerParts.append(InvariantQueries.selector(selector, for: invariants, owner: ownerName,
+                        subject: "SwiftTLA._CheckedSubject<" + ownerName + ">", readable: false))
                 }
                 protocols.append("SwiftTLA._SystemInvariantQueries")
                 specParts.append("""
@@ -82,7 +84,7 @@ extension SwiftBackend {
         }
 
         /// A nested link stays private even under another owned role.
-        private static func owned(_ storage: Model.Field.Storage) -> Bool {
+        static func owned(_ storage: Model.Field.Storage) -> Bool {
             switch storage {
             case .linked, .queue: false
             case .owned(let children): children.allSatisfy(owned)
@@ -91,31 +93,41 @@ extension SwiftBackend {
         }
 
         private static func projection(
-            _ system: WiredSystemSyntax.System, owner: String, own: MacroCompilation?, complete: Bool, queries: Bool
-        ) -> (owner: String, specification: String) {
+            _ system: WiredSystemSyntax.System, host: StructDeclSyntax, own: MacroCompilation?, complete: Bool, queries: Bool
+        ) throws -> (owner: String, specification: String) {
+            let owner = host.name.text
             var fields: [(name: String, type: String, value: String)] = []
             let roles = system.members.filter { !$0.isLinked }
-            var ownName = "own"
-            while roles.contains(where: { $0.handle == ownName }) { ownName += "_" }
-            let variables = own?.api.variables ?? []
             var loads: [String] = []
-            if let part = system.own, !variables.isEmpty {
-                let storage = Gate.NativeStorage(part.view, checked: part.storage)
-                let parts = variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }
-                fields.append((ownName, "\(owner).State", "\(owner).State(\(parts.joined(separator: ", ")))"))
-                loads += variables.map { "self.`\(storage.storedName($0.argumentLabel))` = _state.\(ownName).\($0.swiftIdentifier)" }
+            var argumentsByField: [String: String] = [:]
+            if let own {
+                let properties = host.memberBlock.members.compactMap(Gate.StoredProperty.init)
+                let emitter = SwiftEmitter(model: own)
+                for variable in own.api.variables {
+                    let name = variable.argumentLabel
+                    guard let property = properties.first(where: { $0.name == name }) else {
+                        throw emitter.unsupported("owned projection of missing stored field \(name)")
+                    }
+                    // Projection copies the Swift value itself. Its formal storage can differ, e.g. TotalMap.
+                    let type = try property.binding.typeAnnotation?.type.trimmedDescription
+                        ?? emitter.swiftType(own.program.variableTypes[variable.id]!)
+                    fields.append((name, type, "_model.\(variable.swiftIdentifier)"))
+                    argumentsByField[name] = "_state.\(variable.swiftIdentifier)"
+                    loads.append("self.`\(property.backingName)` = _state.\(variable.swiftIdentifier)")
+                }
             }
             for member in roles {
-                let machine = member.typeName + ".Machine", field = member.handle
+                let machine = "SwiftTLA._CheckedSubject<\(member.typeName)>", field = member.handle
                 var type = machine + "._OwnedState"
-                var value = "\(machine)._ownedState(_model._\(field))"
+                var value = "\(machine)._ownedState(_model.\(system.storage(field)))"
                 var load = "\(machine)._ownedModel(_state.`\(field)`)"
                 if member.isCopies {
                     type = "[SwiftTLA.MemberID<\(member.typeName)>: \(type)]"
-                    value = "_model._\(field).mapValues { \(machine)._ownedState($0) }"
+                    value = "_model.\(system.storage(field)).mapValues { \(machine)._ownedState($0) }"
                     load = "_state.`\(field)`.mapValues { \(machine)._ownedModel($0) }"
                 }
                 fields.append((field, type, value))
+                argumentsByField[field] = load
                 loads.append("self._\(field) = \(load)")
             }
             let properties = fields.map { "public let `\($0.name)`: \($0.type)" }.joined(separator: "\n")
@@ -127,6 +139,12 @@ extension SwiftBackend {
                     \(owner)._SwiftTLASystem._ownedModel(self).satisfies(invariant)
                 }
                 """ : ""
+            if system.targetBinding && complete {
+                let arguments = ["_swiftTLAFields: ()"] + host.memberBlock.members.compactMap(Gate.StoredProperty.init).compactMap { field in
+                    argumentsByField[field.name].map { "\(field.identifier.text): \($0)" }
+                }
+                loads = ["self.init(\(arguments.joined(separator: ", ")))"]
+            }
             let load = complete ? "private init(_swiftTLAOwned _state: OwnedState) {\n" + loads.joined(separator: "\n") + "\n}" : ""
             let build = complete ? """
                 public static func _ownedModel(_ state: _OwnedState) -> Model {

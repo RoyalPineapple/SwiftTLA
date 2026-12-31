@@ -1,33 +1,28 @@
 // swift-tools-version: 6.0
 import PackageDescription
-import CompilerPluginSupport
 
 let package = Package(
     name: "TheInfiniteDeli",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(name: "SwiftTLA", path: "../.."),
-        .package(url: "https://github.com/swiftlang/swift-syntax", from: "602.0.0")
+        .package(name: "SwiftTLA", path: "../..")
     ],
     targets: [
         .target(name: "DeliMenu", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
-        ]),
-        .macro(name: "MenuPlugin", dependencies: [
-            "DeliMenu",
-            .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"),
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ])
     ]
 )
 
+// Each CI job builds one chapter and its test runner. A normal checkout runs all four.
+let selected = Context.environment["SWIFTTLA_DELI_CHAPTER"]
 for chapter in ["01", "02", "03", "04"] {
-    let menu: [Target.Dependency] = chapter == "01" ? [] : ["DeliMenu", "MenuPlugin"]
+    let name = "Chapter" + chapter
+    if let selected, name != selected { continue }
+    let menu: [Target.Dependency] = chapter == "01" ? [] : ["DeliMenu"]
     package.targets.append(.testTarget(
-        name: "Chapter" + chapter,
+        name: name,
         dependencies: menu + [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA"),

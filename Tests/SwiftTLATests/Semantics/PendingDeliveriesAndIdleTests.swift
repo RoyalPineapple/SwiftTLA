@@ -15,14 +15,14 @@ import Testing
 struct PendingDeliveriesAndIdleTests {
     @Test("Temporal getters select the system only for a wire observation")
     func selectedTemporalDeliveries() throws {
-        typealias Machine = DeliveryObserver.Interleaving
+        typealias Machine = _CheckedSubject<DeliveryObserver>
         let claims = DeliveryObserver._SwiftTLASystem.claims
-        let flags: [Machine.Property: Bool] = Dictionary(uniqueKeysWithValues: claims.map { ($0.property, $0.observesSystem) })
-        #expect(flags[.posted] == false)
-        #expect(flags[.drained] == true)
-        #expect(flags[.delivered] == true)
+        let flags: [Machine.Property: _SystemObservation] = Dictionary(uniqueKeysWithValues: claims.map { ($0.property, $0.observesSystem) })
+        #expect(flags[.posted] == .fields)
+        #expect(flags[.drained] == .idle)
+        #expect(flags[.delivered] == .pending)
 
-        var panel = try Machine.makeMachine()
+        var panel = try Machine(configuredWith: .init())
         let posted = try panel.temporalProperties(checking: [.posted])
         let drained = try panel.temporalProperties(checking: [.drained])
         #expect(Set(posted.keys) == [.posted])
@@ -45,7 +45,7 @@ struct PendingDeliveriesAndIdleTests {
         try panel.step(.deliver_bell_outputs)
         let clear = panel.snapshot
         let row = [empty, inbox, outbox, clear]
-        #expect(row.map { $0.queues.map(\.count) } == [[0, 0], [0, 1], [1, 0], [0, 0]])
+        #expect(row.map { $0.queues.map(\.pending.count) } == [[0, 0], [0, 1], [1, 0], [0, 0]])
         #expect(try row.map { try sent($0, $0) } == [false, true, true, true])
         #expect(try row.map { try idle($0, $0) } == [true, false, false, true])
         #expect(try row.map { try waiting($0, $0) } == [false, true, true, false])
@@ -70,7 +70,7 @@ struct PendingDeliveriesAndIdleTests {
 
     @Test("A claim reads the messages waiting on the model's own wires, wire by wire, oldest first, with their values")
     func claimsReadPendingDeliveries() throws {
-        let start = try QuietRoom.Interleaving.makeMachine()
+        let start = try _CheckedSubject<QuietRoom>(configuredWith: .init())
         let report = try start.checkReport(properties: [.everyWireWaits, .idleExactlyWhenNothingWaits],
             checkDeadlock: false, maximumStates: 10_000)
         guard case .exhausted = report.outcome, case .reached? = report.goals[.everyWireWaits] else {
@@ -86,8 +86,11 @@ struct PendingDeliveriesAndIdleTests {
 
     @Test("The second mute waits at a muted speaker independently of the four-message limit")
     func refusedMuteAtTheSpeaker() throws {
-        let start = try QuietRoom.Interleaving.makeMachine()
-        let report = try start.checkReport(properties: [.NoUnacceptedMessage], checkDeadlock: false, maximumStates: 10_000)
+        let start = try _CheckedSubject<QuietRoom>(configuredWith: .init())
+        // The idle check already sees this delivery fail. The receiver check
+        // must reuse that refusal while preserving the original three moves.
+        let report = try start.checkReport(properties: [.idleExactlyWhenNothingWaits, .NoUnacceptedMessage],
+                                           checkDeadlock: false, maximumStates: 10_000)
         guard case .counterexample(let witness) = report.outcome else {
             Issue.record("the muted speaker accepted a second mute:\n\(report)")
             return
@@ -102,20 +105,20 @@ struct PendingDeliveriesAndIdleTests {
             try room.step(try #require(transition.action))
             #expect(room.snapshot == transition.after)
         }
-        #expect(room.snapshot.queues.map(\.count) == [1, 0, 0, 1, 0, 0])
+        #expect(room.snapshot.queues.map(\.pending.count) == [1, 0, 0, 1, 0, 0])
         #expect(try room._systemModel().$left.member.isMuted)
         #expect(try !room.isEnabled(.deliver_self__send_left))
         #expect(try room.violatedInvariants(checking: [.neverFourWaiting], atLevel: 3).isEmpty)
         // The output no longer takes any space. The second mute is still refused.
         try room.step(.deliver_left_outputs)
-        #expect(room.snapshot.queues.map(\.count) == [0, 0, 0, 1, 0, 0])
+        #expect(room.snapshot.queues.map(\.pending.count) == [0, 0, 0, 1, 0, 0])
         #expect(try !room.isEnabled(.deliver_self__send_left))
         #expect(try room.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 4) == [.NoUnacceptedMessage])
     }
 
     @Test("A linked member's queue holds one message unless it says capacity:, in a check and in a running model alike")
     func capacityBoundsEachWire() throws {
-        var room = try QuietRoom.Interleaving.makeMachine()
+        var room = try _CheckedSubject<QuietRoom>(configuredWith: .init())
         try room.step(.mute)
         try room.step(.deliver_self__send_left)
         try room.step(.muteRight)
@@ -124,9 +127,9 @@ struct PendingDeliveriesAndIdleTests {
         try room.step(.deliver_self__send_knob)
         try room.step(.turn)
         try room.step(.deliver_self__send_knob)
-        #expect(room.snapshot.queues.map(\.count) == [1, 1, 2, 0, 0, 0])
+        #expect(room.snapshot.queues.map(\.pending.count) == [1, 1, 2, 0, 0, 0])
 
-        var bell = try StuckBell.Interleaving.makeMachine()
+        var bell = try _CheckedSubject<StuckBell>(configuredWith: .init())
         try bell.step(.press)
         // The ring waits at the lamp's door, which holds one: a second press would overfill it, so it is no step.
         #expect(try !bell.isEnabled(.press))
@@ -136,14 +139,14 @@ struct PendingDeliveriesAndIdleTests {
             try again.step(.press)
         }
         #expect(again.snapshot == full.snapshot)
-        var run = try StuckBell.Interleaving.makeMachine()
+        var run = try _CheckedSubject<StuckBell>(configuredWith: .init())
         #expect(try run.send(.press).isEmpty)
         #expect(try run.isEnabled(.press))
     }
 
     @Test("A model is idle when nothing waits and nothing can run; quiet with a refused message, it is not idle")
     func idleness() throws {
-        var room = try QuietRoom.Interleaving.makeMachine()
+        var room = try _CheckedSubject<QuietRoom>(configuredWith: .init())
         #expect(try room.isIdle)
         #expect(try room._systemModel().isIdle)
         try room.step(.turn)
@@ -152,21 +155,21 @@ struct PendingDeliveriesAndIdleTests {
         #expect(try room.send(.mute).isEmpty)
         #expect(try room.isIdle)
 
-        var bell = try StuckBell.Interleaving.makeMachine()
+        var bell = try _CheckedSubject<StuckBell>(configuredWith: .init())
         #expect(try bell.send(.press).isEmpty)
         #expect(try bell.isIdle)
         // The lit lamp refuses the second ring: nothing can run, so the running model stops, and a message waits.
         #expect(try bell.send(.press).isEmpty)
-        #expect(bell.snapshot.queues.map(\.count) == [1])
+        #expect(bell.snapshot.queues.map(\.pending.count) == [1])
         #expect(try !bell.isIdle)
-        let report = try StuckBell.Interleaving.makeMachine().checkReport(properties: [.waitsWhileLit],
+        let report = try _CheckedSubject<StuckBell>(configuredWith: .init()).checkReport(properties: [.waitsWhileLit],
             checkDeadlock: false, maximumStates: 1_000)
         guard case .reached? = report.goals[.waitsWhileLit] else {
             Issue.record("the claim never saw the refused ring waiting:\n\(report)")
             return
         }
         // The refused ring is a finding: the built-in check fails at the second press.
-        let refused = try StuckBell.Interleaving.makeMachine().checkReport(properties: [.NoUnacceptedMessage],
+        let refused = try _CheckedSubject<StuckBell>(configuredWith: .init()).checkReport(properties: [.NoUnacceptedMessage],
             checkDeadlock: false, maximumStates: 1_000)
         guard case .counterexample(let witness) = refused.outcome else {
             Issue.record("the refused ring passed the check:\n\(refused)")
@@ -183,7 +186,7 @@ struct PendingDeliveriesAndIdleTests {
 
     @Test("A message waiting inside a member keeps the model holding it from being idle")
     func idlenessAtEveryDepth() throws {
-        var box = try TickBox.Interleaving.makeMachine()
+        var box = try _CheckedSubject<TickBox>(configuredWith: .init())
         #expect(try box.isIdle)
         try box.step(.advance)
         // The tick waits at the inner door: the box has no wire of its own, but it is not idle.
@@ -197,11 +200,11 @@ struct PendingDeliveriesAndIdleTests {
 
     @Test("A model without members is idle when no turn of its process can run; one of @Action steps always is")
     func idlenessOfASingleModel() throws {
-        var worker = try Worker.Machine.makeMachine()
+        var worker = try Worker(configuredWith: .init())
         #expect(try worker.isIdle)
         try worker.step(.assign)
         #expect(try !worker.isIdle)
-        #expect(try Bell.Machine.makeMachine().isIdle)
+        #expect(try Bell(configuredWith: .init()).isIdle)
     }
 
     @Test("pendingDeliveries is the model's: code outside it cannot read it")
@@ -223,27 +226,27 @@ struct PendingDeliveriesAndIdleTests {
                 @Invariant var atMostOneWaiting: Bool { pendingDeliveries.count <= 1 }
             }
             """
-        let reads = """
+        func client(_ property: String) -> String {
+            """
+            import SwiftTLA
+
             @main struct Client {
                 static func main() throws {
-                    let linked = try Linked.Interleaving.makeMachine()._systemModel()
-                    print(linked.isIdle)
+                    let linked = try _CheckedSubject<Linked>(configuredWith: .init())._systemModel()
+                    print(linked.\(property))
                 }
             }
             """
-        let readable = try runExternalGeneratedConsumer(files: [("System.swift", system), ("Client.swift", reads)],
-            run: false)
-        #expect(readable.status == 0, "\(readable.output)")
-        let hidden = try runExternalGeneratedConsumer(files: [("System.swift", system), ("Client.swift", """
-            @main struct Client {
-                static func main() throws {
-                    let linked = try Linked.Interleaving.makeMachine()._systemModel()
-                    print(linked.pendingDeliveries)
-                }
-            }
-            """)], run: false)
+        }
+        let readable = try runExternalGeneratedConsumer(
+            files: [("System.swift", system), ("Client.swift", client("isIdle"))], run: false)
+        try #require(readable.status == 0, "\(readable.output)")
+        let hidden = try runExternalGeneratedConsumer(
+            files: [("System.swift", system), ("Client.swift", client("pendingDeliveries"))], run: false)
         #expect(hidden.status != 0, "\(hidden.output)")
-        #expect(hidden.output.contains("error: 'pendingDeliveries' is inaccessible due to 'private' protection level"), "\(hidden.output)")
+        #expect(hidden.output.split(whereSeparator: \.isNewline).contains {
+            $0.contains("Client.swift:") && $0.contains("error: 'pendingDeliveries' is inaccessible due to 'private' protection level")
+        }, "\(hidden.output)")
     }
 
     // MARK: - Diagnostics

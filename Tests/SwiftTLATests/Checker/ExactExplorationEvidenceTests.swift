@@ -3,7 +3,7 @@ import SwiftTLAMacros
 import Testing
 
 struct ExactExplorationEvidenceTests {
-    private typealias Machine = ExactExplorationCounter.Machine
+    private typealias Machine = ExactExplorationCounter
     private typealias Scenario = CheckRequest<Machine>
 
     @Test("Exact exploration requires complete snapshots, every legal start, exhaustion, and the requested checks")
@@ -12,7 +12,7 @@ struct ExactExplorationEvidenceTests {
         let exact = try scenario.checkReport(maximumStates: 3, stateComparison: .exact)
         #expect(exact.stateComparison == .exact)
         #expect(exact.context.enumeratesAllInitialStates)
-        #expect(Set(exact.startingSnapshots.map(\.state.value)) == [0, 1])
+        #expect(Set(exact.startingSnapshots.map(\.value)) == [0, 1])
         #expect(exact.coverage.context.traversal?.distinctStates == 3)
         #expect(exact.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]).isEmpty)
         guard case .complete(let completion) = exact.coverage.exactExplorationEvidence(requiring: [.Bounded]) else {
@@ -44,7 +44,7 @@ struct ExactExplorationEvidenceTests {
         #expect(exactView.stateComparison == .exact)
         #expect(exactView.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.projectedSearch])
 
-        let start = try Machine.makeMachine(.init(value: 0))
+        let start = try Machine(validating: .init(value: 0))
         let single = try start.checkReport(properties: [.Bounded], checkDeadlock: false, maximumStates: 3,
                                            stateComparison: .exact)
         #expect(single.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.startsNotExhaustive(.currentSnapshot)])
@@ -79,8 +79,8 @@ struct ExactExplorationEvidenceTests {
         let finding = try #require(before.temporalResults[.ReturnsBelowTwo])
         let witness = try #require(finding.witness)
         #expect(finding.status == .violated)
-        #expect(witness.prefix.map(\.state.value) == [1, 2])
-        #expect(witness.cycle.map(\.state.value) == [2, 2])
+        #expect(witness.prefix.map(\.value) == [1, 2])
+        #expect(witness.cycle.map(\.value) == [2, 2])
         #expect(witness.prefixActions == [.advance])
         #expect(witness.cycleActions == [nil])
 
@@ -88,10 +88,10 @@ struct ExactExplorationEvidenceTests {
         let partial = try scenario.checkReport(maximumStates: 2, stateComparison: .exact)
         #expect(partial.coverage.stopReason == .stateLimit)
         #expect(partial.propertyResults[.ReturnsBelowTwo]?.observed == nil)
-        let single = try Machine.makeMachine(.init(value: 0))
+        let single = try Machine(validating: .init(value: 0))
         let independent = try ReachabilityGraph(initialMachines: [single], maximumStates: 3, checking: checks)
         #expect(independent.initialStates == [single.snapshot])
-        #expect(independent.temporalResults[.ReturnsBelowTwo]?.witness?.prefix.map(\.state.value) == [0, 1, 2])
+        #expect(independent.temporalResults[.ReturnsBelowTwo]?.witness?.prefix.map(\.value) == [0, 1, 2])
 
         let again = try project()
         #expect(again.initialStates == Set(starts.map(\.snapshot)))
@@ -135,7 +135,7 @@ struct ExactExplorationEvidenceTests {
     }
 
     private struct DroppedRootScenario: ModelValidationScenario {
-        typealias Machine = ExactExplorationCounter.Machine
+        typealias Machine = ExactExplorationCounter
         typealias Property = Machine.Property
 
         let name = "droppedRoot"
@@ -152,7 +152,7 @@ struct ExactExplorationEvidenceTests {
 
         func runValidation(initialMachines: [Machine], maximumStates: Int,
             checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-            fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+            fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
             fairnessFailure: (any Error)?, recording: (retainGraph: Bool, projectIdentity: Bool),
             observe: (MachineValidationObservation<Machine>) throws -> Void
         ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {

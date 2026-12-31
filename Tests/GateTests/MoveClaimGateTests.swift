@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
@@ -37,6 +38,34 @@ struct MoveClaimGateTests {
         #expect(!module.configuration.contains("INVARIANT servesCustomersInOrder"))
     }
 
+    @Test func helperReceivesTheArrivalAndKeepsTheOriginalArgument() throws {
+        let result = Gate.check(source: Self.source(
+            "@Invariant var follows: Bool { followsFrom(previous.nowServing) }",
+            extra: "func followsFrom(_ old: Int) -> Bool { isBusy && nowServing > old }"), file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let reads = try #require(model.claimDependencies.first).inputs
+        #expect(reads.fields.count == 1 && reads.fields == reads.nextFields)
+        let tla = try model.exported().tla
+        let line = try #require(tla.split(separator: "\n").first { $0.hasPrefix("follows ==") })
+        #expect(line.contains("nowServing' > 0") && line.contains("nowServing' > nowServing"))
+    }
+
+    @Test func qualifiedPreviousIgnoresALocalWithTheSameName() throws {
+        let result = Gate.check(source: Self.source("""
+            @Invariant var advances: Bool {
+                let previous = nowServing
+                return previous > self.previous.nowServing
+            }
+            """), file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(try #require(model.claims.first).role == .step)
+        let inputs = try #require(model.claimDependencies.first).inputs
+        #expect(inputs.fields.count == 1 && inputs.fields == inputs.nextFields)
+        #expect(try model.exported().configuration.contains("PROPERTY advances"))
+    }
+
     @Test func aCheckWithoutPreviousStaysAStateInvariant() throws {
         let result = Gate.check(source: Self.source("@Invariant var small: Bool { nowServing <= 3 }"), file: "Ticket.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
@@ -50,9 +79,6 @@ struct MoveClaimGateTests {
             + "keeps what it needs in state."),
         ("@Invariant var busyStays: Bool { !previous.isBusy || isBusy }", "", "",
          "Read a stored state property through `previous`."),
-        ("@Invariant var busyStays: Bool { isBusy || previous.nowServing == 0 }", "", "",
-         "A check that reads `previous` reads stored properties only, for now: write the computed property or helper "
-            + "out in the check."),
         ("@Invariant var inOrder: Bool { nowServing >= previous.nowServing }", "func previous() -> Int { 0 }", "",
          "`previous` is the model one move ago, which checks read. Give this member another name."),
         ("@Reachable var jumped: Bool { nowServing == previous.nowServing + 2 }", "", "",
@@ -75,6 +101,24 @@ struct MoveClaimGateTests {
         #expect(try #require(result.models.first).claims.first?.role == .invariant)
     }
 
+    @Test(arguments: [
+        "if case .answer(let previous) = message { return previous.count == 1 }\nreturn true",
+        "guard case .answer(let previous) = message, previous.count > 0 else { return true }\nreturn previous.count == 1",
+        "switch message { case .answer(let previous): return previous.count == 1\ncase .idle: return true }",
+    ])
+    func payloadNamedPreviousStaysInItsOwnScope(body: String) throws {
+        let extra = """
+            enum Reply: Hashable, Sendable { case answer(items: [Int]), idle }
+            private(set) var message = Reply.idle
+            """
+        let source = Self.source("@Invariant var small: Bool { \(body) }", extra: extra)
+        let result = Gate.check(source: source, file: "Ticket.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        #expect(model.claims.first?.role == .invariant)
+        #expect(try model.exported().configuration.contains("INVARIANT small"))
+    }
+
     @Test func aFieldNamedPreviousStaysWhenNoCheckReadsIt() throws {
         let result = Gate.check(source: """
             @TLAModel struct Log {
@@ -83,7 +127,7 @@ struct MoveClaimGateTests {
                     try #when(previous.count < 2)
                     previous.append(1)
                 }
-                @Invariant var short: Bool { true }
+                @Invariant var short: Bool { self.previous.count <= 2 }
             }
             """, file: "Log.swift")
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")

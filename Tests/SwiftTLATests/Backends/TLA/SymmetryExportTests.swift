@@ -47,7 +47,7 @@ struct SymmetryExportTests {
         #expect(try checkedScenario(reduced, in: "SymmetryExportModels.swift").tlaBundle.cfg.contains("SYMMETRY members"))
         let full = try ordinary.explore(maximumStates: 3)
         let selected = try reduced.explore(maximumStates: 3)
-        #expect(Set(full.initialStates.map { $0.state.value }) == [.a, .b])
+        #expect(Set(full.initialStates.map { $0.value }) == [.a, .b])
         #expect(full.initialStates == selected.initialStates)
         #expect(Set(full.transitions.keys) == Set(selected.transitions.keys))
         #expect(full.transitions.count == 2)
@@ -74,13 +74,13 @@ struct SymmetryExportTests {
 }
 
 extension SymmetryScenarioModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [.init("ordinary", checking: []), .init("reduced", checking: [], symmetry: "members")]
     }
 }
 
 extension TemporalSymmetryModel {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [
             .init("temporal", checking: [.progress], deadlock: nil, symmetry: "members"),
             .init("safety", checking: [.stable], deadlock: nil, symmetry: "members")

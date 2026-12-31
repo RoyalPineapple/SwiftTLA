@@ -1,4 +1,5 @@
 @testable import CheckFixtures
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -6,6 +7,18 @@ import Testing
 /// with TLC.
 @Suite("A model with a linked member makes a claim for each id")
 struct PerIdSystemTests {
+    @Test("The two pickup bindings make independent fairness promises")
+    func pickupPromises() throws {
+        let start = try _CheckedSubject<BuzzerTill>(configuredWith: .init())
+        let conditions = try start.fairnessConditions()
+        for id in 1...2 {
+            let pickup = conditions.filter { $0.matches(.pickUp(buzzer: id)) }
+            let promise = try #require(pickup.first)
+            #expect(pickup.count == 1)
+            #expect(!promise.matches(.pickUp(buzzer: 3 - id)))
+        }
+    }
+
     @Test("every buzzer comes back when each pickup is fair")
     func holds() async throws {
         let report = try await #check(BuzzerTill.self)

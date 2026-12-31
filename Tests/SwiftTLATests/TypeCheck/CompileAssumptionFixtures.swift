@@ -48,12 +48,12 @@ enum CompileAssumptionFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = AssumptionInsertionModel
-                let starts = try Model.Machine.initialMachines()
+                let starts = try Model.initialMachines()
                 precondition(starts.count == 1)
                 let start = starts[0]
                 let before = start.snapshot
-                precondition(start.state.count == 0 && start.state.spare == 47 && start.state.maximum == Int.max)
-                precondition(start.state.seen == [0] && start.state.flags == [false] && start.state.ready)
+                precondition(start.count == 0 && start.spare == 47 && start.maximum == Int.max)
+                precondition(start.seen == [0] && start.flags == [false] && start.ready)
 
                 // These direct calls in the client demonstrate which Swift overloads are visible.
                 var ordinaryInts: Swift.Set<Int> = [0]
@@ -63,7 +63,7 @@ enum CompileAssumptionFixtures {
                 print("host", ordinaryInts.sorted(), ordinaryFlags.contains(true))
 
                 let successful: [Model.Action] = [.ordered, .reordered, .flag]
-                var arrivals: [Model.Action: [Model.Machine.Snapshot]] = [:]
+                var arrivals: [Model.Action: [Model]] = [:]
                 for action in successful {
                     arrivals[action] = try start.successors(for: action).map(\.snapshot)
                 }
@@ -73,8 +73,8 @@ enum CompileAssumptionFixtures {
                     var sent = start
                     try sent.send(action)
                     precondition(arrivals[action] == [sent.snapshot])
-                    precondition(!sent.state.ready && sent.state.spare == 47 && sent.state.maximum == Int.max)
-                    print(action.rawValue, sent.state.count, sent.state.seen.sorted(), sent.state.flags.contains(true))
+                    precondition(!sent.ready && sent.spare == 47 && sent.maximum == Int.max)
+                    print(action.rawValue, sent.count, sent.seen.sorted(), sent.flags.contains(true))
                     let after = sent.snapshot
                     let remaining = try sent.enabledActions()
                     precondition(remaining.isEmpty)

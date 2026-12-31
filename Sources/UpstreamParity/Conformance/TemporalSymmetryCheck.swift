@@ -366,13 +366,13 @@ package func generatedSymmetryConformance(scope: Int, maximumStates: Int) throws
 
   switch scope {
   case 2:
-    return try run(SymmetryConformanceScope2.Machine.initialMachines(), members: SymmetryConformanceScope2.Member.all.map(\.tlaValue))
+    return try run(SymmetryConformanceScope2.initialMachines(), members: SymmetryConformanceScope2.Member.all.map(\.tlaValue))
   case 3:
-    return try run(SymmetryConformanceScope3.Machine.initialMachines(), members: SymmetryConformanceScope3.Member.all.map(\.tlaValue))
+    return try run(SymmetryConformanceScope3.initialMachines(), members: SymmetryConformanceScope3.Member.all.map(\.tlaValue))
   case 4:
-    return try run(SymmetryConformanceScope4.Machine.initialMachines(), members: SymmetryConformanceScope4.Member.all.map(\.tlaValue))
+    return try run(SymmetryConformanceScope4.initialMachines(), members: SymmetryConformanceScope4.Member.all.map(\.tlaValue))
   case 5:
-    return try run(SymmetryConformanceScope5.Machine.initialMachines(), members: SymmetryConformanceScope5.Member.all.map(\.tlaValue))
+    return try run(SymmetryConformanceScope5.initialMachines(), members: SymmetryConformanceScope5.Member.all.map(\.tlaValue))
   default:
     throw EvidenceFormatError.invalidField(record: "symmetry", field: "unsupported scope \(scope)")
   }

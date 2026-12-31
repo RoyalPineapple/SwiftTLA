@@ -5,6 +5,7 @@ import Testing
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import SwiftTLADeclarationExpansion
 import SwiftTLAMacros
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
@@ -88,9 +89,15 @@ struct OrderedAssignmentLoweringTests {
     func productModelsAgreeWithWitness(_ path: String, _ name: String) throws {
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
-        // Use the same shared declarations as the built-in plugin for engine models.
-        let linked = path.hasPrefix("Sources/EngineModels/") ? engineLinkedDeclarations : standardLinkedDeclarations
-        try OrderedIntSourceWitness.verify(source: source, declarationNamed: name, linked: linked)
+        var shared: [String: DeclSyntax] = [:]
+        if name == "ExplorationControl" {
+            let peers = root.appendingPathComponent("Sources/EngineModels/EngineGraphs.swift")
+            let file = Parser.parse(source: try String(contentsOf: peers, encoding: .utf8))
+            let outcome = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+                .first { $0.name.text == "ExplorationOutcome" })
+            shared[outcome.name.text] = sharedSyntax(of: outcome)
+        }
+        try OrderedIntSourceWitness.verify(source: source, declarationNamed: name, shared: shared)
     }
 
     @Test("The struct witness rejects changed initializers, ordered writes and one-based operands")
@@ -539,34 +546,34 @@ struct OrderedAssignmentLoweringTests {
         #expect(secondWrite.index == second && secondValue.kind == .field(.init(first)))
         #expect(position == process.position && repeatPosition.kind == .enumCase(0, []))
 
-        let turn = try CheckedTurn(machine: OrderedAlgorithmCopyProofModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let declaration = try definition(turn.action("copy"), in: turn.bundle.tla)
         let written = try renderedResult(declaration, roots: roots + ["position"], from: "copy")
         #expect(written == expected.merging(["position": .literal(.string("copy"))]) { _, new in new })
         // The machine the macro generates from the authored struct calls its `copy` step.
         _ = try compiled.nativeMembers()
 
-        let machine = try OrderedAlgorithmCopyProofModel.Machine.makeMachine()
-        #expect(machine.state.first == 1 && machine.state.second == 2)
+        let machine = try OrderedAlgorithmCopyProofModel(configuredWith: .init())
+        #expect(machine.first == 1 && machine.second == 2)
         let successors = try machine.successors(for: .copy)
         #expect(successors.count == 1)
-        #expect(successors.first?.state.first == 2)
-        #expect(successors.first?.state.second == 2)
+        #expect(successors.first?.first == 2)
+        #expect(successors.first?.second == 2)
     }
 
     @Test("A sequential process step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
-        let turn = try CheckedTurn(machine: SequentialCopyProofModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let copy = try definition(turn.action("copy"), in: turn.bundle.tla)
         let written = try renderedResult(copy, roots: ["first", "second", "position"], from: "copy")
         #expect(written == ["first": .initial("second"), "second": .initial("second"), "position": .literal(.string("finish"))])
 
-        let machine = try SequentialCopyProofModel.Machine.makeMachine()
+        let machine = try SequentialCopyProofModel(configuredWith: .init())
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: pc) == .string("copy"))
         let successors = try machine.successors(for: .copy)
         let successor = try #require(successors.count == 1 ? successors.first : nil)
-        #expect(successor.state.first == 2 && successor.state.second == 2)
+        #expect(successor.first == 2 && successor.second == 2)
         #expect(try successor.formalProjection(of: successor.snapshot).value(for: pc)
             == .string("finish"))
     }
@@ -574,12 +581,12 @@ struct OrderedAssignmentLoweringTests {
     @Test("Successful ordered Int action supplies authored and physical assignment proof")
     func successfulIntActionSuppliesAssignmentProof() throws {
 
-        let initial = try SequentialDependentIntInitialProofModel.Machine.makeMachine()
+        let initial = try SequentialDependentIntInitialProofModel(configuredWith: .init())
         let successors = try initial.successors()
         try #require(successors.count == 1)
         let successor = try #require(successors.first)
-        #expect(successor.machine.state.first == 5)
-        #expect(successor.machine.state.second == 4)
+        #expect(successor.machine.first == 5)
+        #expect(successor.machine.second == 4)
     }
 
     @Test("Generated ordered Int validation retains initial failures and selected checks")
@@ -673,7 +680,7 @@ struct OrderedAssignmentLoweringTests {
     func renderedCopyKeepsOrderedReadsAndTargets() throws {
         let roots = ["first", "second"]
         let expected: [String: Symbol] = ["first": .initial("second"), "second": .initial("second")]
-        let turn = try CheckedTurn(machine: GeneratedAtomicCopyProofModel.Machine.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
+        let turn = try CheckedTurn(machine: GeneratedAtomicCopyProofModel.self, in: "GeneratedAtomicUpdateProofFixtures.swift")
         let name = try turn.action("copy")
         let declaration = try definition(name, in: turn.bundle.tla)
         #expect(turn.bundle.tla.contains("\nNext == \(name)\n"))

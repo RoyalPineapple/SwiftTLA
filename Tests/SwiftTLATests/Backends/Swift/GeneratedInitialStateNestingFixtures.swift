@@ -39,3 +39,25 @@ struct ManyVariableInitialStateModel {
         v0 += 1
     }
 }
+
+@TLAModel
+struct ComputedChoiceStart {
+    let unit: Int
+    private(set) var chosen: Int
+    private(set) var bound: Int
+    private(set) var adjusted: Int
+    private(set) var seed: Int
+    private(set) var cost: Int
+    private(set) var visits = 0
+
+    init(unit: Int) {
+        self.unit = unit
+        seed = #anyOf([0, 5, 3])
+        adjusted = seed + 1
+        bound = adjusted / unit
+        chosen = #anyOf(0..<bound)
+        cost = 12 / bound
+    }
+
+    @Action mutating func visit() { visits += 1 }
+}

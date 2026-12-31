@@ -1,5 +1,6 @@
 import Foundation
 @testable import CheckFixtures
+import SwiftTLA
 import SwiftTLAGateCore
 import Testing
 
@@ -10,6 +11,6 @@ struct HolderSentGraphTests {
     func holderSentArray() throws {
         let file = packageRoot().appendingPathComponent("Tests/CheckFixtures/HolderSentFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
-        try ComposedGraphComparisonTests().compare(SumAsker.Machine.self, "SumAsker", result: result, copies: [:])
+        try ComposedGraphComparisonTests().compare(_CheckedSubject<SumAsker>.self, "SumAsker", result: result, copies: [:])
     }
 }

@@ -5,16 +5,16 @@ import SwiftTLATesting
 import Testing
 
 struct DistinctInventoryAnalysisTests {
-    private typealias Machine = DistinctInventoryAnalysisStore.Machine
+    private typealias Machine = _CheckedSubject<DistinctInventoryAnalysisStore>
 
-    private func inventory(_ machine: Machine, role: String) throws -> ReducedInventory.Machine {
+    private func inventory(_ machine: Machine, role: String) throws -> ReducedInventory {
         let index = try #require(DistinctInventoryAnalysisStore._SwiftTLASystem.members.firstIndex { $0.role == role })
-        return try #require(machine.snapshot.members[index].base as? ReducedInventory.Machine)
+        return try #require(machine.snapshot.members[index].base as? ReducedInventory)
     }
 
     @Test("Build one complete graph for equivalent leaves and charge each different configuration once", arguments: [false, true])
     func uniqueBuilds(rightObservable: Bool) throws {
-        let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: rightObservable))
+        let start = try Machine(configuredWith: .init(rightDebugChangesReserve: rightObservable))
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)
         #expect(plan.analyses == (rightObservable ? 2 : 1))
@@ -47,28 +47,28 @@ struct DistinctInventoryAnalysisTests {
     @Test("Equal or different constructor settings leave each declared service at its own position",
           arguments: [false, true])
     func independentlyServed(rightObservable: Bool) throws {
-        let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: rightObservable))
+        let start = try Machine(configuredWith: .init(rightDebugChangesReserve: rightObservable))
         #expect(Machine.capacities == [1, 1, 1, 1])
         let leftStart = try inventory(start, role: "leftStock")
         let rightStart = try inventory(start, role: "rightStock")
-        #expect(leftStart.state.available && rightStart.state.available)
-        #expect(leftStart.state.debug == 0 && rightStart.state.debug == 0)
+        #expect(leftStart.available && rightStart.available)
+        #expect(leftStart.debug == 0 && rightStart.debug == 0)
 
         let starts = try start.steps()
         try #require(starts.count == 2)
         for (role, other, caller) in [("leftStock", "rightStock", "leftBuyer"), ("rightStock", "leftStock", "rightBuyer")] {
             let enqueued = try #require(starts.first { step in
-                step.machine.snapshot.queues.flatMap { $0 }.contains { $0.address?.caller == caller }
+                step.successor.snapshot.queues.flatMap(\.pending).contains { $0.address?.caller == caller }
             })
-            let alternatives = try enqueued.machine.observedTurns()
+            let alternatives = try enqueued.successor.observedTurns()
             var outcomes: [Machine] = []
             for step in alternatives {
                 let stock = try inventory(step.machine, role: role)
                 let untouched = try inventory(step.machine, role: other)
-                #expect(untouched.state.available && untouched.state.debug == 0)
-                if !stock.state.available {
+                #expect(untouched.available && untouched.debug == 0)
+                if !stock.available {
                     outcomes.append(step.machine)
-                    let recorded = try step.machine._recordedTurn(step.action, from: enqueued.machine.snapshot, to: step.machine.snapshot,
+                    let recorded = try step.machine._recordedTurn(step.action, from: enqueued.successor.snapshot, to: step.machine.snapshot,
                     receipt: step.receipt)
                     let turn = try #require(recorded)
                     #expect(turn.events.delivered.first?.sender == caller)
@@ -81,7 +81,7 @@ struct DistinctInventoryAnalysisTests {
             try #require(outcomes.count == 2)
             let first = try inventory(outcomes[0], role: role)
             let second = try inventory(outcomes[1], role: role)
-            #expect(Set([first.state.debug, second.state.debug]) == [0, 1])
+            #expect(Set([first.debug, second.debug]) == [0, 1])
         }
     }
 
@@ -120,11 +120,11 @@ struct DistinctInventoryAnalysisTests {
             #expect(addressed.compactMap(\.address).map(\.caller) == [caller, caller])
             #expect(Set(addressed.compactMap(\.address).map(\.site)).count == 2)
         }
-        let start = try Machine.makeMachine(configuration: .init(rightDebugChangesReserve: rightObservable))
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        let start = try Machine(configuredWith: .init(rightDebugChangesReserve: rightObservable))
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == claim
         })
-        try start.verify(turns, property: property)
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 }
 

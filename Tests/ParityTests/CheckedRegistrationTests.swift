@@ -1,4 +1,5 @@
-import Foundation
+import struct SwiftTLACheckedModel.ComparisonArtifact
+import UpstreamPorts
 import PortTestScope
 import SwiftTLA
 import Testing
@@ -29,37 +30,19 @@ struct CheckedRegistrationTests {
 }
 
 extension CheckedRegistrationTests {
-    @Test func aReplacedTargetOrLibraryCannotReuseTheRecordedMachine() throws {
-        let catalog = PortCatalog.current
-        let inputs = try #require(catalog.sources)
-        let base = URL(fileURLWithPath: catalog.modelDirectory)
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let directory = scratch.appendingPathComponent(catalog.modelDirectory)
-        defer { try? FileManager.default.removeItem(at: scratch) }
-        let root = "SpecificationRefinement/SplitCounter.swift"
-        let target = "SpecificationRefinement/AtomicCounter.swift"
-        let copies = [root, target] + inputs.shared + inputs.libraries.values.flatMap { $0 }
-        for path in copies {
-            let file = directory.appendingPathComponent(path).standardizedFileURL
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: base.appendingPathComponent(path).standardizedFileURL, to: file)
-        }
+    @Test func theRefinementAndTargetShareTheSameCheckedInputs() throws {
+        let split = try ComparisonArtifact.read(#require(SplitCounter._comparisonInput), declaration: "SplitCounter",
+                                                 file: "SpecificationRefinement/SplitCounter.swift")
+        let atomic = try ComparisonArtifact.read(#require(AtomicCounter._comparisonInput), declaration: "AtomicCounter",
+                                                  file: "SpecificationRefinement/AtomicCounter.swift")
+        #expect(split.inputs == atomic.inputs)
+        #expect(split.digest != atomic.digest)
+        let imported = try #require(atomic.outputs["abstract.tla"])
+        #expect(split.outputs["abstract.tla"] == imported)
         let scenarios = try #require(try modelValidationScenarios(for: "specification-refinement-bad"))
         let scenario = try #require(scenarios.first)
-        var batch = CorpusRenderBatch(root: scratch)
-        let original = try batch.render(scenario)
-        #expect(original.tlaBundle.imports.contains { $0.name == "abstract" })
-        for path in copies {
-            let file = directory.appendingPathComponent(path).standardizedFileURL
-            let bytes = try Data(contentsOf: file)
-            try (bytes + Data("\n// stale".utf8)).write(to: file)
-            do {
-                _ = try batch.render(scenario)
-                Issue.record("Accepted a change to \(path)")
-            } catch let error as CompilationDiagnostic {
-                #expect(error.code == .compilationIdentityMismatch)
-            }
-            try bytes.write(to: file)
-        }
+        var batch = CorpusRenderBatch()
+        let rendered = try batch.render(scenario)
+        #expect(rendered.tlaBundle.imports.contains { $0.name == "abstract" })
     }
 }

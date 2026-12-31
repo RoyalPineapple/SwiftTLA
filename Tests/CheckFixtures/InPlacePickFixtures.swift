@@ -149,8 +149,7 @@ struct LoopBell {
     }
 }
 
-/// Holds a loop bell and counts up to two tones. The bell never stops, so the desk never takes an input, and only a
-/// check runs it.
+/// The desk accepts one input at any point while the bell keeps ringing.
 @TLAModel
 struct LoopBellDesk {
     @Owned private(set) var bell = LoopBell()

@@ -13,31 +13,31 @@ struct QueensCorpusStateGraphTests {
         let scenario = QueensChecks.fourQueens.request
         let initial = try scenario.initialMachines()
         #expect(initial.count == 1)
-        #expect(initial[0].state.pending == [[]])
-        #expect(initial[0].state.solutions.isEmpty)
+        #expect(initial[0].pending == [[]])
+        #expect(initial[0].solutions.isEmpty)
         let graph = try scenario.explore(maximumStates: 5_000)
         #expect(graph.transitions.count == 785)
         #expect(graph.temporalResults.isEmpty)
-        let terminal = try #require(graph.transitions.keys.first { $0.state.pending.isEmpty })
-        #expect(graph.transitions.keys.filter { $0.state.pending.isEmpty }.count == 1)
-        #expect(terminal.state.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
+        let terminal = try #require(graph.transitions.keys.first { $0.pending.isEmpty })
+        #expect(graph.transitions.keys.filter { $0.pending.isEmpty }.count == 1)
+        #expect(terminal.solutions == [[2, 4, 1, 3], [3, 1, 4, 2]])
         #expect(graph.transitions[terminal]?.isEmpty == true)
         #expect(!graph.safetyViolations.isEmpty)
         for (snapshot, violations) in graph.safetyViolations {
             #expect(violations == [.invariant(.NoSolutions)])
-            #expect(!snapshot.state.solutions.isEmpty)
+            #expect(!snapshot.solutions.isEmpty)
         }
 
         struct Edge: Hashable {
-            let source: QueensModel.Machine.Snapshot
-            let action: QueensModel.Machine.Action
-            let target: QueensModel.Machine.Snapshot
+            let source: QueensModel
+            let action: QueensModel.Action
+            let target: QueensModel
         }
         let checkedEdges = Set(graph.transitions.flatMap { source, transitions in
             transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
         })
         var pending = initial
-        var states: Set<QueensModel.Machine.Snapshot> = []
+        var states: Set<QueensModel> = []
         var edges: Set<Edge> = []
         while let machine = pending.popLast() {
             guard states.insert(machine.snapshot).inserted else { continue }
@@ -45,15 +45,15 @@ struct QueensCorpusStateGraphTests {
             let successors = try machine.successors(for: .placeQueen)
             var sent = machine
             if successors.isEmpty {
-                #expect(machine.state.pending.isEmpty)
+                #expect(machine.pending.isEmpty)
                 #expect(try machine.enabledActions().isEmpty)
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A #oneOf has no value to choose")) { try sent.send(.placeQueen) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "#oneOf(pending) has no value to choose")) { try sent.send(.placeQueen) }
                 #expect(sent.snapshot == machine.snapshot)
             } else if successors.count == 1 {
-                let transitionBefore = sent.state
+                let transitionBefore = sent
                 try sent.send(.placeQueen)
-                #expect(transitionBefore == machine.state)
-                #expect(sent.state == successors[0].state)
+                #expect(transitionBefore == machine)
+                #expect(sent == successors[0])
                 #expect(sent.snapshot == successors[0].snapshot)
             } else {
                 try sent.send(.placeQueen)

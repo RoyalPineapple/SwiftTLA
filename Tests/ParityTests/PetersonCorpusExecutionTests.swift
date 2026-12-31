@@ -7,13 +7,13 @@ import UpstreamParity
 struct PetersonCorpusExecutionTests {
     @Test("the turn holder advances when both Peterson processes are waiting")
     func turnBreaksContention() throws {
-        var machine = try PetersonModel.Machine.makeMachine()
+        var machine = try PetersonModel(configuredWith: .init())
         for process in 1...2 {
             try machine.step(.noncriticalSection(process: process))
             try machine.step(.raiseInterestFlag(process: process))
             try machine.step(.giveOtherProcessPriority(process: process))
         }
-        #expect(machine.state.turn == 1)
+        #expect(machine.turn == 1)
         #expect(try machine.isEnabled(.awaitPermissionToEnter(process: 1)))
         #expect(try !machine.isEnabled(.awaitPermissionToEnter(process: 2)))
         try machine.step(.awaitPermissionToEnter(process: 1))

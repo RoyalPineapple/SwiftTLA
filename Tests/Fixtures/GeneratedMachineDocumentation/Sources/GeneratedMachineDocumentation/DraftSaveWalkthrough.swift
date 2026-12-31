@@ -5,7 +5,7 @@
 #endif
 
 public enum DraftSaveWalkthrough {
-    private static let properties: Set<DraftSave.Machine.Property> = [.truthfulBadge]
+    private static let properties: Set<DraftSave.Property> = [.truthfulBadge]
     private static let maximumStates = 2_048
 
     public static func run(repaired: Bool) throws -> String {
@@ -26,16 +26,16 @@ public enum DraftSaveWalkthrough {
     }
     #endif
 
-    private static func makeStart(repaired: Bool) throws -> DraftSave.Machine {
-        try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: !repaired))
+    private static func makeStart(repaired: Bool) throws -> DraftSave {
+        try DraftSave(configuredWith: .init(acknowledgeEveryEdit: !repaired))
     }
 
-    private static func render(_ report: CheckReport<DraftSave.Machine>, from start: DraftSave.Machine,
+    private static func render(_ report: CheckReport<DraftSave>, from start: DraftSave,
                                repaired: Bool) throws -> String {
         try Task.checkCancellation()
         let scope = report.coverage.oneLineSummary
         if !repaired, case .counterexample(let witness) = report.outcome {
-            guard let arrival = witness.transitions.last?.after.state else {
+            guard let arrival = witness.transitions.last?.after else {
                 return "\(scope)\nThe counterexample had no steps."
             }
             let steps = describe(witness.transitions.compactMap(\.action))
@@ -49,7 +49,7 @@ public enum DraftSaveWalkthrough {
             for step in steps {
                 try editor.send(step)
             }
-            if !editor.state.looksSaved {
+            if !editor.looksSaved {
                 return "\(scope)\n\(describe(steps))\nThe old acknowledgment leaves the newer edit unsaved."
             }
         }

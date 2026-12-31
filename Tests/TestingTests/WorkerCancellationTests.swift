@@ -69,7 +69,7 @@ struct WorkerCancellationTests {
 
     @Test("Cancelling a check reaches every lane of the real preparation while they partition three stocks")
     func cancelsRealPreparation() async throws {
-        typealias Machine = TripleScopeStore.Machine
+        typealias Machine = _CheckedSubject<TripleScopeStore>
         let starts = try Machine.initialMachines()
         let selection = try ClaimSelection<Machine>(model: "TripleScopeStore", selection: [])
         let request = CheckRequest<Machine>("TripleScopeStore", checking: selection.checked, deadlock: nil)

@@ -6,15 +6,15 @@ struct OwnedActionConstraintTests {
     @Test("An unchanged child can reject a sibling step at either depth and in either probe order",
           arguments: [false, true])
     func admission(peerFirst: Bool) throws {
-        try probe(AdmissionPair.Machine.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0 }
-        try probe(AdmissionCabinet.Machine.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0.pair }
+        try probe(_CheckedSubject<AdmissionPair>.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0 }
+        try probe(_CheckedSubject<AdmissionCabinet>.self, flip: .flipLatch, touch: .touchPeer, peerFirst: peerFirst) { $0.pair }
     }
 
     private func probe<Spec: SystemSpecification>(
-        _ type: SystemMachine<Spec>.Type, flip: Spec.Action, touch: Spec.Action, peerFirst: Bool,
+        _ type: SystemSnapshot<Spec>.Type, flip: Spec.Action, touch: Spec.Action, peerFirst: Bool,
         pair: (Spec.Model) -> AdmissionPair
     ) throws where Spec.Configuration == EmptyModelConfiguration {
-        let start = try type.makeMachine()
+        let start = try type.init(configuredWith: .init())
         #expect(type.hasActionConstraint)
         let before = try pair(start._liveState)
         #expect(!before.latch.raised && !before.peer.touched)
@@ -39,7 +39,7 @@ struct OwnedActionConstraintTests {
 
     @Test("Only the rising edge is retained. The other three occurrences cost no state slots")
     func retainedRelation() throws {
-        let start = try AdmissionCabinet.Machine.makeMachine()
+        let start = try _CheckedSubject<AdmissionCabinet>(configuredWith: .init())
         let report = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 2)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected only the initial and raised states: \(report)")
@@ -60,8 +60,8 @@ struct OwnedActionConstraintTests {
 
     @Test("The excluded sibling arrival can still witness the pair's lifted invariant")
     func excludedArrival() throws {
-        typealias Machine = AdmissionCabinet.Machine
-        var live = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<AdmissionCabinet>
+        var live = try Machine(configuredWith: .init())
         let matches = Machine.claimSwiftNames.filter { $0.value == "pair.untouched" }
         let untouched = try #require(matches.first?.key)
         let report = try live.checkReport(properties: [untouched], checkDeadlock: false, maximumStates: 2)

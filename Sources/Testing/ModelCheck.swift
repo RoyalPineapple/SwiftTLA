@@ -12,20 +12,20 @@ import Testing
 ///
 /// ```swift
 /// @Test func holds() async throws {
-///     let report = try await #check(TicketOffice.self)
+///     let report = try await #check(TicketOffice.self, configuration: .init(reserveFirst: true))
 ///     #expect(report.outcome == .held)
 /// }
 ///
-/// let report = try await #check(TicketOffice.self, claims: \.noDoubleSale, \.everySeatSells)
+/// let report = try await #check(TicketOffice.self, configuration: .init(reserveFirst: false), failing: \.oneSeat)
 /// ```
 ///
-/// The arguments come in this order, each optional: `claims:`, `failing:`, `fairness:`, `maximumStates:`.
+/// After the model, supply any configuration and copy counts before `claims:`, `failing:`, `fairness:` and `maximumStates:`.
 ///
-/// - `claims:` names the claims to check, as key paths to their properties (`\.noDoubleSale`, `\.phone.paired` for a
-///   member's claim) or as the model's methods (`TicketOffice.respondsToEveryone` for a `@Temporal func`). The others
-///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
+/// - `claims:` names the claims to check, as key paths to their properties (`\.oneSeat`, `\.phone.paired` for a
+///   member's claim) or as the model's methods (`Model.respondsToEveryone` for a `@Temporal func`). The others
+///   are left out: they are not evaluated at all, and the report lists them. Omit both lists to check every claim.
 /// - `failing:` names the claims you expect to fail: an invariant or `@Temporal` claim that is violated, a `@Reachable`
-///   claim that is not reached. They are checked too. The report says what happened as always; `#check` records an
+///   claim that is not reached. These are selected even when omitted from the first list. `#check` records an
 ///   issue when a claim it was not told about fails or is left undecided, or a claim in `failing:` does not fail. The
 ///   search stops at the first failure, so the other claims of such a check are often undecided: check them on their own.
 /// - `fairness:` names a `@Fairness` group, which the search assumes instead of the model's own fairness.
@@ -58,8 +58,8 @@ public macro check<Model: CheckableModel>(
     maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
 
-/// Checks a model with one configuration. The configuration is copied into the child process's code as written, so it
-/// may use types and literals but not the test's local values. The other arguments are those of `#check(_:)`.
+/// Checks a model with one configuration. On Swift 6.3 or newer a test can pass its Codable, Sendable
+/// parameters in the configuration expression. The child constructs the configuration and the model.
 @discardableResult @freestanding(expression)
 public macro check<Model: ModelDefinition>(
     _ model: Model.Type, configuration: Model.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
@@ -73,7 +73,7 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
     _ model: Model.Type, configuration: Spec.Configuration, claims: (Model) -> Any..., failing: (Model) -> Any...,
     maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
-    where Model.Machine == SystemMachine<Spec>
+    where Model._SwiftTLACheckerSubject == SystemSnapshot<Spec>
 
 /// Checks a model with members, one configuration and copies: `configuration:` as for `#check(_:configuration:)`,
 /// `copies:` as for `#check(_:copies:)`. The other arguments are those of `#check(_:)`.
@@ -82,7 +82,7 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
     _ model: Model.Type, configuration: Spec.Configuration, copies: [PartialKeyPath<Model>: Int],
     claims: (Model) -> Any..., failing: (Model) -> Any..., maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
-    where Model.Machine == SystemMachine<Spec>
+    where Model._SwiftTLACheckerSubject == SystemSnapshot<Spec>
 
 /// Checks an assumption-only model: one with settings and `@Assumption` properties but no state or steps. The check
 /// runs the author's own getters, in declaration order, with the configuration given, as the app's Swift would run
@@ -103,19 +103,6 @@ public macro check<Model: AssumptionModel>(_ model: Model.Type, configuration: M
 @discardableResult
 public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 
-/// What `#check` says when the target that declares `model` has no current SwiftTLAGate record.
-func missingGateRecord(_ model: String) -> String {
-    """
-    #check needs the SwiftTLAGate record of the target that declares \(model), and that target has no current one. \
-    The gate reads the whole module and refuses code the @TLAModel macro cannot see; without its record, a check could \
-    pass on code the gate refuses. In Package.swift, add the plugin to that target:
-
-        plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
-
-    and rebuild. The build then names any line the gate refuses, and writes the record when it refuses none.
-    """
-}
-
 #if os(macOS) || os(Linux)
 /// Runs the check in a child process, records one issue when it finds something and returns the report. `#check`
 /// writes the call.
@@ -123,24 +110,22 @@ func missingGateRecord(_ model: String) -> String {
 /// Swift Testing expands the exit tests at a non-generic call site. Only a stop in linked discovery
 /// can request a concrete search. A signal in the check itself is final.
 @_documentation(visibility: internal)
-public func _checkModel(
+public func _checkModel<Owner>(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
-    gateRecorded: Bool, sentByHolder: String?, checking: @Sendable () async -> ExitTest.Result?,
+    owner _: Owner.Type, reduction: _ModelReduction<Owner>, sentByHolder: String?,
+    checking: @Sendable () async -> ExitTest.Result?,
     recovering: @Sendable () async -> ExitTest.Result?,
     replaying: @Sendable (String) async -> ExitTest.Result? = { _ in nil }
 ) async throws(CheckReportUnavailable) -> CheckReport {
     disableErrorBacktraces()
-    // The macro reads one declaration. Code elsewhere in the module, such as an extension's method, a helper that
-    // takes the model, or a hand-written type that names another model's machine, can change what the model means
-    // where the macro cannot see it; only the gate, which reads the whole module, refuses that. So a model is checked
-    // only with the current gate record of the target that declares it.
-    guard gateRecorded else {
-        Issue.record(Comment(rawValue: missingGateRecord(model)), sourceLocation: location)
-        throw CheckReportUnavailable(model: model)
-    }
     // A value only the holder sends has nothing to try here: checking the model alone would pass on no input.
     if let sentByHolder {
         Issue.record(Comment(rawValue: sentByHolder), sourceLocation: location)
+        throw CheckReportUnavailable(model: model)
+    }
+    // A concrete binding can outlive a separately built receiver or template.
+    guard reduction.symmetry != nil else {
+        Issue.record("Rebuild the complete target for \(model) with SwiftTLAGate before checking it.", sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
@@ -149,7 +134,10 @@ public func _checkModel(
     defer { site?.remove() }
     if case .signal = checked.exitStatus {
         let output = String(decoding: checked.standardOutputContent, as: UTF8.self)
-        if output.contains(ReportOutput.discovery), !output.contains(ReportOutput.discovered) {
+        // An addressed receiver's proof begins at its first real insertion.
+        // Only a signal inside the latest open proof requests recovery.
+        if let latest = output.ranges(of: ReportOutput.discovery).last,
+           !output[latest.upperBound...].contains(ReportOutput.discovered) {
             guard let result = await recovering() else { throw CheckReportUnavailable(model: model) }
             site?.remove()
             site = CheckSite(from: ChildOutput(result.standardErrorContent).text)
@@ -168,9 +156,10 @@ public func _checkModel(
     case .signal(let signal):
         let text = ChildOutput(checked.standardErrorContent).text
         let location = site?.read()
-        let trace = await recoveryTrace(location: location, replaying: replaying)
+        let recovered = await recoveryTrace(location: location, replaying: replaying)
         report = TraceLog(text).report(model: model, maximumStates: maximumStates, signal: signalName(signal),
-                                       failure: RuntimeFailure(text), location: location, trace: trace)
+                                       failure: RuntimeFailure(text), location: location, trace: recovered.trace,
+                                       complete: recovered.complete)
     case .exitCode(CheckChildExit.failed.rawValue):
         Issue.record(Comment(rawValue: ChildOutput(checked.standardErrorContent).message), sourceLocation: location)
         throw CheckReportUnavailable(model: model)

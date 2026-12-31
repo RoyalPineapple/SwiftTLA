@@ -5,9 +5,23 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 /// A model the macro cannot read alone is judged by the plugin, which reads the whole module. The macro makes such a
-/// model name the plugin's record, so a target without the plugin cannot build it: no model runs or is checked
+/// model require the plugin's typed reduction, so a target without the plugin cannot build it: no model runs or is checked
 /// unless some read applied every rule to it, the refusal-before-the-first-write rule among them.
 struct UnjudgedModelTests {
+    @Test("An external client cannot compile an unchecked scalar or collection holder")
+    func missingWholeTargetValidation() throws {
+        let result = try buildExternalConsumer("InvalidUncheckedHolders")
+        try #require(result.status != 0)
+        for owner in ["UnrecordedLamp", "UnrecordedHolder", "UnrecordedCopiesHolder", "Overnight"] {
+            #expect(result.output.contains(owner), "\(result.output)")
+        }
+        let missing = "'resolving' is unavailable: This model needs whole-target validation. Add the SwiftTLAGate plugin to its target."
+        #expect(result.output.contains("error: " + missing), "\(result.output)")
+        // The self-contained leaf can still run without the plugin, but cannot supply a checking proof.
+        let ungated = "'_requireGate' is unavailable: Add the SwiftTLAGate plugin to the target that declares the model before using #check."
+        #expect(result.output.contains("error: " + ungated), "\(result.output)")
+    }
+
     private static func members(_ source: String, module: String = "Fixtures") throws -> String {
         let tree = Parser.parse(source: source)
         let declaration = try #require(tree.statements.first?.item.as(StructDeclSyntax.self))
@@ -33,11 +47,10 @@ struct UnjudgedModelTests {
                 }
             }
             """)
-        #expect(members.contains("_swiftTLANeedsTheSwiftTLAGatePlugin"))
-        #expect(members.contains("SwiftTLAGateRecord._judged_Fixtures_Gatekeeper"))
+        #expect(members.contains("_swiftTLAReduction: SwiftTLA._ModelReduction<Self>"))
     }
 
-    /// Whether the macro alone lets the model build: it says nothing, and does not ask for the plugin's record.
+    /// Whether the macro alone lets the model build: it says nothing, and does not ask for a concrete reduction.
     private static func buildsWithMacroAlone(_ source: String) throws -> Bool {
         let tree = Parser.parse(source: source)
         let declaration = try #require(tree.statements.first?.item.as(StructDeclSyntax.self))
@@ -46,7 +59,7 @@ struct UnjudgedModelTests {
         let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
             conformingTo: [], in: context)
         let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
-        return errors.isEmpty && !members.map(\.description).joined().contains("_swiftTLANeedsTheSwiftTLAGatePlugin")
+        return errors.isEmpty && members.map(\.description).joined().contains("_swiftTLAReduction = SwiftTLA._ModelReduction<Self>")
     }
 
     /// From the PR 689 review: asserts SwiftTLA does not read as assertions. Neither may build on the macro alone.
@@ -88,11 +101,11 @@ struct UnjudgedModelTests {
                 }
             }
             """)
-        #expect(!members.contains("_swiftTLANeedsTheSwiftTLAGatePlugin"))
+        #expect(members.contains("_swiftTLAReduction = SwiftTLA._ModelReduction<Self>"))
     }
 
-    @Test("The runtime's generated machines need no plugin: the engine models' target runs it")
-    func runtimeNeedsNoPlugin() throws {
+    @Test("A module name alone cannot authorize an unresolved holder")
+    func moduleNameIsNotAuthority() throws {
         let members = try Self.members("""
             @TLAModel struct Gatekeeper {
                 @Owned private(set) var bell = Bell()
@@ -103,6 +116,6 @@ struct UnjudgedModelTests {
                 }
             }
             """, module: "SwiftTLA")
-        #expect(!members.contains("_swiftTLANeedsTheSwiftTLAGatePlugin"))
+        #expect(members.contains("_swiftTLAReduction: SwiftTLA._ModelReduction<Self>"))
     }
 }

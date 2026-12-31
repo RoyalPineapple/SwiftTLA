@@ -9,7 +9,7 @@ import UpstreamPorts
 struct PublishedAssumptionClauseTests {
     @Test("Token ring requires positive N and M and N at most M + 1")
     func tokenRingConfiguration() throws {
-        let invalid = CheckRequest<TokenRingModel.Machine>("TooFewValues",
+        let invalid = CheckRequest<TokenRingModel>("TooFewValues",
             configuration: .init(nodeCount: 4, counterModulus: 2), checking: [.TypeOK], deadlock: nil)
         #expect(throws: ExplorationError.assumptionViolated) {
             try invalid.explore(maximumStates: 16)
@@ -24,12 +24,13 @@ struct PublishedAssumptionClauseTests {
             #expect(lines.contains("ASSUME \(name)"))
             #expect(lines.contains("\(name) == \(predicate)"))
         }
-        let start = try TokenRingModel.Machine.makeMachine(.init(counters: TotalMap(keys: 0..<6,
-            repeating: 0)), configuration: .init(nodeCount: 6, counterModulus: 6))
+        let start = try TokenRingModel(
+            validating: .init(nodeCount: 6, counterModulus: 6, counters: TotalMap(keys: 0..<6, repeating: 0)),
+            configuredWith: .init(nodeCount: 6, counterModulus: 6))
         #expect(try start.assumptionsHold())
         // M = 1 gives exactly one starting assignment to the counters for either node count.
         for (nodes, legal) in [(2, true), (3, false)] {
-            let machine = try TokenRingModel.Machine.makeMachine(configuration: .init(nodeCount: nodes, counterModulus: 1))
+            let machine = try TokenRingModel(configuredWith: .init(nodeCount: nodes, counterModulus: 1))
             #expect(try machine.assumptionsHold() == legal)
         }
     }
@@ -39,11 +40,11 @@ struct PublishedAssumptionClauseTests {
         let rendered = try renderCorpusValidation(PaxosCommitChecks.published.request).tlaBundle
         let assumptions = rendered.tla.split(separator: "\n").filter { $0.hasPrefix("ASSUME ") }
         #expect(assumptions == ["ASSUME quorumsUseAcceptors", "ASSUME quorumsIntersect"])
-        let machine = try PaxosCommitModel.Machine.makeMachine(
-            configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]))
+        let machine = try PaxosCommitModel(
+            configuredWith: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]))
         #expect(try machine.assumptionsHold())
         // The published assumption excludes disjoint quorums.
-        let disjoint = try PaxosCommitModel.Machine.makeMachine(configuration: .init(quorums: [[.a1], [.a2]]))
+        let disjoint = try PaxosCommitModel(configuredWith: .init(quorums: [[.a1], [.a2]]))
         #expect(try !disjoint.assumptionsHold())
     }
 }

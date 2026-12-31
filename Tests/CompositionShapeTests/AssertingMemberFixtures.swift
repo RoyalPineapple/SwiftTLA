@@ -82,3 +82,32 @@ struct HoldsFailingTurn {
 
     @Action mutating func inspect() { checked = true }
 }
+
+@TLAModel
+struct ProbedAsserter {
+    private(set) var count = 0
+
+    @Action mutating func target() {
+        assert(count > 0)
+        count += 1
+    }
+
+    @Action mutating func inspect() throws {
+        try #when(isEnabled(.action(.target)))
+        count += 1
+    }
+}
+
+@TLAModel
+struct LinkedFailingTurn {
+    @Linked var worker = AssertInWholeTurn()
+
+    @Action mutating func submit() throws { try $worker.send(.nudge) }
+}
+
+@TLAModel
+struct QueuedAsserter {
+    @Linked var receiver = AssertInAction()
+
+    @Action mutating func submit() throws { try $receiver.send(.up) }
+}

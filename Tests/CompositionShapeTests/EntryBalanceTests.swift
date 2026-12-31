@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 struct EntryBalanceTests {
@@ -11,35 +11,75 @@ struct EntryBalanceTests {
         .noMatchingSuccessor(reason: amount == 3 ? "amount refused" : "amount is not one of its @In values")
     }
 
-    // Returning false here asks the caller to run the same input again to find its refusal reason.
+    @Test("An enabled internal debit cannot bypass the external domain on the same row", arguments: [4, 5])
+    func rawDebitBeforeAdmission(_ amount: Int) throws {
+        let machine = try EntryBalance(configuredWith: .init())
+        let input = EntryBalance.Action.debit(amount: amount)
+        // Supply a member row explicitly. This leaf has no claims that would
+        // otherwise ask the checker to retain its early enabledness reads.
+        let row = LeafSource(machine: machine, order: .member)
+        let refusals = RefusalReasons()
+        let query = _AuthoredCursor.Query(binding: .owned(row), refusals: refusals)
+        var offers: [Int] = []
+        func raw() throws -> Bool {
+            try _AuthoredCursor.enabled(on: machine, for: input, query: query) { cursor, accept in
+                try _forEachAuthoredSuccessor(of: machine, resuming: cursor, { next, choices, assertions in
+                    _ = try next.step(.debit(amount: amount), _swiftTLAChoices: choices, _swiftTLAAssertions: assertions)
+                }, { next, choices in
+                    offers.append(next.balance)
+                    try accept(next, nil, choices)
+                })
+            }
+        }
+        try #require(try raw())
+        let enabled = try machine._bindingEnabled(input, query: query)
+        #expect(enabled == (amount == 4))
+        if amount == 5 { #expect(refusals.reason == "amount is not one of its @In values") }
+
+        var attempts: [EntryBalance.Action] = []
+        var admitted: [Int] = []
+        try machine.visitOutcomes(for: input, resuming: .init(collecting: row)) { event in
+            switch event {
+            case .attempt(let action): attempts.append(action)
+            case .step(let step): admitted.append(step.successor.balance)
+            case .capacityRejected: Issue.record("A debit needs no wire capacity")
+            }
+            return true
+        }
+        #expect(attempts == [input])
+        #expect(admitted == (amount == 4 ? [1] : []))
+        #expect(try raw())
+        #expect(offers == [internalCall[amount]])
+        #expect(machine.balance == 5)
+    }
+
     @Test(arguments: 0...5)
     func quietInputFinishesInOneRun(_ amount: Int) throws {
-        var machine = try EntryBalance.Machine.makeMachine()
-        let input = EntryBalance.Machine.Action.debit(amount: amount)
-        var committed = 0
+        var machine = try EntryBalance(configuredWith: .init())
+        let input = EntryBalance.Action.debit(amount: amount)
+        var schedule = _TurnOrder()
         var balances: [Int] = []
-        func run() throws -> Bool {
-            try machine._liveRunOnModel(input, everyStep: true, guarded: true, committed: &committed) { _, after in
-                balances.append(after.state.balance)
+        func run() throws {
+            try MachineRun.run(&machine, input: input, schedule: &schedule, everyStep: true) { _, after in
+                balances.append(after.balance)
             }
         }
         if external[amount] == 5 {
             #expect(throws: refusal(amount)) { try run() }
-            #expect(committed == 0)
+            #expect(!schedule.execution.hasCommitted)
             #expect(balances.isEmpty)
         } else {
-            let handled = try run()
-            #expect(handled)
-            #expect(committed == 1)
+            try run()
+            #expect(schedule.execution.inputCommitted && schedule.execution.committed == 0)
             #expect(balances == [external[amount]])
         }
-        #expect(machine.state.balance == external[amount])
+        #expect(machine.balance == external[amount])
     }
 
     @Test(arguments: 0...5)
     func externalDomainAndValueGuard(_ amount: Int) async throws {
-        let actor = try await EntryBalance.Machine.Actor()
-        let input = EntryBalance.Machine.Action.debit(amount: amount)
+        let actor = try await EntryBalance.Actor()
+        let input = EntryBalance.Action.debit(amount: amount)
         if !(2...4).contains(amount) {
             await #expect(throws: MachineActorError.outOfDomain) { try await actor.send(input) }
         } else if amount == 3 {
@@ -50,20 +90,15 @@ struct EntryBalanceTests {
         let after = await actor.state
         #expect(after.balance == external[amount])
 
-        var machine = try EntryBalance.Machine.makeMachine()
+        var machine = try EntryBalance(configuredWith: .init())
         if external[amount] == 5 {
             #expect(throws: refusal(amount)) { try machine.send(input) }
         } else {
             try machine.send(input)
         }
-        #expect(machine.state.balance == external[amount])
+        #expect(machine.balance == external[amount])
 
         // Exercise the receiving end of a directed request separately from its transport.
-        var receiver = EntryBalance()
-        let result = receiver._answer(input)
-        #expect((result != nil) == (internalCall[amount] != 5))
-        #expect(receiver.balance == internalCall[amount])
-
         let root = EntryBalance()
         var sample = root
         if internalCall[amount] == 5 {

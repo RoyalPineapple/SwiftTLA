@@ -3,8 +3,8 @@ import Testing
 
 struct StreamingCheckerTests {
     private func started(violations: Bool = false, goals: Bool = false, shorter: Bool = false,
-                         graph: Bool = false) throws -> Checker.Machine {
-        var checker = try Checker.Machine.makeMachine(configuration: .init(
+                         graph: Bool = false) throws -> _CheckedSubject<Checker> {
+        var checker = try _CheckedSubject<Checker>(configuredWith: .init(
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: shorter,
             stopOnViolation: violations, stopOnReachability: goals, retainGraph: graph, temporalClaims: 0))
         let questions = try checker.send(.start)
@@ -13,8 +13,8 @@ struct StreamingCheckerTests {
     }
 
     /// The initial state answers the constraint and claims before identity.
-    private func initial(_ checker: inout Checker.Machine, goal: Bool = false, broken: Bool = false) throws
-        -> [Checker.Machine.Output] {
+    private func initial(_ checker: inout _CheckedSubject<Checker>, goal: Bool = false, broken: Bool = false) throws
+        -> [_CheckedSubject<Checker>.Output] {
         let boundary = try checker.send(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
         #expect(boundary == [.checkConstraint])
         let claims = try checker.send(.constraint(holds: true))
@@ -24,7 +24,7 @@ struct StreamingCheckerTests {
         return try checker.send(.safety(broken: .init(members: [broken])))
     }
 
-    private func admitStart(_ checker: inout Checker.Machine) throws {
+    private func admitStart(_ checker: inout _CheckedSubject<Checker>) throws {
         let lookup = try initial(&checker)
         #expect(lookup == [.lookUpIdentity])
         let admission = try checker.send(.identity(seen: 0, moved: false))
@@ -37,17 +37,52 @@ struct StreamingCheckerTests {
         #expect(!Checker._inputCanChoose)
     }
 
-    @Test("Streaming may omit internal turns only while all of them belong to path search")
-    func onlyPathSearchHasTurns() throws {
+    @Test("The graph-only turns omitted from streaming are idle until a search is requested")
+    func graphTurnsWaitForAQuery() throws {
         let checker = try started()
-        let turns = try checker._systemModelForStep()._turnList
-        let roles = Checker._SwiftTLASystem.members.map { $0.role }
-        // A holder with its own inputs reserves box zero for itself.
-        let paths = try #require(roles.firstIndex(of: "paths")) + 1
-        let sites = try #require(PathSearch._fixedTurns)
-        #expect(!turns.isEmpty)
-        #expect(turns.allSatisfy { $0.box == paths })
-        #expect(turns.map(\.turn) == sites)
+        let model = try checker._systemModelForStep()
+        let paths = model.paths._turnList.map { "paths_" + PathSearch._linkedName($0) }
+        let judge = model.judge._turnList.map { "judge_" + TemporalJudge._linkedName($0) }
+        #expect(!paths.isEmpty && !judge.isEmpty)
+        #expect(model._turnList.map(Checker._linkedName) == paths + judge)
+        #expect(model.paths.phase == .idle && model.judge.phase == .idle)
+        for turn in model._turnList {
+            var trial = model
+            let taken = try trial._take(turn, includeStutters: true)
+            #expect(!taken)
+        }
+    }
+
+    @Test("A pending fair question refuses overlapping work and finite answers, then accepts exactly one observation")
+    func pendingFairQuestion() throws {
+        var run = CheckerRun.forGraph()
+        let input = TemporalGraph(graph: .init(count: 1, offsets: [0, 0], targets: [], initial: [1]),
+                                  fairness: .init(strong: [], takes: [], enabled: []), stateRanks: [1], actionRanks: [1])
+        let begin = Checker.StepInput.analyze(input: input, formula: [.init(kind: .always, children: 0)],
+                                             safetyPrefixes: false, fairnessAvailable: true)
+        let empty = SwiftTLA.Trace(path: [], loop: [], edges: [])
+        let observation = Checker.StepInput.observedLeaf(node:
+            .init(kind: .always, children: 0, states: [true], moves: [], trigger: []))
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(observation) }
+        #expect(throws: ComposedRefusal.self) {
+            _ = try run.ask(.analyze(input: input, formula: [.init(kind: .collected, children: 0)],
+                                     safetyPrefixes: false, fairnessAvailable: true))
+        }
+        let question = try run.ask(begin)
+        #expect(question == .evaluate(index: 1, on: .init(members: [true]), safety: false))
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(begin) }
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(.observedPrefix(prefix: empty)) }
+        for invalid in [TemporalNode(kind: .always, children: 1, states: [true], moves: [], trigger: []),
+                        TemporalNode(kind: .always, children: 0, states: [], moves: [], trigger: []),
+                        TemporalNode(kind: .always, children: 0, states: [true], moves: [true], trigger: [])] {
+            #expect(throws: ComposedRefusal.self) { _ = try run.ask(.observedLeaf(node: invalid)) }
+        }
+        guard case .analysis(let result) = try run.ask(observation) else {
+            Issue.record("The pending observation was lost")
+            return
+        }
+        #expect(result.status == .satisfied && result.trace == empty)
+        #expect(throws: ComposedRefusal.self) { _ = try run.ask(observation) }
     }
 
     @Test("Retaining the checker struct gives the same ordered outputs as a stored machine")
@@ -55,14 +90,14 @@ struct StreamingCheckerTests {
         let configuration = Checker.Configuration(
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: true, stopOnReachability: false, retainGraph: false, temporalClaims: 0)
-        var machine = try Checker.Machine.makeMachine(configuration: configuration)
+        var machine = try _CheckedSubject<Checker>(configuredWith: configuration)
         var held = CheckerRun(configuration: configuration)
-        func compare(_ input: Checker.Machine.Action, _ reply: Checker.StepInput) throws {
+        func compare(_ input: _CheckedSubject<Checker>.Action, _ reply: Checker.StepInput) throws {
             let expected = try machine.sendTakingOnlyOutcome(input)
             let actual = try held.send(reply)
             #expect(actual == expected)
             let model = try machine._systemModelForStep()
-            #expect(model.paths.phase == .idle)
+            #expect(model.paths.phase == .idle && model.judge.phase == .idle)
         }
         try compare(.start, .start)
         let empty = FieldSet(members: [])
@@ -83,7 +118,7 @@ struct StreamingCheckerTests {
         #expect(reached == [.found(number: 1), .finished(outcome: .reachability)])
     }
 
-    private func probingShorterStop() throws -> Checker.Machine {
+    private func probingShorterStop() throws -> _CheckedSubject<Checker> {
         var checker = try started(violations: true, shorter: true)
         for _ in 0..<3 { try admitStart(&checker) }
         let expand = try checker.send(.initialsDone)
@@ -155,7 +190,7 @@ struct StreamingCheckerTests {
 
     @Test("The checker replays a violation before asking for the next temporal claim")
     func temporalClaimOrder() throws {
-        var checker = try Checker.Machine.makeMachine(configuration: .init(
+        var checker = try _CheckedSubject<Checker>(configuredWith: .init(
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 2))
         _ = try checker.send(.start)

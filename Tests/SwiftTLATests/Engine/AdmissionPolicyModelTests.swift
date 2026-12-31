@@ -67,8 +67,8 @@ struct AdmissionPolicyModelTests {
         let config = AdmissionPolicy.Configuration(usesView: view, actionPermitted: view, stateAdmitted: view,
             knownIdentity: view, redirected: view, failed: true, reached: true, stopOnViolation: true,
             stopOnReachability: true, generated: true, word64: true, requestedExact: false)
-        let report = try CheckRequest<AdmissionPolicy.Machine>("admission", configuration: config,
-            checking: Set(AdmissionPolicy.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 20)
+        let report = try CheckRequest<AdmissionPolicy>("admission", configuration: config,
+            checking: Set(AdmissionPolicy.Property.allCases), deadlock: nil).checkReport(maximumStates: 20)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("Admission verification failed: \(report)"); return }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
     }
@@ -78,16 +78,23 @@ struct AdmissionPolicyModelTests {
         let config = AdmissionPolicy.Configuration(usesView: true, actionPermitted: true, stateAdmitted: true,
             knownIdentity: true, redirected: true, failed: true, reached: true, stopOnViolation: true,
             stopOnReachability: true, generated: true, word64: true, requestedExact: false)
-        var model = try AdmissionPolicy.Machine.makeMachine(configuration: config)
+        var model = try AdmissionPolicy(configuredWith: config)
         try model.step(.decide)
-        var wrongFinding = model.state
-        wrongFinding.finding = .reachability
-        let finding = AdmissionPolicy.Machine._machineForRefinement(wrongFinding, configuration: config)
+        let finding = model.replacing(finding: .reachability)
         #expect(try finding.violatedInvariants(checking: [.violationPrecedesReachability], atLevel: 1) == [.violationPrecedesReachability])
-        var wrongRedirect = model.state
-        wrongRedirect.afterIdentity = .retain
-        let redirect = AdmissionPolicy.Machine._machineForRefinement(wrongRedirect, configuration: config)
+        let redirect = model.replacing(afterIdentity: .retain)
         #expect(try redirect.violatedInvariants(checking: [.knownViewCollisionOnlyProbes], atLevel: 1) == [.knownViewCollisionOnlyProbes])
     }
 
+}
+
+private extension AdmissionPolicy {
+    func replacing(afterIdentity afterIdentityValue: AfterIdentity? = nil, finding findingValue: Finding? = nil) -> Self {
+        Self(usesView: usesView, actionPermitted: actionPermitted, stateAdmitted: stateAdmitted,
+            knownIdentity: knownIdentity, redirected: redirected, failed: failed, reached: reached,
+            stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, generated: generated,
+            word64: word64, requestedExact: requestedExact, viewFirst: viewFirst, checkInitial: checkInitial,
+            beforeIdentity: beforeIdentity, afterIdentity: afterIdentityValue ?? afterIdentity, claims: claims,
+            finding: findingValue ?? finding, sampled: sampled, fingerprint: fingerprint, finished: finished)
+    }
 }

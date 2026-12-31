@@ -33,7 +33,7 @@ import SwiftTLAMacros
 /// `rebuild` allocates a larger table. `place` inserts each representative in its new slot with its existing hash.
 /// This operation does not require the host to hash the value again.
 ///
-/// `MachineValidation.swift` also uses the slot, occupancy, hash-match, load and reusable-probe helpers for its visited-state table.
+/// `CheckerRun.swift` also uses the slot, occupancy, hash-match, load and reusable-probe helpers for its visited-state table.
 /// Its values stay in storage pages. The visited-state table has its own three-quarters load threshold and uses `-1` as its empty ID.
 /// The adapter adds one to that ID for the model's zero-empty-slot convention. The candidate index itself uses a one-half load threshold.
 ///
@@ -190,9 +190,10 @@ package struct CandidateIndex {
 
     @Invariant var representativesAreUnique: Bool {
         (0..<kept.count).allSatisfy { member in
-            kept[member] >= 1 && kept[member] <= hashes.count
+            let representative: Int = kept[member]
+            return representative >= 1 && representative <= hashes.count
                 && (0..<member).allSatisfy { earlier in
-                    kept[earlier] < kept[member] && identities[kept[earlier] - 1] != identities[kept[member] - 1]
+                    kept[earlier] < representative && identities[kept[earlier] - 1] != identities[representative - 1]
                 }
         }
     }

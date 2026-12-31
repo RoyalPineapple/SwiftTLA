@@ -11,7 +11,7 @@ import SwiftSyntax
 struct TypedActionParameterTests {
     @Test("Finite bound action calls form the complete generated TLA transition relation")
     func finiteBoundCallsRejectMissingOrChangedInvocation() throws {
-        let turn = try CheckedTurn(machine: BoundOrderedAssignment.Machine.self, in: "TypedActionParameterFixtures.swift")
+        let turn = try CheckedTurn(machine: BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         #expect(try turn.definition("Next") == #"\E member \in {1, 2} : select(member)"#)
 
         let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
@@ -62,7 +62,7 @@ struct TypedActionParameterTests {
         _ = try emitter.machineMembers()
         let api = try #require(compiled.api.actions.first)
 
-        let turn = try CheckedTurn(machine: BoundOrderedAssignment.Machine.self, in: "TypedActionParameterFixtures.swift")
+        let turn = try CheckedTurn(machine: BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         let binder = try #require(turn.checked.actions.first?.parameters.first?.name.swift)
         #expect(turn.bundle.tla.split(separator: "\n").filter { $0.hasPrefix("select(\(binder)) == ") }.count == 1)
         let definition = try turn.definition("select")
@@ -71,12 +71,12 @@ struct TypedActionParameterTests {
         #expect(definition.contains("LET \(bindings.2) == \(bindings.1) IN"))
         #expect(definition.contains("value' = \(bindings.1)"))
         #expect(definition.contains("copied' = \(bindings.2)"))
-        let machine = try BoundOrderedAssignment.Machine.makeMachine()
+        let machine = try BoundOrderedAssignment(configuredWith: .init())
         #expect(try machine.actionCandidates() == [.select(member: 1), .select(member: 2)])
         for member in [1, 2] {
             var selected = machine
             try selected.send(.select(member: member))
-            #expect(selected.state.value == member && selected.state.copied == member)
+            #expect(selected.value == member && selected.copied == member)
             #expect(try machine.formalCall(for: .select(member: member)) ==
                 FormalActionCall(name: "select", arguments: [.int(member)]))
         }
@@ -85,13 +85,13 @@ struct TypedActionParameterTests {
 
     @Test("A typed step argument retains its domain, formal call, and assigned result")
     func declaredParametersPreserveNativeAndFormalBindings() throws {
-        let machine = try TypedParameterSelection.Machine.makeMachine()
+        let machine = try TypedParameterSelection(configuredWith: .init())
         #expect(try machine.enabledActions() == [.choose(selection: 1), .choose(selection: 2)])
         let result = try #require(TLAStateProjection.Token(validating: "result"))
         for selection in [1, 2] {
             var next = machine
             try next.send(.choose(selection: selection))
-            #expect(next.state.result == selection + 1)
+            #expect(next.result == selection + 1)
             #expect(try machine.formalCall(for: .choose(selection: selection)) ==
                 FormalActionCall(name: "choose", arguments: [.int(selection)]))
             #expect(try next.formalProjection(of: next.snapshot).value(for: result) == .int(selection + 1))
@@ -101,7 +101,7 @@ struct TypedActionParameterTests {
     @Test("Evaluation failures quantify every typed action argument and remain selected")
     func parameterizedEvaluationFailuresCoverEveryInvocation() throws {
         let file = "TypedActionParameterFixtures.swift"
-        let turn = try CheckedTurn(machine: TypedParameterSelection.Machine.self, in: file)
+        let turn = try CheckedTurn(machine: TypedParameterSelection.self, in: file)
         #expect(try turn.definition("Next") == #"\E selection \in {1, 2} : choose(selection)"#)
         #expect(try turn.definition("choose") == "result' = selection + 1")
 
@@ -132,7 +132,7 @@ struct TypedActionParameterTests {
         let regular = try checkedScenario(scenario, in: file)
         #expect(regular.tlaBundle.tla.contains(#"\E amount \in choices : advance(amount)"#))
         #expect(regular.tlaBundle.tla.contains("count' = count + amount"))
-        let overflow = CheckRequest<BoundStepEnabledness.Machine>("wideChoices", configuration: .init(choices: [1, Int.max]),
+        let overflow = CheckRequest<BoundStepEnabledness>("wideChoices", configuration: .init(choices: [1, Int.max]),
             checking: [], deadlock: nil)
         let rendered = try checkedScenario(overflow, in: file)
         let bundle = rendered.tlaBundle
@@ -148,7 +148,7 @@ struct TypedActionParameterTests {
 extension TypedActionParameterTests {
     @Test("collection updates accept typed keys and replacement parameters")
     func collectionUpdatesPreserveParameters() throws {
-        let machine = try CollectionParameterUpdates.Machine.makeMachine()
+        let machine = try CollectionParameterUpdates(configuredWith: .init())
         #expect(try machine.enabledActions().count == 4)
         let table = try #require(TLAStateProjection.Token(validating: "table"))
         let partial = try #require(TLAStateProjection.Token(validating: "partial"))
@@ -157,10 +157,10 @@ extension TypedActionParameterTests {
             for value in [1, 2] {
                 var next = machine
                 try next.send(.replace(key: key, value: value))
-                #expect(next.state.table[key] == value)
-                #expect(next.state.partial == [key: value])
-                #expect(next.state.sequence.element(at: 0) == value)
-                #expect(next.state.sequence.element(at: 1) == 0)
+                #expect(next.table[key] == value)
+                #expect(next.partial == [key: value])
+                #expect(next.sequence.element(at: 0) == value)
+                #expect(next.sequence.element(at: 1) == 0)
                 #expect(try machine.formalCall(for: .replace(key: key, value: value)) ==
                     FormalActionCall(name: "replace", arguments: [.string(key.rawValue), .int(value)]))
                 let projected = try next.formalProjection(of: next.snapshot)

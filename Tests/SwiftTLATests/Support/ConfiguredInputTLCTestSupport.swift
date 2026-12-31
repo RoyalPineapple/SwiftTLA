@@ -7,7 +7,7 @@ import UpstreamParity
 /// Retain the capture until the caller cleans its directory, so a control can compare against the same TLC run.
 @discardableResult
 func expectCompleteConfiguredTLCMatch<Scenario: ModelValidationScenario>(scenario: Scenario, caseID: String,
-    rendered: any GraphSpecification, maximumStates: Int, in directory: URL
+    rendered: any GraphSpecification, maximumStates: Int, in directory: URL, violations: Set<String> = []
 ) throws -> (nativeReport: NativeValidationReport, oracle: URL) {
     let project = packageRoot()
     let toolRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
@@ -41,8 +41,10 @@ func expectCompleteConfiguredTLCMatch<Scenario: ModelValidationScenario>(scenari
     try #require(comparison.result == .exact, "\(caseID): \(detail)")
     #expect(Set(comparison.properties.keys) == rendered.checkNames)
     #expect(comparison.properties.count == scenario.checking.properties.count)
+    #expect(violations.isSubset(of: rendered.checkNames))
     for (name, verdict) in comparison.properties {
-        let expected: ValidationVerdict = rendered.reachabilityNames.contains(name) ? .reached : .satisfied
+        let expected: ValidationVerdict = violations.contains(name) ? .violated
+            : (rendered.reachabilityNames.contains(name) ? .reached : .satisfied)
         #expect(verdict == expected, "\(caseID): \(name)")
     }
     return (swiftReport, oracle)

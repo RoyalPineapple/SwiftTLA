@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SchedulingAllocatorChecks {
-    package typealias Run = PortCheck<SchedulingAllocatorModel.Machine>
+    package typealias Run = PortCheck<SchedulingAllocatorModel>
 
     package static var published: Run {
         get throws {

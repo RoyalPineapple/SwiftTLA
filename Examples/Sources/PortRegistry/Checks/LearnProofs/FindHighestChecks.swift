@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum FindHighestChecks {
-    package typealias Run = PortCheck<FindHighestModel.Machine>
+    package typealias Run = PortCheck<FindHighestModel>
 
     package static let mcFindHighest: Run = .init("MCFindHighest",
                     configuration: .init(maxLength: 3, maxNat: 4),

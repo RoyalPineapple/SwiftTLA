@@ -113,6 +113,7 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         case .nominalRecord(let name, _): name
         case .finite: "FiniteValue"
         case .union: "UnionValue"
+        case .oneOf(_, let wrapped) where optionalScalar != nil: wrapped.swiftType + "?"
         case .oneOf(let first, let second): "OneOf<\(first.swiftType), \(second.swiftType)>"
         case .set(let element): "Set<\(element.swiftType)>"
         case .array(let element): "[\(element.swiftType)]"
@@ -326,4 +327,16 @@ extension CompiledValueType {
         return alternatives.count == 1 ? alternatives[0] : .union(alternatives)
     }
 
+}
+
+extension CompiledValueType {
+    // Scalar optionals use Swift's native two cases. Only the absent arm has a
+    // fixed atom. The wrapped domain remains Int or Bool, never a sampled set.
+    package static let missingScalar = CompiledValue.constant("None")
+
+    package var optionalScalar: Self? {
+        guard case .oneOf(.finite(let missing), let element) = self,
+              missing == [Self.missingScalar], element == .int || element == .bool else { return nil }
+        return element
+    }
 }

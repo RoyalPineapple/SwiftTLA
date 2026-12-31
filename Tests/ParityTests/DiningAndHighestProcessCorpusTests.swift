@@ -41,7 +41,7 @@ struct DiningAndHighestProcessCorpusTests {
         let initialMachines = try FindHighestChecks.shortSequences.request.initialMachines()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         for input in [[], [2, 1]] {
-            var machine = try #require(initialMachines.first { $0.state.values == input })
+            var machine = try #require(initialMachines.first { $0.values == input })
             func position(_ expected: String) throws {
                 let formal = try machine.formalProjection(of: machine.snapshot)
                 #expect(formal.entries.map(\.token.description) == ["f", "h", "i", "pc"])
@@ -51,14 +51,17 @@ struct DiningAndHighestProcessCorpusTests {
             try position("lb")
             for index in input.indices {
                 try machine.step(.scanNextValue)
-                #expect(machine.state.nextIndex == index + 2)
-                #expect(machine.state.highest == input[...index].max())
+                #expect(machine.nextIndex == index + 2)
+                #expect(machine.highest == input[...index].max())
                 try position("lb")
             }
-            let atEnd = machine.state
+            let atEnd = machine
             try machine.step(.scanNextValue)
             try position("Done")
-            #expect(machine.state == atEnd)
+            #expect(machine != atEnd)
+            #expect(machine.values == atEnd.values)
+            #expect(machine.highest == atEnd.highest)
+            #expect(machine.nextIndex == atEnd.nextIndex)
             let enabled = try machine.enabledActions()
             #expect(enabled.count == 1)
             let terminal = try #require(enabled.first)

@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 import SwiftTLAMacros
 import Testing
 
@@ -28,9 +28,9 @@ struct ReductionConfiguredLeaf {
 }
 
 struct ReductionStateTests {
-    @Test func scalarRestoresANoninitialSnapshot() throws {
-        typealias Machine = ReductionScalar.Machine
-        let start = try Machine.makeMachine()
+    @Test func scalarProjectsANoninitialSnapshot() throws {
+        typealias Machine = ReductionScalar
+        let start = try Machine(configuredWith: .init())
         let projectedConfiguration = try start._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
         #expect(configuration.entries.isEmpty)
@@ -41,21 +41,17 @@ struct ReductionStateTests {
         let projection = try reached.formalProjection(of: reached.snapshot)
         let token = try #require(TLAStateProjection.Token(validating: "count"))
         #expect(projection.value(for: token) == .int(2))
-        let restoredMachine = try start._restoringReductionState(projection)
-        let restored = try #require(restoredMachine)
-        #expect(restored.snapshot == reached.snapshot)
-        #expect(restored.state.count == 2)
-        let restoredConfiguration = try restored._reductionConfiguration()
-        #expect(restoredConfiguration == configuration)
-        #expect(start.state.count == 0)
+        #expect(reached.count == 2)
+        #expect(try reached._reductionConfiguration() == configuration)
+        #expect(start.count == 0)
         try expectDigest(Machine._compiledSwiftDigest)
     }
 
-    @Test func configuredLeafRestoresStateWithItsOwnConfiguration() throws {
-        typealias Machine = ReductionConfiguredLeaf.Machine
-        let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
-        let differentAmount = try Machine.makeMachine(configuration: .init(amount: 5, permitsAdvance: true))
-        let differentPermission = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: false))
+    @Test func configuredLeafRetainsItsOwnConfiguration() throws {
+        typealias Machine = ReductionConfiguredLeaf
+        let start = try Machine(configuredWith: .init(amount: 3, permitsAdvance: true))
+        let differentAmount = try Machine(configuredWith: .init(amount: 5, permitsAdvance: true))
+        let differentPermission = try Machine(configuredWith: .init(amount: 3, permitsAdvance: false))
         let projectedConfiguration = try start._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
         let amount = try #require(TLAStateProjection.Token(validating: "amount"))
@@ -77,62 +73,62 @@ struct ReductionStateTests {
         let result = try reply.value(as: Int.self)
         #expect(result == 3)
         let projection = try outcome.member.formalProjection(of: outcome.member.snapshot)
-        let restoredMachine = try start._restoringReductionState(projection)
-        let restored = try #require(restoredMachine)
-        #expect(restored.snapshot == outcome.member.snapshot)
-        #expect(restored.configuration == start.configuration)
-        #expect(restored.state.count == 3)
-        #expect(restored.state.advanced)
-        let restoredConfiguration = try restored._reductionConfiguration()
-        #expect(restoredConfiguration == configuration)
-        #expect(start.state.count == 0)
-        #expect(!start.state.advanced)
-
-        // The restored machine retains its configuration for future action execution.
-        let nextSteps = try restored.inputBindings(for: .advance)
+        let count = try #require(TLAStateProjection.Token(validating: "count"))
+        let advanced = try #require(TLAStateProjection.Token(validating: "advanced"))
+        #expect(projection.value(for: count) == .int(3))
+        #expect(projection.value(for: advanced) == .bool(true))
+        #expect(outcome.member.configuration == start.configuration)
+        #expect(try outcome.member._reductionConfiguration() == configuration)
+        let nextSteps = try outcome.member.inputBindings(for: .advance)
         let next = try #require(nextSteps.first)
-        #expect(next.member.state.count == 6)
+        #expect(next.member.count == 6)
         let nextReply = try #require(next.requests.first)
         let nextResult = try nextReply.value(as: Int.self)
         #expect(nextResult == 6)
-
-        // Decode false and zero into a machine currently holding true and a nonzero value.
-        let original = try start.formalProjection(of: start.snapshot)
-        let resetMachine = try next.member._restoringReductionState(original)
-        let reset = try #require(resetMachine)
-        #expect(reset.snapshot == start.snapshot)
-        #expect(reset.state.count == 0)
-        #expect(!reset.state.advanced)
-        #expect(reset.configuration == start.configuration)
+        #expect(start.count == 0)
+        #expect(!start.advanced)
         try expectDigest(Machine._compiledSwiftDigest)
     }
 
     @Test func configurationProjectionRetainsFalseAndZero() throws {
-        typealias Machine = ReductionConfiguredLeaf.Machine
-        let machine = try Machine.makeMachine(configuration: .init(amount: 0, permitsAdvance: false))
+        typealias Machine = ReductionConfiguredLeaf
+        let machine = try Machine(configuredWith: .init(amount: 0, permitsAdvance: false))
         let projectedConfiguration = try machine._reductionConfiguration()
         let configuration = try #require(projectedConfiguration)
         let amount = try #require(TLAStateProjection.Token(validating: "amount"))
         let permission = try #require(TLAStateProjection.Token(validating: "permitsAdvance"))
         #expect(configuration.value(for: amount) == .int(0))
         #expect(configuration.value(for: permission) == .bool(false))
-        let projection = try machine.formalProjection(of: machine.snapshot)
-        let restoredMachine = try machine._restoringReductionState(projection)
-        let restored = try #require(restoredMachine)
-        let restoredConfiguration = try restored._reductionConfiguration()
-        #expect(restoredConfiguration == configuration)
-        let wrongFields = try? machine._restoringReductionState(configuration)
-        #expect(wrongFields == nil)
+        let steps = try machine.inputBindings(for: .advance)
+        let unchanged = try #require(steps.first)
+        #expect(unchanged.member.snapshot == machine.snapshot)
+        #expect(try unchanged.member._reductionConfiguration() == configuration)
     }
 
     @Test func rejectsInvalidRestoredFieldSetsAndTypes() throws {
-        typealias Machine = ReductionConfiguredLeaf.Machine
-        let start = try Machine.makeMachine(configuration: .init(amount: 3, permitsAdvance: true))
+        typealias Machine = ReductionConfiguredLeaf
+        let start = try Machine(configuredWith: .init(amount: 3, permitsAdvance: false))
+        let node = LinkedNode(path: "leaf", index: 0, starts: [SystemMemberState(start)], route: nil,
+                              copies: false, bounds: [:], selection: [], children: [], reason: nil) { _, _, _ in
+            .init(refused: [], failed: [], reached: [], idle: true)
+        }
+        let children = try LinkedSearch()
+        var keys: [SystemMemberState] = []
+        let graph = try discoverMember(start, node: node, children: children, limit: 1, keys: &keys)
+        let relation = try graph.partition(budget: 10)
+        let rebound: (TLAStateProjection) throws -> [SystemMemberState] = { projection in
+            let archive = try LinkedArchive(keys: [projection], graph: graph, relation: relation)
+            return try archive.rebind(start, node: node, children: children).ordered
+        }
+        let projection = try start.formalProjection(of: start.snapshot)
+        #expect(try rebound(projection) == keys)
+        let settings = try #require(try start._reductionConfiguration())
+        #expect(throws: LinkedPlanError.self) { _ = try rebound(settings) }
         let count = try #require(TLAStateProjection.Token(validating: "count"))
         let advanced = try #require(TLAStateProjection.Token(validating: "advanced"))
         let extra = try #require(TLAStateProjection.Token(validating: "extra"))
-        let validCount = TLAStateProjection.Entry(token: count, value: .int(3))
-        let validAdvanced = TLAStateProjection.Entry(token: advanced, value: .bool(true))
+        let validCount = TLAStateProjection.Entry(token: count, value: .int(0))
+        let validAdvanced = TLAStateProjection.Entry(token: advanced, value: .bool(false))
         let invalid: [[TLAStateProjection.Entry]] = [
             [validCount],
             [validAdvanced],
@@ -142,8 +138,7 @@ struct ReductionStateTests {
         ]
         for entries in invalid {
             let projection = try TLAStateProjection(validating: entries)
-            let restored = try? start._restoringReductionState(projection)
-            #expect(restored == nil)
+            #expect(throws: LinkedPlanError.self) { _ = try rebound(projection) }
         }
     }
 

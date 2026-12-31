@@ -3,7 +3,7 @@
 
 import argparse
 from collections import Counter
-from itertools import product
+from itertools import chain, product
 import json
 from pathlib import Path
 import re
@@ -13,7 +13,7 @@ import sys
 def cases():
     for method, engines in (("admissionPolicy", ("admission-view", "admission-boundary")),
                             ("globalFreezePolicy", ("freeze-rejected", "freeze-first-hit")),
-                            ("replayControl", ("replay-control",))):
+                            ("replayOccurrences", ("replay-occurrences",))):
         for engine in engines:
             yield (f"AdmissionAndReplayTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
     for suite, method, engines in (("TemporalEnginePolicyTests", "checksPoliciesWithTLC", ("temporal-policy", "temporal-evidence")),
@@ -165,9 +165,9 @@ def cases():
     yield ("CheckedOutputTLCTests/roomForTwoAtOneAddress",
            "Semantic probe · linked-copy-capacity · TLC=19 states and 51 labeled edges with room for two")
     yield ("CheckedOutputTLCTests/processCopies",
-           "Semantic probe · process-copies · TLC=10 owned states, 50 linked states, exact labeled edges for 2 ids")
-    yield ("CheckedOutputTLCTests/singletonRunsBeforeHire",
-           "Semantic probe · mixed-process-copies · TLC=owned singleton runs before the first hire")
+           "Semantic probe · process-copies · TLC=18 owned states, 50 linked states, exact labeled edges for 2 ids")
+    yield ("CheckedOutputTLCTests/singletonCompetesWithHire",
+           "Semantic probe · mixed-process-copies · TLC=owned singleton and both hires are offered at startup")
     yield ("CheckedOutputTLCTests/unfinishedCopiesCanDeadlock",
            "Semantic probe · stalled-process-copies · TLC=deadlock for blocked owned and linked workers")
     yield ("CheckedOutputTLCTests/refusedMessageIsAFinding",
@@ -279,7 +279,7 @@ def supplemental_receipts():
         yield f"Semantic probe · temporal-judge-{problem} · TLC=completed"
     for case in (
         "both-omitted", "cycle", "earliest", "empty", "idle", "input", "later-cycle", "parallel",
-        "parallel-first", "self", "separate-roots",
+        "parallel-first", "self", "separate-roots", "guard-with-escape", "cycle-with-escape",
     ):
         yield f"Semantic probe · inside-run-{case} · TLC=completed"
 
@@ -343,15 +343,23 @@ def liveness_rows(lines):
     return observations
 
 
+def check_ordinary(lines):
+    if any(line.startswith(("Liveness rows ", "Checker batch ")) for line in lines):
+        raise ValueError("Ordinary job repeated the temporal suite")
+
+
+def formal_batches(formal):
+    lines = formal.read_text().splitlines()
+    if any(line.startswith("Liveness rows ") for line in lines):
+        raise ValueError("TLC supplement repeated native liveness cases")
+    return checker_batches(lines, "tlc")
+
+
 def reconcile(native, formal=None):
     lines = native.read_text().splitlines()
-    liveness_rows(lines)
     states = checker_batches(lines, "native")
     if formal is not None:
-        formal_lines = formal.read_text().splitlines()
-        if any(line.startswith("Liveness rows ") for line in formal_lines):
-            raise ValueError("TLC supplement repeated native liveness cases")
-        observed = checker_batches(formal_lines, "tlc")
+        observed = formal_batches(formal)
         for key in states:
             if observed[key] != states[key]:
                 raise ValueError(f"{key} had {states[key]} native states and {observed[key]} TLC states")
@@ -363,51 +371,68 @@ PRODUCTS = ("SwiftTLATests", "SwiftTLAGateTests")
 SERIAL_TLC = {"SystemSchedulingModelTests/tlcChecksTheClaims", "CheckerSelfCheckTests/comparesSmallGraphs"}
 
 
-def observed(path, *, native=False):
+def observed(path, *, native=False, multiple_products=False):
+    """SwiftPM can append one complete Swift Testing run per test product."""
+    finished, skipped = set(), set()
+    with path.open() as stream:
+        for first in stream:
+            if (finished or skipped) and not multiple_products:
+                raise ValueError(f"{path}: repeated Swift Testing run")
+            ran, omitted = observed_run(path, chain((first,), stream), native)
+            if (ran | omitted) & (finished | skipped):
+                raise ValueError(f"{path}: repeated function across test products")
+            finished.update(ran)
+            skipped.update(omitted)
+    if not finished and not skipped:
+        raise ValueError(f"{path}: no Swift Testing run")
+    return finished, skipped
+
+
+def observed_run(path, stream, native):
     """Swift Testing v0. Use function IDs, never display labels or source file stems."""
     declared, started, ended, skipped = {}, Counter(), Counter(), Counter()
     begins, finishes, arguments = Counter(), Counter(), Counter()
     suites = set()
     known = set()
     opened = closed = 0
-    with path.open() as stream:
-        for line in stream:
-            record = json.loads(line)
-            if record["version"] != 0:
-                raise ValueError(f"{path}: unsupported Swift Testing event stream")
-            item = record["payload"]
-            kind = item["kind"]
-            if record["kind"] == "test" and kind == "suite":
-                suites.add(item["id"])
-            elif record["kind"] == "test" and kind == "function":
-                test = item["id"]
-                if test in declared:
-                    raise ValueError(f"{path}: duplicate test {test}")
-                declared[test] = item["isParameterized"]
-                if item["isParameterized"]:
-                    arguments.update((test, case["id"]) for case in item.get("_testCases", ()))
-            elif record["kind"] == "event":
-                if kind == "runStarted":
-                    opened += 1
-                elif kind == "runEnded":
-                    closed += 1
-                    completion = "passWithKnownIssue" if known else "pass"
-                    summary = [msg["text"] for msg in item["messages"] if msg["symbol"] == completion]
-                    if len(summary) != 1 or not re.match(rf"Test run with {len(declared)} tests? ", summary[0]):
-                        raise ValueError(f"{path}: missing clean completion for {len(declared)} functions")
-                elif kind == "issueRecorded":
-                    # Native #check tests can intentionally receive and inspect a public issue.
-                    if not native or item["issue"].get("isKnown") is not True:
-                        raise ValueError(f"{path}: unexpected issue")
-                    known.add(item["testID"])
-                elif kind in ("testStarted", "testEnded", "testSkipped"):
-                    target = {"testStarted": started, "testEnded": ended, "testSkipped": skipped}[kind]
-                    target[item["testID"]] += 1
-                elif kind in ("testCaseStarted", "testCaseEnded"):
-                    target = begins if kind == "testCaseStarted" else finishes
-                    target[item["testID"], item.get("_testCase", {}).get("id")] += 1
-                elif kind in ("testCancelled", "testCaseCancelled"):
-                    raise ValueError(f"{path}: cancellation")
+    for line in stream:
+        record = json.loads(line)
+        if record["version"] != 0:
+            raise ValueError(f"{path}: unsupported Swift Testing event stream")
+        item = record["payload"]
+        kind = item["kind"]
+        if record["kind"] == "test" and kind == "suite":
+            suites.add(item["id"])
+        elif record["kind"] == "test" and kind == "function":
+            test = item["id"]
+            if test in declared:
+                raise ValueError(f"{path}: duplicate test {test}")
+            declared[test] = item["isParameterized"]
+            if item["isParameterized"]:
+                arguments.update((test, case["id"]) for case in item.get("_testCases", ()))
+        elif record["kind"] == "event":
+            if kind == "runStarted":
+                opened += 1
+            elif kind == "runEnded":
+                closed += 1
+                completion = "passWithKnownIssue" if known else "pass"
+                summary = [msg["text"] for msg in item["messages"] if msg["symbol"] == completion]
+                if len(summary) != 1 or not re.match(rf"Test run with {len(declared)} tests? ", summary[0]):
+                    raise ValueError(f"{path}: missing clean completion for {len(declared)} functions")
+                break
+            elif kind == "issueRecorded":
+                # Native #check tests can intentionally receive and inspect a public issue.
+                if not native or item["issue"].get("isKnown") is not True:
+                    raise ValueError(f"{path}: unexpected issue")
+                known.add(item["testID"])
+            elif kind in ("testStarted", "testEnded", "testSkipped"):
+                target = {"testStarted": started, "testEnded": ended, "testSkipped": skipped}[kind]
+                target[item["testID"]] += 1
+            elif kind in ("testCaseStarted", "testCaseEnded"):
+                target = begins if kind == "testCaseStarted" else finishes
+                target[item["testID"], item.get("_testCase", {}).get("id")] += 1
+            elif kind in ("testCancelled", "testCaseCancelled"):
+                raise ValueError(f"{path}: cancellation")
     if (opened, closed) != (1, 1) or not declared or started != ended or begins != finishes:
         raise ValueError(f"{path}: incomplete or repeated Swift Testing run")
     orphaned = (started.keys() | skipped.keys()) - suites - declared.keys()
@@ -497,7 +522,10 @@ if __name__ == "__main__":
     mode.add_argument("--filter", action="store_true")
     mode.add_argument("--serial-tlc", action="store_true")
     mode.add_argument("--log", type=Path)
+    mode.add_argument("--liveness", type=Path)
     mode.add_argument("--native", type=Path)
+    mode.add_argument("--formal", type=Path)
+    parser.add_argument("--temporal-log", type=Path, help="ordinary-temporal log for the paired TLC comparison")
     mode.add_argument("--supplement", type=Path, metavar="ORDINARY")
     parser.add_argument("--observed", type=Path, metavar="EVENTS")
     args = parser.parse_args()
@@ -507,8 +535,14 @@ if __name__ == "__main__":
         print(exact_filter({test for test, _ in cases()}))
     elif args.serial_tlc:
         print(exact_filter(SERIAL_TLC))
+    elif args.liveness:
+        liveness_rows(args.liveness.read_text().splitlines())
+        reconcile(args.liveness)
+    elif args.formal:
+        batches = formal_batches(args.formal)
+        print(f"Checker · 34 batches, 4,128 inputs, {sum(batches.values())} states (TLC)")
     elif args.native:
-        reconcile(args.native)
+        check_ordinary(args.native.read_text().splitlines())
         directory = args.native.parent
         serial = directory / "ConcurrentNativeCheckTests.jsonl"
         ran, skipped = observed(serial)
@@ -521,7 +555,9 @@ if __name__ == "__main__":
             selection = supplement(args.supplement, args.observed)
             if args.observed:
                 check_supplemental_receipts((args.observed / "swift-test.log").read_text())
-                reconcile(args.supplement / "swift-test.log", args.observed / "swift-test.log")
+                if not args.temporal_log:
+                    parser.error("--supplement with --observed requires --temporal-log")
+                reconcile(args.temporal_log, args.observed / "swift-test.log")
             if selection:
                 print(selection)
         except (OSError, KeyError, ValueError, IndexError) as error:

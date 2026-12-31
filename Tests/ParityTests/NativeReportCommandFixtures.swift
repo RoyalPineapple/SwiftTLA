@@ -2,9 +2,9 @@ import PortTestScope
 import SwiftTLA
 import UpstreamParity
 
-private let diagnosticModels: [PortModel] = [
+private let diagnosticModels: [CorpusEntry] = [
     .init(id: "report-history", file: "ValidationModels/ReportCommandModels.swift", scenarios: {
-        typealias Scenario = CheckRequest<ReportCommandHistory.Machine>
+        typealias Scenario = CheckRequest<ReportCommandHistory>
         return [
             Scenario("byPhase", checking: [.historyBelowTwo], deadlock: nil, view: "phaseKey"),
             Scenario("full", checking: [.historyBelowTwo], deadlock: nil),
@@ -20,8 +20,8 @@ private let diagnosticModels: [PortModel] = [
 // The command decodes the complete published manifest before selecting a diagnostic scenario.
 let nativeReportCommandCatalog = withPublishedPorts {
     let ports = PortCatalog.current
-    return PortCatalog(modelDirectory: ports.modelDirectory, models: ports.models + diagnosticModels,
-        assumptions: ports.assumptions, refinements: ports.refinements, sources: ports.sources,
+    return PortCatalog(models: ports.models + diagnosticModels,
+        assumptions: ports.assumptions,
         referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples,
         referenceConstants: ports.referenceConstants, referenceVariants: ports.referenceVariants,
         referenceValues: ports.referenceValues, referenceCounters: ports.referenceCounters,
@@ -30,7 +30,7 @@ let nativeReportCommandCatalog = withPublishedPorts {
 }
 
 extension ReportCommandClock {
-    static func scenarios() -> [CheckRequest<Machine>] {
+    static func scenarios() -> [CheckRequest<Self>] {
         [.init("midnight", checking: [.validTime], deadlock: nil, interactions: .init([
             .init("midnightRollover", sending: .tick,
                   from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 0, minute: 0, second: 0))
@@ -39,7 +39,7 @@ extension ReportCommandClock {
 }
 
 struct ExactReportCommandScenario: ModelValidationScenario {
-    typealias Machine = ReportCommandHistory.Machine
+    typealias Machine = ReportCommandHistory
     typealias Property = Machine.Property
 
     let base: CheckRequest<Machine>

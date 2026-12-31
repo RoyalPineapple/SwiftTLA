@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ChameneosChecks {
-    package typealias Run = PortCheck<ChameneosModel.Machine>
+    package typealias Run = PortCheck<ChameneosModel>
 
     package static let chameneos = run("Chameneos", meetingLimit: 4, creatureCount: 4)
     package static let oneMeeting = run("OneMeeting", meetingLimit: 1, creatureCount: 2)

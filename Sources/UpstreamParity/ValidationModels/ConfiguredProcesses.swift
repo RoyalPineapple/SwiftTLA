@@ -31,8 +31,8 @@ package struct ConfiguredProcessMachine {
 }
 
 extension ConfiguredProcessMachine {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    package static func scenarios() throws -> [CheckRequest<Self>] {
+        let properties = Set(Self.Property.allCases)
         return [
             .init("Empty", configuration: .init(nodes: []), checking: properties),
             .init("One", configuration: .init(nodes: [1]), checking: properties, expectingViolations: [.AllVisited]),
@@ -62,7 +62,7 @@ package struct WeaklyFairConfiguredProcessMachine {
 }
 
 extension WeaklyFairConfiguredProcessMachine {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
+    package static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),
             .init("One", configuration: .init(nodes: [1]), checking: [.AllVisited]),
@@ -94,7 +94,7 @@ package struct StronglyFairConfiguredProcessMachine {
 }
 
 extension StronglyFairConfiguredProcessMachine {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
+    package static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("Empty", configuration: .init(nodes: []), checking: [.AllVisited]),
             .init("One", configuration: .init(nodes: [1]), checking: [.AllVisited]),

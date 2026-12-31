@@ -43,6 +43,38 @@ struct TypedFacadeContractTests {
     }
   }
 
+  @Test("Native predicates short-circuit and symbolic predicates retain their one-based reads")
+  func nativeAndSymbolicReads() throws {
+    let values = [4, 7]
+    func accepted(_ slot: Int) -> Bool {
+      slot >= 0 && slot < values.count && values[slot] == values[1] && values[slot] != values[0]
+    }
+    #expect(!accepted(-1))
+    #expect(!accepted(values.count))
+
+    let slot = Var<Int>("slot")
+    let read = values[slot + 1]
+    let same = read == Expr(7)
+    let different = read != Expr(4)
+    let predicate = same && different
+    for index in values.indices {
+      #expect(try compiledValue(predicate.raw, values: [("slot", .int(index))]) == .bool(accepted(index)))
+    }
+  }
+
+  @Test("Set comparisons accept equal and distinct formal storage types")
+  func symbolicSetComparisons() throws {
+    let left = Set([4, 7]).expr
+    let right = Set([7, 4]).expr
+    let other = SetExpr<Int>.literal(4)
+    let equal = left == right
+    let unequal = left != right
+    let differentStorage = left != other
+    #expect(try compiledValue(equal.raw) == .bool(true))
+    #expect(try compiledValue(unequal.raw) == .bool(false))
+    #expect(try compiledValue(differentStorage.raw) == .bool(true))
+  }
+
   @Test("Integer-backed identities compare within their declared domain")
   func orderedIdentityPredicates() throws {
     enum Rank: Int, FiniteTLAValueDomain {
@@ -260,18 +292,61 @@ struct TypedFacadeContractTests {
 
   @Test("malformed struct operations report source-local errors")
   func invalidTypedDSLReportsSourceLocalDiagnostics() throws {
-    let build = try buildExternalConsumer("InvalidTypedDSL")
+    func client(field: String, domain: String) -> String {
+      """
+      import SwiftTLA
+      import SwiftTLAMacros
 
-    #expect(build.status != 0)
-    #expect(build.output.contains("The domain of 'person' is a finite collection of the parameter's type."))
-    // An action parameter without `@In` is no longer refused by the macro, which sees one model: the model may be
-    // held, and then the parameter takes what its holder sends. The gate, which reads the whole module, refuses it
-    // in a model nothing holds (`GateTests`), and `#check` refuses a model checked alone (`HolderSentCheckTests`).
+      @TLAModel
+      struct CarPark {
+          enum CarID: String, FiniteTLAValueDomain { case one }
+          struct Car: Hashable, Sendable { var floor: Int }
+          private(set) var cars: [CarID: Car] = [CarID.one: Car(floor: 0)]
 
-    let unknownField = try buildExternalConsumer("InvalidTypedDSLUnknownField")
-    #expect(unknownField.status != 0)
-    let fieldErrors = unknownField.output.split(separator: "\n").filter { $0.contains(": error:") }
-    #expect(fieldErrors.contains { $0.contains("InvalidTypedDSLUnknownField.swift:12:") && $0.contains("has no member 'person'") })
+          @Action mutating func advance() {
+              cars[.one]!.\(field) = 2
+          }
+      }
+
+      @TLAModel
+      struct Selection {
+          private(set) var selected = 0
+
+          @Action mutating func select(@In(\(domain)) person: Int) {
+              selected = person
+          }
+      }
+
+      @main struct Client {
+          static func main() {
+              var lot = CarPark()
+              lot.advance()
+              print(lot.cars[.one]!.floor)
+          }
+      }
+      """
+    }
+
+    let valid = try runExternalGeneratedConsumer(client(field: "floor", domain: "Set([1])"))
+    try #require(valid.status == 0, "\(valid.output)")
+    #expect(valid.output == "2\n")
+
+    let wrongDomain = #"Set(["alice"])"#
+    let source = client(field: "person", domain: wrongDomain)
+    let invalid = try runExternalGeneratedConsumer(files: [("Writes.swift", source)], run: false)
+    try #require(invalid.status != 0)
+    let errors = invalid.output.split(separator: "\n").filter { $0.contains(": error:") }
+    let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+    for (token, reason) in [
+      ("person = 2", "Value of type 'Car' has no member 'person'."),
+      (wrongDomain, "The domain of 'person' is a finite collection of the parameter's type."),
+    ] {
+      let row = try #require(lines.firstIndex { $0.contains(token) })
+      let start = try #require(lines[row].firstRange(of: token)?.lowerBound)
+      let column = lines[row][..<start].utf8.count + 1
+      let location = "Writes.swift:\(row + 1):\(column): error:"
+      #expect(errors.contains { $0.contains(location) && $0.contains(reason) }, "Expected \(location) \(reason), got \(errors)")
+    }
   }
 
   @Test("formal AST construction is explicit")

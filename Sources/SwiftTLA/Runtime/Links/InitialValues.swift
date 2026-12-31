@@ -1,12 +1,12 @@
 /// A leaf has a compiled initializer and no children. Read the chosen value
 /// with its control fields, after removing any arriving effects.
-public extension SystemMemberModel where Machine: GeneratedModelMachine {
+public extension SystemMemberModel where _SwiftTLACheckerSubject: GeneratedModelMachine {
     @_documentation(visibility: internal)
     static var _hasLinkedMembers: Bool { false }
 
     @_documentation(visibility: internal)
-    static func _initialValues(configuration: Machine.Configuration, checking: inout _FixedConfiguration?) throws -> [Self] {
-        let alternatives = try Machine._starts(configuration: configuration, sampled: false)
+    static func _initialValues(configuration: _SwiftTLACheckerSubject.Configuration, checking: inout _FixedConfiguration?) throws -> [Self] {
+        let alternatives = try _SwiftTLACheckerSubject._starts(configuration: configuration, sampled: false)
         try checking?.checkLeaf(alternatives)
         return try alternatives.map { try $0._systemStep().member._systemModel() }
     }
@@ -14,19 +14,15 @@ public extension SystemMemberModel where Machine: GeneratedModelMachine {
 
 /// A linked subtree cannot be started separately by the value that owns it.
 /// Its enclosing root supplies its links and starts the whole network.
-public extension SystemMemberModel where Machine: _ConfiguredStarts {
+public extension SystemMemberModel where _SwiftTLACheckerSubject: _ConfiguredStarts {
     @_documentation(visibility: internal)
     @_disfavoredOverload
-    static func _initialValues(configuration _: Machine.Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
-        throw SystemMachineError.unresolvedLink(String(describing: Self.self))
+    static func _initialValues(configuration _: _SwiftTLACheckerSubject.Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
+        throw ModelCompositionError.unresolvedLink(String(describing: Self.self))
     }
 }
 
 extension SystemMemberModel {
-    /// A copy without process families already carries its start in its stored properties.
-    @_documentation(visibility: internal)
-    public mutating func _swiftTLAStartCopy() {}
-
     @_documentation(visibility: internal)
     public static func _swiftTLAStartCopies(_: inout [MemberID<Self>: Self]) {}
 }
@@ -36,7 +32,7 @@ extension SystemMemberModel {
 /// A live start passes nil. No evidence is stored in the application or graph.
 @_documentation(visibility: internal)
 public struct _FixedConfiguration: Sendable {
-    var unavailable: SystemMachineError?
+    var unavailable: ModelCompositionError?
 
     private mutating func check<Value>(first: Value?, model: String, assumption: String,
                                        holds: (Value) throws -> Bool) throws {

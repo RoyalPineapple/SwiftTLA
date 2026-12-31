@@ -65,18 +65,19 @@ package struct DependencyOrder {
 
     // One run of dependencies for each declaration, in declaration order; each run increases.
     @Assumption var validConfiguration: Bool {
-        count >= 0 && offsets.count == count + 1
+        let shape: Bool = count >= 0 && offsets.count == count + 1
             && offsets[0] == 0 && offsets[count] == targets.count
-            && (0..<count).allSatisfy { number in offsets[number] <= offsets[(number + 1)] }
-            && (0..<count).allSatisfy { number in
-                offsets[number] == offsets[(number + 1)]
-                    || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { dependency in
-                        targets[dependency - 1] < targets[dependency]
-                    }
+        let ordered: Bool = shape && (0..<count).allSatisfy { number in offsets[number] <= offsets[(number + 1)] }
+        let increasing: Bool = ordered && (0..<count).allSatisfy { number in
+            let start: Int = offsets[number]
+            let end: Int = offsets[number + 1]
+            return start == end || (start + 1..<end).allSatisfy { dependency in
+                targets[dependency - 1] < targets[dependency]
             }
-            && (0..<targets.count).allSatisfy { dependency in
-                targets[dependency] >= 1 && targets[dependency] <= count
-            }
+        }
+        return increasing && (0..<targets.count).allSatisfy { dependency in
+            targets[dependency] >= 1 && targets[dependency] <= count
+        }
     }
 
     /// Whether declaration `number` is unplaced and everything it depends on is placed.
@@ -223,9 +224,10 @@ package struct DependencyOrder {
                     rank[path[slot] - 1] == 0 && onPath[path[slot] - 1] == (slot + 1)
                 }
                 && (1..<path.count).allSatisfy { slot in
-                    (offsets[path[slot - 1] - 1]..<offsets[path[slot - 1]]).contains { edge in
+                    let previous: Int = path[slot - 1]
+                    return (offsets[previous - 1]..<offsets[previous]).contains { edge in
                         targets[edge] == path[slot]
-                            && (offsets[path[slot - 1] - 1] + 1..<(edge + 1))
+                            && (offsets[previous - 1] + 1..<(edge + 1))
                                 .allSatisfy { before in rank[targets[before - 1] - 1] > 0 }
                     }
                 }
@@ -251,15 +253,16 @@ package struct DependencyOrder {
     // The cycle is the suffix of the path from the first declaration the walk met twice, closed by the
     // dependency the walk followed last, which is the first unplaced one of the path's last declaration.
     @Invariant var cycleIsFirstRepeatedPathSuffix: Bool {
-        position != .finished || cycle.isEmpty || (candidate >= 1 && candidate <= count && onPath[candidate - 1] > 0
-            && path.count > 0 && cycle.count == path.count - onPath[candidate - 1] + 2
-            && cycle[cycle.count - 1] == candidate
-            && (0..<cycle.count - 1).allSatisfy { slot in
-                cycle[slot] == path[onPath[candidate - 1] + slot - 1]
-            }
-            && edge >= offsets[path[path.count - 1] - 1] && edge < offsets[path[path.count - 1]]
-            && targets[edge] == candidate
-            && (offsets[path[path.count - 1] - 1]..<edge).allSatisfy { earlier in rank[targets[earlier] - 1] > 0 })
+        if position != .finished || cycle.isEmpty { return true }
+        guard candidate >= 1 && candidate <= count else { return false }
+        let first: Int = onPath[candidate - 1]
+        guard first > 0 && path.count > 0 && cycle.count == path.count - first + 2 else { return false }
+        let suffix: Bool = cycle[cycle.count - 1] == candidate
+            && (0..<cycle.count - 1).allSatisfy { slot in cycle[slot] == path[first + slot - 1] }
+        guard suffix else { return false }
+        let last: Int = path[path.count - 1]
+        let closes: Bool = edge >= offsets[last - 1] && edge < offsets[last] && targets[edge] == candidate
+        return closes && (offsets[last - 1]..<edge).allSatisfy { earlier in rank[targets[earlier] - 1] > 0 }
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }

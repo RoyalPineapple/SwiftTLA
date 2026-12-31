@@ -7,8 +7,8 @@ import Testing
 struct StructModuleNameTests {
     @Test("The macro and source compiler both evaluate the complete initializer RHS")
     func compoundInitializer() throws {
-        let machine = try NamedCounter.Machine.makeMachine(configuration: .init(start: 3))
-        #expect(machine.state.count == 2)
+        let machine = try NamedCounter(configuredWith: .init(start: 3))
+        #expect(machine.count == 2)
         let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
         let parameter = try #require(model.program.layout.parameters.first)
         let entry = try #require(model.program.behavior.initializations.first)
@@ -24,18 +24,18 @@ struct StructModuleNameTests {
     @Test("The published module name and Swift declaration name belong to the same compiled model")
     func publishedModule() throws {
         let configuration = NamedCounter.Configuration(start: 6)
-        let scenario = CheckRequest<NamedCounter.Machine>("Named", configuration: configuration, checking: [])
+        let scenario = CheckRequest<NamedCounter>("Named", configuration: configuration, checking: [])
         let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
         let module = try checkedScenario(scenario, in: "StructModuleNameFixtures.swift").tlaBundle.root
         #expect(module.name == "PublishedNamedCounter")
         #expect(module.tla.contains("MODULE PublishedNamedCounter "))
-        #expect(CheckRequest<NamedCounter.Machine>.modelDeclarationName == "NamedCounter")
+        #expect(CheckRequest<NamedCounter>.modelDeclarationName == "NamedCounter")
         #expect(model.program.identity.value == scenario.compilationIdentity)
 
-        var machine = try NamedCounter.Machine.makeMachine(configuration: configuration)
-        #expect(machine.state.count == 5)
+        var machine = try NamedCounter(configuredWith: configuration)
+        #expect(machine.count == 5)
         try machine.send(.advance)
-        #expect(machine.state.count == 6)
+        #expect(machine.count == 6)
     }
 
     @Test("Without @TLAName the compiler uses the Swift declaration name")

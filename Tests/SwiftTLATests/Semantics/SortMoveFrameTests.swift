@@ -46,7 +46,7 @@ extension SortAlgorithm {
             let run = try MergeSortRun(input: input)
             // The rule of the model's invariant `itemsArePermutationOfInputOutsideTheCopyBack`.
             return try finish(try recordedMoves(of: run, limit: run.machine.configuration.stepBound) { run in
-                let state = run.machine.state
+                let state = run.machine
                 return state.copied > state.low && state.copied < state.high
             })
         }
@@ -56,16 +56,16 @@ extension SortAlgorithm {
     fileprivate func stepsToCompletion(_ input: [Int]) throws -> Int {
         switch self {
         case .bubble:
-            var machine = try BubbleSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try BubbleSort(configuredWith: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         case .insertion:
-            var machine = try InsertionSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try InsertionSort(configuredWith: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         case .selection:
-            var machine = try SelectionSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try SelectionSort(configuredWith: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         case .merge:
-            var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try MergeSort(configuredWith: .init(input: input))
             return try machine.runToCompletion(maximumSteps: machine.configuration.stepBound)
         }
     }

@@ -78,8 +78,8 @@ struct CollectionExtremumTests {
     @Test("The checked graph has the hand-counted states and keeps every invariant")
     func checkedGraphMatchesTheHandCount() throws {
         _ = try compiledFixture(CollectionExtremes.self, in: Self.fixture)
-        let graph = try CheckRequest<CollectionExtremes.Machine>(
-            "extremes", checking: Set(CollectionExtremes.Machine.Property.allCases)).explore(maximumStates: 100)
+        let graph = try CheckRequest<CollectionExtremes>(
+            "extremes", checking: Set(CollectionExtremes.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.states.count == 9)
         #expect(graph.transitions.values.map(\.count).reduce(0, +) == 14)
@@ -88,8 +88,8 @@ struct CollectionExtremumTests {
     @Test("Swift's min, max and abs on Ints read as the IF the same Swift spells, with the hand-counted states")
     func standardIntFunctionsMatchTheHandCount() throws {
         _ = try compiledFixture(StandardIntFunctions.self, in: Self.fixture)
-        let graph = try CheckRequest<StandardIntFunctions.Machine>(
-            "standard", checking: Set(StandardIntFunctions.Machine.Property.allCases)).explore(maximumStates: 100)
+        let graph = try CheckRequest<StandardIntFunctions>(
+            "standard", checking: Set(StandardIntFunctions.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.states.count == 3)
         #expect(graph.transitions.values.map(\.count).reduce(0, +) == 6)

@@ -5,7 +5,7 @@ import Testing
 struct FingerprintWitnessSafetyTests {
     @Test("A fingerprint redirect is a table edge but cannot support a concrete finding")
     func collidedSuccessorDoesNotBecomeAConcreteLoop() throws {
-        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel.Machine.makeMachine())
+        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel(configuredWith: .init()))
         let fingerprint = try start.checkReport(properties: [.BeforeTerminal, .Terminal, .EventuallyTerminal],
                                                 checkDeadlock: true, maximumStates: 3, stateComparison: .fingerprint64)
         guard case .exhausted(let graph) = fingerprint.outcome else {
@@ -35,23 +35,23 @@ struct FingerprintWitnessSafetyTests {
             Issue.record("Exact search must keep the middle snapshot and reach the terminal violation")
             return
         }
-        #expect(violation.trace.map(\.state.complete.state.value) == [0, 1, 2])
+        #expect(violation.trace.map(\.state.complete.value) == [0, 1, 2])
         #expect(violation.violations == [.invariant(.BeforeTerminal)])
-        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.state.value == 2)
+        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.value == 2)
     }
 
     @Test("A violation at the actual collided arrival retains its real transition")
     func collisionPreservesObservedViolation() throws {
-        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel.Machine.makeMachine())
+        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel(configuredWith: .init()))
         let result = try start.checkReport(properties: [.BeforeMiddle], checkDeadlock: false, maximumStates: 3,
                                            stateComparison: .fingerprint64)
         guard case .counterexample(let violation) = result.outcome else {
             Issue.record("The invariant fails at the reached middle state even when its fingerprint is already present")
             return
         }
-        #expect(violation.trace.map(\.state.complete.state.value) == [0, 1])
+        #expect(violation.trace.map(\.state.complete.value) == [0, 1])
         #expect(violation.violations == [.invariant(.BeforeMiddle)])
-        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.state.value == 1)
+        #expect(try concreteEnd(of: violation, from: start).snapshot.complete.value == 1)
     }
 
     /// Follows each reported step through a real successor with the same action and complete snapshot.
@@ -83,20 +83,20 @@ struct FingerprintCollisionModel {
 
 /// The test changes the fingerprint only. Snapshot equality, actions, and checks all use the generated machine.
 private struct CollidingFingerprintMachine: GeneratedModelMachine {
-    typealias Generated = FingerprintCollisionModel.Machine
+    typealias Generated = FingerprintCollisionModel
     typealias Action = Generated.Action
     typealias Property = Generated.Property
 
     typealias Predicate = @Sendable (Snapshot, Snapshot) throws -> Bool
 
     struct Snapshot: Hashable, Sendable {
-        let complete: Generated.Snapshot
+        let complete: Generated
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 
     let generated: Generated
-    var state: Generated.State { generated.state }
     var snapshot: Snapshot { .init(complete: generated.snapshot) }
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { Generated.formalPropertyNames }
     static var propertyDisplayNames: [Property: String] { Generated.propertyDisplayNames }
     static var checksDeadlock: Bool { Generated.checksDeadlock }
@@ -108,14 +108,16 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { try generated.formalProjection(of: snapshot.complete) }
     func formalCall(for action: Action) throws -> FormalActionCall { try generated.formalCall(for: action) }
     func assumptionsHold() throws -> Bool { try generated.assumptionsHold() }
-    func satisfiesStateConstraint() throws -> Bool { try generated.satisfiesStateConstraint() }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
+        try generated.satisfiesStateConstraint(reading: query)
+    }
 
     func actionCandidates() throws -> [Action] { try generated.actionCandidates() }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
-        try generated.matchedReachabilityProperties(checking: checking)
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try generated.matchedReachabilityProperties(checking: checking, reading: query)
     }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
-        try generated.violatedInvariants(checking: checking, atLevel: level)
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try generated.violatedInvariants(checking: checking, atLevel: level, reading: query)
     }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<Predicate>] {
         try generated.temporalProperties(checking: checking).mapValues { condition in
@@ -136,8 +138,9 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     func successors() throws -> [(action: Action, machine: Self)] {
         try generated.successors().map { ($0.action, Self(generated: $0.machine)) }
     }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try generated.visitOutcomes(for: selected) { outcome in
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try generated.visitOutcomes(for: selected, resuming: cursor) { outcome in
             switch outcome {
             case .attempt(let action): return try visit(.attempt(action))
             case .capacityRejected(let action): return try visit(.capacityRejected(action))

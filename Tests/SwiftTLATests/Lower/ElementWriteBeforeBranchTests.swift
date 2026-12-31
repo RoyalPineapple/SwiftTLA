@@ -12,7 +12,7 @@ private struct PlainTally: Equatable {
 
     init(width: Int) { counts = Array(repeating: 0, count: width) }
 
-    init(_ state: ElementWriteBeforeBranch.State) {
+    init(_ state: ElementWriteBeforeBranch) {
         counts = state.counts
         cursor = state.cursor
         firsts = state.firsts
@@ -55,18 +55,18 @@ struct ElementWriteBeforeBranchTests {
           arguments: inputs.indices)
     func stepsLikePlainSwift(_ index: Int) throws {
         let (width, input, limit) = Self.inputs[index]
-        typealias Machine = ElementWriteBeforeBranch.Machine
-        let start = try Machine.makeMachine(configuration: .init(width: width, input: input, limit: limit))
+        typealias Machine = ElementWriteBeforeBranch
+        let start = try Machine(configuredWith: .init(width: width, input: input, limit: limit))
 
         var stepped = start
         var plain = PlainTally(width: width)
-        #expect(PlainTally(stepped.state) == plain)
+        #expect(PlainTally(stepped) == plain)
         var finished = true
         for value in input {
             let before = stepped.snapshot
             switch plain.tally(value, limit: limit) {
             case let next?:
-                #expect(try stepped.successors(for: .tally).map { PlainTally($0.state) } == [next])
+                #expect(try stepped.successors(for: .tally).map(PlainTally.init) == [next])
                 try stepped.step(.tally)
                 plain = next
             case nil:
@@ -74,7 +74,7 @@ struct ElementWriteBeforeBranchTests {
                 #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor] - 1] + 1 <= limit does not hold")) { try stepped.step(.tally) }
                 finished = false
             }
-            #expect(PlainTally(stepped.state) == plain)
+            #expect(PlainTally(stepped) == plain)
             if !finished {
                 // A disabled step leaves every variable, the written array included, as it was.
                 #expect(stepped.snapshot == before)
@@ -88,23 +88,23 @@ struct ElementWriteBeforeBranchTests {
         } else {
             #expect(throws: RunToCompletionError.deadlock(location: "tally")) { _ = try run.runToCompletion(maximumSteps: input.count + 3) }
         }
-        #expect(PlainTally(run.state) == plain)
+        #expect(PlainTally(run) == plain)
     }
 
     @Test("A disabled step leaves the element and a Swift copy that shares its buffer as they were")
     func keepsAliasedBufferOnRefusal() throws {
-        var machine = try ElementWriteBeforeBranch.Machine.makeMachine(configuration: .init(width: 2, input: [1, 1, 1], limit: 2))
+        var machine = try ElementWriteBeforeBranch(configuredWith: .init(width: 2, input: [1, 1, 1], limit: 2))
         try machine.step(.tally)
         try machine.step(.tally)
-        let alias = machine.state.counts
+        let alias = machine.counts
         let before = machine.snapshot
         #expect(alias == [2, 0])
-        #expect(bufferAddress(machine.state.counts) == bufferAddress(alias))
+        #expect(bufferAddress(machine.counts) == bufferAddress(alias))
         // The third step would write 3, so its guard at limit 2 says no before it writes.
         #expect(try machine.successors(for: .tally).isEmpty)
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "counts[input[cursor] - 1] + 1 <= limit does not hold")) { try machine.step(.tally) }
         #expect(machine.snapshot == before)
-        #expect(machine.state.counts == [2, 0])
+        #expect(machine.counts == [2, 0])
         #expect(alias == [2, 0])
         withExtendedLifetime(alias) {}
     }
@@ -113,11 +113,11 @@ struct ElementWriteBeforeBranchTests {
     @Test("A repeat that reaches a count of three under a limit of three divides by zero and stops the process")
     func divisionByZeroStopsTheProcess() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try ElementWriteBeforeBranch.Machine.makeMachine(
-                configuration: .init(width: 2, input: [1, 1, 1], limit: 3))
+            var machine = try ElementWriteBeforeBranch(
+                configuredWith: .init(width: 2, input: [1, 1, 1], limit: 3))
             try machine.step(.tally)
             try machine.step(.tally)
-            guard machine.state.cursor == 2, machine.state.counts == [2, 0] else { return }
+            guard machine.cursor == 2, machine.counts == [2, 0] else { return }
             try atTrap { try machine.step(.tally) }
         })
     }

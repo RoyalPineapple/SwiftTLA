@@ -1,10 +1,48 @@
-import SwiftTLA
+@testable import SwiftTLA
 import Testing
 
 struct ModelIdentityTests {
     /// A generic caller can intern authored values, including models without an authored Hashable conformance.
-    private func distinct<M: Model>(_ values: [M]) -> Int {
+    private func distinct<M: Model & _HeldFields>(_ values: [M]) -> Int {
         Set(values.map(\.structuralIdentity)).count
+    }
+
+    /// Count visits, including any field reached after the first mismatch.
+    private struct LimitComparison: _HeldFieldVisitor {
+        typealias Root = StartingLimit
+        typealias Failure = Never
+        typealias Sink = _NativeProjectionCollector
+        var comparison: _HeldEquality<StartingLimit>
+        var visits = 0
+        var finished: Bool { comparison.finished }
+
+        mutating func field<Value: Hashable>(
+            _ token: TLAStateProjection.Token, _ read: (Root) -> Value,
+            _ write: (Value, inout Sink) throws -> Void
+        ) {
+            visits += 1
+            comparison.field(token, read, write)
+        }
+
+        mutating func setting<Value: Hashable>(_ read: (Root) -> Value) {
+            visits += 1
+            comparison.setting(read)
+        }
+    }
+
+    @Test func stopsAtFirstDifferentField() {
+        let start = StartingLimit(end: 2, value: 0)
+        func compare(_ other: StartingLimit) -> LimitComparison {
+            var walk = LimitComparison(comparison: .init(start, other))
+            StartingLimit._heldFields(into: &walk)
+            return walk
+        }
+        let early = compare(StartingLimit(end: 2, value: 1))
+        #expect(early.finished && early.visits == 1)
+        let late = compare(StartingLimit(end: 3, value: 0))
+        #expect(late.finished && late.visits == 2)
+        let same = compare(StartingLimit(end: 2, value: 0))
+        #expect(!same.finished && same.visits == 2)
     }
 
     @Test func equalFieldsWithDifferentSettings() {
@@ -21,13 +59,16 @@ struct ModelIdentityTests {
     }
 
     @Test func aLinkedHolderComparesItsOwnFieldsAfterDelivery() throws {
-        let start = T_L1_NNN()
-        var delivered = start
-        #expect(start._sameTurnState(as: delivered))
-        let received = delivered._apply(.m(.done))
-        try #require(received)
-        delivered._said = []
-        #expect(delivered.heard)
+        var network = try _CheckedSubject<T_L1_NNN>(configuredWith: .init())
+        let input = try #require(network.wires.first { $0.carried != nil })
+        let output = try #require(network.wires.first { $0.carried == nil })
+        try network.step(.ring)
+        let start = try network._systemModelForStep()
+        try network.step(input.delivery)
+        #expect(try start._sameTurnState(as: network._systemModelForStep()))
+        try network.step(output.delivery)
+        let delivered = try network._systemModelForStep()
+        #expect(!start.heard && delivered.heard)
         #expect(!start._sameTurnState(as: delivered))
     }
 
@@ -51,13 +92,17 @@ struct ModelIdentityTests {
         #expect(distinct([silent, pending]) == 1)
     }
 
-    @Test func nestedWritesUseTheSameKeyAsTheComposer() throws {
+    @Test func nestedWritesUseTheStructuralKey() throws {
         let original = LampRoom()
         var changed = original
         try changed.step(.flip)
         #expect(distinct([original, changed]) == 2)
-        #expect(changed._linkedKey == AnyHashable(changed.structuralIdentity))
-        #expect(changed._sameTurnState(as: original) == (changed.structuralIdentity == original.structuralIdentity))
+        let start = try _CheckedSubject<LampRoom>(configuredWith: .init())
+        let after = try start._systemStored(changed)
+        let same = try after._systemStored(LampRoom())
+        #expect(Set([start.snapshot, after.snapshot, same.snapshot]).count == 2)
+        #expect(start.snapshot == same.snapshot)
+        #expect(!changed._sameTurnState(as: original))
     }
 
     @Test func copiesAreKeyedByIDAndIndependentOfInsertionOrder() throws {

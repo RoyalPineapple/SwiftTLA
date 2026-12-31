@@ -64,7 +64,7 @@ struct EvidenceShapesModel {
 }
 
 enum EvidenceShapesChecks {
-    typealias Run = CheckRequest<EvidenceShapesModel.Machine>
+    typealias Run = CheckRequest<EvidenceShapesModel>
 
     /// The complete state is the identity; both invariants fail on some states.
     static var complete: Run {

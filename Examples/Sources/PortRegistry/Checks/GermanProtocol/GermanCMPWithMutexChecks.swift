@@ -4,7 +4,7 @@ import UpstreamPorts
 import GermanProtocolTypes
 
 package enum GermanCMPWithMutexChecks {
-    package typealias Run = PortCheck<GermanCMPWithMutexModel.Machine>
+    package typealias Run = PortCheck<GermanCMPWithMutexModel>
 
     package static var upstream: Run {
         get throws {

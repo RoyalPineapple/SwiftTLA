@@ -6,11 +6,12 @@ import Testing
 struct LinkedOwnershipEvidenceTests {
     @Test("An omitted producer, cloned stock, redirected reply or extra capacity is rejected")
     func changedRoutes() throws {
-        typealias Machine = SharedStock.Machine
+        typealias Machine = _CheckedSubject<SharedStock>
         let actual = SharedStock._SwiftTLASystem._links
         let declared = SystemLink(role: "inventory", producers: ["checkout.fromCheckout", "warehouse.fromWarehouse"],
                                   receives: true, handler: "dispatch", dropped: [], capacity: 2, operations: ["reserve", "remove"])
         #expect(actual == [declared])
+        #expect(SharedStock._SwiftTLASystem.wires.compactMap(\.handlerName) == ["dispatch"])
         try Machine.validateRoutes([declared])
         var missing = declared
         missing.producers.removeLast()
@@ -26,14 +27,14 @@ struct LinkedOwnershipEvidenceTests {
 
 extension LinkedOwnershipEvidenceTests {
     struct Edge: Hashable {
-        let start: SystemSnapshot
-        let call: ThreeLevels.Machine.Action
-        let end: SystemSnapshot
+        let start: _CheckedSubject<ThreeLevels>
+        let call: _CheckedSubject<ThreeLevels>.Action
+        let end: _CheckedSubject<ThreeLevels>
     }
 
     @Test("Project full starts and every labeled transition with either or both tables installed")
     func levelCosts() throws {
-        typealias Machine = ThreeLevels.Machine
+        typealias Machine = _CheckedSubject<ThreeLevels>
         let starts = try Machine.initialMachines()
         let properties = Array(Machine.Property.allCases)
         let request = CheckRequest<Machine>("ThreeLevels", checking: Set(properties), deadlock: nil)
@@ -72,21 +73,37 @@ extension LinkedOwnershipEvidenceTests {
 }
 
 extension LinkedOwnershipEvidenceTests {
-    @Test("An unknown child invalidates the enclosing projection even after both tables have been built")
+    @Test("A missing member and a mismatched owner configuration identify the requested slot and type")
+    func malformedStorage() throws {
+        typealias Machine = _CheckedSubject<CountRelay>
+        let relay = try Machine(configuredWith: .init())
+        let parts = relay.models
+        #expect(throws: ModelCompositionError.missingMember(index: 1, available: 1)) {
+            try parts.model(1, as: _CheckedSubject<FiniteChime>.self)
+        }
+        let mismatch = ModelCompositionError.wrongType(site: "owner configuration", expected: String(reflecting: Int.self),
+                                                    actual: String(reflecting: Machine.Configuration.self))
+        #expect(throws: mismatch) { try parts._configuration(as: Int.self) }
+    }
+
+    @Test("A foreign child is rejected before it can invalidate the enclosing projection")
     func staleChild() throws {
-        typealias Machine = ThreeLevels.Machine
-        let root = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<ThreeLevels>
+        let root = try Machine(configuredWith: .init())
         let properties = Array(Machine.Property.allCases)
         let nodes = try root.topology([root.snapshot], selection: Set(properties.indices), prefix: "")
         let plan = try LinkedSearch(nodes)
         try #require(plan.roles.map(\.classes) == [3, 4])
         let parent = try #require(nodes.first)
         let leaf = try #require(parent.children.first)
-        let relay = try root.snapshot.members[parent.index].machine(as: CountRelay.Machine.self)
+        let relay = try root.snapshot.members[parent.index].machine(as: _CheckedSubject<CountRelay>.self)
         var replaced = relay
-        replaced.snapshot.members[leaf.index] = SystemMemberState(try LastUnit.Machine.makeMachine())
-        var changed = root.snapshot
-        changed.members[parent.index] = SystemMemberState(replaced)
-        #expect(throws: LinkedPlanError.outsideDomain) { try plan.key(changed) }
+        var parts = replaced.snapshot.members
+        parts[leaf.index] = SystemMemberState(try LastUnit(configuredWith: .init()))
+        let mismatch = ModelCompositionError.wrongType(site: "chime", expected: String(reflecting: _CheckedSubject<FiniteChime>.self),
+                                                    actual: String(reflecting: _CheckedSubject<LastUnit>.self))
+        #expect(throws: mismatch) { try replaced.install(parts) }
+        #expect(replaced.snapshot == relay.snapshot)
+        #expect(try plan.key(root.snapshot) == root.snapshot)
     }
 }

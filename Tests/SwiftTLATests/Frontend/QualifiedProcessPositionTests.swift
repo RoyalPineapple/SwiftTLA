@@ -6,11 +6,11 @@ struct QualifiedProcessPositionTests {
 
     @Test("Qualified position reads distinguish local bindings, authored step labels and termination")
     func qualifiedSingleProcess() throws {
-        typealias Machine = QualifiedProcessPosition.Machine
-        var machine = try Machine.makeMachine()
+        typealias Machine = QualifiedProcessPosition
+        var machine = try Machine(configuredWith: .init())
         let turns: [Machine.Action] = [.advance, .finish]
         for (index, turn) in turns.enumerated() {
-            #expect(machine.state.progress == index)
+            #expect(machine.progress == index)
             let violations = try machine.violatedInvariants(atLevel: index + 1)
             let reachable = try machine.matchedReachabilityProperties()
             let enabled = try machine.enabledActions()
@@ -19,7 +19,7 @@ struct QualifiedProcessPositionTests {
             #expect(enabled == [turn])
             try machine.step(turn)
         }
-        #expect(machine.state.progress == 2)
+        #expect(machine.progress == 2)
         let violations = try machine.violatedInvariants(atLevel: 3)
         let reachable = try machine.matchedReachabilityProperties()
         let enabled = try machine.enabledActions()
@@ -42,7 +42,7 @@ struct QualifiedProcessPositionTests {
 
     @Test("A qualified family position reads the addressed member in either execution order")
     func qualifiedPopulation() throws {
-        typealias Machine = QualifiedFamilyPosition.Machine
+        typealias Machine = QualifiedFamilyPosition
         func check(_ machine: Machine, _ level: Int) throws {
             let model = try machine._systemModel()
             #expect(model.position[2] == nil)
@@ -51,18 +51,18 @@ struct QualifiedProcessPositionTests {
             #expect(violations.isEmpty)
         }
         for first in 0...1 {
-            var machine = try Machine.makeMachine()
+            var machine = try Machine(configuredWith: .init())
             let second = 1 - first
             let initial = try machine.enabledActions()
             #expect(Set(initial) == [.mark(process: first), .mark(process: second)])
             try check(machine, 1)
             try machine.step(.mark(process: first))
-            #expect(machine.state.completed == [first])
+            #expect(machine.completed == [first])
             let remaining = try machine.enabledActions()
             #expect(remaining == [.mark(process: second)])
             try check(machine, 2)
             try machine.step(.mark(process: second))
-            #expect(machine.state.completed == [0, 1])
+            #expect(machine.completed == [0, 1])
             try check(machine, 3)
             let finished = try machine.enabledActions()
             #expect(finished == [.Terminating])

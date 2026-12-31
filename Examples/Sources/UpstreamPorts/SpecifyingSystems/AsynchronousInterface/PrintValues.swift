@@ -17,22 +17,11 @@ package struct PrintValuesModel {
         package let homers: Int
     }
 
-    /// What one print shows: a label and the value it describes.
-    package struct LabeledCount: Hashable, Sendable {
-        package let label: String
-        package let count: Int
-    }
-
-    package struct LabeledPlayer: Hashable, Sendable {
-        package let label: String
-        package let record: Player
-    }
-
     @Assumption var printedValues: Bool {
         let pets = Pets(cat: 1, dog: "d")
         let original = Player(game: "baseball", player: "Marris", homers: 61)
         let updated = Player(game: original.game, player: "McGuire", homers: original.homers + 9)
-        return TLCComparison.record(LabeledCount(label: "Three more cats: ", count: pets.cat + 3), returning: true)
-            && TLCComparison.record(LabeledPlayer(label: "Here's a record: ", record: updated), returning: true)
+        return TLCComparison.record(Pair(first: "Three more cats: ", second: pets.cat + 3), returning: true)
+            && TLCComparison.record(Pair(first: "Here's a record: ", second: updated), returning: true)
     }
 }

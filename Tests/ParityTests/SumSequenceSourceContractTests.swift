@@ -11,20 +11,20 @@ struct SumSequenceSourceContractTests {
     func selectedInputsPreserveClaims() throws {
         let configuration = SumSequenceModel.Configuration(values: [-2, 1])
         for input in [[], [1, -2, 1], [-2, -2, 1]] {
-            var machine = try SumSequenceModel.Machine.makeMachine(
-                .init(seq: input, sum: 0, n: 1), configuration: configuration)
+            var machine = try SumSequenceModel(
+                validating: .init(values: configuration.values, seq: input, sum: 0, n: 1), configuredWith: configuration)
             #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             for _ in 0...input.count {
                 try machine.step(.accumulate)
                 #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             }
-            #expect(machine.state.seq == input)
-            #expect(machine.state.sum == input.reduce(0, +))
-            #expect(machine.state.n == input.count + 1)
+            #expect(machine.seq == input)
+            #expect(machine.sum == input.reduce(0, +))
+            #expect(machine.n == input.count + 1)
         }
         #expect(throws: GeneratedMachineError.invalidInitialState) {
-            try SumSequenceModel.Machine.makeMachine(
-                .init(seq: [3], sum: 0, n: 1), configuration: configuration)
+            try SumSequenceModel(
+                validating: .init(values: configuration.values, seq: [3], sum: 0, n: 1), configuredWith: configuration)
         }
     }
 

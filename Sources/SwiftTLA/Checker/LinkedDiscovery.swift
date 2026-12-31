@@ -11,6 +11,7 @@ public struct LinkedCheckScope: Codable, Equatable, Sendable {
     public let producers: [String]
     public let handler: String?
     public let capacity: Int
+    public let outboxCapacity: Int
     public let operations: [String]?
     public let reduction: LinkedReductionSummary?
     /// Rows this check's refinement examined for this member, including a refinement that ran out. Nil when it
@@ -24,21 +25,51 @@ package struct LinkedSearch: Sendable {
         let mapping: [Int]
         var classes: Int { Set(mapping).count }
         let evidence: LinkedArchive.Validated?
-        let projection: [SystemMemberState: SystemMemberState]
+        struct Witness: Sendable {
+            let state: SystemMemberState
+            let inputs: Set<FormalActionCall>
+        }
+        let projection: [SystemMemberState: Witness]
+
+        /// Internal sends are unrestricted by @In. The open graph only proves
+        /// equivalence for calls it observed, including explicit refusals. Each
+        /// FIFO head must be covered before its source can be merged, even if
+        /// delivery itself would leave the receiver in a previously seen state.
+        func witness(for state: SystemMemberState, driver: (any PhysicalDriver)?, copy: Int?,
+                     readHead: LinkedNode.ReadHead?, leases: LinkedLeases) throws -> SystemMemberState {
+            guard let witness = projection[state] else { throw LinkedPlanError.outsideDomain }
+            if let queue = driver?.queues.inbox, queue.count > 0 {
+                guard let readHead, try witness.inputs.contains(readHead(queue, copy, leases)) else {
+                    throw LinkedPlanError.outsideDomain
+                }
+            }
+            return witness.state
+        }
     }
 
     struct Entry: Sendable {
         let path: String
         let index: Int
         let copies: Bool
-        let children: LinkedSearch
+        let readHead: LinkedNode.ReadHead?
+        var children: LinkedSearch
         let table: Table?
     }
 
     package private(set) var roles: [LinkedCheckScope] = []
     private var entries: [Entry] = []
     var boundaries: [Int: Boundary] = [:]
-    package var reduced: Bool { !entries.isEmpty }
+    // A copy family has no initial receiver. Keep its declared route until the
+    // first actual insertion, then use that value for the ordinary local proof.
+    private var waiting: [LinkedNode] = []
+    private var storage: (any LinkedReductionStore)?
+    package private(set) var reduced = false
+    private(set) var awaitingCopies = false
+    var needsProjection: Bool { reduced || awaitingCopies }
+    package enum Discovery {
+        case began
+        case finished(LinkedSearch)
+    }
     package private(set) var discoveryStates = 0
     /// Rows refinement examined in the analyses this search built.
     package private(set) var refinementStates = 0
@@ -74,7 +105,7 @@ package struct LinkedSearch: Sendable {
         guard let entry = entries.first(where: { $0.index == index }) else { return try LinkedSearch().records(key) }
         guard let table = entry.table else { return try entry.children.records(key) }
         var values: [TLARecord] = []
-        for original in table.ordered where table.projection[original] == key {
+        for original in table.ordered where table.projection[original]?.state == key {
             values += try entry.children.records(original)
             guard values.count <= 512 else { throw LinkedPlanError.incomplete }
         }
@@ -82,35 +113,43 @@ package struct LinkedSearch: Sendable {
         return values
     }
 
-    func key(_ snapshot: SystemSnapshot) throws -> SystemSnapshot {
+    func key<S: ScheduledSystem>(_ snapshot: S) throws -> S {
         guard reduced else { return snapshot }
         var members = snapshot.members
-        for entry in entries {
+        return try key(snapshot, members: &members)
+    }
+
+    private func key<S: ScheduledSystem>(_ snapshot: S, members: inout [SystemMemberState]) throws -> S {
+        for entry in entries where entry.table != nil || entry.children.reduced {
             guard members.indices.contains(entry.index) else { throw LinkedPlanError.outsideDomain }
+            let original = members[entry.index]
             if entry.copies, let table = entry.table {
-                let copies = try members[entry.index].copies.map { copy in
-                    guard let witness = table.projection[SystemMemberState(copy.machine)]?.base else { throw LinkedPlanError.outsideDomain }
+                let copies = try original.copies.map { copy in
+                    let state = try table.witness(for: SystemMemberState(copy.machine), driver: copy.driver, copy: copy.number,
+                                                  readHead: entry.readHead, leases: snapshot.leases)
+                    guard let witness = state.base else { throw LinkedPlanError.outsideDomain }
                     return SystemMemberCopy(number: copy.number, machine: witness)
                 }
                 members[entry.index] = SystemMemberState(copies: copies)
                 continue
             }
-            let child = try entry.children.project(members[entry.index])
+            let child = try entry.children.project(original)
             if let table = entry.table {
-                guard let witness = table.projection[child] else { throw LinkedPlanError.outsideDomain }
-                members[entry.index] = witness
+                members[entry.index] = try table.witness(for: child, driver: original.driver, copy: nil,
+                                                         readHead: entry.readHead, leases: snapshot.leases)
             } else {
                 members[entry.index] = child
             }
         }
-        guard let owner = snapshot.owner else { throw LinkedPlanError.outsideDomain }
-        return SystemSnapshot(members: members, queues: snapshot.queues, configuration: snapshot.configuration, owner: owner)
+        var projected = snapshot
+        try projected.install(members)
+        return projected
     }
 
     func project(_ state: SystemMemberState) throws -> SystemMemberState {
         guard reduced else { return state }
         guard let provider = state.base as? any LinkedProvider else { throw LinkedPlanError.outsideDomain }
-        return try provider.projected(by: self)
+        return try SystemMemberState(key(provider))
     }
 
     /// Intern closed leaf problems before doing any work. The queue, address and current
@@ -144,6 +183,10 @@ package struct LinkedSearch: Sendable {
                 let result: Analysis
                 if let fallback = reason ?? node.reason {
                     result = Analysis(fallback: fallback)
+                } else if node.copies && node.starts.isEmpty {
+                    waiting.append(node)
+                    self.storage = storage
+                    result = Analysis(fallback: "no live copies")
                 } else if let id = byPath[node.path] {
                     result = leaves[id]
                 } else {
@@ -156,22 +199,92 @@ package struct LinkedSearch: Sendable {
                     discoveryStates += result.discovered ?? 0
                     analyses += 1
                 }
-                boundaries[node.index] = Boundary(result.table)
+                boundaries[node.index] = Boundary(result, role: node.path)
                 table = result.fallback == nil ? result.table : nil
                 let dependencies = children.roles.filter { $0.fallback == nil }.map(\.name)
                 roles.append(.init(name: node.path, states: result.states, edges: result.edges,
                                    classes: result.table?.classes ?? result.states, fallback: result.fallback,
                                    dependencies: dependencies, producers: route.producers, handler: route.handler, capacity: route.capacity,
-                                   operations: route.operations?.sorted(),
+                                   outboxCapacity: route.outboxCapacity, operations: route.operations?.sorted(),
                                    reduction: result.receipt?.attributed(to: origin),
                                    refinementStates: origin ? result.refined : nil))
             } else if !children.boundaries.isEmpty {
                 boundaries[node.index] = .owned(children)
             }
-            if table != nil || children.reduced {
-                entries.append(Entry(path: node.path, index: node.index, copies: node.copies, children: children, table: table))
+            if table != nil || children.needsProjection {
+                entries.append(Entry(path: node.path, index: node.index, copies: node.copies, readHead: node.readHead,
+                                     children: children, table: table))
             }
         }
+        updateStatus()
+    }
+
+    private mutating func updateStatus() {
+        reduced = entries.contains { $0.table != nil || $0.children.reduced }
+        awaitingCopies = !waiting.isEmpty || entries.contains { $0.children.awaitingCopies }
+    }
+
+    /// The caller serializes admissions. A later copy outside the proved
+    /// domain must still raise outsideDomain, never extend the quotient.
+    mutating func key<S: ScheduledSystem>(_ snapshot: S, limit: Int, report: ((Discovery) -> Void)?) throws -> S {
+        guard awaitingCopies else { return try key(snapshot) }
+        var started = false
+        var members = snapshot.members
+        try bindCopies(in: members, limit: limit) {
+            if !started { started = true; report?(.began) }
+        }
+        if started { report?(.finished(self)) }
+        return try reduced ? key(snapshot, members: &members) : snapshot
+    }
+
+    private mutating func bindCopies(in members: [SystemMemberState], limit: Int, begin: () -> Void) throws {
+        for i in entries.indices where entries[i].children.awaitingCopies {
+            let index = entries[i].index
+            guard members.indices.contains(index), let child = members[index].base as? any ScheduledSystem else {
+                throw LinkedPlanError.outsideDomain
+            }
+            let previous = entries[i].children
+            var bound = previous
+            var changed = false
+            try bound.bindCopies(in: child.members, limit: limit) { changed = true; begin() }
+            guard changed else { continue }
+            discoveryStates -= previous.discoveryStates
+            refinementStates -= previous.refinementStates
+            analyses -= previous.analyses
+            try replace(previous.roles, with: bound)
+            entries[i].children = bound
+            if case .owned = boundaries[index] { boundaries[index] = .owned(bound) }
+        }
+        var remaining: [LinkedNode] = []
+        for var node in waiting {
+            guard members.indices.contains(node.index) else { throw LinkedPlanError.outsideDomain }
+            let copies = members[node.index].copies
+            guard !copies.isEmpty else { remaining.append(node); continue }
+            begin()
+            node.starts = copies.map { SystemMemberState($0.machine) }
+            if let nested = node.starts.first?.base as? any LinkedProvider {
+                node.children = try nested.childTopology(node.starts, selection: node.selection, prefix: node.path + ".",
+                                                         discovering: true, mismatch: .outsideDomain)
+            }
+            let bound = try LinkedSearch([node], limit: limit, storage: storage, workers: 1)
+            guard let role = roles.first(where: { $0.name == node.path }) else { throw LinkedPlanError.invalid }
+            try replace([role], with: bound)
+            boundaries[node.index] = bound.boundaries[node.index]
+            entries += bound.entries
+        }
+        waiting = remaining
+        if waiting.isEmpty { storage = nil }
+        updateStatus()
+    }
+
+    private mutating func replace(_ prior: [LinkedCheckScope], with result: LinkedSearch) throws {
+        guard let first = prior.first, let index = roles.firstIndex(where: { $0.name == first.name }) else {
+            throw LinkedPlanError.invalid
+        }
+        roles.replaceSubrange(index..<(index + prior.count), with: result.roles)
+        discoveryStates += result.discoveryStates
+        refinementStates += result.refinementStates
+        analyses += result.analyses
     }
 
     static func validate(_ graph: LinkedGraph, keys: [SystemMemberState], children: LinkedSearch,
@@ -179,8 +292,15 @@ package struct LinkedSearch: Sendable {
         let relation = try graph.partition(budget: budget)
         do {
             guard relation.defect(in: graph) == nil, keys.count == graph.rows.count else { throw LinkedPlanError.invalid }
-            let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated()
-            return (try bind(keys: keys, mapping: relation.mapping, evidence: evidence), relation.examined)
+            let evidence = try? LinkedArchive(keys: keys.map(children.archiveKey), graph: graph, relation: relation).validated().evidence
+            let table = try bind(keys: keys, mapping: relation.mapping, evidence: evidence) { index in
+                let row = graph.rows[index]
+                return row.observation.refused.union(row.edges.compactMap { edge in
+                    guard case .input(let call) = edge.label.move else { return nil }
+                    return call
+                })
+            }
+            return (table, relation.examined)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -188,12 +308,14 @@ package struct LinkedSearch: Sendable {
         }
     }
 
-    static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?) throws -> Table {
+    static func bind(keys: [SystemMemberState], mapping: [Int], evidence: LinkedArchive.Validated?,
+                     inputs: (Int) -> Set<FormalActionCall>) throws -> Table {
         guard mapping.count == keys.count else { throw LinkedPlanError.invalid }
-        var witnesses: [Int: SystemMemberState] = [:]
-        var projection: [SystemMemberState: SystemMemberState] = [:]
-        for (state, block) in zip(keys, mapping) {
-            let witness = witnesses[block] ?? state
+        var witnesses: [Int: Table.Witness] = [:]
+        var projection: [SystemMemberState: Table.Witness] = [:]
+        for (index, state) in keys.enumerated() {
+            let block = mapping[index]
+            let witness = witnesses[block] ?? Table.Witness(state: state, inputs: inputs(index))
             witnesses[block] = witness
             projection[state] = witness
         }
@@ -283,82 +405,113 @@ private struct LeafGroups {
 
 /// Interactions and property positions are local. Only the enclosing machine assigns a
 /// role, copy and caller when it actually executes the transition and records the turn.
-/// Saturate the same typed domain the inbox checks on delivery. Use the first concrete
-/// witness of each child-projected key for execution, including the real scheduler.
+/// Saturate declared external calls. Projection checks each actual inbox head against
+/// this evidence. Use the first concrete witness of each key for execution.
 func discoverMember<M: SystemMemberMachine>(
     _ first: M, node: LinkedNode, children: LinkedSearch, limit: Int, keys: inout [SystemMemberState]
 ) throws -> LinkedGraph {
     guard !M.hasActionConstraint, M.hasStateConstraintForReport != true,
           M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty, M._systemCopyRoles.isEmpty else { throw LinkedPlanError.unsupported }
+    guard limit > 0 else { throw LinkedPlanError.incomplete }
+    var collector = try CheckerRun(concreteLimit: limit)
     var states: [SystemMemberState] = [], ids: [SystemMemberState: Int] = [:]
     func admit(_ state: SystemMemberState) throws -> Int {
         let machine = try state.machine(as: M.self)
         guard machine.hasSameConfiguration(as: first) else { throw LinkedPlanError.unsupported }
         let key = try children.project(state)
-        if let id = ids[key] { return id }
-        guard states.count < limit else { throw LinkedPlanError.incomplete }
-        let id = states.count
-        ids[key] = id
-        states.append(state)
-        keys.append(key)
+        let before = states.count
+        let id: Int
+        do {
+            id = try collector.admit(state, key: key, states: &states, index: &ids)
+        } catch ExplorationError.stateLimitExceeded {
+            throw LinkedPlanError.incomplete
+        }
+        if id == before { keys.append(key) }
         return id
     }
-    let starts = try Set(node.starts.map(admit))
+    var starts = Set<Int>()
     var rows: [LinkedGraph.Row] = []
     var names: [FormalActionCall: M.Action] = [:]
-    while rows.count < states.count {
+    let end = try CheckerRun.collect(node.starts, ask: { try collector.ask($0) }, initial: { start in
+        starts.insert(try admit(start))
+        return nil
+    }, expand: { source, probe in
         try LaneCancellation.check()
-        let state = states[rows.count]
-        let machine = try state.machine(as: M.self)
-        var row = LinkedGraph.Row(observation: try node.observe(state), edges: [])
-        var edges = [LinkedGraph.Edge]()
-        try visitMember(machine, input: { node.route?.operations?.contains($0.name) ?? true }, inside: { _ in true },
-                        names: &names, refused: &row.observation.refused) { label, next in
-            edges.append(.init(label: label, target: try admit(next)))
-        }
-        row.edges = edges
-        rows.append(row)
-    }
+        guard !probe, source == rows.count, states.indices.contains(source) else { throw LinkedPlanError.invalid }
+        let state = states[source]
+        rows.append(try memberRow(state, node: node, as: M.self, names: &names) { label, next in
+            .init(label: label, target: try admit(next))
+        })
+        return try collector.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+    })
+    guard case .finished(.exhausted) = end else { throw LinkedPlanError.incomplete }
     return LinkedGraph(starts: starts, rows: rows, complete: true)
 }
 
 /// Binding a stored witness and exploring an open graph use the same typed transitions.
-func visitMember<M: SystemMemberMachine>(
-    _ machine: M, input: (FormalActionCall) -> Bool, inside: (Int) -> Bool,
-    names: inout [FormalActionCall: M.Action], refused: inout Set<FormalActionCall>,
-    visit: (LinkedInteraction, SystemMemberState) throws -> Void
-) throws {
-    for action in try machine.actionCandidates() {
-        let call: FormalActionCall
-        do { call = try M._systemFormalCall(for: action) } catch LinkedDoorError.cannotSend where machine is any LinkedProvider {
-            // Scheduled deliveries are not external inputs. Enumerate them below.
-            continue
-        }
-        guard input(call) else { continue }
+func memberRow<M: SystemMemberMachine>(
+    _ state: SystemMemberState, node: LinkedNode, as _: M.Type, names: inout [FormalActionCall: M.Action],
+    edge: (LinkedInteraction, SystemMemberState) throws -> LinkedGraph.Edge
+) throws -> LinkedGraph.Row {
+    let machine = try state.machine(as: M.self)
+    let system = machine as? any LinkedProvider
+    // A holder streams one declared roster. A leaf takes only the bindings
+    // selected by this route, just like a sampled visit to a concrete source.
+    let source = PendingSource(machine, order: system == nil ? .sampled : .declared)
+    var row = LinkedGraph.Row(observation: try node.observe(state, reading: source.query), edges: [])
+    func input(_ value: any Sendable) throws -> FormalActionCall? {
+        guard let action = value as? M.Action else { throw LinkedPlanError.invalid }
+        let call = try M._systemFormalCall(for: action)
+        guard node.route?.operations?.contains(call.name) != false else { return nil }
         if let other = names[call], other != action { throw LinkedPlanError.unsupported }
         names[call] = action
         try LaneCancellation.check()
-        var accepted = false
-        try machine._visitSystemInput(action) { event in
-            guard case .step(let step) = event else { return true }
-            try LaneCancellation.check()
-            let outcome = try step.memberResult()
-            let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
-            try visit(label, SystemMemberState(outcome.member))
-            accepted = true
-            return true
-        }
-        if !accepted { refused.insert(call) }
+        row.observation.refused.insert(call)
+        return call
     }
-    for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
+    func append(_ label: LinkedInteraction, _ next: SystemMemberState) throws {
         try LaneCancellation.check()
-        try machine._visitSystemInside(number, for: nil) { event in
+        if case .input(let call) = label.move { row.observation.refused.remove(call) }
+        row.edges.append(try edge(label, next))
+    }
+    if let system {
+        try system.visitReduction(resuming: source.cursor, allowing: input, append)
+    } else {
+        guard M._systemInsideStepCount == 0 else { throw LinkedPlanError.unsupported }
+        for action in try machine.actionCandidates() {
+            guard let call = try input(action) else { continue }
+            try source.visit(for: action) { event in
+                guard case .step(let step) = event else { return true }
+                let outcome = try step.memberResult()
+                try append(.init(role: "", copy: nil, move: .input(call), outputs: outcome.requests),
+                           SystemMemberState(outcome.member))
+                return true
+            }
+        }
+    }
+    return row
+}
+
+extension SystemSnapshot {
+    /// Filtering the actual roster keeps the original input ordinal and the
+    /// claim's suspended choices. Inside turns consume the remaining demand.
+    func visitReduction(resuming cursor: _AuthoredCursor?, allowing input: (any Sendable) throws -> FormalActionCall?,
+                        _ yield: (LinkedInteraction, SystemMemberState) throws -> Void) throws {
+        var offered: FormalActionCall?
+        let pending = try collection(for: cursor)
+        try visitBindings(row, selected: nil, room: { true }, qualified: true, includeInput: { action in
+            offered = try input(action)
+            return offered != nil
+        }, reuse: (pending as? OwnedSource<Spec>)?.turns, consuming: true, fronts: pending as? LinkedSource<Spec>) { event in
             guard case .step(let step) = event else { return true }
-            try LaneCancellation.check()
+            let move: LinkedInteraction.Move
+            if let number = step.inside {
+                move = .inside(number, try formalCall(for: step.action))
+            } else if let offered {
+                move = .input(offered)
+            } else { throw LinkedPlanError.invalid }
             let outcome = try step.memberResult()
-            let call = try machine.formalCall(for: step.action)
-            let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
-            try visit(label, SystemMemberState(outcome.member))
+            try yield(.init(role: "", copy: nil, move: move, outputs: outcome.requests), SystemMemberState(outcome.member))
             return true
         }
     }
@@ -381,11 +534,9 @@ extension CheckRequest {
     }
 
     /// `property` nil checks that the trace ends in a stop.
-    package func verifyLinkedWitness(on machine: Machine, property: Machine.Property?, turns: [RecordedTurn]) throws {
-        guard let provider = machine as? any LinkedProvider else { throw LinkedPlanError.replay }
-        guard let property else { return try provider.verify(turns, property: nil) }
-        guard let position = Array(Machine.Property.allCases).firstIndex(of: property) else { throw LinkedPlanError.replay }
-        try provider.verify(turns, property: position)
+    package func verifyLinkedWitness(initial: [Machine], property: Machine.Property?, turns: [RecordedTurn]) throws {
+        guard let provider = Machine.self as? any LinkedProvider.Type else { throw LinkedPlanError.replay }
+        try provider.verify(initial: initial, property: property, turns: turns)
     }
 
     package func linkedSearch(initial: [Machine], maximumStates: Int, recovery: Bool = false,
@@ -394,12 +545,11 @@ extension CheckRequest {
         guard let provider = initial.first as? any LinkedProvider else { return try LinkedSearch() }
         let reason = recovery ? "concrete recovery" : concreteReason(maximumStates: maximumStates)
         let selection = Set(Machine.Property.allCases.enumerated().compactMap { expectations[$0.element] == nil ? nil : $0.offset })
-        let snapshots = initial.compactMap { $0.snapshot as? SystemSnapshot }
-        guard snapshots.count == initial.count else { throw LinkedPlanError.invalid }
-        guard let first = snapshots.first else { return try LinkedSearch() }
-        return try MemberIDPools.$current.withValue(first.configuration.pools) {
-            let nodes = try provider.topology(snapshots, selection: selection, prefix: "", discovering: reason == nil)
-            return try LinkedSearch(nodes, reason: reason, limit: maximumStates, storage: storage, workers: workers, observe: observe)
+        func topology<P: LinkedProvider>(_ root: P) throws -> [LinkedNode] {
+            guard let starts = initial as? [P] else { throw LinkedPlanError.invalid }
+            return try root.topology(starts, selection: selection, prefix: "", discovering: reason == nil)
         }
+        let nodes = try topology(provider)
+        return try LinkedSearch(nodes, reason: reason, limit: maximumStates, storage: storage, workers: workers, observe: observe)
     }
 }

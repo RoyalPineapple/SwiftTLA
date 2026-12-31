@@ -222,12 +222,12 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
 
     @Test("Native collection access uses contextual enum keys and values")
     func contextualCollectionAccessExecutesNatively() throws {
-        var machine = try ContextualCollectionModel.Machine.makeMachine()
+        var machine = try ContextualCollectionModel(configuredWith: .init())
         try machine.send(.update)
-        #expect(machine.state.table[.first] == .second)
-        #expect(machine.state.table[.second] == .first)
+        #expect(machine.table[.first] == .second)
+        #expect(machine.table[.second] == .first)
         try machine.send(.read)
-        #expect(machine.state.selected == .second)
+        #expect(machine.selected == .second)
     }
 
     @Test("concrete functions and pairs preserve typed values and fail closed")
@@ -356,12 +356,12 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
     @Test("typed collection operators execute in a generated machine")
     func generatedMachineUsesTypedCollectionOperators() throws {
 
-        var machine = try TypedCollectionGeneratedModel.Machine.makeMachine()
-        let transitionBefore = machine.state
+        var machine = try TypedCollectionGeneratedModel(configuredWith: .init())
+        let transitionBefore = machine
         try machine.send(.keepEvenSquares)
 
         #expect(transitionBefore.values == [1, 2, 3, 4])
-        #expect(machine.state.values == [4, 16])
+        #expect(machine.values == [4, 16])
         #expect(try export("TypedCollectionGeneratedModel").contains("keepEvenSquares"))
     }
 
@@ -389,9 +389,9 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
 
     @Test("Sequence folds process duplicate positions from right to left")
     func generatedMachineFoldsEveryPositionFromTheRight() throws {
-        var machine = try FoldGeneratedModel.Machine.makeMachine()
+        var machine = try FoldGeneratedModel(configuredWith: .init())
         try machine.send(.fold)
-        #expect(machine.state.total == 2)
+        #expect(machine.total == 2)
 
         let rendered = try export("FoldGeneratedModel")
         #expect(rendered.contains("total' = SwiftSequenceFold0(values, 4)"))
@@ -413,7 +413,7 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         #expect(rendered[1].tlaBundle.cfg.contains("CONSTANT members = {1, 2, 3}"))
         for (scenario, values) in zip(scenarios, expected) {
             let initial = try scenario.initialMachines()
-            let selected: Set<Set<Int>> = Set(initial.map(\.state.selectedKeys))
+            let selected: Set<Set<Int>> = Set(initial.map(\.selectedKeys))
             #expect(selected == values)
         }
         #expect(rendered[0].tlaBundle.tla.contains("SUBSET"))
@@ -438,19 +438,19 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         let nativeCount = [1, 0, -1, 1].count(where: { $0 == 1 })
         #expect(nativeCount == 2)
 
-        var machine = try TypedQuantifierGeneratedModel.Machine.makeMachine()
+        var machine = try TypedQuantifierGeneratedModel(configuredWith: .init())
         try machine.send(.findEven)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.allPositive)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.emptyAll)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.emptyAny)
-        #expect(!machine.state.result)
+        #expect(!machine.result)
         try machine.send(.updateMembers)
-        #expect(machine.state.result)
+        #expect(machine.result)
         try machine.send(.falseBeforeError)
-        #expect(!machine.state.result)
+        #expect(!machine.result)
         #expect(try export("TypedQuantifierGeneratedModel").contains("\\E"))
     }
 }
@@ -484,15 +484,15 @@ extension TypedCollectionOperatorTests {
     @Test("a membership test, a quantifier or a fold that divides by zero stops the process")
     func divisionByZeroStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try TypedCollectionGeneratedModel.Machine.makeMachine()
+            var machine = try TypedCollectionGeneratedModel(configuredWith: .init())
             try atTrap { try machine.send(.emptyMembership) }
         })
         expectTrap(.remainder, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try TypedQuantifierGeneratedModel.Machine.makeMachine()
+            var machine = try TypedQuantifierGeneratedModel(configuredWith: .init())
             try atTrap { try machine.send(.firstError) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            var machine = try FoldGeneratedModel.Machine.makeMachine()
+            var machine = try FoldGeneratedModel(configuredWith: .init())
             try atTrap { try machine.send(.maskedFailure) }
         })
     }

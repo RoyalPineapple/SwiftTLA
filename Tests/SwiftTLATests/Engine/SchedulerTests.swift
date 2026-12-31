@@ -5,8 +5,25 @@ import Testing
 /// The scheduler keeps every fairness mark the check assumes, while turns join, leave, and are offered and withdrawn
 /// between any two picks; and it serves a strongly fair turn that an order kept by position starves.
 struct SchedulerTests {
-    private typealias Rule = SwiftTLAEngineModels.Scheduler
-    private typealias Machine = Rule.Machine
+    private typealias Environment = SwiftTLAEngineModels.SchedulerSelfCheck
+    private typealias Machine = _CheckedSubject<Environment>
+
+    @Test("An arrival before park keeps the drain and an arrival after park starts another")
+    func arrivalAtPark() throws {
+        var environment = Environment(count: 1)
+        try environment.join(turn: 1)
+        try environment.offer(turn: 1)
+        try environment.withdraw(turn: 1)
+        #expect(environment.reserved)
+        try environment.offer(turn: 1)
+        #expect(throws: Refusal.self) { try environment.park() }
+        #expect(environment.reserved && environment.ready == [1])
+        try environment.withdraw(turn: 1)
+        try environment.park()
+        #expect(!environment.reserved)
+        try environment.offer(turn: 1)
+        #expect(environment.reserved && environment.ready == [1])
+    }
 
     private static func scenario(count: Int) -> CheckRequest<Machine> {
         .init("Scheduler", configuration: .init(count: count), checking: Set(Machine.Property.allCases), deadlock: nil)
@@ -20,15 +37,15 @@ struct SchedulerTests {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
-        let states = graph.transitions.keys.map(\.state)
-        // Not vacuous: a turn is passed over as often as the claim allows, every turn has a place, and a turn that left
-        // keeps its place, and what it was passed over.
+        let states = try graph.states.map { try $0._systemModelForStep() }
+        // Not vacuous: a turn is passed over as often as the claim allows, every turn has a place, and a disabled
+        // turn keeps its age until it actually leaves.
         #expect(states.contains { state in state.overtaken.contains(count - 1) })
-        #expect(states.contains { state in state.order.count == count })
+        #expect(states.contains { state in state.scheduler.order.count == count })
         #expect(states.contains { state in
-            state.order.contains { turn in !state.present.contains(turn) && state.overtaken[turn - 1] > 0 }
+            state.scheduler.order.contains { turn in !state.ready.contains(turn) && state.overtaken[turn - 1] > 0 }
         } == (count > 1))
-        print("Scheduler: \(count) turns, \(graph.transitions.count) states")
+        print("Scheduler: \(count) turns, \(states.count) states")
     }
 
     // MARK: The run that starves a turn when the order is kept by position
@@ -71,65 +88,48 @@ struct SchedulerTests {
         return runs
     }
 
-    @Test("Kept by position, today's order starves the strongly fair turn; kept by turn, it runs every repeat")
+    @Test("An order kept by position starves the strongly fair turn; kept by turn, it runs every repeat")
     func servesATurnThatPositionsStarve() {
-        // Today's SystemScheduling, oldest first: each turn that exists now is numbered in reading order.
-        var positions = SystemScheduling.firstOrder(count: Turn.allCases.count)
+        // SystemScheduling, oldest first: each turn that exists now is numbered in reading order.
+        var positions = Turn.allCases.map(\.rawValue)
         let starved = Self.timesTRan(rounds: 20, pick: { ready, present in
             let number = { (turn: Turn) in present.firstIndex(of: turn)! + 1 }
             let chosen = SystemScheduling.nextToRun(order: positions, enabled: ready.map(number), oldestFirst: true)
-            positions = SystemScheduling.afterRunning(chosen, in: positions)
+            positions = SwiftTLA.AdmissionRules.afterRunning(chosen, in: positions)
             return present[chosen - 1]
         }, leave: { _ in })
         #expect(starved == 0)
 
-        // This scheduler: the order is kept by the turn itself, and a turn that leaves keeps its place.
+        // This scheduler: the order is kept by the turn itself, and an unready turn keeps its place.
         var order: [Int] = []
-        let served = Self.timesTRan(rounds: 20, pick: { ready, _ in
+        let served = Self.timesTRan(rounds: 20, pick: { ready, present in
             let numbers = ready.map(\.rawValue)
-            order = Rule.joined(numbers, to: order)
-            let chosen = Rule.next(of: numbers, in: order)
-            order = Rule.afterRunning(chosen, in: order)
+            order = SwiftTLA.AdmissionRules.reconcile(present.map(\.rawValue), in: order)
+            let chosen = SwiftTLA.AdmissionRules.firstReady(numbers, in: order)
+            order = SwiftTLA.AdmissionRules.afterRunning(chosen, in: order)
             return Turn(rawValue: chosen)!
         }, leave: { _ in })
         #expect(served == 20)
     }
 
-    // MARK: The run that starves a copy paired again when a turn that leaves is forgotten
-
-    /// A holder with a process `a` (read first) and an owned copy `k`, `@Fair(.strong)`. a's turn removes k; an input,
-    /// taken only when the holder is quiet, pairs k again under the same id, so k is the same turn to the check, and
-    /// ready after every input. The run of the soundness review of this scheduler (its Holder.tla).
-    private static func timesCopyRan(inputs: Int, forgetOnLeave: Bool) -> Int {
-        let (a, k) = (1, 2)
-        var order: [Int] = []
-        var paired = true
-        var runs = 0
-        for _ in 0..<inputs {
-            var ready = paired ? [a, k] : [a]
-            while !ready.isEmpty {
-                order = Rule.joined(ready, to: order)
-                let chosen = Rule.next(of: ready, in: order)
-                order = Rule.afterRunning(chosen, in: order)
-                ready = ready.filter { $0 != chosen }
-                if chosen == a {
-                    paired = false
-                    ready = ready.filter { $0 != k }
-                    if forgetOnLeave { order = order.filter { $0 != k } }
-                } else {
-                    runs += 1
-                }
-            }
-            paired = true
-        }
-        return runs
-    }
-
-    @Test("A copy removed and paired again keeps its place, so a strongly fair copy runs; forgotten, it never does")
-    func servesACopyPairedAgain() {
-        #expect(Self.timesCopyRan(inputs: 100, forgetOnLeave: true) == 0)
-        // The first input runs a first: k has no place yet, and reading order puts a ahead.
-        #expect(Self.timesCopyRan(inputs: 100, forgetOnLeave: false) == 99)
+    @Test("An absent readiness bit keeps age, a departed lifetime loses it even if the same key returns")
+    func reusesKeyAfterDeparture() throws {
+        var environment = Environment(count: 2)
+        try environment.join(turn: 1)
+        try environment.join(turn: 2)
+        try environment.offer(turn: 1)
+        try environment.offer(turn: 2)
+        try environment.pick()
+        try environment.withdraw(turn: 2)
+        #expect(environment.scheduler.order == [2, 1])
+        #expect(environment.overtaken == [0, 1])
+        try environment.leave(turn: 2)
+        #expect(environment.scheduler.order == [1])
+        try environment.join(turn: 2)
+        try environment.offer(turn: 2)
+        #expect(environment.overtaken == [0, 0])
+        try environment.pick()
+        #expect(environment.ran == 1)
     }
 
     // MARK: The run that starves a turn when the order starts afresh on every input
@@ -156,9 +156,9 @@ struct SchedulerTests {
     func servesAStrongTurnAcrossInputs() {
         var order: [Int] = []
         let pick = { (ready: [Int]) -> Int in
-            order = Rule.joined(ready, to: order)
-            let chosen = Rule.next(of: ready, in: order)
-            order = Rule.afterRunning(chosen, in: order)
+            order = SwiftTLA.AdmissionRules.reconcile([1, 2], in: order)
+            let chosen = SwiftTLA.AdmissionRules.firstReady(ready, in: order)
+            order = SwiftTLA.AdmissionRules.afterRunning(chosen, in: order)
             return chosen
         }
         #expect(Self.timesServed(pokes: 1000, pick: pick, startOfInput: { order = [] }) == 0)

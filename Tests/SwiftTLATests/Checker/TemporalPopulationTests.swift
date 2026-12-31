@@ -28,7 +28,7 @@ struct TemporalPopulationTests {
 
     @Test("a failing member retains a native lasso for the quantified claim")
     func retainsCounterexample() throws {
-        let machine = try RecurringPopulation.Machine.makeMachine(configuration: .init(members: [2]))
+        let machine = try RecurringPopulation(configuredWith: .init(members: [2]))
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 20)
         let result = try #require(graph.temporalResults[.EachRecurs])
         #expect(result.status == .violated)
@@ -38,7 +38,7 @@ struct TemporalPopulationTests {
         #expect(trace.cycleActions.contains(.toggle(process: 2)))
         #expect(graph.temporalResults[.EachVisits]?.status == .satisfied)
         let conditional = try #require(graph.temporalResults[.EachProgress]?.witness)
-        #expect(conditional.prefix.first?.state.value == 0)
+        #expect(conditional.prefix.first?.value == 0)
         #expect(conditional.cycle.first == conditional.cycle.last)
         #expect(conditional.cycleActions.contains(.toggle(process: 2)))
     }

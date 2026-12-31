@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ConsensusInOneStepChecks {
-    package typealias Run = PortCheck<ConsensusInOneStepModel.Machine>
+    package typealias Run = PortCheck<ConsensusInOneStepModel>
 
     package static let published = Run("c1cs",
         configuration: .init(processCount: 4, tolerance: 1, crashLimit: 1, values: [.v1, .v2]),

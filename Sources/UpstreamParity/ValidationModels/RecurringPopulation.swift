@@ -36,8 +36,8 @@ package struct RecurringPopulation {
 }
 
 extension RecurringPopulation {
-    package static func scenarios() throws -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    package static func scenarios() throws -> [CheckRequest<Self>] {
+        let properties = Set(Self.Property.allCases)
         return [
             .init("Empty", configuration: .init(members: []), checking: properties),
             .init("One", configuration: .init(members: [0]), checking: properties),

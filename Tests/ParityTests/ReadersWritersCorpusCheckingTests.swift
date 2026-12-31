@@ -14,7 +14,7 @@ struct ReadersWritersCorpusCheckingTests {
         let action = ReadersWritersModel.Action.enqueueReadRequest(actor: 1)
         #expect(try machine.formalCall(for: action) == FormalActionCall(name: "TryRead", arguments: [.int(1)]))
         try machine.send(action)
-        let request: ReadersWritersModel.Request = try #require(machine.state.requestQueue.first)
+        let request: ReadersWritersModel.Request = try #require(machine.requestQueue.first)
         #expect(request.actor == 1 && request.kind == .read)
         #expect(request.tlaValue == .record(["kind": .string("read"), "actor": .int(1)]))
     }

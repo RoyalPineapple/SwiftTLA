@@ -15,8 +15,8 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let start = try #require(try scenario.initialMachines().first)
         #expect(try start.fairnessConditions().isEmpty)
         let ids = 0..<5
-        #expect(start.state.flags == TotalMap(keys: ids, repeating: 0))
-        #expect(start.state.observations == TotalMap(keys: ids, repeating: 0))
+        #expect(start.flags == TotalMap(keys: ids, repeating: 0))
+        #expect(start.observations == TotalMap(keys: ids, repeating: 0))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a")) })
@@ -44,8 +44,8 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let start = try #require(try scenario.initialMachines().first)
         #expect(try start.fairnessConditions().isEmpty)
         let ids = 0..<8
-        #expect(start.state.flags == TotalMap(keys: ids, repeating: Set([0])))
-        #expect(start.state.observations == TotalMap(keys: ids, repeating: 0))
+        #expect(start.flags == TotalMap(keys: ids, repeating: Set([0])))
+        #expect(start.observations == TotalMap(keys: ids, repeating: 0))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a1")) })
@@ -68,7 +68,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
 
     @Test("SimpleRegular keeps both reads during a write and terminates only after both processes finish")
     func interleavedRead() throws {
-        let machine = try TeachingSimpleRegularModel.Machine.makeMachine(configuration: .init(processCount: 2))
+        let machine = try TeachingSimpleRegularModel(configuredWith: .init(processCount: 2))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         var writing = machine
         let readFirst = TeachingSimpleRegularModel.Action.readPredecessor(process: 0)
@@ -80,14 +80,14 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         #expect(writing.snapshot == beforeRead)
         let alternatives = try writing.successors(for: readFirst)
         #expect(alternatives.count == 2)
-        #expect(Set(alternatives.map { $0.state.observations[0] }) == [0, 1])
+        #expect(Set(alternatives.map { $0.observations[0] }) == [0, 1])
         for var outcome in alternatives {
             let intermediate = try outcome.formalProjection(of: outcome.snapshot)
             #expect(intermediate.value(for: pc) == .function([.int(0): .string("Done"), .int(1): .string("a2")]))
             #expect(try outcome.enabledActions() == [.finishWrite(process: 1)])
             try outcome.step(.finishWrite(process: 1))
             try outcome.step(.readPredecessor(process: 1))
-            #expect(outcome.state.observations[1] == 1)
+            #expect(outcome.observations[1] == 1)
             let completed = outcome.snapshot
             let projection = try outcome.formalProjection(of: completed)
             #expect(projection.value(for: pc) == .function([.int(0): .string("Done"), .int(1): .string("Done")]))

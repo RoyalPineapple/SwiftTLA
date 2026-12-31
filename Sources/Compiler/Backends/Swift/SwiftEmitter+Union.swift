@@ -2,12 +2,22 @@ import SwiftTLA
 
 extension SwiftEmitter {
     func unionCase(_ type: CompiledValueType, index: Int) -> String {
+        if type.optionalScalar != nil { return index == 0 ? "none" : "some" }
         if case .oneOf = type { return index == 0 ? "first" : "second" }
         return "alternative\(index + 1)"
     }
 
+    private func arm(_ type: CompiledValueType, _ index: Int, _ binding: String = "payload") throws -> String {
+        if type.optionalScalar != nil, index == 0 {
+            let absent = try literal(CompiledValueType.missingScalar, as: .finite([CompiledValueType.missingScalar]))
+            return "case .none: let \(binding) = \(absent);"
+        }
+        return "case .\(unionCase(type, index: index))(let \(binding)):"
+    }
+
     func unionValue(_ payload: String, type: CompiledValueType, index: Int) throws -> String {
         let name = try swiftType(type)
+        if type.optionalScalar != nil, index == 0 { return "\(name).none" }
         let value = "\(name).\(unionCase(type, index: index))(\(payload))"
         if case .oneOf = type { return "(\(value) as \(name))" }
         return value
@@ -115,7 +125,7 @@ extension SwiftEmitter {
             let payload = checked
                 ? try checkedView("payload", from: alternative, to: target)
                 : try projected("payload", from: alternative, to: target)
-            return "case .\(unionCase(source, index: index))(let payload): return \(payload)"
+            return "\(try arm(source, index)) return \(payload)"
         }.joined(separator: "\n")
         return try projectionSwitch(value, from: source, to: target, cases: cases, checked: checked)
     }
@@ -136,6 +146,16 @@ extension SwiftEmitter {
     }
 
     func unionOrdering(_ type: CompiledValueType) throws -> String {
+        if let element = type.optionalScalar {
+            // Model atoms follow scalar values in the formal order.
+            return """
+                switch (lhs, rhs) {
+                case (.some(let left), .some(let right)): return (\(try ordering(element)))(left, right)
+                case (.some, .none): return true
+                default: return false
+                }
+                """
+        }
         guard let alternatives = type.unionAlternatives else { throw unsupported("union ordering source") }
         let cases = try alternatives.enumerated().flatMap { leftIndex, left in
             try alternatives.enumerated().map { rightIndex, right in
@@ -168,13 +188,13 @@ extension SwiftEmitter {
         }
         if let alternatives = left.unionAlternatives {
             let cases = try alternatives.enumerated().map { index, alternative in
-                "case .\(unionCase(left, index: index))(let payload): return (\(try crossOrdering(alternative, right)))(payload, rhs)"
+                "\(try arm(left, index)) return (\(try crossOrdering(alternative, right)))(payload, rhs)"
             }.joined(separator: "\n")
             return try closure("switch lhs { \(cases) }")
         }
         if let alternatives = right.unionAlternatives {
             let cases = try alternatives.enumerated().map { index, alternative in
-                "case .\(unionCase(right, index: index))(let payload): return (\(try crossOrdering(left, alternative)))(lhs, payload)"
+                "\(try arm(right, index)) return (\(try crossOrdering(left, alternative)))(lhs, payload)"
             }.joined(separator: "\n")
             return try closure("switch rhs { \(cases) }")
         }
@@ -280,7 +300,7 @@ extension SwiftEmitter {
         case .oneOf, .union:
             guard let alternatives = type.unionAlternatives else { throw unsupported("union alternative order") }
             let cases = try alternatives.enumerated().map { index, alternative in
-                "case .\(unionCase(type, index: index))(let payload): return \(try formalKindRank("payload", type: alternative))"
+                "\(try arm(type, index)) return \(try formalKindRank("payload", type: alternative))"
             }.joined(separator: "\n")
             return "({ (value: \(try swiftType(type))) -> \(nativeIntType) in\nswitch value { \(cases) } })(\(value))"
         case .finite(let members):

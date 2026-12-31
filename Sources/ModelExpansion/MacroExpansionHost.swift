@@ -1,4 +1,5 @@
 import SwiftBasicFormat
+import SwiftDiagnostics
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
@@ -20,15 +21,17 @@ import SwiftTLA
 /// engine generator delegates the other roles to SwiftSyntax and writes the model's formatted members directly.
 package enum MacroExpansionHost {
     fileprivate static let modelConformances: [TypeSyntax] = [
-        "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "AssumptionModel",
-        "_SaysOutputs", "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields"
+        "CheckableModel", "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "AssumptionModel", "_SaysOutputs",
+        "Hashable", "Equatable", "GeneratedModelFields", "GeneratedModelMachine", "PublicDispatchMachine",
+        "ParameterlessGeneratedModel", "LiveMachine", "ActorMachine", "UnconfiguredActorMachine", "ConfiguredActorMachine", "_PublicActionChecking",
+        "ServiceMachine", "UnconfiguredSystemMemberMachine", "SystemMemberMachine",
+        "_LinkedModel", "_LinkedComposable", "SwiftTLA.Model", "_HeldFields", "_AuthoredStepAssertions",
+        "Swift.Sendable"
     ]
 
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.
     package struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
-        fileprivate struct Expansion: ModelExpansion {
-            static var linked: [any TLALinked.Type] { engineLinkedDeclarations }
-        }
+        fileprivate struct Expansion: ModelExpansion {}
 
         package static func expansion(
             of node: AttributeSyntax,
@@ -69,6 +72,7 @@ package enum MacroExpansionHost {
     package struct OwnedMacro: OwnedExpansion {}
     package struct StateFieldMacro: StateFieldExpansion {}
     package struct StartMembersMacro: StartMembersExpansion {}
+    package struct AttemptMacro: AttemptExpansion {}
     package struct ServiceMacro: ServiceExpansion {}
     package struct FiniteEnumMacro: FiniteEnumExpansion {}
     package struct ValueEnumMacro: ValueEnumExpansion {}
@@ -90,6 +94,13 @@ package enum MacroExpansionHost {
         "_TLAValueEnum": MacroSpec(type: ValueEnumMacro.self),
         "_TLARecordValue": MacroSpec(type: RecordValueMacro.self, conformances: ["_GeneratedRecordValue"]),
         "_TLAVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: ["TLAValueType"]),
+        "_TLAReceiverRecordValue": MacroSpec(type: RecordValueMacro.self, conformances: [
+            "_GeneratedRecordValue", "FormalRecordValue", "TLAValueType", "TLAValueConvertible",
+            "TypedExpression", "StateExprConvertible", "Swift.Hashable", "Swift.Equatable"
+        ]),
+        "_TLAReceiverVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: [
+            "TLAValueType", "TLAValueConvertible", "TypedExpression", "StateExprConvertible", "Swift.Hashable", "Swift.Equatable"
+        ]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["GeneratedModelConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),
         "TLATag": MacroSpec(type: FormalNameMacro.self),
@@ -113,6 +124,7 @@ package enum MacroExpansionHost {
         "Owned": MacroSpec(type: OwnedMacro.self),
         "_TLAStateField": MacroSpec(type: StateFieldMacro.self),
         "_TLAStartMembers": MacroSpec(type: StartMembersMacro.self),
+        "_TLAAttempt": MacroSpec(type: AttemptMacro.self),
         "Linked": MacroSpec(type: LinkedMacro.self),
         "Service": MacroSpec(type: ServiceMacro.self),
         "Outputs": MacroSpec(type: FormalNameMacro.self),
@@ -125,7 +137,7 @@ package enum MacroExpansionHost {
         "anyOf": MacroSpec(type: AnyOfMacro.self),
         "choose": MacroSpec(type: ChooseMacro.self),
         "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: [
-            "TLALinked", "CaseIterable", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_GeneratedRecordValue",
+            "CaseIterable", "FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum", "_GeneratedRecordValue",
             "TLAValueType"
         ]),
         "TLALibrary": MacroSpec(type: LibraryMacro.self, conformances: ["TLALinked"])
@@ -144,32 +156,67 @@ extension MacroExpansionHost {
         _ file: SourceFileSyntax, target: [SourceFileSyntax] = [], in context: BasicMacroExpansionContext
     ) throws -> String {
         let current = try target.isEmpty ? nil : sourceDeclarations(in: target)
-        return try withEngineDeclarations(current) { try expand(file, in: context) }
+        if isLinkedDeclarations(file) { return try expandDeclarations(file, in: context).description }
+        return try expandEngineModel(file, in: context, links: LinkedDeclarations(TLAStandardLibrary.linked, target: current))
     }
 
-    private static func withEngineDeclarations<Result>(
-        _ current: Census?, _ body: () throws -> Result
-    ) rethrows -> Result {
-        try LinkedDeclarations.$sourceDeclarations.withValue(current?.byName) {
-            try LinkedDeclarations.$targetSyntax.withValue(current?.syntax ?? [:]) {
-                let links = LinkedDeclarations(engineLinkedDeclarations)
-                return try Gate.$targetLinks.withValue(current?.imports) {
-                    try Gate.$linkedShared.withValue(links.gateSourceTexts) { try body() }
-                }
+    /// Swift checks these witnesses in the original module. Only the lexical
+    /// macro declares storage and initializers, which need private field access.
+    package static func importedMembers(
+        _ models: [Gate.Result.ImportedModel], module: String,
+        libraries: [String: [SourceFileSyntax]], siblings: [SourceFileSyntax]
+    ) throws -> String {
+        guard !models.isEmpty else { return "" }
+        var output = ["import SwiftTLAMacros"] + Set(models.flatMap(\.modules)).sorted().map { "import " + $0 }
+        var declarations: [[String]: LinkedDeclarations] = [:]
+        for binding in models {
+            let model = binding.declaration
+            guard binding.record.canExtend, let file = model.root.as(SourceFileSyntax.self) else {
+                throw SourceParseDiagnostic(message: "A model using imported declarations must have internal or wider access.",
+                                            source: model.name)
             }
+            let links: LinkedDeclarations
+            if let shared = declarations[binding.modules] {
+                links = shared
+            } else {
+                let files = siblings + binding.modules.flatMap { libraries[$0] ?? [] }
+                links = try LinkedDeclarations(TLAStandardLibrary.linked, target: sourceDeclarations(in: files))
+                declarations[binding.modules] = links
+            }
+            let context = BasicMacroExpansionContext(sourceFiles: [file: .init(moduleName: module, fullFilePath: binding.file)])
+            guard let attribute = Gate.modelAttribute(in: model) else { throw EngineExpansionError.unsupportedLayout }
+            var system = try WiredSystemSyntax.read(model, checked: binding.owner)
+            system?.targetBinding = true
+            // The attached role already owns the authored overloads and lending
+            // accessors. Only implicit process turns need bodies in this extension.
+            let members = try ModelMacro.Expansion.emitMembers(of: attribute, declaration: model, checked: binding.owner,
+                system: system, links: links, separateSurface: nil, receipt: (module, binding.record),
+                targetBinding: true, in: context)
+            if let error = context.diagnostics.first {
+                throw SourceParseDiagnostic(message: error.message, source: error.node)
+            }
+            let emitsStep = ModelSourceCompiler.supportsValueStep(model, checked: binding.owner)
+            if !Gate.hasMembers(model) {
+                let extensions = try ModelMacro.Expansion.expandModelExtensions(attachedTo: model,
+                    providingExtensionsOf: IdentifierTypeSyntax(name: model.name), systemMember: true,
+                    linkedModel: true, executable: true, prepared: binding.owner, targetBinding: true)
+                output += extensions.map(\.trimmedDescription)
+                output.append("extension \(binding.record.name): SwiftTLA.CheckableModel, SwiftTLA._AuthoredStepAssertions {}")
+            }
+            if emitsStep, binding.owner.header?.output == nil {
+                output.append("extension \(binding.record.name): SwiftTLA._SaysOutputs { public typealias _Outputs = SwiftTLA._SilentOutputs }")
+            }
+            output.append("extension \(binding.record.name) {\n"
+                + members.map(\.trimmedDescription).joined(separator: "\n") + "\n}")
         }
-    }
-
-    private static func expand(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
-        try isLinkedDeclarations(file) ? expandDeclarations(file, in: context).description : expandEngineModel(file, in: context)
+        return output.joined(separator: "\n")
     }
 
     /// The driver reads each source once. Both the registry and the expansions consume that same census.
     package struct EngineTarget {
         private let files: [(name: String, file: SourceFileSyntax)]
-        private let declarations: Census
+        private let links: LinkedDeclarations
         private let owners: [String: Gate.DeclarationResult]
-        package let registry: String
 
         package init(names: [String], clients selfChecks: [String] = [], parse: (String) throws -> SourceFileSyntax) throws {
             var inputs: [(name: String, file: SourceFileSyntax)] = []
@@ -185,35 +232,39 @@ extension MacroExpansionHost {
             }
             let order = try Self.modelOrder(clients.map(\.file), declarations: index)
             files = linked + order.map { clients[$0] }
-            declarations = index
+            links = LinkedDeclarations(TLAStandardLibrary.linked, target: index)
             let checks = try selfChecks.sorted().map { ($0, try parse($0)) }
             let target = Gate.engineDeclarations(in: inputs + checks)
             guard target.diagnostics.isEmpty else {
                 throw EngineExpansionError.expansion(target.diagnostics.map(\.description).joined(separator: "\n"))
             }
             owners = target.declarations
-            var registry = linkedDeclarationsSource(index.names)
             for (file, _) in clients {
-                guard let owner = target.declarations[file], let model = owner.model else {
+                guard let owner = owners[file] else {
                     throw EngineExpansionError.expansion("Missing checked engine declaration in \(file).")
                 }
-                guard !owner.inputCommitments.isEmpty else { continue }
-                let cases = owner.inputCommitments.map { input in
-                    "case .`\(input.name)`: return \(input.inPlace)"
+                guard owner.header?.parameters.isTemplate == true || owner.model != nil else {
+                    throw EngineExpansionError.expansion("Missing checked engine body in \(file).")
                 }
-                registry += """
+            }
+        }
 
-                extension \(model.name.swift) {
-                    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
-                        switch input {
-                        \(cases.joined(separator: "\n        "))
-                        }
+        /// Keep commit eligibility with the operation it was proved for.
+        private func commitments(_ owner: Gate.DeclarationResult) -> String {
+            guard owner.header?.parameters.isTemplate != true, let model = owner.model,
+                  !owner.inputCommitments.isEmpty else { return "" }
+            let cases = owner.inputCommitments.map { "case .`\($0.name)`: return \($0.inPlace)" }
+            return """
+
+            extension \(model.name.swift) {
+                static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+                    switch input {
+                    \(cases.joined(separator: "\n        "))
                     }
                 }
-
-                """
             }
-            self.registry = registry
+
+            """
         }
 
         /// All declaration files precede their clients. Keep the existing compiler as the
@@ -223,34 +274,32 @@ extension MacroExpansionHost {
         ) throws -> [(name: String, source: String)] {
             let selected = files.filter { requested == nil || $0.name == requested }
             guard !selected.isEmpty else { throw EngineExpansionError.expansion(requested ?? "empty engine target") }
-            return try withEngineDeclarations(declarations) {
-                var outputs: [(name: String, source: String)] = []
-                for (name, file) in selected {
-                    let context = BasicMacroExpansionContext(
-                        sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: name)])
-                    let result = Result {
-                        if let owner = owners[name] {
-                            return try MacroExpansionHost.expandEngineModel(file, in: context, prepared: owner)
-                        }
-                        return try MacroExpansionHost.expandDeclarations(file, in: context).description
+            var outputs: [(name: String, source: String)] = []
+            for (name, file) in selected {
+                let context = BasicMacroExpansionContext(
+                    sourceFiles: [file: .init(moduleName: "SwiftTLA", fullFilePath: name)])
+                let result = Result {
+                    if let owner = owners[name] {
+                        return try MacroExpansionHost.expandEngineModel(file, in: context, prepared: owner, links: links) + commitments(owner)
                     }
-                    let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
-                    guard errors.isEmpty else {
-                        throw EngineExpansionError.expansion(errors.map { "\(name): \($0.message)" }.joined(separator: "\n"))
-                    }
-                    let source: String
-                    do {
-                        source = try result.get()
-                    } catch { throw EngineExpansionError.expansion("\(name): \(error)") }
-                    outputs.append((name, source))
+                    return try MacroExpansionHost.expandDeclarations(file, in: context).description
                 }
-                return outputs
+                let errors = context.diagnostics.filter { $0.diagMessage.severity == .error }
+                guard errors.isEmpty else {
+                    throw EngineExpansionError.expansion(errors.map { "\(name): \($0.message)" }.joined(separator: "\n"))
+                }
+                let source: String
+                do {
+                    source = try result.get()
+                } catch { throw EngineExpansionError.expansion("\(name): \(error)") }
+                outputs.append((name, source))
             }
+            return outputs
         }
 
         /// Each model file has a single top-level owner. Reuse the gate's role
         /// references and the compiler's one-based dependency order.
-        private static func modelOrder(_ files: [SourceFileSyntax], declarations: Census) throws -> [Int] {
+        private static func modelOrder(_ files: [SourceFileSyntax], declarations: LinkedDeclarations.Target) throws -> [Int] {
             var numbers: [String: Int] = [:]
             var requirements: [Set<String>] = []
             for (index, file) in files.enumerated() {
@@ -282,35 +331,21 @@ extension MacroExpansionHost {
         }
     }
 
-    /// One immutable target, held only for this invocation. The gate folds operators;
-    /// the formal parser retains the normalized Swift syntax used for linked source.
-    private struct Census {
-        var byName: [String: TLALinkage] = [:]
-        var syntax: [String: DeclSyntax] = [:]
-        var imports: [DeclSyntax] = []
-        var names: [String] = []
-    }
-
-    /// The dictionary uses Swift identifier identity. The registry uses the written,
-    /// possibly escaped spelling in original file and declaration order.
-    private static func sourceDeclarations(in files: [SourceFileSyntax]) throws -> Census {
-        var index = Census()
+    package static func sourceDeclarations(in files: [SourceFileSyntax]) throws -> LinkedDeclarations.Target {
+        var index = LinkedDeclarations.Target()
         for case let declaration? in files.flatMap(\.statements).map({ $0.item.asProtocol(DeclGroupSyntax.self) }) {
             guard let kind = linkedAttribute(of: declaration),
                   let identifier = declaration.asProtocol(NamedDeclSyntax.self)?.name else { continue }
             let name = identifier.sourceIdentifierName
             guard index.byName[name] == nil else { throw EngineExpansionError.duplicateDeclaration(name) }
-            index.names.append(identifier.text)
             if kind == "TLALibrary" {
                 guard let library = declaration.as(EnumDeclSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
                 let helpers = librarySyntax(of: library)
-                index.byName[name] = .librarySource(helpers.trimmedDescription)
-                index.syntax[name] = DeclSyntax(helpers)
+                index.byName[name] = .library(helpers)
                 index.imports.append(Gate.foldedLink(DeclSyntax(helpers.with(\.attributes, library.attributes))))
             } else {
                 let type = sharedSyntax(of: declaration)
-                index.byName[name] = .source(type.trimmedDescription)
-                index.syntax[name] = type
+                index.byName[name] = .value(type)
                 index.imports.append(Gate.foldedLink(type))
             }
         }
@@ -321,18 +356,6 @@ extension MacroExpansionHost {
     private static func linkedAttribute(of declaration: some DeclGroupSyntax) -> String? {
         declaration.attributes.lazy.compactMap { $0.as(AttributeSyntax.self)?.attributeName.as(IdentifierTypeSyntax.self)?.name.text }
             .first { ["TLAShared", "TLALibrary"].contains($0) }
-    }
-
-    private static func linkedDeclarationsSource(_ names: [String]) -> String {
-        """
-            // Generated by swifttla-generate from the shared declarations of Sources/EngineModels. Do not edit.
-
-            /// The engine models' `@TLAShared` types and `@TLALibrary` enums, which the built-in model plugin links.
-            package var engineSharedDeclarations: [any TLALinked.Type] {
-                [\(names.map { $0 + ".self" }.joined(separator: ", "))]
-            }
-
-            """
     }
 
     /// Whether the file holds imports, then only `@TLAShared` types and `@TLALibrary` enums.
@@ -350,7 +373,20 @@ extension MacroExpansionHost {
         _ file: SourceFileSyntax, in context: BasicMacroExpansionContext
     ) throws -> SourceFileSyntax {
         try AuthoredSwiftSource.requireComplete(file)
-        let expanded = file.expand(macroSpecs: macros, contextGenerator: { node in
+        // A complete target has already bound each helper by declaration.
+        // Its runtime needs the Swift body only. Keep the original access and
+        // stored properties, including those omitted from the formal input.
+        var runtime = file
+        for index in file.statements.indices {
+            let item = file.statements[index]
+            guard let declaration = item.item.asProtocol(DeclGroupSyntax.self),
+                  linkedAttribute(of: declaration) == "TLALibrary" else { continue }
+            var library = try libraryDeclaration(declaration)
+            library.attributes = []
+            library.leadingTrivia = item.leadingTrivia
+            runtime.statements[index].item = .decl(DeclSyntax(library))
+        }
+        let expanded = runtime.expand(macroSpecs: macros, contextGenerator: { node in
             BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
         }, indentationWidth: .spaces(4))
         guard !expanded.hasMaximumNestingLevelOverflow else { throw NestingLimitExceeded(code: "code") }
@@ -375,7 +411,8 @@ extension MacroExpansionHost {
     /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration (its `@Outputs` enum inside
     /// it), then extensions.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext,
-                                          prepared: Gate.DeclarationResult? = nil) throws -> String {
+                                          prepared: Gate.DeclarationResult? = nil,
+                                          links: LinkedDeclarations = ModelSourceCompiler.standardLinks) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
         let imports = file.statements.prefix { $0.item.as(ImportDeclSyntax.self)?.attributes.isEmpty == true }
         let declarations = file.statements.dropFirst(imports.count)
@@ -400,61 +437,83 @@ extension MacroExpansionHost {
         let memberContext = contextFor(Syntax(original))
         let detached = memberContext.detach(DeclSyntax(fromProtocol: original))
         guard let declaration = detached.asProtocol(DeclGroupSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
-        let checked = prepared ?? declaration.as(StructDeclSyntax.self).map { Gate.check(declaration: $0) }
+        let checked = prepared ?? declaration.as(StructDeclSyntax.self).map {
+            Gate.check(declaration: $0, shared: links.target?.imports ?? ModelSourceCompiler.standardImports)
+        }
         var surface: [DeclSyntax] = []
-        var own: Gate.DeclarationResult?
         let members = try ModelMacro.Expansion.expandMembers(
             of: memberContext.detach(attribute), declaration: declaration,
-            prepared: checked, separateSurface: { surface = $0; own = $1 }, in: memberContext)
-        let roles = EngineRoles(surface: surface, members: members, checked: checked, own: own)
-        return try $engineRoles.withValue(roles) {
-            try renderModel(file, declaration: original, attribute: attribute, imports: imports.count,
-                            contextFor: contextFor)
-        }
+            prepared: checked, links: links, separateSurface: { surface = $0 }, in: memberContext)
+        let roles = EngineRoles(surface: surface, members: members, checked: checked)
+        return try renderModel(file, declaration: original, attribute: attribute, imports: imports.count,
+                               roles: roles, contextFor: contextFor)
     }
 
     private struct EngineRoles: Sendable {
         let surface: [DeclSyntax]
         let members: [DeclSyntax]
         let checked: Gate.DeclarationResult?
-        let own: Gate.DeclarationResult?
     }
 
-    @TaskLocal private static var engineRoles: EngineRoles?
-    static var engineCheck: Gate.DeclarationResult? { engineRoles?.checked }
-    static var engineOwnCheck: Gate.DeclarationResult? { engineRoles?.own }
+    /// SwiftSyntax supplies a separate context to each callback. Keep the
+    /// checked roles with that expansion, sharing the host's source map.
+    private final class EngineContext: MacroExpansionContext {
+        let base: BasicMacroExpansionContext
+        let roles: EngineRoles
+
+        init(_ node: Syntax, base: BasicMacroExpansionContext, roles: EngineRoles) {
+            self.base = base
+            self.roles = roles
+            // SwiftSyntax only registers detached nodes automatically when
+            // handed a BasicMacroExpansionContext directly.
+            _ = base.detach(node)
+        }
+
+        var lexicalContext: [Syntax] { base.lexicalContext }
+
+        func makeUniqueName(_ name: String) -> TokenSyntax { base.makeUniqueName(name) }
+
+        func diagnose(_ diagnostic: Diagnostic) { base.diagnose(diagnostic) }
+
+        func location(of node: some SyntaxProtocol, at position: PositionInSyntaxNode,
+                      filePathMode: SourceLocationFilePathMode) -> AbstractSourceLocation? {
+            base.location(of: node, at: position, filePathMode: filePathMode)
+        }
+    }
 
     private static func renderModel(
         _ file: SourceFileSyntax, declaration original: some DeclGroupSyntax, attribute: AttributeSyntax,
-        imports: Int, contextFor: @escaping (Syntax) -> BasicMacroExpansionContext
+        imports: Int, roles: EngineRoles, contextFor: @escaping (Syntax) -> BasicMacroExpansionContext
     ) throws -> String {
         let indentationWidth: Trivia = .spaces(4)
         var hostMacros = macros
         hostMacros["TLAModel"] = MacroSpec(type: EngineOtherModelRoles.self, conformances: modelConformances)
-        let expanded = file.expand(macroSpecs: hostMacros, contextGenerator: contextFor, indentationWidth: indentationWidth)
+        func expansionContext(_ node: Syntax) -> EngineContext {
+            EngineContext(node, base: contextFor(node), roles: roles)
+        }
+        let expanded = file.expand(macroSpecs: hostMacros, contextGenerator: expansionContext, indentationWidth: indentationWidth)
         guard !expanded.hasMaximumNestingLevelOverflow else { throw NestingLimitExceeded(code: "code") }
         guard var sourceFile = expanded.as(SourceFileSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
         if let model = original.as(StructDeclSyntax.self) {
-            sourceFile = try restoreModelSyntax(in: sourceFile, model: model,
+            sourceFile = try restoreModelSyntax(in: sourceFile, model: model, members: roles.members,
                 importCount: imports, authoredStatementCount: file.statements.count)
         }
         guard let rewritten = sourceFile.statements.dropFirst(imports).first?
             .item.asProtocol(DeclGroupSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
         return try insertingMachine(in: sourceFile, before: rewritten.memberBlock.rightBrace,
-            original: original, attribute: attribute, contextFor: contextFor)
+            original: original, attribute: attribute, context: expansionContext(Syntax(original)))
     }
 
     private static func insertingMachine(
         in expanded: SourceFileSyntax, before brace: TokenSyntax, original: some DeclGroupSyntax,
-        attribute: AttributeSyntax, contextFor: (Syntax) -> BasicMacroExpansionContext
+        attribute: AttributeSyntax, context: EngineContext
     ) throws -> String {
         let indentationWidth: Trivia = .spaces(4)
-        let memberContext = contextFor(Syntax(original))
         let conformances = InheritedTypeListSyntax(modelConformances.map { InheritedTypeSyntax(type: $0) })
         guard let members = expandAttachedMacro(
-            definition: EngineModelMembers.self, macroRole: .member, attributeNode: memberContext.detach(attribute),
-            node: memberContext.detach(original), parentDeclNode: nil, extendedType: nil, conformanceList: conformances,
-            in: memberContext, indentationWidth: indentationWidth
+            definition: EngineModelMembers.self, macroRole: .member, attributeNode: context.base.detach(attribute),
+            node: context.base.detach(original), parentDeclNode: nil, extendedType: nil, conformanceList: conformances,
+            in: context, indentationWidth: indentationWidth
         ) else { throw EngineExpansionError.memberExpansionFailed }
         guard !members.isEmpty else { return expanded.description }
 
@@ -470,11 +529,11 @@ extension MacroExpansionHost {
 
     // Computed members in plain Swift need explicit types. Never put their
     // initial expressions back here. Only a genuine start constructs members.
-    private static func typingMembers(in expanded: StructDeclSyntax) -> StructDeclSyntax {
+    private static func typingMembers(in expanded: StructDeclSyntax, adding declarations: [DeclSyntax]) -> StructDeclSyntax {
         var types: [String: TypeAnnotationSyntax] = [:]
         // The target generator inserts the state fields after expanding the surface.
         // Include their checked types alongside the peer declarations already in place.
-        for member in expanded.memberBlock.members.map(\.decl) + (engineRoles?.members ?? []) {
+        for member in expanded.memberBlock.members.map(\.decl) + declarations {
             guard let binding = member.as(VariableDeclSyntax.self)?.bindings.first else { continue }
             types[binding.pattern.trimmedDescription] = binding.typeAnnotation
         }
@@ -496,7 +555,7 @@ extension MacroExpansionHost {
     }
 
     private static func restoreModelSyntax(
-        in source: SourceFileSyntax, model: StructDeclSyntax, importCount: Int, authoredStatementCount: Int
+        in source: SourceFileSyntax, model: StructDeclSyntax, members: [DeclSyntax], importCount: Int, authoredStatementCount: Int
     ) throws -> SourceFileSyntax {
         guard let expandedModel = source.statements.dropFirst(importCount).first?.item.as(StructDeclSyntax.self) else {
             throw EngineExpansionError.unsupportedLayout
@@ -511,7 +570,7 @@ extension MacroExpansionHost {
         // enclosing type from extensions of members synthesized by a member macro.
         let statements = source.statements.enumerated().map { index, statement in
             if index == importCount {
-                let restored = typingMembers(in: expandedModel)
+                let restored = typingMembers(in: expandedModel, adding: members)
                 return statement.with(\.item, .decl(DeclSyntax(restored)))
             }
             guard index >= authoredStatementCount, let declaration = statement.item.as(ExtensionDeclSyntax.self),
@@ -532,8 +591,8 @@ extension MacroExpansionHost {
             of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
             conformingTo _: [TypeSyntax], in context: some MacroExpansionContext
         ) throws -> [DeclSyntax] {
-            guard let roles = engineRoles else { throw EngineExpansionError.unsupportedLayout }
-            return try withinNestingLimit(roles.surface)
+            guard let context = context as? EngineContext else { throw EngineExpansionError.unsupportedLayout }
+            return try withinNestingLimit(context.roles.surface)
         }
 
         static func expansion(
@@ -552,7 +611,9 @@ extension MacroExpansionHost {
             conformingTo protocols: [TypeSyntax],
             in context: some MacroExpansionContext
         ) throws -> [ExtensionDeclSyntax] {
-            try ModelMacro.expansion(of: node, attachedTo: declaration, providingExtensionsOf: type, conformingTo: protocols, in: context)
+            guard let context = context as? EngineContext else { throw EngineExpansionError.unsupportedLayout }
+            return try withinNestingLimit(ModelMacro.Expansion.expandExtensions(
+                attachedTo: declaration, providingExtensionsOf: type, conformingTo: protocols, prepared: context.roles.checked))
         }
     }
 
@@ -563,7 +624,8 @@ extension MacroExpansionHost {
             conformingTo protocols: [TypeSyntax],
             in context: some MacroExpansionContext
         ) throws -> [DeclSyntax] {
-            guard let members = engineRoles?.members else { throw EngineExpansionError.unsupportedLayout }
+            guard let context = context as? EngineContext else { throw EngineExpansionError.unsupportedLayout }
+            let members = context.roles.members
             for member in members {
                 let uses = MacroUses(names: Set(macros.keys))
                 uses.walk(member)

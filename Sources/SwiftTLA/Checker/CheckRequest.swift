@@ -103,14 +103,14 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
         return initial
     }
 
-    package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
+    package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Identity, Machine.Action>] {
         try fairnessGroup.map { try machine._fairnessGroupConditions($0) } ?? machine.fairnessConditions()
     }
 
     package func runValidation(
         initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
+        fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>], fairnessFailure: (any Error)?,
         recording: (retainGraph: Bool, projectIdentity: Bool),
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
@@ -125,13 +125,13 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
                 fairnessFailure: fairnessFailure, retaining: recording.retainGraph,
                 projectIdentity: recording.projectIdentity, observe: observe)
             try Machine._visitView(view, search)
-            guard let result = search.result else { throw ExplorationError.configurationMismatch }
+            guard let result = search.result else { throw GraphEvidenceError.missingIdentityEvidence }
             return result
         }
     }
 
     package func formalIdentityProjection(
-        of snapshot: Machine.Snapshot, using machine: Machine,
+        of snapshot: Machine.Identity, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection {
         guard let view else { return try machine.exportedProjection(of: snapshot) }
         return try machine._viewProjection(view, of: snapshot, atLevel: level)
@@ -144,7 +144,7 @@ extension CheckRequest where Machine: GeneratedModelMachine {
                  expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
                  checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification,
                  symmetry: String? = nil, view: String? = nil, fairness: String? = nil,
-                 freezing: FreezeOnFirstHit<Machine.State>? = nil, interactions: Interactions = .none) {
+                 freezing: FreezeOnFirstHit<Machine>? = nil, interactions: Interactions = .none) {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
                   checkingMode: checkingMode, behavior: behavior, symmetry: symmetry, view: view, fairness: fairness,
                   globalFreeze: freezing?.policy, interactions: interactions, samplesStarts: Machine._samplesStarts,
@@ -168,7 +168,7 @@ extension CheckRequest where Machine: GeneratedModelMachine, Machine.Configurati
                  expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
                  checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification,
                  symmetry: String? = nil, view: String? = nil, fairness: String? = nil,
-                 freezing: FreezeOnFirstHit<Machine.State>? = nil, interactions: Interactions = .none) {
+                 freezing: FreezeOnFirstHit<Machine>? = nil, interactions: Interactions = .none) {
         self.init(name, label: label, configuration: EmptyModelConfiguration(), checking: checking,
                   expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode,
                   behavior: behavior, symmetry: symmetry, view: view, fairness: fairness, freezing: freezing,
@@ -178,7 +178,7 @@ extension CheckRequest where Machine: GeneratedModelMachine, Machine.Configurati
 
 extension CheckRequest.Interactions where Machine: _PublicActionChecking {
     /// The public-action expectations of a generated machine, checked from the starts of `configuration`.
-    package init(_ expectations: [PublicActionExpectation<Machine.State, Machine.Action>],
+    package init(_ expectations: [PublicActionExpectation<Machine, Machine.Action>],
                  configuration: Machine.Configuration) {
         self.init(formal: {
             try PublicActionExpectation._formalContracts(expectations, project: Machine._interactionProjection,
@@ -195,7 +195,7 @@ extension CheckRequest {
         _ name: String, label: String? = nil, configuration: Spec.Configuration, checking: Set<Property>,
         expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
         checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
-    where Machine == SystemMachine<Spec> {
+    where Machine == SystemSnapshot<Spec> {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
                   checkingMode: checkingMode, behavior: behavior, parameters: { try configuration.formalParameters() },
                   starts: { _ in try Machine.initialMachines(configuration: configuration) })
@@ -207,7 +207,7 @@ extension CheckRequest {
         _ name: String, label: String? = nil, checking: Set<Property>,
         expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
         checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
-    where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration {
+    where Machine == SystemSnapshot<Spec>, Spec.Configuration == EmptyModelConfiguration {
         self.init(name, label: label, configuration: EmptyModelConfiguration(), checking: checking,
                   expectingViolations: expectingViolations, deadlock: deadlock, checkingMode: checkingMode,
                   behavior: behavior)
@@ -215,7 +215,7 @@ extension CheckRequest {
 }
 
 extension CheckRequest.Interactions where Machine: _PublicActionChecking, Machine.Configuration == EmptyModelConfiguration {
-    package init(_ expectations: [PublicActionExpectation<Machine.State, Machine.Action>]) {
+    package init(_ expectations: [PublicActionExpectation<Machine, Machine.Action>]) {
         self.init(expectations, configuration: EmptyModelConfiguration())
     }
 }
@@ -227,7 +227,7 @@ private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
     let checking: ModelChecks<Machine.Property>
     let stopOnViolation: Bool
     let stopOnReachability: Bool
-    let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    let fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>]
     let fairnessFailure: (any Error)?
     let retaining: Bool
     let projectIdentity: Bool
@@ -236,7 +236,7 @@ private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
 
     init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
          stopOnViolation: Bool, stopOnReachability: Bool,
-         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+         fairness: [MachineFairnessCondition<Machine.Identity, Machine.Action>],
          fairnessFailure: (any Error)?, retaining: Bool, projectIdentity: Bool,
          observe: @escaping (MachineValidationObservation<Machine>) throws -> Void) {
         self.initialMachines = initialMachines

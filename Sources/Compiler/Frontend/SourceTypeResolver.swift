@@ -160,6 +160,11 @@ package final class SourceTypeResolver {
     private func resolveUncached(_ type: TypeSyntax, resolving: Set<String>, sourceLocated: Bool, namespace: String?) throws -> ResolvedSourceType {
         let source = type.trimmedDescription
         func optional(_ wrapped: ResolvedSourceType) throws -> ResolvedSourceType {
+            if wrapped.type == .int || wrapped.type == .bool {
+                let absent = FormalValueShape.finite(typeName: source, values: [.constant("None")])
+                return .init(type: .oneOf(.finite([CompiledValueType.missingScalar]), wrapped.type),
+                    view: .union(absent, wrapped.view), authored: .optional(wrapped.authored))
+            }
             guard case .named(let name) = wrapped.type,
                   let declaration = metadata.enums.first(where: { $0.typeName == name && $0.supportsOptional }) else {
                 throw CompiledValueType.diagnostic("type", "a modeled optional requires a NoneEncodedOptionalElement")
@@ -450,12 +455,27 @@ package final class SourceTypeResolver {
     }
 }
 
-private final class ConcreteRecordArguments: SyntaxRewriter {
+final class ConcreteRecordArguments: SyntaxRewriter {
     let substitutions: [String: TypeSyntax]
 
-    init(_ substitutions: [String: TypeSyntax]) {
+    let modelParameters: Set<String>
+
+    init(_ substitutions: [String: TypeSyntax], modelParameters: Set<String> = []) {
         self.substitutions = substitutions
+        self.modelParameters = modelParameters
         super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
+        guard let parameter = node.baseType.as(IdentifierTypeSyntax.self),
+              parameter.genericArgumentClause == nil, modelParameters.contains(parameter.name.sourceIdentifierName),
+              node.genericArgumentClause == nil else { return super.visit(node) }
+        switch node.name.sourceIdentifierName {
+        case "Input", "Reply":
+            return super.visit(node.with(\.name, .identifier("Step" + node.name.text)))
+        default:
+            return super.visit(node)
+        }
     }
 
     override func visit(_ node: IdentifierTypeSyntax) -> TypeSyntax {

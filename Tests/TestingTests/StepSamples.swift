@@ -5,31 +5,21 @@ import Testing
 extension SystemMemberMachine {
     func inputBindings(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
         var result: [(member: Self, requests: [TransitionEffectObservation])] = []
-        try _visitSystemInput(action) { event in
+        try visitOutcomes(for: action) { event in
             if case .step(let move) = event { result.append(try move.memberResult()) }
             return true
         }
         return result
     }
-
 }
 
-extension SystemWire {
-    func receiverBindings(_ models: SystemModels, front: TransitionEffectObservation?) throws -> [SystemBoxStep] {
-        var results: [SystemBoxStep] = []
-        try visitReceiver(models, front: front) { event in
-            if case .step(let step, _, _, _) = event { results.append(step) }
-        }
-        return results
-    }
-}
-
-extension SystemMachine {
-    func insideStep(_ number: Int) throws -> [Step] {
-        var result: [Step] = []
-        try _visitSystemInside(number, for: nil) { event in
-            if case .step(let step) = event {
-                result.append(.init(action: step.action, machine: step.successor, outputs: step.outputs, inside: number))
+extension SystemSnapshot {
+    func insideStep(_ number: Int) throws -> [MachineStep<Self>] {
+        var result: [MachineStep<Self>] = []
+        try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
+            if case .step(var step) = event {
+                step.detach()
+                result.append(step)
             }
             return true
         }
@@ -37,12 +27,13 @@ extension SystemMachine {
     }
 }
 
-extension SystemMachine {
-    func steps() throws -> [Step] {
-        var result: [Step] = []
+extension SystemSnapshot {
+    func steps() throws -> [MachineStep<Self>] {
+        var result: [MachineStep<Self>] = []
         try visitOutcomes(for: nil) { event in
-            if case .step(let step) = event, step.visible {
-                result.append(.init(action: step.action, machine: step.successor, outputs: step.outputs, inside: step.inside))
+            if case .step(var step) = event, step.visible {
+                step.detach()
+                result.append(step)
             }
             return true
         }
@@ -50,17 +41,15 @@ extension SystemMachine {
     }
 }
 
-extension SystemMachine {
+extension SystemSnapshot {
     /// Keep a move's effects and receipt together before projecting endpoints.
     /// Unlike successors(), this row includes each equal binding separately.
     func observedTurns() throws -> [(action: Action, machine: Self, outputs: [TransitionEffectObservation], receipt: TurnReceipt)] {
         var row: [(action: Action, machine: Self, outputs: [TransitionEffectObservation], receipt: TurnReceipt)] = []
-        try TurnReceipt.recording(for: Self.self) {
-            _ = try visitVisible(for: nil) { step in
-                let receipt = try #require(step.receipt)
-                row.append((step.action, step.successor, step.outputs, receipt))
-                return true
-            }
+        _ = try visitVisible(for: nil) { step in
+            let receipt = try #require(step.receipt)
+            row.append((step.action, step.successor, step.outputs, receipt))
+            return true
         }
         return row
     }
@@ -69,11 +58,9 @@ extension SystemMachine {
     /// that binding, including inputs for which no candidate list is needed.
     mutating func takeObserved(_ action: Action) throws -> RecordedTurn {
         var outcomes: [MachineStep<Self>] = []
-        try TurnReceipt.recording(for: Self.self) {
-            try visitLive(action, inputOnly: false, quiet: true) { step in
-                outcomes.append(step)
-                return true
-            }
+        try visitLive(action, inputOnly: false) { step in
+            outcomes.append(step)
+            return true
         }
         try #require(outcomes.count == 1)
         let step = try #require(outcomes.first)

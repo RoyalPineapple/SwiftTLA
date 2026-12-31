@@ -36,30 +36,30 @@ private enum Algorithm: String, CaseIterable, Sendable {
     func sort(_ input: [Int]) throws -> (items: [Int], steps: Int, bound: Int) {
         switch self {
         case .bubble:
-            var machine = try BubbleSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try BubbleSort(configuredWith: .init(input: input))
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            return (machine.state.items, steps, bound)
+            return (machine.items, steps, bound)
         case .insertion:
-            var machine = try InsertionSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try InsertionSort(configuredWith: .init(input: input))
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            return (machine.state.items, steps, bound)
+            return (machine.items, steps, bound)
         case .selection:
-            var machine = try SelectionSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try SelectionSort(configuredWith: .init(input: input))
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            return (machine.state.items, steps, bound)
+            return (machine.items, steps, bound)
         case .merge:
-            var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
+            var machine = try MergeSort(configuredWith: .init(input: input))
             let bound = machine.configuration.stepBound
             let steps = try machine.runToCompletion(maximumSteps: bound)
             #expect(try machine.enabledActions() == [.Terminating])
-            #expect(machine.state.output.isEmpty)
-            return (machine.state.items, steps, bound)
+            #expect(machine.output.isEmpty)
+            return (machine.items, steps, bound)
         }
     }
 

@@ -35,3 +35,13 @@ public struct EmptyModelConfiguration: GeneratedModelConfiguration {
     public init() {}
     public static var fieldIdentities: [PartialKeyPath<Self>: GeneratedModelFieldIdentity] { [:] }
 }
+
+/// A configuration can include an application type that has no checked value representation.
+@_documentation(visibility: internal)
+public func _systemParameter(_ name: String, _ value: any Sendable) throws -> TLAStateProjection.Entry {
+    guard let token = TLAStateProjection.Token(validating: name),
+          let field = value as? any TLAValueConvertible, field.sourceIssue == nil else {
+        throw TLAStateProjectionDiagnostic.invalidValue(path: name)
+    }
+    return .init(token: token, value: field.tlaValue)
+}

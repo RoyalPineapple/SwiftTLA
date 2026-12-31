@@ -10,12 +10,12 @@ struct CandidateIndexModelTests {
             let hashes = identities.map { $0 % 3 - 1 }
             var seen: Set<Int> = []
             let expected = identities.enumerated().compactMap { offset, identity in seen.insert(identity).inserted ? offset + 1 : nil }
-            let scenario = CheckRequest<CandidateIndex.Machine>("index", configuration: .init(
+            let scenario = CheckRequest<CandidateIndex>("index", configuration: .init(
                 hashes: hashes, identities: identities, linearLimit: 2),
-                checking: Set(CandidateIndex.Machine.Property.allCases), deadlock: nil)
+                checking: Set(CandidateIndex.Property.allCases), deadlock: nil)
             let graph = try scenario.explore(maximumStates: 1000)
             #expect(graph.safetyViolations.isEmpty)
-            let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
+            let terminal = graph.transitions.keys.filter { $0.phase == .done }
             #expect(terminal.count == 1 && terminal.first?.kept == expected)
         }
     }
@@ -23,19 +23,18 @@ struct CandidateIndexModelTests {
     @Test("a future representative and an incomplete hashed index are rejected")
     func rejectsIncompleteIndex() throws {
         let configuration = CandidateIndex.Configuration(hashes: [0, 0, 0], identities: [1, 2, 3], linearLimit: 2)
-        let machine = try CandidateIndex.Machine.makeMachine(configuration: configuration)
-        var future = machine.state
-        future.kept = [3]
-        let futureRepresentative = CandidateIndex.Machine._machineForRefinement(future, configuration: configuration)
+        let machine = try CandidateIndex(configuredWith: configuration)
+        let futureRepresentative = machine.replacing(kept: [3])
         #expect(try futureRepresentative.violatedInvariants(checking: [.representativesBelongToConsideredPrefix], atLevel: 1)
             == [.representativesBelongToConsideredPrefix])
-        let scenario = CheckRequest<CandidateIndex.Machine>("index", configuration: configuration,
-            checking: Set(CandidateIndex.Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<CandidateIndex>("index", configuration: configuration,
+            checking: Set(CandidateIndex.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 100)
-        var missing = try #require(graph.transitions.keys.map(\.state).first { $0.phase == .done })
+        let missing = try #require(graph.transitions.keys.first { $0.phase == .done })
         let occupied = try #require(missing.slots.firstIndex { $0 > 0 })
-        missing.slots[occupied] = 0
-        let incomplete = CandidateIndex.Machine._machineForRefinement(missing, configuration: configuration)
+        var missingSlots = missing.slots
+        missingSlots[occupied] = 0
+        let incomplete = missing.replacing(slots: missingSlots)
         #expect(try incomplete.violatedInvariants(checking: [.completedTableHasRoomAndAllEntries], atLevel: 1)
             == [.completedTableHasRoomAndAllEntries])
     }
@@ -50,5 +49,12 @@ struct CandidateIndexModelTests {
                 #expect(CandidateIndex.nextSlot(position: index, capacity: capacity) == (index + 1) & (capacity - 1))
             }
         }
+    }
+}
+
+private extension CandidateIndex {
+    func replacing(kept keptValue: [Int]? = nil, slots slotsValue: [Int]? = nil) -> Self {
+        Self(hashes: hashes, identities: identities, linearLimit: linearLimit, phase: phase, consumed: consumed,
+            kept: keptValue ?? kept, slots: slotsValue ?? slots, position: position, rebuilding: rebuilding)
     }
 }

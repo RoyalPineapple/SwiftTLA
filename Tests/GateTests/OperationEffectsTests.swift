@@ -56,7 +56,7 @@ struct OperationEffectsTests {
         let effects = try #require(result.effects[record.key])
         let source = result.demandDeclarations(module: "Projection")
         let name = record.demandName(module: "Projection", operation: "both", link: nil)
-        #expect(source.contains("static var \(name): Swift.Int { \(4 * rings) }"))
+        #expect(source.contains("nonisolated var \(name): Swift.Int { \(4 * rings) }"))
         return effects
     }
 
@@ -79,7 +79,9 @@ struct OperationEffectsTests {
         #expect(Stmt.reserving(1, rate: 2, copies: unknown) == unknown)
     }
 
-    @Test func aSilentDeliveryStillWaitsForRoomForTheWholeHandler() throws {
+    @Test(arguments: [1, 2])
+    func aSilentDeliveryStillWaitsForRoomForTheWholeHandler(_ sends: Int) throws {
+        let first = String(repeating: "try $first.send(.accept)\n", count: sends)
         let input = #"""
             @TLAModel struct Sink {
                 private(set) var received = 0
@@ -101,8 +103,7 @@ struct OperationEffectsTests {
                     switch notice {
                     case .quiet: break
                     case .loud:
-                        try $first.send(.accept)
-                        try $first.send(.accept)
+                        \#(first)
                         try $second.send(.accept)
                     }
                 }
@@ -114,12 +115,17 @@ struct OperationEffectsTests {
         let effects = try #require(result.effects[record.key])
         let door = try #require(result.models.first { $0.name.swift == "Door" })
         let tla = try door.exported().tla
-        for (port, cost) in [("first", 2), ("second", 1)] {
-            let rule = "Len(\(port)_inbox) = 0 \\/ Len(\(port)_inbox) + \(cost) <= 3"
+        let swift = result.demandDeclarations(module: "Projection")
+        for (port, cost) in [("first", sends), ("second", 1)] {
+            for operation in ["ring", "warn"] {
+                let field = record.demandName(module: "Projection", operation: operation, link: port)
+                #expect(swift.contains("nonisolated var \(field): Swift.Int { \(cost) }"))
+            }
+            let rule = "Len(\(port)_inbox) <= \(3 - cost)"
             #expect(tla.components(separatedBy: rule).count == 3)
         }
         for name in ["ring", "warn"] {
-            #expect(effects.operations[name]?.links == ["first": 2, "second": 1])
+            #expect(effects.operations[name]?.links == ["first": sends, "second": 1])
             let action = try #require(door.actions.first { $0.name.swift == name })
             #expect(action.body.prefix { if case .when = $0 { true } else { false } }.count == 2)
         }
@@ -162,6 +168,6 @@ struct OperationEffectsTests {
         #expect(effects.operations["ring"]?.links == ["sink": 2])
         let hall = try #require(result.models.first { $0.name.swift == "Hall" })
         let tla = try hall.exported().tla
-        #expect(tla.contains("Len(sink_inbox) = 0 \\/ Len(sink_inbox) + 2 <= 3"))
+        #expect(tla.contains("Len(sink_inbox) <= 1"))
     }
 }

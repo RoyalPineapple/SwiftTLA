@@ -28,8 +28,8 @@ struct ClaimReview {
         try inspection.safety(violation: violation)
     }
 
-    @Action mutating func probed() throws {
-        try inspection.probed()
+    @Action mutating func probed(@In([false, true]) violation: Bool) throws {
+        try inspection.probed(violation: violation)
     }
 
     @Outputs(of: \Self.inspection)

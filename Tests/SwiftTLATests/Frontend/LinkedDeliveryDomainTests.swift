@@ -1,15 +1,15 @@
-import Foundation
 import SwiftTLACheckedModel
 import Testing
-import enum SwiftTLAGateCore.Gate
 @testable import CheckFixtures
 @testable import SwiftTLA
 
 struct LinkedDeliveryDomainTests {
-    @Test func theQueuedArgumentIsRequiredToBelongToTheResolvedServiceDomain() throws {
-        let file = testSourceFile("../CheckFixtures/LinkedDeliveryDomainFixtures.swift")
-        let source = try String(contentsOf: file, encoding: .utf8)
-        let checked = Gate.check(source: source, file: file.path)
+    @Test func onlyExternalOffersUseTheServiceDomain() throws {
+        let receiver = try DomainRestrictedService(configuredWith: .init())
+        #expect(try receiver.enabledActions() == [.consume(amount: 2), .consume(amount: 3), .consume(amount: 4)])
+        #expect(try receiver.successors(for: .consume(amount: 5)).isEmpty)
+
+        let checked = try checkedFixture("../CheckFixtures/LinkedDeliveryDomainFixtures.swift")
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let service = try #require(checked.models.first { $0.name.swift == "DomainRestrictedService" })
         let parameter = try #require(service.actions.first?.parameters.first)
@@ -23,9 +23,8 @@ struct LinkedDeliveryDomainTests {
             guard case .local(let local, let value, _) = statement, case .caseField(_, 0, 0) = value.kind else { return nil }
             return local
         }.first)
-        // A queue take may not execute an out-of-domain input. The membership
-        // must test the actual queued value against the service's checked domain.
-        #expect(receive.body.contains { statement in
+        // Delivery binds the already posted argument. Only the external operation enumerates @In.
+        #expect(!receive.body.contains { statement in
             guard case .when(let condition, _) = statement, case .apply(.setContains, let operands) = condition.kind,
                   operands.count == 2, operands[0].kind == expected.kind,
                   case .local(let local) = operands[1].kind else { return false }
@@ -33,17 +32,40 @@ struct LinkedDeliveryDomainTests {
         })
     }
 
-    @Test func theNativeReceiverRefusesTheSameOutOfDomainMessage() throws {
-        typealias Machine = DomainRestrictedCaller.Machine
-        let start = try Machine.makeMachine()
-        let requests = try start.steps()
+    @Test func aPostedFiveReturnsTenToItsWaitingCaller() throws {
+        typealias Machine = _CheckedSubject<DomainRestrictedCaller>
+        let advance: (Machine) throws -> Machine = { machine in
+            let steps = try machine.steps()
+            try #require(steps.count == 1)
+            return try #require(steps.first).successor
+        }
+
+        let sent = try advance(Machine(configuredWith: .init()))
+        let requests = sent.snapshot.queues.flatMap(\.pending)
         try #require(requests.count == 1)
-        let sent = try #require(requests.first).machine
-        #expect(sent.snapshot.queues.flatMap { $0 }.count == 1)
-        #expect(try sent.steps().isEmpty)
-        #expect(try sent.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 1) == [.NoUnacceptedMessage])
-        let model = try sent._systemModel()
-        #expect(!model.answered)
-        #expect(model.recorded == 0)
+        let call = try #require(requests.first?.lease)
+        #expect(try sent.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 1).isEmpty)
+
+        let served = try advance(sent)
+        guard case .bound(let driver, _) = try served._systemModelForStep().$endpoint.binding else {
+            Issue.record("Expected a bound service")
+            return
+        }
+        #expect(driver.receiver.consumed == 5)
+        let replies = served.snapshot.queues.flatMap(\.pending)
+        try #require(replies.count == 1)
+        let reply = try #require(replies.first)
+        #expect(reply.lease == call)
+        #expect(try reply.value(as: Int.self) == 10)
+
+        let received = try advance(served)
+        #expect(received.snapshot.queues.allSatisfy { $0.pending.isEmpty })
+        #expect(received.snapshot.leases.disposition(call) == .invalid)
+        let waiting = try received._systemModelForStep()
+        #expect(!waiting.answered && waiting.recorded == 0)
+        let finished = try advance(received)
+        let result = try finished._systemModelForStep()
+        #expect(result.answered && result.recorded == 10)
+        #expect(try finished.steps().isEmpty)
     }
 }

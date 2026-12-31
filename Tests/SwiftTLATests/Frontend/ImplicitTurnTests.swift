@@ -7,31 +7,40 @@ import Testing
 
 struct ImplicitTurnTests {
     @Test func aBranchAndHelperCommitOneAnswerWithoutIntermediatePositions() throws {
-        let start = try ImplicitReservation.Machine.makeMachine()
+        let start = try ImplicitReservation(configuredWith: .init())
         let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 3)
         #expect(graph.transitions.count == 2)
         for (source, edges) in graph.transitions {
-            #expect(source.state.reserved == source.state.answered)
+            #expect(source.reserved == source.answered)
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
-            #expect(edge.target.state.reserved && edge.target.state.answered)
-            #expect((edge.target == source) == source.state.answered)
+            #expect(edge.target.reserved && edge.target.answered)
+            #expect((edge.target == source) == source.answered)
         }
-        let live = try #require(try start._liveInsideOutcomes(1).first)
-        #expect(live.machine.state.reserved && live.machine.state.answered)
-        #expect(try live.machine._liveInsideOutcomes(1).isEmpty)
+        var live = start
+        var schedule = _TurnOrder()
+        try MachineRun.run(&live, input: nil, schedule: &schedule, everyStep: true) { _, step in
+            #expect(step.reserved && step.answered)
+        }
+        #expect(schedule.execution.committed == 1)
+        #expect(live.reserved && live.answered)
+        var resumed = _TurnOrder()
+        try MachineRun.run(&live, input: nil, schedule: &resumed, everyStep: true) { _, _ in
+            Issue.record("Resuming a completed reservation committed another step")
+        }
+        #expect(resumed.execution.committed == 0)
     }
 
     @Test func aNamedStepKeepsBothBoundariesAndTheExactSavedValue() throws {
-        var machine = try ImplicitTransfer.Machine.makeMachine()
+        var machine = try ImplicitTransfer(configuredWith: .init())
         for (balance, done) in [(7, false), (8, false), (10, true)] {
             let actions = try machine.enabledActions()
             try #require(actions.count == 1)
             let action = try #require(actions.first)
             #expect((action == .credit) == (balance == 8))
             try machine.step(action)
-            #expect(machine.state.balance == balance)
-            #expect(machine.state.done == done)
+            #expect(machine.balance == balance)
+            #expect(machine.done == done)
         }
         #expect(try machine.enabledActions() == [.Terminating])
     }
@@ -39,29 +48,29 @@ struct ImplicitTurnTests {
 
 extension ImplicitTurnTests {
     @Test func aResumedBranchCommitsItsSynchronousSuffixBeforePublication() throws {
-        let graph = try ReachabilityGraph(initialMachines: ImplicitJoin.Machine.initialMachines(), maximumStates: 5)
+        let graph = try ReachabilityGraph(initialMachines: ImplicitJoin.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 4)
-        #expect(graph.transitions.keys.allSatisfy { $0.state.first == $0.state.second })
-        #expect(graph.transitions.keys.contains { $0.state.second })
+        #expect(graph.transitions.keys.allSatisfy { $0.first == $0.second })
+        #expect(graph.transitions.keys.contains { $0.second })
     }
 
     @Test func aGuardDoesNotPublishTheTemporaryValue() throws {
-        let graph = try ReachabilityGraph(initialMachines: ImplicitGuard.Machine.initialMachines(), maximumStates: 4)
+        let graph = try ReachabilityGraph(initialMachines: ImplicitGuard.initialMachines(), maximumStates: 4)
         #expect(graph.transitions.count == 3)
-        #expect(Set(graph.transitions.keys.map(\.state.count)) == [0, 2])
+        #expect(Set(graph.transitions.keys.map(\.count)) == [0, 2])
     }
 
     @Test func aLexicalValueStillShadowsAFieldAfterTheAwait() throws {
-        let graph = try ReachabilityGraph(initialMachines: ImplicitShadow.Machine.initialMachines(), maximumStates: 5)
+        let graph = try ReachabilityGraph(initialMachines: ImplicitShadow.initialMachines(), maximumStates: 5)
         #expect(graph.transitions.count == 4)
-        #expect(graph.transitions.keys.allSatisfy { $0.state.saved == 99 })
-        #expect(Set(graph.transitions.keys.map(\.state.observed)) == [0, 7, 8])
+        #expect(graph.transitions.keys.allSatisfy { $0.saved == 99 })
+        #expect(Set(graph.transitions.keys.map(\.observed)) == [0, 7, 8])
     }
 }
 
 extension ImplicitTurnTests {
     @Test func falseAndZeroSurviveSuspensionAndFailTheClaim() throws {
-        let start = try ImplicitDecline.Machine.makeMachine()
+        let start = try ImplicitDecline(configuredWith: .init())
         let safe = try start.checkReport(properties: [.Consistent], checkDeadlock: true, maximumStates: 6)
         guard case .exhausted = safe.outcome else {
             Issue.record("Expected every committed state to be consistent")
@@ -73,16 +82,16 @@ extension ImplicitTurnTests {
             return
         }
         #expect(witness.violations == [.invariant(.AlwaysPositive)])
-        #expect(witness.trace.map(\.state.state.accepted) == [true, true, false, false, false])
-        #expect(witness.trace.map(\.state.state.score) == [9, 9, 9, 9, 0])
-        #expect(witness.trace.map(\.state.state.answered) == [false, false, false, false, true])
+        #expect(witness.trace.map(\.state.accepted) == [true, true, false, false, false])
+        #expect(witness.trace.map(\.state.score) == [9, 9, 9, 9, 0])
+        #expect(witness.trace.map(\.state.answered) == [false, false, false, false, true])
     }
 }
 
 extension ImplicitTurnTests {
     @Test func swiftTurnsReadPriorWritesButPublishOnlyTheFinalValues() throws {
-        let inferred = try ImplicitSettlement.Machine.makeMachine()
-        let named = try NamedSettlement.Machine.makeMachine()
+        let inferred = try ImplicitSettlement(configuredWith: .init())
+        let named = try NamedSettlement(configuredWith: .init())
         #expect(try named.enabledActions() == [.settle])
         let first = try ReachabilityGraph(initialMachines: [inferred], maximumStates: 3)
         let second = try ReachabilityGraph(initialMachines: [named], maximumStates: 3)
@@ -91,19 +100,30 @@ extension ImplicitTurnTests {
         for (source, edges) in first.transitions {
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
-            #expect(edge.target.state.count == 8 && edge.target.state.observed == 4)
-            #expect((source == edge.target) == (source.state.count == 8))
+            #expect(edge.target.count == 8 && edge.target.observed == 4)
+            #expect((source == edge.target) == (source.count == 8))
         }
         for (source, edges) in second.transitions {
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
-            #expect(edge.target.state.count == 8 && edge.target.state.observed == 4)
-            #expect((source == edge.target) == (source.state.count == 8))
+            #expect(edge.target.count == 8 && edge.target.observed == 4)
+            #expect((source == edge.target) == (source.count == 8))
         }
-        let implicitLive = try #require(try inferred._liveInsideOutcomes(1).first)
-        let namedLive = try #require(try named._liveInsideOutcomes(1).first)
-        #expect(implicitLive.machine.state.count == 8 && implicitLive.machine.state.observed == 4)
-        #expect(namedLive.machine.state.count == 8 && namedLive.machine.state.observed == 4)
+        var implicitLive = inferred
+        var namedLive = named
+        var implicitOrder = _TurnOrder()
+        var namedOrder = _TurnOrder()
+        var published: [[Int]] = []
+        try MachineRun.run(&implicitLive, input: nil, schedule: &implicitOrder, everyStep: true) { _, step in
+            published.append([step.count, step.observed])
+        }
+        try MachineRun.run(&namedLive, input: nil, schedule: &namedOrder, everyStep: true) { _, step in
+            published.append([step.count, step.observed])
+        }
+        #expect(implicitOrder.execution.committed == 1 && namedOrder.execution.committed == 1)
+        #expect(published == [[8, 4], [8, 4]])
+        #expect(implicitLive.count == 8 && implicitLive.observed == 4)
+        #expect(namedLive.count == 8 && namedLive.observed == 4)
     }
 }
 

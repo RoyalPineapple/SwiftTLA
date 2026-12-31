@@ -5,7 +5,7 @@ import enum SwiftTLAGateCore.Gate
 
 extension StructModelSyntax {
     func namedHelpers() throws(SourceParseDiagnostic) -> ModelHelperFunctions {
-        let members = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        let members = layoutMembers.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let functions = members.filter { method in
             if processes.contains(where: { $0.turnsByName[method.name.text] != nil }) { return false }
             // A process function or a procedure awaits steps. A closure parameter of the same name must not make it a helper.

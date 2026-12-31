@@ -36,8 +36,8 @@ struct EWD840CorpusExecutionTests {
 
     @Test("EWD840 preserves one System fairness obligation across native and TLA outputs")
     func systemActionFairness() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 3)
-        let machine = try #require(EWD840Model.Machine.initialMachines(configuration: configuration).first)
+        let configuration = EWD840Model.Configuration(nodeCount: 3)
+        let machine = try #require(EWD840Model.initialMachines(configuration: configuration).first)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
         #expect(conditions[0].matches(.initiateProbe))
@@ -59,31 +59,31 @@ struct EWD840CorpusExecutionTests {
 
     @Test("each configured EWD840 node can deactivate without changing the token or colors")
     func deactivationPreservesOtherState() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 3)
-        let initial = try EWD840Model.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840Model.Configuration(nodeCount: 3)
+        let initial = try EWD840Model.initialMachines(configuration: configuration)
         for machine in initial {
             for node in 0..<configuration.nodeCount {
-                let action = EWD840Model.Machine.Action.deactivate(node: node)
-                let active = machine.state.active[node]
+                let action = EWD840Model.Action.deactivate(node: node)
+                let active = machine.active[node]
                 #expect(try machine.isEnabled(action) == active)
                 guard active else { continue }
                 var next = machine
                 try next.send(action)
-                #expect(next.state.active[node] == false)
+                #expect(next.active[node] == false)
                 for other in 0..<configuration.nodeCount where other != node {
-                    #expect(next.state.active[other] == machine.state.active[other])
+                    #expect(next.active[other] == machine.active[other])
                 }
-                #expect(next.state.color == machine.state.color)
-                #expect(next.state.tokenPosition == machine.state.tokenPosition)
-                #expect(next.state.tokenColor == machine.state.tokenColor)
+                #expect(next.color == machine.color)
+                #expect(next.tokenPosition == machine.tokenPosition)
+                #expect(next.tokenColor == machine.tokenColor)
             }
         }
     }
 
     @Test("EWD840 checks liveness and deadlocks on its complete three-node graph")
     func completeConfiguredNativeGraph() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 3)
-        let initial = try EWD840Model.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840Model.Configuration(nodeCount: 3)
+        let initial = try EWD840Model.initialMachines(configuration: configuration)
         #expect(initial.count == 192)
         let native = try ReachabilityGraph(initialMachines: initial, maximumStates: 1_000)
         #expect(native.transitions.count == 302)
@@ -92,14 +92,14 @@ struct EWD840CorpusExecutionTests {
         #expect(native.refinementFailures[.TDSpec] == nil)
         #expect(try renderCorpusValidation(EWD840Checks.ewd840.request).checkNames.contains("Liveness"))
         let sender = try #require(initial.first {
-            $0.state.active[0] == true && $0.state.active[1] == false && $0.state.active[2] == false
+            $0.active[0] == true && $0.active[1] == false && $0.active[2] == false
         })
         let outgoing = try #require(native.transitions[sender.snapshot])
         let sends = outgoing.filter { $0.action == .sendMessage(sender: 0) }
         #expect(sends.count == 2)
-        #expect(sends.contains { $0.target.state.active[1] == true && $0.target.state.active[2] == false })
-        #expect(sends.contains { $0.target.state.active[1] == false && $0.target.state.active[2] == true })
-        #expect(sends.allSatisfy { $0.target.state.color[0] == .black })
+        #expect(sends.contains { $0.target.active[1] == true && $0.target.active[2] == false })
+        #expect(sends.contains { $0.target.active[1] == false && $0.target.active[2] == true })
+        #expect(sends.allSatisfy { $0.target.color[0] == .black })
         let terminals = Set(native.transitions.keys.filter { native.transitions[$0]?.isEmpty == true })
         #expect(!terminals.isEmpty)
         #expect(Set(native.safetyViolations.keys) == terminals)
@@ -114,8 +114,8 @@ struct EWD840CorpusExecutionTests {
         var concrete = try ReachabilityGraph(initialMachines: initial, maximumStates: 1_000,
             checking: .init(properties: [], checkDeadlock: false))
         #expect(scenario.checking.properties.contains(.TDSpec))
-        let abstractConfiguration = SyncTerminationDetectionModel.Machine.Configuration(nodeCount: 3)
-        let abstract = try SyncTerminationDetectionModel.Machine.initialMachines(configuration: abstractConfiguration)
+        let abstractConfiguration = SyncTerminationDetectionModel.Configuration(nodeCount: 3)
+        let abstract = try SyncTerminationDetectionModel.initialMachines(configuration: abstractConfiguration)
         let abstractStart = try #require(abstract.first)
         #expect(try abstractStart.fairnessConditions().count == 1)
         let failures = try machine.refinementFailures(in: &concrete,
@@ -176,12 +176,12 @@ struct EWD840CorpusExecutionTests {
 
     @Test("EWD840's configured domain supplies all four-node initial functions")
     func fourNodeInitialFunctions() throws {
-        let configuration = EWD840Model.Machine.Configuration(nodeCount: 4)
-        let initial = try EWD840Model.Machine.initialMachines(configuration: configuration)
+        let configuration = EWD840Model.Configuration(nodeCount: 4)
+        let initial = try EWD840Model.initialMachines(configuration: configuration)
         #expect(initial.count == 1_024)
         #expect(initial.allSatisfy {
-            $0.state.active.count == 4 && $0.state.active.keys.contains(3)
-                && $0.state.color.count == 4 && $0.state.color.keys.contains(3)
+            $0.active.count == 4 && $0.active.keys.contains(3)
+                && $0.color.count == 4 && $0.color.keys.contains(3)
         })
     }
 }

@@ -50,12 +50,12 @@ struct GeneratedBooleanOperatorTests {
 
     @Test("an invariant evaluates the right operand, a branch or a negated operand only when the Boolean result needs it")
     func invariantOperandFailures() throws {
-        let machines = try InvariantOperandFailureModel.Machine.initialMachines()
-        let byDivisor = Dictionary(uniqueKeysWithValues: machines.map { ($0.state.divisor, $0) })
+        let machines = try InvariantOperandFailureModel.initialMachines()
+        let byDivisor = Dictionary(uniqueKeysWithValues: machines.map { ($0.divisor, $0) })
         let one = try #require(byDivisor[1])
         let zero = try #require(byDivisor[0])
-        typealias Property = InvariantOperandFailureModel.Machine.Property
-        func violated(_ machine: InvariantOperandFailureModel.Machine, _ property: Property) throws -> Bool {
+        typealias Property = InvariantOperandFailureModel.Property
+        func violated(_ machine: InvariantOperandFailureModel, _ property: Property) throws -> Bool {
             try machine.violatedInvariants(checking: [property], atLevel: 0) == [property]
         }
         // With divisor 1 every operand evaluates and every invariant holds.
@@ -71,18 +71,18 @@ struct GeneratedBooleanOperatorTests {
     @Test("an invariant that evaluates a quotient by zero stops the process")
     func invariantOperandFailureStops() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            guard let zero = try InvariantOperandFailureModel.Machine.initialMachines()
-                .first(where: { $0.state.divisor == 0 }) else { return }
+            guard let zero = try InvariantOperandFailureModel.initialMachines()
+                .first(where: { $0.divisor == 0 }) else { return }
             try atTrap { try zero.violatedInvariants(checking: [.LeftFailure], atLevel: 0) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            guard let zero = try InvariantOperandFailureModel.Machine.initialMachines()
-                .first(where: { $0.state.divisor == 0 }) else { return }
+            guard let zero = try InvariantOperandFailureModel.initialMachines()
+                .first(where: { $0.divisor == 0 }) else { return }
             try atTrap { try zero.violatedInvariants(checking: [.ConditionFailure], atLevel: 0) }
         })
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            guard let zero = try InvariantOperandFailureModel.Machine.initialMachines()
-                .first(where: { $0.state.divisor == 0 }) else { return }
+            guard let zero = try InvariantOperandFailureModel.initialMachines()
+                .first(where: { $0.divisor == 0 }) else { return }
             try atTrap { try zero.violatedInvariants(checking: [.Negation], atLevel: 0) }
         })
     }

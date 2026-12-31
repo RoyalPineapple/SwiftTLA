@@ -46,10 +46,10 @@ package struct TLCTraceParser: Sendable {
         let actionNames = Dictionary(uniqueKeysWithValues: renderedActions.map {
             ($0.sourceInvocationName, $0.renderedName)
         })
-        typealias Matches = [Machine.Snapshot: (Machine, CanonicalState)]
+        typealias Matches = [Machine.Identity: (Machine, CanonicalState)]
         // A later step can name a row already visited en route to this one.
         // Retain only matches for positions in this particular trace.
-        var evidence: [Machine.Snapshot: [Int: (states: Matches, actions: Set<String>)]] = [:]
+        var evidence: [Machine.Identity: [Int: (states: Matches, actions: Set<String>)]] = [:]
         let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, last, path in
             var matches: Matches = [:]
             var actions: Set<String> = []
@@ -113,7 +113,7 @@ package struct TLCTraceParser: Sendable {
             ($0.sourceInvocationName, $0.renderedName)
         })
         let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, _, _ in
-            var matches: [Machine.Snapshot: (Machine, CanonicalState)] = [:]
+            var matches: [Machine.Identity: (Machine, CanonicalState)] = [:]
             var actions = Set<String>()
             func consider(_ machine: Machine, action: Machine.Action? = nil) throws {
                 guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }

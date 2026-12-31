@@ -61,7 +61,7 @@ package enum ModelWord: String, CaseIterable, Sendable {
 
     func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) -> ExprSyntax {
         diagnose(node, in: context.lexicalContext, context: context)
-        return expression(of: node)
+        return expression(of: node, choices: "nil")
     }
 
     /// Reports a word written where it has no meaning, and a `#choose` without its trailing test.
@@ -70,21 +70,26 @@ package enum ModelWord: String, CaseIterable, Sendable {
         if let problem = placementProblem(in: contexts) {
             context.diagnose(Diagnostic(node: Syntax(node), message: ModelWordMessage(message: problem)))
         }
-        if self == .choose, node.arguments.first?.label?.text != "from" || node.arguments.count != 1
-            || node.trailingClosure == nil || !node.additionalTrailingClosures.isEmpty {
+        if self == .choose, !Self.hasChoiceArguments(node) {
             context.diagnose(Diagnostic(node: Syntax(node), message: ModelWordMessage(
                 message: "Write the test as a trailing closure: `#choose(from: members) { $0 > 1 }`.")))
         }
     }
 
-    func expression(of node: some FreestandingMacroExpansionSyntax) -> ExprSyntax {
+    static func hasChoiceArguments(_ node: some FreestandingMacroExpansionSyntax) -> Bool {
+        node.arguments.count == 1 && node.arguments.first?.label?.text == "from"
+            && node.trailingClosure != nil && node.additionalTrailingClosures.isEmpty
+    }
+
+    /// Freestanding words and the process type-checking witness have no active
+    /// script. The operation rewriter binds its own script after expanding words.
+    func expression(of node: some FreestandingMacroExpansionSyntax, choices: ExprSyntax? = nil) -> ExprSyntax {
         if self == .when { return "SwiftTLA._when(\(raw: WhenReason.arguments(node.arguments)))" }
-        if self == .oneOf { return "SwiftTLA._oneOf(\(raw: WhenReason.oneOfArguments(node.arguments)))" }
-        // A start already checked this domain. The conditional leaves the expression unevaluated,
-        // including a domain which reads an earlier field before self is fully initialized.
-        if self == .anyOf {
-            return "(SwiftTLA._hasInitialBindings(Self.self) ? SwiftTLA._takeInitialBinding() : SwiftTLA._anyOf(\(node.arguments.trimmed)))"
+        if self == .oneOf {
+            let argument = choices.map { ", choices: \($0.trimmedDescription)" } ?? ""
+            return "SwiftTLA._oneOf(\(raw: WhenReason.oneOfArguments(node.arguments))\(raw: argument))"
         }
+        if self == .anyOf { return "SwiftTLA._anyOf(\(node.arguments.trimmed))" }
         let members = node.arguments.first
         let test = node.trailingClosure.map { ExprSyntax($0) } ?? node.arguments.dropFirst().first?.expression
         return "SwiftTLA._choose(from: \(members?.expression.trimmed ?? "[]"), where: \(test?.trimmed ?? "{ _ in false }"))"
@@ -158,7 +163,8 @@ final class GeneratedProcessWords: SyntaxRewriter {
         let visited = super.visit(node)
         guard let word = ModelWord(rawValue: node.macroName.text), word != .anyOf,
               let expansion = visited.as(MacroExpansionExprSyntax.self) else { return visited }
-        return word.expression(of: expansion).with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
+        return word.expression(of: expansion, choices: "nil")
+            .with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
     }
 
     /// The words this rewriter expands never run their own macro, so check each one where the author wrote it.

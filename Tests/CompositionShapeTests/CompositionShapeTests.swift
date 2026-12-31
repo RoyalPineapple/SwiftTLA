@@ -3,75 +3,67 @@ import Foundation
 import SwiftTLACompiler
 import Testing
 
-/// Why a shape does not work yet. A shape with no gap must work: its Swift checker graph is TLC's graph of its export,
-/// state for state and edge for edge. A shape with a gap must still fail in the listed way, so a fix that closes a gap
-/// fails this test until the gap is removed from scripts/composition-shapes.py.
-enum Gap: Sendable {
-    /// The system machine does not run copies that hold members of their own: it refuses to build them
-    /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
-    case copiesThatHoldMembers
-    /// A holder whose process awaits a linked member's answer: `#check`'s search on the system machine throws
-    /// `memberMismatch` routing the answer back, so `#check` gives no verdict, and the runs have no check graph to be
-    /// confirmed against (no run evidence yet). The composer gives TLC's graph (ComposedShapeTests). Goes with the system
-    /// machine, when `#check` moves to the composer.
-    case awaitsAMember
-}
-
 struct CompiledShape: Sendable, CustomTestStringConvertible {
     let name: String
     /// The bound of the shape's copies, by their path from the top model, as `#check(copies:)` names them.
     let copies: [String: Int]?
-    let gap: Gap?
     /// The Swift checker's graph, explored by `#check`'s own search with every copy bound to `copies`.
     let graph: @Sendable ([String: Int]?) throws -> ShapeGraph
+    let check: @Sendable (Set<String>) throws -> Void
     /// Runs the shape with `runtime` from every start of the check, once per seed, and confirms every step against the
     /// check's own graph (`RunsStayInCheckTests`).
     let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
     var testDescription: String { name }
 
-    init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil, gap: Gap? = nil)
-    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration,
-        SystemMachine<Spec>.Gateway == NoServices {
+    init<Spec: SystemSpecification>(_ machine: SystemSnapshot<Spec>.Type, _ name: String, copies: [String: Int]? = nil)
+    where SystemSnapshot<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration,
+        SystemSnapshot<Spec>.Gateway == NoServices {
         self.name = name
         self.copies = copies
-        self.gap = gap
-        @Sendable func explore(_ copies: [String: Int]?) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
-            typealias M = SystemMachine<Spec>
+        @Sendable func explore(_ copies: [String: Int]?, completion: Bool = false) throws -> (starts: [SystemSnapshot<Spec>], graph: ReachabilityGraph<SystemSnapshot<Spec>>) {
+            typealias M = SystemSnapshot<Spec>
             let starts = try M.initialMachines(copies: copies ?? [:])
-            let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
+            let report = try CheckRequest<M>(name, checking: completion ? Set(M.Property.allCases) : [],
+                deadlock: completion ? .satisfied : nil,
                 starts: { _ in starts })
                 .checkReport(maximumStates: 100_000)
+            if completion {
+                try AuthorModelShape.verifyCompletion(report, name: name)
+            }
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
             return (starts, graph)
         }
         confirmRuns = { seeds, runtime in
             let (starts, graph) = try explore(copies)
-            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime,
+                                                      requireTerminal: name.hasPrefix("AW_"))
         }
         graph = { copies in
-            typealias M = SystemMachine<Spec>
-            let graph = try explore(copies).graph
-            var index: [M.Snapshot: Int] = [:]
-            var states: [[String]] = []
-            func node(_ snapshot: M.Snapshot) throws -> Int {
-                if let known = index[snapshot] { return known }
-                index[snapshot] = states.count
-                states.append(ShapeGraph.observe(swift: try graph.formalProjection(of: snapshot)))
-                return states.count - 1
-            }
-            var edges: [(Int, Int)] = []
-            var starts: Set<Int> = []
-            for start in graph.initialStates { starts.insert(try node(start)) }
-            for (source, targets) in graph.transitions {
-                let from = try node(source)
-                for edge in targets { edges.append((from, try node(edge.target))) }
-            }
-            if name == "WL_OC_PNS" || name == "WL_OC_POS" {
-                try checkQueuedCopy(graph, observed: { states[try #require(index[$0])] })
-            }
-            return ShapeGraph(states: states, starts: starts, edges: edges)
+            let graph = try explore(copies, completion: name.hasPrefix("AW_")).graph
+            return try ShapeGraph(checking: graph)
+        }
+        check = { held in
+            let report = try explore(copies, completion: name.hasPrefix("AW_")).graph
+            try compareCheckedGraph(report, held: held, name: name)
         }
     }
+}
+
+private func compareCheckedGraph<Spec: SystemSpecification>(
+    _ report: ReachabilityGraph<SystemSnapshot<Spec>>, held: Set<String>, name: String
+) throws {
+    let found = try ShapeGraph(checking: report)
+    let expected = try ShapeGraph(held: held)
+    #expect(found.isIsomorphic(to: expected), """
+        \(name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
+        TLC \(expected.states.count) states, \(expected.edgeCount) edges
+        """)
+    if name == "WL_OC_PNS" || name == "WL_OC_POS" {
+        try checkQueuedCopy(report, observed: { ShapeGraph.observe(swift: try report.formalProjection(of: $0)) })
+    }
+    let labelled = try StrictShapeGraph(report)
+    let oracle = try StrictShapeGraph(held: held, detail: .contents)
+    if let mismatch = labelled.mismatch(with: oracle) { Issue.record("\(name) \(mismatch)") }
 }
 
 struct Unfinished: Error, CustomStringConvertible { let description: String }
@@ -89,95 +81,105 @@ enum ShapeFiles {
     }
 }
 
-@Suite("Every composition shape works, or fails the listed way")
+@Suite("Every composition shape agrees with its exported graph")
 struct CompositionShapeTests {
-    /// Checking a safety claim need never project the graph. Refuse before giving the search any starts.
-    @Test func ownedCopiesAwaitingASuppliedLinkCannotStart() {
-        let refusal = SystemMachineError.copiesNotBuilt("ms",
-            "owned copies whose process awaits an answer on a link their holder gives them")
-        func refused<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ path: String)
-        where Spec.Configuration == EmptyModelConfiguration {
-            #expect(throws: refusal) { _ = try machine.initialMachines(copies: [path: 2]) }
-        }
-        refused(T_OC_PNA.Machine.self, "ms")
-        refused(T_OC_POA.Machine.self, "ms")
-        refused(WO_OC_PNA.Machine.self, "p.ms")
-        refused(WO_OC_POA.Machine.self, "p.ms")
-        refused(WL_OC_PNA.Machine.self, "p.ms")
-        refused(WL_OC_POA.Machine.self, "p.ms")
+    @Test func processFamilyInsideAnInsertedCopyHasSeparateTurnSites() throws {
+        let start = try #require(try _CheckedSubject<FamilyShelfCopies>.initialMachines(copies: ["shelves": 1]).first)
+        let id = MemberID<OwnedFamilyShelf>(number: 1)
+        let inserted = try #require(try start.successors(for: .add(id: id)).first)
+        let steps = try inserted.successors()
+        #expect(steps.map(\.action) == [
+            ._inside_shelves(id, ._inside_family(.record(process: false))),
+            ._inside_shelves(id, ._inside_family(.record(process: true))),
+        ])
+        let orders = try steps.map { try $0.machine._liveState.shelves[id]?.family.order }
+        #expect(orders == [[false], [true]])
     }
 
-    @Test func anEmptyOwnedDictionaryChecksTheTypeOfFutureCopies() throws {
-        let refusal = SystemMachineError.copiesNotBuilt("ms", "copies that hold members of their own")
-        #expect(throws: refusal) { _ = try T_OC_NON.Machine.initialMachines(copies: ["ms": 1]) }
-        // A linked child has its own runner, even when the holder supplies another link.
-        #expect(throws: refusal) { _ = try T_OC_NLN.Machine.initialMachines(copies: ["ms": 1]) }
-        #expect(throws: refusal) { _ = try T_OC_NLS.Machine.initialMachines(copies: ["ms": 1]) }
-
-        let nested = SystemMachineError.copiesNotBuilt("shelves", "copies that hold members of their own")
-        #expect(throws: nested) { _ = try FamilyShelfCopies.Machine.initialMachines(copies: ["shelves": 1]) }
-
-        let starts = try DynamicFamilyDesk.Machine.initialMachines(copies: ["workers": 1])
+    @Test func aSupportedEmptyPopulationStartsEmpty() throws {
+        let starts = try _CheckedSubject<DynamicFamilyDesk>.initialMachines(copies: ["workers": 1])
         let empty = try #require(starts.first)
         #expect(try empty._liveState.workers.isEmpty)
     }
 
-    @Test(arguments: compiledShapes)
-    func compiledShape(_ shape: CompiledShape) throws {
-        let held = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))
-        switch shape.gap {
-        case nil:
-            let expected = try #require(held, "no TLC graph for \(shape.name): the gate refuses it, so it has a gap")
-            let found = try shape.graph(shape.copies)
-            #expect(found.isIsomorphic(to: expected), """
-                \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
-                TLC \(expected.states.count) states, \(expected.edgeCount) edges
-                only Swift \(Set(found.states.map { $0.joined(separator: " ") }).subtracting(expected.states.map { $0.joined(separator: " ") }).sorted().prefix(3))
-                only TLC \(Set(expected.states.map { $0.joined(separator: " ") }).subtracting(found.states.map { $0.joined(separator: " ") }).sorted().prefix(3))
-                """)
-        case .copiesThatHoldMembers:
-            do {
-                _ = try shape.graph(shape.copies)
-                Issue.record("\(shape.name) now builds its copies: remove its gap")
-            } catch {
-                #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
-            }
-        case .awaitsAMember:
-            do {
-                _ = try shape.graph(shape.copies)
-                Issue.record("\(shape.name) now checks on #check's search: remove its gap")
-            } catch {
-                #expect("\(error)".contains("memberMismatch"), "\(shape.name): \(error)")
-            }
+    @Test func reopeningACopyRetiresBothQueues() async throws {
+        let file = ShapeFiles.tests.deletingLastPathComponent().appendingPathComponent("Fixtures/LinkedCopies/T_LC_Reopen.graph")
+        let held = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
+        typealias M = _CheckedSubject<T_LC_Reopen>
+        let start = try #require(try M.initialMachines(copies: ["ms": 2]).first)
+        let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 1_000,
+            checking: ModelChecks(properties: Set(M.Property.allCases), checkDeadlock: false))
+        #expect(graph.safetyViolations.isEmpty)
+        try compareCheckedGraph(graph, held: Set(held), name: "T_LC_Reopen")
+        let oracle = CheckedGraph(graph)
+        let ids = MemberID<M_NNN>.pool(2)
+        for id in ids {
+            let log = StepLog<M>()
+            let actor = try await MachineActor(machine: start, observing: { log.append($0) }, handler: nil)
+            for key in ids { try await actor.send(.add(id: key)) }
+            try await actor.send(.reopen(id: id))
+            try await actor.settle()
+            let committed = log.all
+            #expect(oracle.refuses(committed, from: start.snapshot, requireTerminal: true) == nil)
+            let final = try await actor.model
+            #expect(final.heard == Set(ids) && final.reopened)
         }
+    }
+
+    @Test(arguments: compiledShapes.filter { $0.name.hasPrefix("AW_") })
+    func awaitedReply(_ shape: CompiledShape) throws {
+        try compare(shape)
+    }
+
+    @Test(arguments: compiledShapes.filter { !$0.name.hasPrefix("AW_") })
+    func compiledShape(_ shape: CompiledShape) throws {
+        try compare(shape)
+    }
+
+    private func compare(_ shape: CompiledShape) throws {
+        let expected = try #require(try ShapeFiles.golden(shape.name), "no TLC graph for \(shape.name)")
+        try shape.check(expected)
     }
 }
 
-/// A second request waits for the first copy's finish. Once it finishes,
-/// the service queue can still withhold room, independently of priority.
+/// A second request can race the first copy's finish as soon as the nested
+/// service has accepted its first ping and made room for another.
 private func checkQueuedCopy<Spec: SystemSpecification>(
-    _ graph: ReachabilityGraph<SystemMachine<Spec>>, observed: (SystemSnapshot) throws -> [String]
+    _ graph: ReachabilityGraph<SystemSnapshot<Spec>>, observed: (SystemSnapshot<Spec>) throws -> [String]
 ) throws {
-    #expect(graph.stateCount == 63)
-    #expect(graph.edgeCount == 116)
+    #expect(graph.stateCount == 67)
+    #expect(graph.edgeCount == 131)
     var waiting = 0
     var ready = 0
     for (state, edges) in graph.transitions {
-        let machine = SystemMachine<Spec>(snapshot: state)
-        let inbox = try #require(machine.wires.firstIndex { $0.carried != nil })
-        guard !state.queues[inbox].isEmpty else { continue }
+        let inbox = try #require(state.wires.firstIndex { $0.carried != nil })
+        guard !state.queues[inbox].pending.isEmpty else { continue }
         let fields = try observed(state)
         guard fields.contains("heard={}"), fields.filter({ $0 == "rung=TRUE" }).count == 1 else { continue }
         waiting += 1
-        let request = machine.wires[inbox].delivery
-        #expect(!edges.contains { $0.action == request })
-        #expect(try machine.successors(for: request).isEmpty)
-        #expect(try !machine.refusesAFront())
+        let request = state.wires[inbox].delivery
+        let hasRoom = fields.contains("pinged=TRUE")
+        let deliveries = edges.filter { $0.action == request }
+        #expect(deliveries.count == (hasRoom ? 1 : 0))
+        let inputs = try state.successors(for: request)
+        #expect(inputs.map(\.snapshot) == deliveries.map(\.target))
+        for delivery in deliveries {
+            let after = try observed(delivery.target)
+            #expect(after.contains("heard={}"))
+            #expect(after.filter { $0 == "rung=TRUE" }.count == 2)
+            #expect(delivery.target.queues[inbox].pending.isEmpty)
+        }
+        let unaccepted = try #require(Spec.unacceptedMessage)
+        #expect(try state.violatedInvariants(checking: [unaccepted], atLevel: 0).isEmpty)
         let finishes = try edges.filter { try !observed($0.target).contains("heard={}") }
         try #require(finishes.count == 1)
         let next = finishes[0].target
         #expect(state.queues[inbox] == next.queues[inbox])
-        if graph.actions(leaving: next).contains(request) { ready += 1 }
+        // The nested service inbox still has no room in two cases. That
+        // prevents delivery without turning the queued request into refusal.
+        #expect(try next.violatedInvariants(checking: [unaccepted], atLevel: 0).isEmpty)
+        #expect(graph.actions(leaving: next).contains(request) == hasRoom)
+        if hasRoom { ready += 1 }
     }
     #expect(waiting == 6)
     #expect(ready == 4)

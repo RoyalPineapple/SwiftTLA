@@ -7,13 +7,13 @@ struct SwiftStringFormalEncodingTests {
     @Test("generated machine projection and TLA+ use the same canonical string")
     func generatedOutputsShareStringIdentity() throws {
         let token = try #require(TLAStateProjection.Token(validating: "text"))
-        var machine = try StringLiteralModel.Machine.makeMachine()
+        var machine = try StringLiteralModel(configuredWith: .init())
         let actions = try machine.enabledActions()
         #expect(actions.count == 1)
         try machine.send(try #require(actions.first))
 
         let expected = "quote\" slash\\ newline\n return\r tab\t form\u{c} é"
-        #expect(machine.state.text.formalString.utf8.elementsEqual(expected.utf8))
+        #expect(machine.text.formalString.utf8.elementsEqual(expected.utf8))
         guard case .string(let projected) = try machine.formalProjection(of: machine.snapshot).value(for: token) else {
             Issue.record("Expected a formal string state")
             return

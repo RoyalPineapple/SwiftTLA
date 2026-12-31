@@ -6,66 +6,6 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import enum SwiftTLAGateCore.Gate
 
-extension ModelExpansion {
-    /// State carries values. Only omitted arguments need a default. Leaving a
-    /// default on a stored property runs it even when the caller supplied a value.
-    static func stateRecord(_ declaration: StructDeclSyntax, model: MacroCompilation, ownPart: Bool) throws -> DeclSyntax {
-        var state = declaration
-        let fields = try AuthoredStateField.read(state)
-        let effect = try model.surface.authoredHeader?.effects.map { try nativeSourceIdentifier($0 + "Requests") } ?? "Never"
-        let publicState = state.modifiers.contains { $0.name.tokenKind == .keyword(.public) }
-        var defaultMembers: [DeclSyntax] = []
-        var defaultNames: Set<String> = []
-        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField) -> String {
-            guard publicState else { return value.trimmedDescription }
-            // Public default arguments run in the client. Keep the authored expression in the defining module.
-            let prefix = "_swiftTLAStateDefault_"
-            let name = prefix + field.name
-            if defaultNames.insert(name).inserted {
-                defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.emittedType) { \(value) }")
-            }
-            return "\(state.name.text).\(name)()"
-        }
-        let parameters = fields.map { field in
-            "\(field.identifier.text): \(field.emittedType)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
-        }.joined(separator: ", ")
-        let assignments = fields.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-        let formalNames = Dictionary(uniqueKeysWithValues: model.authoredStateFormalNames.map { ($0.field, $0.formal) })
-        let keys = fields.map { field in
-            let formal = formalNames[field.name] ?? field.tlaName ?? field.name
-            return "\\\(state.name.text).\(field.identifier.text): .init(swiftName: \(String(reflecting: field.name)), "
-                + "formalName: \(String(reflecting: formal)))"
-        }.joined(separator: ", ")
-        let names = fields.map { "\\\(state.name.text).\($0.identifier.text): \(String(reflecting: $0.displayLabel ?? $0.name))" }.joined(separator: ", ")
-        var members: [DeclSyntax] = [
-            "public init(\(raw: parameters)) { \(raw: assignments) }",
-            "public typealias Effects = \(raw: effect)",
-            "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { [\(raw: keys.isEmpty ? ":" : keys)] }",
-            "public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] { [\(raw: names.isEmpty ? ":" : names)] }",
-        ]
-        members += IdentityMembers.record(fields: fields.map(\.name),
-            formalFields: Set(model.authoredStateIdentityFields))
-        members += defaultMembers
-        if !ownPart { members += try model.stateQueries() }
-        state.inheritanceClause = InheritanceClauseSyntax(inheritedTypes: [
-            InheritedTypeSyntax(type: TypeSyntax("SwiftTLA._AuthoredModelState"))
-        ])
-        var body = MemberBlockItemListSyntax([])
-        for (field, item) in zip(fields, state.memberBlock.members) {
-            var variable = item.decl.cast(VariableDeclSyntax.self)
-            var binding = variable.bindings.first!
-            variable.attributes = []
-            binding.initializer = nil
-            binding.typeAnnotation = TypeAnnotationSyntax(type: TypeSyntax(stringLiteral: field.emittedType))
-            variable.bindings = [binding]
-            body.append(MemberBlockItemSyntax(decl: variable))
-        }
-        for member in members { body.append(MemberBlockItemSyntax(decl: member.with(\.leadingTrivia, .newline))) }
-        state.memberBlock.members = body
-        return DeclSyntax(state)
-    }
-}
-
 /// The enclosing model reads the authored field or action name.
 public protocol FormalNameExpansion: PeerMacro {}
 extension FormalNameExpansion {
@@ -208,7 +148,7 @@ extension FormalNameExpansion {
            node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil {
             return []
         }
-        // The State and Configuration `@TLAModel` generates for a struct model: their lexical context stops at the
+        // The generated Configuration has a lexical context that stops at the
         // generated struct, which carries its role's attribute.
         if declaration.is(VariableDeclSyntax.self), let generated = context.lexicalContext.first?.as(StructDeclSyntax.self),
            generated.attributes.contains(where: {
@@ -220,10 +160,10 @@ extension FormalNameExpansion {
         guard declaration.is(VariableDeclSyntax.self),
               let containingType = context.lexicalContext.first?.as(StructDeclSyntax.self),
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) || $0.is(EnumDeclSyntax.self) }) else {
-            throw SourceParseDiagnostic(message: "Use @TLAName on a nested model State field.", source: node.trimmedDescription)
+            throw SourceParseDiagnostic(message: "Use @TLAName on a model field.", source: node.trimmedDescription)
         }
-        guard ["State", "Configuration"].contains(containingType.name.text) else {
-            throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
+        guard containingType.name.text == "Configuration" else {
+            throw SourceParseDiagnostic(message: "Use @TLAName on an authored model field.", source: node.trimmedDescription)
         }
         return []
     }

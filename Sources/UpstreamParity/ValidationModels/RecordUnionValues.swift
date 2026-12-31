@@ -37,7 +37,7 @@ package struct RecordUnionSentinelModel {
 }
 
 extension RecordUnionSentinelModel {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Self>] {
         [.init("recordsAndModelValueSentinel", label: "Records and model-value sentinel", checking: [])]
     }
 }
@@ -76,7 +76,7 @@ package struct RecordUnionOrderingModel {
 }
 
 extension RecordUnionOrderingModel {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Self>] {
         [.init("allRecordAlternatives", label: "All record alternatives", checking: [])]
     }
 }
@@ -109,7 +109,7 @@ package struct RecordUnionFieldDomainModel {
 }
 
 extension RecordUnionFieldDomainModel {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Self>] {
         [.init("allFieldDomains", label: "All field domains", checking: [])]
     }
 }
@@ -184,7 +184,7 @@ package struct SignedBlockAlternativesModel {
 }
 
 extension SignedBlockAlternativesModel {
-    package static func scenarios() -> [CheckRequest<Machine>] {
+    package static func scenarios() -> [CheckRequest<Self>] {
         [.init("allAlternatives", label: "All signed-block alternatives", checking: [])]
     }
 }

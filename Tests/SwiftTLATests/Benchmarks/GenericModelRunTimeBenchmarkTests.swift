@@ -46,15 +46,15 @@ struct GenericModelRunTimeBenchmarkTests {
 
         var numberedReached = 0
         let numberedTime = try fastest(rounds: 5) {
-            var machine = try NumberedClosure.Machine.makeMachine(configuration: numbered)
+            var machine = try NumberedClosure(configuredWith: numbered)
             _ = try machine.runToCompletion(maximumSteps: bound)
-            numberedReached = machine.state.queue.count
+            numberedReached = machine.queue.count
         }
         var keyedReached = 0
         let keyedTime = try fastest(rounds: 5) {
-            var machine = try KeyedClosure<Int>.Machine.makeMachine(configuration: keyed)
+            var machine = try KeyedClosure<Int>(configuredWith: keyed)
             _ = try machine.runToCompletion(maximumSteps: bound)
-            keyedReached = machine.state.queue.count
+            keyedReached = machine.queue.count
         }
 
         #expect(keyedReached == numberedReached)

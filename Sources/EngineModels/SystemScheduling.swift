@@ -5,9 +5,9 @@ import SwiftTLAMacros
 ///
 /// ## The system described by the model
 ///
-/// `SystemMachine` connects typed Swift machines through wires. One machine might send a request and another might handle it later. The wire holds the request in its queue until delivery occurs.
+/// `SystemSnapshot` connects typed Swift machines through wires. One machine might send a request and another might handle it later. The wire holds the request in its queue until delivery occurs.
 ///
-/// This model works with numeric IDs. Boxes (members of the system) have IDs from 1 through `boxes`. Wires have IDs from 1 through `senders.count`. `SystemMachine` keeps each member's actual state and the actual messages waiting on each wire. It calls generated functions from this model for decisions. The customer's state graph therefore needs the member states and message queues; the model's counting and scheduling evidence belongs to the engine model.
+/// This model works with numeric IDs. Boxes (members of the system) have IDs from 1 through `boxes`. Wires have IDs from 1 through `senders.count`. `SystemSnapshot` keeps each member's actual state and the actual messages waiting on each wire. It calls generated functions from this model for decisions. The customer's state graph therefore needs the member states and message queues; the model's counting and scheduling evidence belongs to the engine model.
 ///
 /// An inside step is a step the system can take without receiving an outside input. IDs 1 through the number of wires are deliveries on those wires. The remaining consecutive step IDs identify process turns, in member order. A member's turn can itself be a delivery within a nested wired system. The inside step IDs therefore span 1 through `wires + processes`.
 ///
@@ -24,19 +24,17 @@ import SwiftTLAMacros
 ///
 /// ## The routing, delivery and capacity decisions
 ///
-/// `requestRoute(wireMatches:passthroughMatches:)` selects the first matching wire. If no wire matches, it selects the first matching passthrough to the outside of the system. The caller supplies comparisons of box and effect identity. A positive result is a one-based wire number. A negative result is the negated one-based passthrough number. Zero means ignore the request.
-///
 /// `delivery(queued:accepted:)` waits if the queue is empty. If a message waits and the receiver accepts it, the step delivers the first message. A receiver that refuses the message at the front is a defect of the model: the message would wait for good and hold back every message behind it. The system's built-in claim `NoUnacceptedMessage` fails there, through the generated `isUnaccepted(queued:accepted:)`. A step held back by the capacity rule is not a refusal: it waits until the queue it sends on has room.
 ///
-/// `admits(before:after:capacities:)` checks the queue lengths before and after a proposed step. Every wire has a capacity, which defaults to 1. A step is refused if it increases the length of a nonempty queue and the resulting length exceeds capacity. An update to an empty queue is admitted even when it fills the queue past capacity. The built-in claim `NoQueueOverfill` then reports this condition through `withinCapacity(_:capacities:)`. For example, an empty capacity-one wire can receive two messages from the same input. A later step that increases the length of that nonempty, overfilled wire is refused. A step that leaves the length unchanged or reduces it is admitted by this rule. This rule applies equally to outside inputs, replies made by receivers, and process turns.
+/// Reserve all sends against the pre-state. An input or delivery cannot borrow space from its own pop.
 ///
 /// ## Queue order
 ///
-/// The actual typed queues use the generated `frontIndex(queued:)` and `appendIndex(queued:)` decisions in `SystemMachine` and `SystemMembers`. The positions start at 1. The front is position 1 if a message exists and zero if the queue is empty. The next append position is the current length plus one.
+/// This model numbers FIFO positions. The concrete queues use Mailbox. The positions start at 1. The front is position 1 if a message exists and zero if the queue is empty. The next append position is the current length plus one.
 ///
 /// The finite model records a row of message IDs in `queueIDs` for every wire, ordered oldest to newest. Each wire has its own sequence numbers which wrap modulo its capacity plus one. `sent` is the next sequence ID to assign. `removed` is the ID of the oldest queued message. A send appends the next ID, and a delivery removes the front ID, advancing the corresponding counter. `lastRemoved` records the ID selected by the last removing pick and uses -1 when that pick removed nothing.
 ///
-/// This bounded sequence number representation lets the model check perpetual queue activity using finitely many distinct states. Even a capacity-one wire can hold two distinguishable IDs, 0 and 1, when a single input overfills it. `queueWithinCapacity` reports that overfill separately. `firstInFirstOut` checks the complete ordered sequence of IDs in each queue. Every position must equal the removal counter plus its offset, modulo capacity plus one. The send counter must be at the end of that sequence and the last removal must have selected the preceding front ID. `removedOnlyByAcceptance` checks when a removal may occur.
+/// This bounded sequence number representation lets the model check perpetual queue activity using finitely many distinct states. `firstInFirstOut` checks the complete ordered sequence of IDs in each queue. Every position must equal the removal counter plus its offset, modulo capacity plus one. The send counter must be at the end of that sequence and the last removal must have selected the preceding front ID. `removedOnlyByAcceptance` checks when a removal may occur.
 ///
 /// ## Stopping and idleness
 ///
@@ -44,7 +42,7 @@ import SwiftTLAMacros
 ///
 /// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle: a receiver refuses the message at the front, which `NoUnacceptedMessage` reports.
 ///
-/// `continuesRun(taken:guarded:)` checks the guard on the number of inside steps in a single run of an application. Reaching it stops the run with an error. The library's own runs of its engine models have no guard: each model's check proves that its runs end. A lone process model follows the same running rule as a system with one box.
+/// `LiveExecution` limits the number of inside steps in a single run of an application. Reaching it stops the run with an error. The library's own runs of its engine models have no guard: each model's check proves that its runs end. A lone process model follows the same running rule as a system with one box.
 ///
 /// ## Checking all orders and running one order
 ///
@@ -89,16 +87,10 @@ struct SystemScheduling {
             ? (retired ? .retire : .resume) : .invalid
     }
 
-    /// A sequential call slot may issue another request only after its old live address is gone.
-    /// The caller supplies one collision comparison for each queued or waiting address.
-    static func admitsCaller(collisions: [Bool]) -> Bool {
-        !collisions.contains(true)
-    }
-
     /// What the last pick did.
     enum Outcome: String, CaseIterable, Sendable { case nothing, delivered, processTurn }
 
-    /// The number of boxes. A check instance binds small values; `SystemMachine` binds the system's.
+    /// The number of boxes. A check instance binds small values; `SystemSnapshot` binds the system's.
     let boxes: Int
     /// For each wire, the box whose requests it carries.
     let senders: [Int]
@@ -172,15 +164,7 @@ struct SystemScheduling {
         progress = Array(repeating: false, count: processes)
     }
 
-    // MARK: The decisions `SystemMachine` calls
-
-    /// The destination of a request. Positive numbers name wires, negative numbers name passthroughs (both numbered
-    /// from one), and zero ignores the request. The caller supplies the identity comparisons of the box and effect.
-    static func requestRoute(wireMatches: [Bool], passthroughMatches: [Bool]) -> Int {
-        let wires = (1..<wireMatches.count + 1).map { wire in wire }.filter { wire in wireMatches[wire - 1] }
-        let outputs = (1..<passthroughMatches.count + 1).map { output in output }.filter { output in passthroughMatches[output - 1] }
-        return !wires.isEmpty ? wires[0] : (!outputs.isEmpty ? -outputs[0] : 0)
-    }
+    // MARK: The decisions `SystemSnapshot` calls
 
     /// A process that finished is not blocked. An action-only model still has an ordinary deadlock when a caller
     /// explicitly asks to check for it. `unfinishedProcess` includes all processes inside every nested member.
@@ -202,11 +186,10 @@ struct SystemScheduling {
         queued > 0 && accepted ? Delivery.deliver : Delivery.wait
     }
 
-    /// Whether a step that leaves the queue lengths `after`, from `before`, is a step. A queue that held a message
-    /// before the step may not hold more than its wire's capacity after it.
-    static func admits(before: [Int], after: [Int], capacities: [Int]) -> Bool {
-        (0..<before.count).allSatisfy { wire in
-            AdmissionRules.admitsBatch(before: before[wire], after: after[wire], capacity: capacities[wire])
+    /// Every physical destination must have room before any part of the batch is published.
+    static func admits(length: [Int], adding: [Int], capacities: [Int]) -> Bool {
+        (0..<length.count).allSatisfy { wire in
+            AdmissionRules.hasRoom(queued: length[wire], adding: adding[wire], reserved: 0, capacity: capacities[wire])
         }
     }
 
@@ -227,11 +210,6 @@ struct SystemScheduling {
         membersIdle && enabled.isEmpty && length.allSatisfy { queued in queued == 0 }
     }
 
-    /// The scheduler's first order of `count` inside steps: in order of number.
-    static func firstOrder(count: Int) -> [Int] {
-        (1..<count + 1).map { step in step }
-    }
-
     /// The inside step that runs next, or zero when none of `enabled` is: the system is quiet. `order` holds each
     /// inside step once.
     ///
@@ -239,8 +217,7 @@ struct SystemScheduling {
     /// after the last one to run, `order[order.count - 1]`, taken cyclically.
     static func nextToRun(order: [Int], enabled: [Int], oldestFirst: Bool) -> Int {
         let queue = tryingOrder(order: order, oldestFirst: oldestFirst)
-        let candidates = queue.filter { step in enabled.contains(step) }
-        return candidates.isEmpty ? 0 : candidates[0]
+        return AdmissionRules.firstReady(enabled, in: queue)
     }
 
     /// Every inside step, in the order `nextToRun` tries them: the step it picks is the first enabled one. A running
@@ -256,11 +233,6 @@ struct SystemScheduling {
         (last + offset) % count + 1
     }
 
-    /// `order` after `step` ran: it moves to the end, and the others keep their order.
-    static func afterRunning(_ step: Int, in order: [Int]) -> [Int] {
-        order.filter { other in other != step } + [step]
-    }
-
     // MARK: The decisions of a running model
 
     /// The most inside steps an application's run takes after its input. A model whose inside steps never stop (a
@@ -270,12 +242,6 @@ struct SystemScheduling {
     /// a run from a state the check did not reach stops with an error instead of hanging the application.
     static func maximumInsideSteps() -> Int {
         100_000
-    }
-
-    /// Whether a run that has taken `taken` inside steps may take one more. A run that is not `guarded` (the
-    /// library's own run of an engine model, whose check proves that it ends) always may.
-    static func continuesRun(taken: Int, guarded: Bool) -> Bool {
-        !guarded || taken < maximumInsideSteps()
     }
 
     /// Whether a turn that ran is a step of the run: it changed the state or said something. A turn that waits (a step
@@ -319,16 +285,15 @@ struct SystemScheduling {
     }
 
     /// Whether the delivery on `wire` is a step: the receiver takes the front message and the reply on wire `reply`
-    /// (zero: none) is admitted after the front message left.
+    /// (zero: none) fits before removing the head.
     static func deliveryRuns(_ wire: Int, length: [Int], accepted: Bool, reply: Int, capacities: [Int]) -> Bool {
-        let rest = minus(length, one(on: wire, wires: length.count))
-        return delivery(queued: length[wire - 1], accepted: accepted) == Delivery.deliver
-            && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacities: capacities)
+        delivery(queued: length[wire - 1], accepted: accepted) == Delivery.deliver
+            && processRuns(length: length, reply: reply, capacities: capacities)
     }
 
     /// Whether a process step that can run is a step: the message it sends on wire `reply` (zero: none) is admitted.
     static func processRuns(length: [Int], reply: Int, capacities: [Int]) -> Bool {
-        admits(before: length, after: plus(length, one(on: reply, wires: length.count)), capacities: capacities)
+        admits(length: length, adding: one(on: reply, wires: length.count), capacities: capacities)
     }
 
     /// The inside steps that are enabled, in order of number. `replies` holds the wire each inside step sends on.
@@ -367,7 +332,7 @@ struct SystemScheduling {
         try #when(first == 0 || senders[first - 1] == box)
         try #when(second == 0 || senders[second - 1] == box)
         let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
-        try #when(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
+        try #when(Self.admits(length: length, adding: added, capacities: capacities))
         queueIDs = (0..<senders.count).map { wire in queueAfter(wire: wire, taking: 0, adding: added[wire]) }
         length = Self.plus(length, added)
         sent = Self.counted(sent, added, capacities: capacities)
@@ -423,7 +388,8 @@ struct SystemScheduling {
     // MARK: The running system's step
 
     /// The inside step a running system takes: the one `nextToRun` chooses, carried out as `delivery` decides.
-    @Fair @Action mutating func pick() throws {
+    @Fair
+    @Action mutating func pick() throws {
         let enabled = enabledNow
         let chosen = nextStep
         try #when(chosen != 0)
@@ -439,7 +405,7 @@ struct SystemScheduling {
         queueIDs = (0..<wires).map { wire in queueAfter(wire: wire, taking: taken[wire], adding: added[wire]) }
         let remaining = Self.minus(length, taken)
         let after = Self.plus(remaining, added)
-        ranAdmitted = Self.admits(before: remaining, after: after, capacities: capacities)
+        ranAdmitted = Self.admits(length: length, adding: added, capacities: capacities)
         length = after
         sent = Self.counted(sent, added, capacities: capacities)
         removed = Self.counted(removed, taken, capacities: capacities)
@@ -450,7 +416,7 @@ struct SystemScheduling {
                         ? overtaken[step - 1] + 1 : overtaken[step - 1])
             }
             : overtaken
-        order = Self.afterRunning(chosen, in: order)
+        order = AdmissionRules.afterRunning(chosen, in: order)
         ran = chosen
         if chosen > wires {
             let process = chosen - wires - 1
@@ -503,20 +469,6 @@ struct SystemScheduling {
         }
     }
 
-    // The route depends only on the matches, never on a queue or on an unrelated box. Exercise every environment's
-    // match masks as route candidates: the wires' acceptance marks and the step readiness marks.
-    @Invariant var routingChoosesFirstMatch: Bool {
-        let wireMatches = (1..<senders.count + 1).map { wire in accepting.contains(wire) }
-        let outputMatches = (senders.count + 1..<senders.count + processes + 1).map { step in ready.contains(step) }
-        let destination = Self.requestRoute(wireMatches: wireMatches, passthroughMatches: outputMatches)
-        let wireCorrect = destination > 0 && destination <= wireMatches.count && wireMatches[destination - 1]
-            && (0..<destination - 1).allSatisfy { earlier in !wireMatches[earlier] }
-        let outputCorrect = destination < 0 && -destination <= outputMatches.count && outputMatches[-destination - 1]
-            && (0..<(-destination - 1)).allSatisfy { earlier in !outputMatches[earlier] }
-        return wireCorrect || (!wireMatches.contains(true)
-            && (outputCorrect || (destination == 0 && !outputMatches.contains(true))))
-    }
-
     // With or without unfinished work, the stop rule is the same at every state of the scheduler. No process
     // is an ordinary deadlock check; a finished process is allowed to be quiet.
     @Invariant var stoppingIsTheRule: Bool {
@@ -534,14 +486,12 @@ struct SystemScheduling {
         !Self.isIdle(length: length, enabled: enabledNow, membersIdle: true) || nextStep == 0
     }
 
-    // Holds while no single step sends more than a wire's capacity on it; an outside input here sends two.
     @Invariant var queueWithinCapacity: Bool {
         Self.withinCapacity(length, capacities: capacities)
     }
 
     // The queued messages are precisely the sequence IDs between the removed and sent counters, in order. A
-    // delivery removes the preceding ID, not any other element of that queue. Modulo capacity plus one
-    // distinguishes all queued IDs even when a capacity-one wire receives two messages in the same input.
+    // delivery removes the preceding ID. Modulo capacity plus one distinguishes all queued IDs.
     @Invariant var firstInFirstOut: Bool {
         let queuesInOrder = queueIDs.count == senders.count && (0..<senders.count).allSatisfy { wire in
             let modulus = capacities[wire] + 1

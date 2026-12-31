@@ -38,10 +38,7 @@ package struct TuringPaxosModel {
         package let val: Atom
     }
     /// Upstream `<<b, v>>`: a vote for `value` in ballot `ballot`.
-    package struct Vote: Hashable, Sendable {
-        package let ballot: Int
-        package let value: Atom
-    }
+    package typealias Vote = Pair<Int, Atom>
     @TLAName("MaxBallot") package let maxBallot: Int
     package let values: Set<Atom>
     package let acceptors: Set<Atom>
@@ -131,7 +128,7 @@ package struct TuringPaxosModel {
 
     static func votingRecords(_ acceptors: Set<Atom>, _ accepts: Set<Accept>) -> TotalMap<Atom, Set<Vote>> {
         TotalMap(keys: acceptors) { a in
-            Set(accepts.filter { m in m.acc == a }.map { m in Vote(ballot: m.bal, value: m.val) })
+            Set(accepts.filter { m in m.acc == a }.map { m in Pair(first: m.bal, second: m.val) })
         }
     }
 
@@ -140,13 +137,13 @@ package struct TuringPaxosModel {
     var consistentMax: Bool {
         acceptors.allSatisfy { a in
             maxBal[a] >= maxVBal[a] && (maxVBal[a] == -1 ? maxVal[a] == none
-                : votes[a].contains(Vote(ballot: maxVBal[a], value: maxVal[a])))
+                : votes[a].contains(Pair(first: maxVBal[a], second: maxVal[a])))
         }
     }
 
     var validPromises: Bool {
         promises.allSatisfy { m in
-            maxBal[m.acc] >= m.bal && (m.mbal < 0 || votes[m.acc].contains(Vote(ballot: m.mbal, value: m.mval)))
+            maxBal[m.acc] >= m.bal && (m.mbal < 0 || votes[m.acc].contains(Pair(first: m.mbal, second: m.mval)))
         }
     }
 
@@ -155,9 +152,9 @@ package struct TuringPaxosModel {
             quorums.contains { quorum in
                 quorum.allSatisfy { a in maxBal[a] >= m.bal }
                     && (-1..<m.bal).contains { c in
-                        (c == -1 || quorum.contains { a in votes[a].contains(Vote(ballot: c, value: m.val)) })
+                        (c == -1 || quorum.contains { a in votes[a].contains(Pair(first: c, second: m.val)) })
                             && quorum.allSatisfy { a in
-                                !votes[a].contains { vote in c < vote.ballot && vote.ballot < m.bal }
+                                !votes[a].contains { vote in c < vote.first && vote.first < m.bal }
                             }
                     }
             }
@@ -177,18 +174,18 @@ package struct TuringPaxosModel {
     var votingTypes: Bool {
         Set(votes.keys) == acceptors && Set(maxBal.keys) == acceptors && acceptors.allSatisfy { a in
             previousBallots.contains(maxBal[a])
-                && votes[a].allSatisfy { vote in ballots.contains(vote.ballot) && values.contains(vote.value) }
+                && votes[a].allSatisfy { vote in ballots.contains(vote.first) && values.contains(vote.second) }
         }
     }
 
     var votesSafe: Bool {
         acceptors.allSatisfy { a in
             votes[a].allSatisfy { vote in
-                (0..<vote.ballot).allSatisfy { c in
+                (0..<vote.first).allSatisfy { c in
                     quorums.contains { quorum in
                         quorum.allSatisfy { member in
-                            votes[member].contains(Vote(ballot: c, value: vote.value))
-                                || (maxBal[member] > c && !votes[member].contains { prior in prior.ballot == c })
+                            votes[member].contains(Pair(first: c, second: vote.second))
+                                || (maxBal[member] > c && !votes[member].contains { prior in prior.first == c })
                         }
                     }
                 }
@@ -198,7 +195,7 @@ package struct TuringPaxosModel {
 
     var oneValuePerBallot: Bool {
         ballots.allSatisfy { b in
-            values.filter { v in acceptors.contains { a in votes[a].contains(Vote(ballot: b, value: v)) } }.count <= 1
+            values.filter { v in acceptors.contains { a in votes[a].contains(Pair(first: b, second: v)) } }.count <= 1
         }
     }
 
@@ -221,7 +218,7 @@ package struct TuringPaxosModel {
 
     @TLAName("Inv2") @Invariant var publishedMax: Bool {
         acceptors.allSatisfy { a in
-            maxVBal[a] == -1 ? maxVal[a] == none : votes[a].contains(Vote(ballot: maxVBal[a], value: maxVal[a]))
+            maxVBal[a] == -1 ? maxVal[a] == none : votes[a].contains(Pair(first: maxVBal[a], second: maxVal[a]))
         }
     }
 

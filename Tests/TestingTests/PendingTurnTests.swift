@@ -26,7 +26,7 @@ struct PendingTurnTests {
 
     @Test("send takes the holder's input while an owned member waits, then the member finishes")
     func ownedWaitTakesSend() throws {
-        var machine = try PendingOwnedMember.Machine.makeMachine()
+        var machine = try _CheckedSubject<PendingOwnedMember>(configuredWith: .init())
         #expect(try machine.enabledActions() == [.unlock])
         try machine.send(.unlock)
         // The door is open: its own `#when(!open)` refuses a second unlock.
@@ -35,18 +35,18 @@ struct PendingTurnTests {
 
     @Test("send returns while a lone process waits at .pending")
     func loneWaitReturnsFromSend() throws {
-        var machine = try PendingLoneWait.Machine.makeMachine()
+        var machine = try PendingLoneWait(configuredWith: .init())
         try machine.send(.poke)
-        #expect(machine.state.pokes == 1)
+        #expect(machine.pokes == 1)
         try machine.send(.unlock)
         try machine.send(.poke)
-        #expect(machine.state.pokes == 2)
-        #expect(machine.state.open)
+        #expect(machine.pokes == 2)
+        #expect(machine.open)
     }
 
     @Test("step refuses a lone waiting turn, as the checker has no successor for it")
     func loneStepAgreesWithCheck() throws {
-        var machine = try PendingLoneWait.Machine.makeMachine()
+        var machine = try PendingLoneWait(configuredWith: .init())
         #expect(try !machine.enabledActions().contains(.waitOpen))
         #expect(throws: GeneratedMachineError.self) { try machine.step(.waitOpen) }
         try machine.step(.unlock)
@@ -57,7 +57,7 @@ struct PendingTurnTests {
 
     @Test("step takes an owned member's turn only once it can complete")
     func ownedStepAgreesWithCheck() throws {
-        var machine = try PendingOwnedMember.Machine.makeMachine()
+        var machine = try _CheckedSubject<PendingOwnedMember>(configuredWith: .init())
         #expect(try machine.successors().map(\.action) == [.unlock])
         try machine.step(.unlock)
         // Now the member's turn can complete, and it is the only move.
@@ -79,13 +79,20 @@ struct PendingTurnTests {
         let report = try await #check(PendingHearer.self)
         #expect(report.outcome == .held)
         #expect(report.claims["hears"] == .reached)
-        var machine = try PendingHearer.Machine.makeMachine()
+        var machine = try _CheckedSubject<PendingHearer>(configuredWith: .init())
         let turns = try machine.successors().map(\.action)
-        // The member's loud wait is a step, so it keeps the holder busy: the input waits.
-        #expect(turns.count == 1 && !turns.contains(.unlock), "\(turns)")
-        if let turn = turns.first { try machine.step(turn) }
-        // Once heard, another ping changes nothing in the holder, so it keeps no one busy: the input is open.
-        #expect(try machine.successors().map(\.action).contains(.unlock))
+        // A loud wait can still publish ping, and unlock can arrive before it.
+        try #require(turns.count == 2 && turns.first == .unlock, "\(turns)")
+        var unlocked = machine
+        try unlocked.step(.unlock)
+        let early = try unlocked._systemModel()
+        #expect(early.pinger.open && !early.heard)
+        let ping = try #require(turns.last)
+        try machine.step(ping)
+        let late = try machine._systemModel()
+        #expect(!late.pinger.open && late.heard)
+        // Repeating the ping changes nothing in the holder.
+        #expect(try machine.successors().map(\.action) == [.unlock])
     }
 
     @Test("A lone wait that outputs on one branch: a step while loud, a wait once quiet")

@@ -41,7 +41,7 @@ struct Chime {
     }
 }
 
-/// A button and a linked chime, whose door holds one message. Both the click and the ring leave the model.
+/// A button and a linked chime, whose door reserves both output occurrences. Both the click and the ring leave the model.
 @TLAModel
 struct LiveDoorbell {
     @Outputs enum Output: Hashable, Sendable {
@@ -50,7 +50,7 @@ struct LiveDoorbell {
     }
 
     @Owned private(set) var button = DoorButton()
-    @Linked var chime = Chime()
+    @Linked(capacity: 2) var chime = Chime()
 
     @Action mutating func press() throws {
         try button.press()
@@ -72,6 +72,19 @@ struct LiveDoorbell {
     private mutating func chimeSaid(_ output: Chime.Output) {
         switch output {
         case .rang(let count): outputs.rang(count: count)
+        }
+    }
+}
+
+@TLAModel
+struct DoorbellHall {
+    @Owned private(set) var bell = LiveDoorbell()
+    @Action mutating func mute() throws { try bell.mute() }
+    @Action mutating func press() throws { try bell.press() }
+    @Outputs(of: \Self.bell) private mutating func receive(_ notice: LiveDoorbell.Output) {
+        switch notice {
+        case .clicked: break
+        case .rang: break
         }
     }
 }

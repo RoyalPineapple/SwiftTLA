@@ -27,9 +27,9 @@ struct NativeCodeGenerationTests {
         @main struct App {
             static func main() throws {
                 try FileManager.default.removeItem(atPath: #filePath)
-                var machine = try Counter.Machine.makeMachine()
+                var machine = try Counter(configuredWith: .init())
                 try machine.step(.tick)
-                print(machine.state.count)
+                print(machine.count)
             }
         }
         """)
@@ -522,12 +522,15 @@ struct NativeCodeGenerationTests {
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
-        let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
+        let members = try emitter.machineMembers()
+        let generated = members.map(\.description).joined(separator: "\n")
         #expect(generated.contains("func actionCandidates() throws -> [Action] { [] }"))
         #expect(generated.contains("func enabledActions() throws -> [Action] { [] }"))
         #expect(!generated.contains("func isEnabled("))
-        #expect(generated.contains("func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) "
-            + "throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {}"))
+        let visits = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "visitOutcomes" }
+        try #require(visits.count == 1)
+        #expect(visits[0].signature.parameterClause.parameters.map { $0.firstName.text } == ["for", "resuming", "_"])
+        #expect(visits[0].body?.statements.isEmpty == true)
         #expect(!generated.contains("func successors("))
         #expect(!generated.contains("func send("))
         #expect(!generated.contains("switch action"))
@@ -553,14 +556,8 @@ struct NativeCodeGenerationTests {
                           "CompiledState", "CompiledValue", "Decoder", "_GeneratedMachineStorage"] {
             #expect(!generated.contains(forbidden), "Execution unexpectedly references \(forbidden)")
         }
-        // Cache restoration must compare the rebuilt projection with the saved one.
-        // Stepping the machine must never restore a cache entry or project a state.
-        let restoration = members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "_restoringReductionState" }
-        #expect(restoration.count == 1)
-        #expect(restoration.first?.description.contains("formalProjection(of: _result.snapshot) == _saved") == true)
         let exportMethods: Set<String> = ["formalProjection", "formalCall", "_formalCall", "_visitView", "_viewProjection",
-                                          "_interactionProjection", "_interactionCall", "__swifttlaInteractionProjection", "_systemFormalCall",
-                                          "_restoringReductionState"]
+                                          "_interactionProjection", "_interactionCall", "__swifttlaInteractionProjection", "_systemFormalCall"]
         let execution = members.filter {
             if let scenario = $0.as(StructDeclSyntax.self) { return !scenario.name.text.hasPrefix("__SwiftTLAViewKey") }
             guard let function = $0.as(FunctionDeclSyntax.self) else { return true }
@@ -587,7 +584,6 @@ struct NativeCodeGenerationTests {
             }
             #expect(nativeOnly == expectedNative)
         }
-        #expect(!execution.contains("_restoringReductionState("))
         #expect(!execution.contains("formalProjection("))
         #expect(!execution.contains("formalCall("))
         #expect(generated.contains("switch action"))
@@ -632,11 +628,11 @@ struct NativeCodeGenerationTests {
         #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
         // Startup uses the authored initializer. Restoring that same field must decode both declared alternatives.
         #expect(generated.contains("let _model = NativeUnion()"))
-        #expect(generated.contains("let _start = State(value: _model.value)"))
+        #expect(generated.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
         #expect(generated.contains("guard let _decoded0 = _saved._restoringField("
             + "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), "
             + "as: OneOf<Left, Right>.self) else { return nil }"))
-        #expect(generated.contains("return try Self.makeMachine(State(value: _decoded0))"))
+        #expect(generated.contains("return try Self(validating: Self(_swiftTLAFields: (), value: _decoded0))"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)

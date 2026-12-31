@@ -8,25 +8,25 @@ import Testing
 /// The fixture models specify the expected outcomes of these sampled runs.
 struct SimulationRunOutcomeTests {
     /// Counts 0, 1, 2 and then has no enabled action. Its only property is `EventuallyThree`.
-    private typealias Counter = SampledTemporalViolationModel.Machine
+    private typealias Counter = SampledTemporalViolationModel
 
-    private func counter() throws -> [Counter] { [try Counter.makeMachine()] }
+    private func counter() throws -> [Counter] { [try Counter(configuredWith: .init())] }
 
     @Test("An initial state that breaks an invariant ends the run before any walk")
     func initialViolationEndsTheRun() throws {
-        let initial = try ConstrainedInitialSafetySimulationModel.Machine.initialMachines()
+        let initial = try ConstrainedInitialSafetySimulationModel.initialMachines()
         let run = observeSimulation(initial, maximumDepth: 1, traceCount: 3,
             checking: .init(properties: [.OnlyZero], checkDeadlock: false), using: FirstCandidateGenerator())
         // The start at 0 is admitted; the start at 1 breaks `OnlyZero` before its constraint is read.
         #expect(run.failure == nil)
         #expect(run.ending == .violation)
-        #expect(run.states.map { $0.state.value } == [1])
+        #expect(run.states.map { $0.value } == [1])
         #expect(run.reported == [.violation])
     }
 
     @Test("A successor that breaks an invariant ends the walk and the run")
     func successorViolationEndsTheRun() throws {
-        let initial = try SimulationDepthCounterModel.Machine.makeMachine()
+        let initial = try SimulationDepthCounterModel(configuredWith: .init())
         let run = observeSimulation([initial], maximumDepth: 2, traceCount: 3,
             checking: .init(properties: [.BeforeThirdState], checkDeadlock: false), using: FirstCandidateGenerator())
         // 0, then 1, then 2, which breaks `BeforeThirdState`.
@@ -42,7 +42,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: true), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .deadlock)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.deadlock])
     }
 
@@ -52,7 +52,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .deadEnd)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.deadEnd, .deadEnd])
     }
 
@@ -62,7 +62,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: true), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .maximumDepth)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.maximumDepth, .maximumDepth, .maximumDepth])
     }
 
@@ -72,7 +72,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .maximumDepth)
-        #expect(run.states.map { $0.state.value } == [0, 1])
+        #expect(run.states.map { $0.value } == [0, 1])
         #expect(run.reported == [.maximumDepth])
     }
 
@@ -82,7 +82,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [.EventuallyThree], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .temporalViolation)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.temporalViolation])
     }
 
@@ -92,7 +92,7 @@ struct SimulationRunOutcomeTests {
             checking: .init(properties: [.EventuallyThree], checkDeadlock: false), using: FirstCandidateGenerator())
         #expect(run.failure == nil)
         #expect(run.ending == .temporalViolation)
-        #expect(run.states.map { $0.state.value } == [0, 1, 2])
+        #expect(run.states.map { $0.value } == [0, 1, 2])
         #expect(run.reported == [.temporalViolation])
     }
 
@@ -113,7 +113,7 @@ struct SimulationRunOutcomeTests {
 
     @Test("An observer that throws on an initial violation ends the run with its error")
     func observerFailureOnAnInitialViolationIsThrown() throws {
-        let initial = try ConstrainedInitialSafetySimulationModel.Machine.initialMachines()
+        let initial = try ConstrainedInitialSafetySimulationModel.initialMachines()
         let run = observeSimulation(initial, maximumDepth: 1, traceCount: 1,
             checking: .init(properties: [.OnlyZero], checkDeadlock: false), failingReport: 1,
             using: FirstCandidateGenerator())

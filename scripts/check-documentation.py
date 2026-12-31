@@ -10,6 +10,7 @@ Run from anywhere: python3 scripts/check-documentation.py
 import pathlib
 import re
 import sys
+from urllib.parse import unquote
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/"
@@ -37,7 +38,11 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/CheckingMachinesTogether.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
+LINKED_DOCUMENTS = ["README.md"] + sorted(
+    path.relative_to(ROOT)
+    for pattern in ("Documentation/*.md", "Documentation/TheInfiniteDeli/*.md", "Sources/*/*.docc/*.md")
+    for path in ROOT.glob(pattern)
+)
 
 failures = []
 
@@ -65,7 +70,7 @@ def check_example(document, identifier, actual, expected, source):
 
 
 def anchors(text):
-    found = set()
+    found = set(re.findall(r'^<a id="([^"]+)"></a>$', text, re.MULTILINE))
     for line in text.split("\n"):
         if not line.startswith("#"):
             continue
@@ -111,9 +116,7 @@ for document in LINKED_DOCUMENTS:
         if destination.startswith("http"):
             continue
         file_part, _, anchor = destination.partition("#")
-        target = path if destination.startswith("#") else path.parent / file_part
-        if target.name == "README.md":
-            continue
+        target = path if destination.startswith("#") else path.parent / unquote(file_part)
         if not target.exists():
             failures.append(f"{document}: link to a missing document: {destination}")
         elif anchor and target.suffix == ".md" and anchor not in anchors(target.read_text(encoding="utf-8")):

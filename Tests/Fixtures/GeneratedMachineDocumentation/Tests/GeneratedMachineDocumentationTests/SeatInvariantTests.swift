@@ -10,11 +10,11 @@ struct SeatInvariantTests {
             ([1], [2], true, false), ([], [1, 2], false, false)
         ]
         for (pending, booked, one, exclusive) in cases {
-            let seat = Seat.State(pending: pending, booked: booked)
+            let seat = Seat(pending: pending, booked: booked)
             #expect(seat.satisfies(.oneSeat) == one)
             #expect(seat.satisfies(.exclusiveReservation) == exclusive)
             #expect(seat.satisfiesAll == (one && exclusive))
-            let active = BookableSeat.State(pending: pending, booked: booked)
+            let active = BookableSeat(pending: pending, booked: booked)
             #expect(active.satisfies(.oneSeat) == one)
             #expect(active.satisfies(.exclusiveReservation) == exclusive)
             #expect(active.satisfiesAll == (one && exclusive))
@@ -24,20 +24,20 @@ struct SeatInvariantTests {
         #expect(model.satisfies(.oneSeat))
         model.reserve()
         #expect(!model.satisfiesAll)
-        var machine = try BookableSeat.Machine.makeMachine()
+        var machine = try BookableSeat(configuredWith: .init())
         try machine.send(.book)
         let sold = machine.snapshot
-        #expect(try sold.satisfies(.oneSeat))
-        #expect(try machine.satisfiesAll)
+        #expect(sold.satisfies(.oneSeat))
+        #expect(machine.satisfiesAll)
         try machine.send(.reserve)
-        #expect(try !machine.satisfies(.exclusiveReservation))
-        #expect(try !machine.snapshot.satisfiesAll)
-        #expect(try sold.satisfiesAll)
+        #expect(!machine.satisfies(.exclusiveReservation))
+        #expect(!machine.snapshot.satisfiesAll)
+        #expect(sold.satisfiesAll)
     }
 
     @Test func unreachableDoubleSale() async throws {
-        #expect(Seat.State().satisfiesAll)
-        #expect(!Seat.State(booked: [1, 2]).satisfies(.oneSeat))
+        #expect(Seat().satisfiesAll)
+        #expect(!Seat(pending: [], booked: [1, 2]).satisfies(.oneSeat))
         let report = try await #check(Seat.self)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 1)
@@ -45,15 +45,15 @@ struct SeatInvariantTests {
     }
 
     @Test func realSettingsOnOneValue() throws {
-        let state = CapacityLimit.State(booked: [1, 2])
+        let state = CapacityLimit(capacity: 1, booked: [1, 2])
         let small = CapacityLimit.Configuration(capacity: 1)
-        let large = CapacityLimit.Configuration(capacity: 2)
-        #expect(!state.satisfies(.withinCapacity, configuration: small))
-        #expect(state.satisfies(.withinCapacity, configuration: large))
-        #expect(!state.satisfies(.singleBooking, configuration: large))
-        #expect(!state.satisfiesAll(configuration: large))
-        let machine = try CapacityLimit.Machine.makeMachine(configuration: small)
-        #expect(try machine.snapshot.satisfies(.withinCapacity, configuration: small))
-        #expect(try machine.satisfiesAll)
+        let large = CapacityLimit(capacity: 2, booked: [1, 2])
+        #expect(!state.satisfies(.withinCapacity))
+        #expect(large.satisfies(.withinCapacity))
+        #expect(!large.satisfies(.singleBooking))
+        #expect(!large.satisfiesAll)
+        let machine = try CapacityLimit(configuredWith: small)
+        #expect(machine.snapshot.satisfies(.withinCapacity))
+        #expect(machine.satisfiesAll)
     }
 }

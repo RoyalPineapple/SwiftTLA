@@ -23,9 +23,10 @@ struct TraceLog {
     }
 
     /// The process did not finish, so counts are unknown and every selected claim is undetermined.
-    func report(model: String, maximumStates: Int, signal: String, failure: RuntimeFailure, location: CheckSite.Snapshot?, trace: CheckReport.Trace? = nil) -> CheckReport {
+    func report(model: String, maximumStates: Int, signal: String, failure: RuntimeFailure, location: CheckSite.Snapshot?,
+                trace: CheckReport.Trace? = nil, complete: Bool = true) -> CheckReport {
         var during = location?.phase ?? assumption ?? "unknown phase (incomplete evidence)"
-        if let source = location?.source, trace == nil {
+        if let source = location?.source, trace == nil || !complete {
             during += " (source \(source + 1), incomplete path)"
         }
         let crash = CheckReport.Crash(during: during, message: failure.message, file: failure.file, line: failure.line,

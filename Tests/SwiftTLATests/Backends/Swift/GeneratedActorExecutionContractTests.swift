@@ -5,26 +5,26 @@ import SwiftTLAMacros
 struct GeneratedActorExecutionContractTests {
     @Test("actor matches the generated machine for a typed schedule")
     func actorMatchesGeneratedMachineForTypedSchedule() async throws {
-        var machine = try ParameterizedActorModel.Machine.makeMachine()
-        let actor = try await ParameterizedActorModel.Machine.Actor()
+        var machine = try ParameterizedActorModel(configuredWith: .init())
+        let actor = try await ParameterizedActorModel.Actor()
         let schedule: [ParameterizedActorModel.Action] = [
             .pass(from: 1, to: 2, round: 1),
             .pass(from: 2, to: 1, round: 2),
             .pass(from: 1, to: 2, round: 3)
         ]
 
-        #expect(await actor.state == machine.state)
+        #expect(await actor.state == machine)
 
         for action in schedule {
             try machine.send(action)
             try await actor.send(action)
-            #expect(await actor.state == machine.state)
+            #expect(await actor.state == machine)
         }
     }
 
     @Test("disabled typed action leaves actor state unchanged")
     func disabledTypedActionLeavesActorStateUnchanged() async throws {
-        let actor = try await ParameterizedActorModel.Machine.Actor()
+        let actor = try await ParameterizedActorModel.Actor()
         let unavailable = ParameterizedActorModel.Action.pass(from: 2, to: 1, round: 1)
         let before = await actor.state
         await #expect(throws: GeneratedMachineError.self) {
@@ -36,22 +36,22 @@ struct GeneratedActorExecutionContractTests {
 
     @Test("concurrent duplicate actions commit once")
     func concurrentDuplicateActionsCommitOnce() async throws {
-        let actor = try await ParameterizedActorModel.Machine.Actor()
+        let actor = try await ParameterizedActorModel.Actor()
         let action = ParameterizedActorModel.Action.pass(from: 1, to: 2, round: 1)
 
         async let first = submit(actor, action: action)
         async let second = submit(actor, action: action)
         let submissions = try await [first, second]
 
-        var machine = try ParameterizedActorModel.Machine.makeMachine()
+        var machine = try ParameterizedActorModel(configuredWith: .init())
         try machine.send(action)
         #expect(submissions.filter { $0 == .applied }.count == 1)
         #expect(submissions.filter { $0 == .disabled }.count == 1)
-        #expect(await actor.state == machine.state)
+        #expect(await actor.state == machine)
     }
 
     private func submit(
-        _ actor: ParameterizedActorModel.Machine.Actor,
+        _ actor: ParameterizedActorModel.Actor,
         action: ParameterizedActorModel.Action
     ) async throws -> Submission {
         do {

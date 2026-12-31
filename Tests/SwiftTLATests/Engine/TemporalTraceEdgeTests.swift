@@ -38,36 +38,47 @@ struct RankedTemporalMoves {
 }
 
 struct TemporalTraceEdgeTests {
-    private typealias Machine = RankedTemporalMoves.Machine
+    private typealias Machine = RankedTemporalMoves
 
-    private func search(_ inputs: [Machine.Action]) throws -> LinkedCompositionGraph {
-        let composition = try #require(LinkedComposition(composing: RankedTemporalMoves(), inputs: inputs))
-        return try composition.explore(maximumStates: 4)
+    private typealias Row = (from: Int, step: String, to: Int)
+    private typealias Selection = (states: [Machine], edges: [Row])
+
+    /// Project the selected action domain from the production graph without re-executing the model.
+    private func search(_ inputs: [Machine.Action]) throws -> Selection {
+        let root = try Machine(configuredWith: .init())
+        let rows = try ReachabilityGraph(initialMachines: [root], maximumStates: 4,
+                                         checking: .init(properties: [], checkDeadlock: false)).transitions
+        try #require(rows.count == 2)
+        let states = rows.keys.filter { $0.count == 0 || inputs.contains(.ordinary) }.sorted { $0.count < $1.count }
+        var edges: [Row] = []
+        for (index, state) in states.enumerated() {
+            let row = try #require(rows[state])
+            for transition in row where inputs.contains(transition.action) {
+                let target = try #require(states.firstIndex(of: transition.target))
+                edges.append((index, try Machine._systemFormalCall(for: transition.action).name, target))
+            }
+        }
+        return (states, edges)
     }
 
-    /// Check the production rows, including their input order and parallel slots.
-    /// The public request below checks the generated model's unrestricted domain.
-    private func violation(_ run: LinkedCompositionGraph) throws -> Trace {
-        let states = try run.states.map { state in
-            let root = try #require(state.values.first?.base as? LinkedKeyed<RankedTemporalMoves>)
-            return root.value
-        }
+    private func violation(_ run: Selection) throws -> Trace {
+        let states = run.states
         let labels = run.edges.map(\.step)
-        let promised = RankedTemporalMoves._linkedName(RankedTemporalMoves._linkedInput(.promised))
-        let condition = try #require(RankedTemporalMoves._linkedFairness?.first)
+        let promised = try Machine._systemFormalCall(for: .promised).name
+        let condition = try #require(Machine(configuredWith: .init()).fairnessConditions().first)
         let scope = condition.name
-        #expect(condition.strong)
-        #expect(condition.covers?(.input(.promised)) == true)
-        #expect(condition.covers?(.input(.ordinary)) == false)
+        #expect(condition.isStrong)
+        #expect(condition.matches(.promised))
+        #expect(!condition.matches(.ordinary))
         var offsets = [0]
         for source in run.states.indices {
             offsets.append(offsets[source] + run.edges.filter { $0.from == source }.count)
         }
         let graph = StateGraph(count: states.count, offsets: offsets, targets: run.edges.map { $0.to + 1 },
-                               initial: run.starts.map { $0 + 1 })
+                               initial: [1])
         let checker = TemporalGraphAdapter<Int, Int, Int>(
             graph: graph, actions: labels.indices.map { $0 + 1 }, redirects: [],
-            fairness: [(1, condition.strong)],
+            fairness: [(1, condition.isStrong)],
             takes: { slot, source, _ in labels[slot] == promised && source != graph.targets[slot] - 1 },
             actionOrder: { labels[$0 - 1] < labels[$1 - 1] })
         let starts = graph.initial.map { $0 - 1 }
@@ -90,17 +101,41 @@ struct TemporalTraceEdgeTests {
         columns.moves = ["ordinary", "promised", "reset"]
         try columns.verify(graph)
         for slot in [Int.min, -1, 0, 3, 4, Int.max] {
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: GraphEvidenceError.invalidTopology) {
                 _ = try columns.receipt(slot, from: 1, to: 2, in: graph)
             }
         }
         for (from, to) in [(0, 1), (1, 3), (1, 1)] {
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: GraphEvidenceError.invalidTopology) {
                 _ = try columns.receipt(1, from: from, to: to, in: graph)
             }
         }
         #expect(try columns.receipt(1, from: 1, to: 2, in: graph).move == "ordinary")
         #expect(try columns.receipt(2, from: 1, to: 2, in: graph).move == "promised")
+    }
+
+    @Test("A visit behind its retained position cannot occupy a physical slot")
+    func malformedVisit() throws {
+        var columns = CheckedColumns<Int, String>()
+        #expect(throws: GraphEvidenceError.inconsistentArrival) {
+            _ = try columns.append("rejected", actual: 1, redirected: false, visit: 0, keptInRow: 1)
+        }
+        let slot = try columns.append("accepted", actual: 1, redirected: false, visit: 2, keptInRow: 1)
+        #expect(slot == 1)
+        #expect(columns.moves == ["accepted"])
+        #expect(columns.visits == [0: 2])
+    }
+
+    @Test("An all-roots observation must cover every state in the graph")
+    func incompleteObservation() throws {
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: [1], transitions: [1: []],
+            fairness: [], matches: { $0 == $1 }, changes: { _, _, _ in true },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+        #expect(throws: GraphEvidenceError.incompleteObservation) {
+            _ = try checker.evaluateEverywhere(.init(kind: .eventually, children: 0, states: [], moves: [], trigger: []))
+        }
+        let result = try checker.evaluateEverywhere(.init(kind: .eventually, children: 0, states: [true], moves: [], trigger: []))
+        #expect(result.status == .satisfied)
     }
 
     @Test("A violated temporal claim must supply a behavior for replay")
@@ -165,11 +200,11 @@ struct TemporalTraceEdgeTests {
                           edges: witness.cycleActions.map { $0 ?? 0 })
         var replay = Replay()
         replay.replay(trace: trace)
-        let state = StateID(number: 1)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: state, to: state, edge: 2)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 1)])
+        #expect(replay.trace.edges[replay.step] == 2)
         replay._swiftTLAOutputs._said = []
         try replay.stepped(taken: true)
-        #expect(replay._swiftTLAOutputs._said == [.confirmed(trace: trace)])
+        #expect(replay._swiftTLAOutputs._said == [.confirmed])
     }
 
     @Test("The linked run and replay both name the fair action among parallel edges")
@@ -182,14 +217,15 @@ struct TemporalTraceEdgeTests {
 
         var replay = Replay()
         replay.replay(trace: trace)
-        let one = StateID(number: 1), two = StateID(number: 2)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: one, to: two, edge: 2)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 1)])
+        #expect(replay.trace.edges[replay.step] == 2)
         replay._swiftTLAOutputs._said = []
         try replay.stepped(taken: true)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: two, to: one, edge: 3)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 2)])
+        #expect(replay.trace.edges[replay.step] == 3)
         replay._swiftTLAOutputs._said = []
         try replay.stepped(taken: true)
-        #expect(replay._swiftTLAOutputs._said == [.confirmed(trace: trace)])
+        #expect(replay._swiftTLAOutputs._said == [.confirmed])
     }
 
     @Test("The retained graph names an explicit self-loop, ranking the actions before implicit stutter")
@@ -200,8 +236,8 @@ struct TemporalTraceEdgeTests {
         #expect(run.edges.map(\.step) == ["zulu", "alpha"])
         var replay = Replay()
         replay.replay(trace: trace)
-        let state = StateID(number: 1)
-        #expect(replay._swiftTLAOutputs._said == [.confirm(from: state, to: state, edge: 2)])
+        try #require(replay._swiftTLAOutputs._said == [.confirm(at: 1)])
+        #expect(replay.trace.edges[replay.step] == 2)
     }
 
     @Test("An implicit stutter on an empty row needs no authored action")
@@ -212,6 +248,6 @@ struct TemporalTraceEdgeTests {
         #expect(run.edges.isEmpty)
         var replay = Replay()
         replay.replay(trace: trace)
-        #expect(replay._swiftTLAOutputs._said == [.confirmed(trace: trace)])
+        #expect(replay._swiftTLAOutputs._said == [.confirmed])
     }
 }

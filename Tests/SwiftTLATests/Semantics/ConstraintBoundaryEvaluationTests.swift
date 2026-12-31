@@ -12,7 +12,7 @@ struct ConstraintBoundaryEvaluationTests {
         let child = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             SwiftTLATesting._runCheckInChild(named: "BoundaryDivision", claims: [], failing: [],
                                              fairness: nil, maximumStates: 20) {
-                try BoundaryDivision.Machine.initialMachines()
+                try BoundaryDivision.initialMachines()
             }
         }
         let output = String(decoding: child.standardErrorContent, as: UTF8.self)
@@ -29,9 +29,9 @@ struct ConstraintBoundaryEvaluationTests {
 
     @Test("The check cannot report a failure beyond its boundary or from a skipped branch")
     func unobservedDivisionDoesNotFail() throws {
-        let beforeBoundary = try DivisionAdmission.Machine.makeMachine(configuration: .init(
+        let beforeBoundary = try DivisionAdmission(configuredWith: .init(
             stateLimit: 2, limitActions: false, guardDivision: false))
-        let shortCircuited = try DivisionAdmission.Machine.makeMachine(configuration: .init(
+        let shortCircuited = try DivisionAdmission(configuredWith: .init(
             stateLimit: 4, limitActions: false, guardDivision: true))
         for (start, maximum) in [(beforeBoundary, 1), (shortCircuited, 3)] {
             let report = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 20)
@@ -39,14 +39,14 @@ struct ConstraintBoundaryEvaluationTests {
                 Issue.record("Expected the admitted graph to exhaust")
                 continue
             }
-            #expect(graph.transitions.keys.map(\.state.x).max() == maximum)
+            #expect(graph.transitions.keys.map(\.x).max() == maximum)
         }
     }
 
     @Test("Pinned TLC reports the generated evaluation invariant at the excluded x=3 arrival",
           .enabled(if: pinnedTLCIsInstalled))
     func configuredTLCBoundaryFailure() throws {
-        let bundle = try CheckedTurn(machine: BoundaryDivision.Machine.self, in: "ConstraintBoundaryEvaluationFixtures.swift").bundle
+        let bundle = try CheckedTurn(machine: BoundaryDivision.self, in: "ConstraintBoundaryEvaluationFixtures.swift").bundle
         let result = try pinnedTLCRun(bundle: bundle, id: "evaluation-constraint-boundary")
         try #require(result.outcome == .safetyViolation, "\(result.output)")
         try #require(result.output.contains("Invariant divide_defined is violated"), "\(result.output)")

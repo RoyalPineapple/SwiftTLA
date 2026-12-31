@@ -3,13 +3,11 @@ import SwiftTLAModelExpansion
 
 // swifttla-generate --target DIRECTORY OUTPUT_DIRECTORY
 // swifttla-generate MODEL.swift [OUTPUT.swift]
-// swifttla-generate --linked DIRECTORY OUTPUT.swift
 //
 // Expands one engine file or the entire directory of engine models and declarations
 // and writes plain Swift. A model may name a `@TLAShared` type declared in any file beside it.
 // The output needs no macro plugin, so it can be committed into a target the
-// plugin itself depends on. `--linked` writes the list of the directory's shared types and libraries that the
-// built-in model plugin links.
+// plugin itself depends on.
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("swifttla-generate: \(message)\n".utf8))
@@ -79,19 +77,12 @@ if arguments.first == "--target" {
     }
     let inputs = target(input)
     let results = generate(inputs)
-    guard !results.contains(where: { $0.name == "EngineSharedDeclarations.swift" }) else {
-        fail("EngineSharedDeclarations.swift is reserved for the generated registry")
-    }
     do {
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
     } catch { fail("the target output must be a new directory: \(error)") }
     for (name, source) in results {
         write(runtimeSource(expanded(name, source)), to: destination.appendingPathComponent(name).path)
     }
-    write(inputs.registry, to: destination.appendingPathComponent("EngineSharedDeclarations.swift").path)
-} else if arguments.first == "--linked" {
-    guard arguments.count == 3 else { fail("usage: swifttla-generate --linked DIRECTORY OUTPUT.swift") }
-    write(target(URL(fileURLWithPath: arguments[1])).registry, to: arguments[2])
 } else {
     guard let input = arguments.first, arguments.count <= 2 else {
         fail("usage: swifttla-generate MODEL.swift [OUTPUT.swift]")

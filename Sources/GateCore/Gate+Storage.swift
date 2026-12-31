@@ -9,23 +9,27 @@ extension Gate {
         return member.declName.baseName
     }
 
+    package struct LinkWidths: Sendable {
+        package var inbox = 1
+        package var outbox = 1
+        package init() {}
+    }
+
     /// Resolve ownership and the optional queue bound before looking up the
     /// held type. A required link inherits its capacity from its owner.
     package enum MemberRole: Sendable {
         case owned
-        case linked(capacity: Int?)
+        case linked(LinkWidths?)
 
         package var isLinked: Bool {
             if case .linked = self { return true }
             return false
         }
 
-        package var bound: Int? {
+        package var bound: LinkWidths? {
             if case .linked(let value) = self { return value }
             return nil
         }
-
-        package var capacity: Int { bound ?? 1 }
 
         init?(_ variable: VariableDeclSyntax) throws(HeaderError) {
             let owned = variable.attributes.has(Vocabulary.owned)
@@ -38,26 +42,42 @@ extension Gate {
                 throw HeaderError(message: "A member is @Owned or @Linked, not both.", source: mark)
             }
             guard let arguments = mark.argumentList, !arguments.isEmpty else {
-                self = .linked(capacity: nil)
+                self = .linked(nil)
                 return
             }
-            guard arguments.count == 1, let argument = arguments.first, argument.label?.text == "capacity" else {
-                throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: mark)
+            var widths = LinkWidths()
+            var inbox = false
+            var outbox = false
+            for argument in arguments {
+                if argument.expression.is(KeyPathExprSyntax.self) {
+                    throw HeaderError(message: "A capacity read from the model's Configuration is not supported yet. "
+                        + "Write the capacity as a number: capacity: 2.", source: argument)
+                }
+                guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
+                      let value = Int(literal.literal.text.filter { $0 != "_" }), value > 0 else {
+                    throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: argument)
+                }
+                switch argument.label?.text {
+                case "capacity" where !inbox && !outbox:
+                    widths.inbox = value
+                    widths.outbox = value
+                    inbox = true
+                case "outboxCapacity" where !outbox:
+                    widths.outbox = value
+                    outbox = true
+                default:
+                    throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: argument)
+                }
             }
-            if argument.expression.is(KeyPathExprSyntax.self) {
-                throw HeaderError(message: "A capacity read from the model's Configuration is not supported yet. "
-                    + "Write the capacity as a number: capacity: 2.", source: argument)
-            }
-            guard let literal = argument.expression.as(IntegerLiteralExprSyntax.self),
-                  let value = Int(literal.literal.text.filter { $0 != "_" }), value > 0 else {
-                throw HeaderError(message: "Write `@Linked(capacity: n)` with a positive number.", source: mark)
-            }
-            self = .linked(capacity: value)
+            self = .linked(widths)
         }
     }
 
     struct MemberDeclarations: Sendable {
         var roles: [Int: MemberRole] = [:]
+        /// Actual owned types passed to the holder at initialization. Keep the
+        /// argument syntax and owner scope until concrete binding.
+        var supplied: [Int: IdentifierTypeSyntax] = [:]
         var targets: [String: HandlerTarget] = [:]
         var linkedNames: Set<String> = []
         var handlers: [Int: OutputHandler] = [:]
@@ -97,6 +117,13 @@ extension Gate {
         package var name: String { Name.unescaped(identifier.text) }
 
         package var isMember: Bool { variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked) }
+
+        /// A concrete client supplies the projection label. Only the declaring
+        /// module can read a non-public field or name its stored type.
+        package var boundFieldVisit: String? {
+            guard !setting, !isMember, !variable.modifiers.contains(where: { $0.name.text == "public" }) else { return nil }
+            return "_swiftTLAVisit_" + name
+        }
 
         package var backingName: String {
             isMember ? "_" + name : binding.initializer == nil ? name : "_swiftTLAState_" + name
@@ -177,6 +204,7 @@ extension Gate {
         /// The model's processes in reading order.
         package let positions: [Position]
         package let hasMachine: Bool
+        package let hasActions: Bool
 
         package init(_ declaration: StructDeclSyntax, checked: DeclarationResult) {
             let fields = declaration.memberBlock.members.compactMap(StoredProperty.init)
@@ -189,7 +217,8 @@ extension Gate {
                     field.name.swift == "$effects" ? nil : Name.unescaped(field.name.swift)
                 }
                 settings = model.settings.map { Name.unescaped($0.name.swift) }
-                hasMachine = !model.fields.isEmpty || !model.actions.isEmpty
+                hasActions = !model.actions.isEmpty
+                hasMachine = !model.fields.isEmpty || hasActions
                 return
             }
 
@@ -200,7 +229,8 @@ extension Gate {
             let action = declaration.memberBlock.members.contains { member in
                 member.decl.as(FunctionDeclSyntax.self)?.attributes.has(Vocabulary.action) == true
             }
-            hasMachine = action || !processes.isEmpty || !state.isEmpty
+            hasActions = action || !processes.isEmpty
+            hasMachine = hasActions || !state.isEmpty
                 || checked.header?.output != nil
         }
     }

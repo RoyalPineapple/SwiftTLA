@@ -1,15 +1,15 @@
 # The compiler
 
-An app and `#check` run the same generated Swift machine. Its steps call the methods on the author's `@TLAModel` struct. A separate tool can compare that machine with the TLA+ module written by Export.
+An app and `#check` both run steps on the authored `@TLAModel` value. A separate tool can compare that machine with the TLA+ module written by Export.
 
 ## Reading a model
 
 | Entry point | What it sees | What it produces |
 |---|---|---|
-| The attached macro | One Swift declaration | Swift types, initializers and a machine |
+| The attached macro | One Swift declaration | Swift types, initializers and execution on the model |
 | The source driver (`ModelSourceCompiler`) | One Swift declaration and any supplied declaration check | Native compilation and generated declarations |
-| The `SwiftTLAGate` build plugin | The model target, including sibling files and linked libraries | Checked models, TLA+ files and a Swift record of the inputs |
-| The comparison tool | Registered sources and the selected scenario | A configured module bundle and the mapping between Swift and formal names |
+| The `SwiftTLAGate` build plugin | The model target, including sibling files and linked libraries | Checked models, TLA+ files and typed Swift operations and reductions |
+| The comparison tool | The compiled target’s checked model and the selected scenario | A configured module bundle and the mapping between Swift and formal names |
 
 All these entry points use `Gate` in `Sources/GateCore`. The macro and the source driver obtain a declaration check before normalizing `try`, `throws` and model words for the native pipeline. They retain the same checked identities and claim dependencies, including for action-free models.
 
@@ -44,11 +44,11 @@ The checked model's claim dependencies supply the inputs whose enabledness a pre
 
 If the declaration check cannot resolve a claim, for example because a sibling type is unavailable, the native parser still lowers its expression to determine dependencies. The machine continues to call the authored predicate. Unresolved invariant queries use machine context. An assumption-only module binds its `@Assumption` getters like a machine: `evaluateAssumptions` loads the author's struct from the configuration and runs them in order until one is false.
 
-A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. An `assert` in a process turn is checked before the turn runs, because Swift stops the program where it fails. The machine still calls a generated copy of the author's step for this, in which each assertion reports its site, once for each combination of choices, so its reads follow the same writes as the turn. The author's method cannot report a false assertion without stopping, and a macro cannot change its body. When an assertion is false, the turn has no successor from that state, and the assertion's invariant reports it. A turn may assert directly or in a private helper with no result or attributes that it calls on its own line. Any other assertion it can reach is refused. A false assertion is reported even when only a full outbox keeps the turn from completing. A step body is ordinary Swift, so the Swift compiler checks its record field writes and constructors on the author's line. The attached macro leaves a body it cannot fully resolve to Swift and to the build plugin's module check. A bare name that is no property, parameter or `let` of the model, such as a global `var`, is refused by the attached macro in a step as in an action. A step that reads another type's `static var` is refused by the build plugin's module check, not by the attached macro, because the macro cannot tell that type from a sibling it cannot see. `#check` warns when the model has no current module-check record.
+A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. An `assert` in a process turn is checked before the turn runs, because Swift stops the program where it fails. The machine still calls a generated copy of the author's step for this, in which each assertion reports its site, once for each combination of choices, so its reads follow the same writes as the turn. The author's method cannot report a false assertion without stopping, and a macro cannot change its body. When an assertion is false, the turn has no successor from that state, and the assertion's invariant reports it. A turn may assert directly or in a private helper with no result or attributes that it calls on its own line. Any other assertion it can reach is refused. A false assertion is reported even when only a full outbox keeps the turn from completing. A step body is ordinary Swift, so the Swift compiler checks its record field writes and constructors on the author's line. The attached macro leaves a body it cannot fully resolve to Swift and to the build plugin's module check. A bare name that is no property, parameter or `let` of the model, such as a global `var`, is refused by the attached macro in a step as in an action. A step that reads another type's `static var` is refused by the build plugin's module check, not by the attached macro, because the macro cannot tell that type from a sibling it cannot see. `#check` requires the concrete reduction that the gate supplies for that model. A standalone model that the macro fully checks can run as an application without the plugin. An unresolved holder needs the plugin even to compile.
 
 Assertions in an `@Action` still use lowered expressions describing the point inside the step where the assertion runs. Lowering may read a named helper against the entry state. Compilation rejects a declaration when a path to such an assertion contains a helper read of a field already written on that path, including reads through another helper, a binding or a condition. Pass the current field as an explicit helper argument in that case.
 
-The source driver returns one native program. A composed system runs through its generated `Machine` and exports through the module gate.
+The source driver returns one native program. A composed system uses the bound role and queue layout for execution and exports through the module gate.
 
 The macro and the source driver use the same normalized methods and lowering result. The driver keeps the parsed specification and lowered module for inspection. The native compiler has no direct TLA+ parser or syntax dependency.
 
@@ -229,11 +229,11 @@ The compiler also runs some engine machines (dependency order, strongly connecte
 
 ## Diagnostics
 
-`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing or stale plugin record stops `#check`: it records an issue that shows the `plugins:` line to add, and gives no report.
+`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing target binding prevents `#check` from compiling.
 
 ## Entry points
 
-- `@TLAModel` and plugins declared with `@TLAModelPlugin` run the pipeline at build time through `SwiftTLAModelExpansion`.
+- `@TLAModel` runs the declaration pipeline through `SwiftTLAModelExpansion`. The `SwiftTLAGate` build plugin checks the target and its direct imports. When a model needs declarations from another file, the macro keeps storage and private operations in the declaring type. The build tool emits the operations that need the resolved declarations in an extension in the same target. Swift type-checks them together. The same checked model supplies TLA+ export.
 - `swifttla-generate` runs it outside the compiler to generate the engine machines.
 - `swifttla-export` reads a whole target and writes the module, configuration and formal names for each checked model.
-- `tlc-validate` checks the registered input files and applies the scenario settings before calling Export. See [independent validation](FiniteGraphComparison.md).
+- `tlc-validate` verifies the compiled comparison artifact and applies the scenario settings before calling Export. See [independent validation](FiniteGraphComparison.md).

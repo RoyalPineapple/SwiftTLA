@@ -6,7 +6,7 @@ import SwiftTLADeclarations
 @TLAShared
 package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver
-    case all, conditional, fairBehavior, weakPromise, strongPromise
+    case all, conditional, collected, fairBehavior, weakPromise, strongPromise
 }
 
 /// The truth table of one node. State predicates include the implicit stutter.
@@ -78,6 +78,14 @@ package enum TemporalOrder {
                                    (best.path + best.loop).map { node in states[node - 1] }))))
     }
 
+    /// Arrival review has already seen the other candidates in this breadth-first layer.
+    /// Declaration order takes priority over length, then the judge's source and move order.
+    package static func prefersArrival(leaf: Int, level: Int, source: Int, overLeaf: Int, overLevel: Int,
+                                       overSource: Int, earlierMove: Bool) -> Bool {
+        leaf != overLeaf ? leaf < overLeaf : (level != overLevel ? level < overLevel
+            : (source != overSource ? source < overSource : earlierMove))
+    }
+
     /// Report traces break equal lengths by their rendered text.
     package static func prefersReport(length: Int, over previous: Int, earlier: Bool) -> Bool {
         length < previous || (length == previous && earlier)
@@ -113,4 +121,14 @@ package struct TemporalResult: Hashable, Sendable {
     package let fair: [Set<Int>]
     package let rejected: [Set<Int>]
     package let reportsFairness: Bool
+}
+
+/// A raw prefix has no physical edge in the retained row. Keep its confirmation
+/// receipt together with the scope of any siblings preceding that predicate.
+@TLAShared
+package struct BoundaryReceipt: Hashable, Sendable {
+    package let visit: Int
+    package let source: Int
+    package let leaf: Int
+    package let leading: Bool
 }

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum TCPChecks {
-    package typealias Run = PortCheck<TCPModel.Machine>
+    package typealias Run = PortCheck<TCPModel>
 
     private static func check(_ name: String, peers: Set<TCPModel.Peer>) -> Run {
         .init(name, configuration: .init(peers: peers), checking: [.TypeOK, .Inv, .Prop])

@@ -13,7 +13,7 @@ struct UnlabeledOutputTests {
 
     @Test("The app sends an unlabeled output and the holder takes it")
     func theAppTakesAnUnlabeledOutput() throws {
-        var machine = try UnlabeledLog.Machine.makeMachine()
+        var machine = try _CheckedSubject<UnlabeledLog>(configuredWith: .init())
         _ = try machine.send(.sample)
         _ = try machine.send(.sample)
         #expect(try machine._liveState.last == 2)

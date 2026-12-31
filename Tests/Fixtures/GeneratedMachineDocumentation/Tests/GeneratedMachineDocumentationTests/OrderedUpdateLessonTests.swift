@@ -4,30 +4,30 @@ import Testing
 struct OrderedUpdateLessonTests {
     @Test("Saving either field preserves its pre-write value")
     func capturesPreserveAValueAcrossAWritingStep() throws {
-        let start = try OrderedUpdateLesson.Machine.makeMachine()
+        let start = try OrderedUpdateLesson(configuredWith: .init())
         var copy = start
         try copy.send(.copy)
-        #expect(copy.state.left == 2 && copy.state.right == 2)
+        #expect(copy.left == 2 && copy.right == 2)
 
         for action in [OrderedUpdateLesson.Action.swapSavingLeft, .swapSavingRight] {
             var swap = start
             try swap.send(action)
-            #expect(swap.state.left == 2 && swap.state.right == 1)
+            #expect(swap.left == 2 && swap.right == 1)
         }
     }
 
     @Test("Two enabled alternatives differ from priority and a guard that says no leaves the state unchanged")
     func priorityAndRefusal() throws {
-        var machine = try OrderedUpdateLesson.Machine.makeMachine()
+        var machine = try OrderedUpdateLesson(configuredWith: .init())
         let before = machine.snapshot
         let choices = try machine.successors(for: .alternatives)
-        #expect(choices.map(\.state.left).sorted() == [3, 4])
+        #expect(choices.map(\.left).sorted() == [3, 4])
         var stepped = machine
         try stepped.step(.alternatives)
-        #expect([3, 4].contains(stepped.state.left))
+        #expect([3, 4].contains(stepped.left))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "right < left does not hold")) { try machine.send(.refused) }
         #expect(machine.snapshot == before)
         try machine.send(.priority)
-        #expect(machine.state.left == 3 && machine.state.right == 2)
+        #expect(machine.left == 3 && machine.right == 2)
     }
 }

@@ -7,17 +7,17 @@ struct SimulationControlModelTests {
     @Test("Every reachable control state keeps the model's invariants",
         arguments: zip([1, 1, 2, 3, 4], [1, 3, 1, 2, 4]))
     func everyReachableControlStateKeepsTheInvariants(traceCount: Int, maximumDepth: Int) throws {
-        let machine = try SimulationControl.Machine.makeMachine(
-            configuration: .init(traceCount: traceCount, maximumDepth: maximumDepth))
+        let machine = try SimulationControl(
+            configuredWith: .init(traceCount: traceCount, maximumDepth: maximumDepth))
         let report = try machine.checkReport(
-            properties: Set(SimulationControl.Machine.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
+            properties: Set(SimulationControl.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("exploration did not finish without a finding:\n\(report)")
             return
         }
         #expect(graph.temporalResults[.terminates]?.status == .satisfied)
         // Every way a run ends, and every result a run returns, is reachable: the model is not vacuous.
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.transitions.keys
         #expect(Set(states.map(\.outcome)) == Set(SimulationControl.Outcome.allCases))
         let returned = Set(states.filter { $0.outcome == .returned }.map(\.result))
         #expect(returned == Set(SimulationControl.TraceResult.allCases).subtracting([.none]))
@@ -49,10 +49,10 @@ struct SimulationControlModelTests {
     private let pick: SimulationControl.Action = .inspectAction(raw: true, violation: false, hasEligible: true)
     private let violationObservation: SimulationControl.Action = .inspectAction(raw: true, violation: true, hasEligible: false)
 
-    private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl.State {
-        var machine = try SimulationControl.Machine.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+    private func replay(_ steps: [SimulationControl.Action]) throws -> SimulationControl {
+        var machine = try SimulationControl(configuredWith: .init(traceCount: 2, maximumDepth: 2))
         for step in steps { try machine.send(step) }
-        return machine.state
+        return machine
     }
 
     // The sequences below are the steps the simulator sends, written out by reading MachineSimulation.swift.
@@ -92,7 +92,7 @@ struct SimulationControlModelTests {
     }
 
     private func expectRefusal(of action: SimulationControl.Action, after prefix: [SimulationControl.Action]) throws {
-        var machine = try SimulationControl.Machine.makeMachine(configuration: .init(traceCount: 2, maximumDepth: 2))
+        var machine = try SimulationControl(configuredWith: .init(traceCount: 2, maximumDepth: 2))
         for step in prefix { try machine.send(step) }
         let before = machine.snapshot
         #expect { try machine.send(action) } throws: { error in
@@ -157,32 +157,37 @@ struct SimulationControlModelTests {
 
     @Test("The inspection claims detect impossible selections and false stop reasons")
     func rejectsCorruptedInspectionState() throws {
-        let configuration = SimulationControl.Configuration(traceCount: 2, maximumDepth: 2)
         let start: [SimulationControl.Action] = [.admitInitial, .finishAdmission, .startTrace]
-        var lostRaw = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false),
-            .inspectAction(raw: false, violation: false, hasEligible: false)])
-        lostRaw.rawSuccessorSeen = false
-        let forgotten = SimulationControl.Machine._machineForRefinement(lostRaw, configuration: configuration)
+        let lostRaw = try replay(start + [.inspectAction(raw: true, violation: false, hasEligible: false),
+        .inspectAction(raw: false, violation: false, hasEligible: false)])
+        let forgotten = lostRaw.replacing(rawSuccessorSeen: false)
         #expect(try forgotten.violatedInvariants(checking: [.rawObservationPersistsUntilStep], atLevel: 1)
             == [.rawObservationPersistsUntilStep])
 
-        var selected = try replay(start + [pick])
-        selected.rawSuccessorSeen = false
-        let nonexistentSuccessor = SimulationControl.Machine._machineForRefinement(selected, configuration: configuration)
+        let selected = try replay(start + [pick])
+        let nonexistentSuccessor = selected.replacing(rawSuccessorSeen: false)
         #expect(try nonexistentSuccessor.violatedInvariants(checking: [.selectedActionHasRawSuccessor], atLevel: 1)
             == [.selectedActionHasRawSuccessor])
 
-        var finding = try replay(start + [violationObservation, .successorViolation])
-        finding.inspection = .searching
-        let unseenViolation = SimulationControl.Machine._machineForRefinement(finding, configuration: configuration)
+        let finding = try replay(start + [violationObservation, .successorViolation])
+        let unseenViolation = finding.replacing(inspection: .searching)
         #expect(try unseenViolation.violatedInvariants(checking: [.successorFindingCameFromInspection], atLevel: 1)
             == [.successorFindingCameFromInspection])
 
-        var stopped = try replay(start + [.deadlock])
-        stopped.rawSuccessorSeen = true
-        let falseDeadlock = SimulationControl.Machine._machineForRefinement(stopped, configuration: configuration)
+        let stopped = try replay(start + [.deadlock])
+        let falseDeadlock = stopped.replacing(rawSuccessorSeen: true)
         #expect(try falseDeadlock.violatedInvariants(checking: [.deadlockHasNoRawSuccessor], atLevel: 1)
             == [.deadlockHasNoRawSuccessor])
     }
 
+}
+
+private extension SimulationControl {
+    func replacing(inspection inspectionValue: Inspection? = nil,
+        rawSuccessorSeen rawSuccessorSeenValue: Bool? = nil) -> Self {
+        Self(traceCount: traceCount, maximumDepth: maximumDepth, phase: phase, outcome: outcome, result: result,
+            eligible: eligible, tracesDone: tracesDone, depth: depth, inspection: inspectionValue ?? inspection,
+            rawSuccessorSeen: rawSuccessorSeenValue ?? rawSuccessorSeen,
+            observedRawSinceLastStep: observedRawSinceLastStep)
+    }
 }

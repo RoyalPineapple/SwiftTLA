@@ -7,8 +7,9 @@ struct M_PNN_Q {
     @Outputs enum Output: Hashable, Sendable { case done }
     private(set) var rung = false
     private(set) var asked = false
-    @Action mutating func ring() {
+    @Action mutating func ring() -> Bool {
         rung = true
+        return rung
     }
     @Action mutating func ask() -> Bool {
         asked = true

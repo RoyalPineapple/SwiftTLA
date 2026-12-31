@@ -33,6 +33,20 @@ enum Vocabulary {
     static let outputs = "Outputs"
 }
 
+extension Gate {
+    /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
+    package static let systemTypes: Set<String> = [
+        "Action", "Actor", "Property", "Model", "_SwiftTLASystem", "Delivery",
+        "Configuration"
+    ]
+
+    /// The read-only properties `@TLAModel` gives a model with members for its claims: the messages waiting on its own
+    /// wires, and whether it is idle.
+    package static let systemObservations: Set<String> = ["pendingDeliveries", "isIdle"]
+
+    package static let systemMembers = systemTypes.union(systemObservations).union(["outputs", "position", "positions", "isEnabled"])
+}
+
 extension AttributeListSyntax {
     func attribute(_ name: String) -> AttributeSyntax? {
         for element in self {

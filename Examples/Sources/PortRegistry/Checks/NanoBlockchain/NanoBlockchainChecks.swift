@@ -3,9 +3,9 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum NanoBlockchainChecks {
-    package typealias Run = PortCheck<NanoBlockchainModel.Machine>
+    package typealias Run = PortCheck<NanoBlockchainModel>
 
-    private static func run(_ name: String, _ configuration: NanoBlockchainModel.Machine.Configuration) -> Run {
+    private static func run(_ name: String, _ configuration: NanoBlockchainModel.Configuration) -> Run {
         .init(name, configuration: configuration, checking: [.TypeInvariant, .SafetyInvariant], view: "ledgerAndMessages")
     }
     package static var small: Run { get throws { run("Small", .init(hash: [.h1, .h2, .h3])) } }

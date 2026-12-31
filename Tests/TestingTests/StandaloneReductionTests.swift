@@ -119,10 +119,10 @@ extension StandaloneReductionTests {
         let deliveries = turns.flatMap(\.events.delivered)
         #expect(deliveries.map(\.sender) == ["self", "relay", "relay.chime", "relay"])
         #expect(deliveries.last?.arguments == [.int(1)])
-        let replay = try SystemReplay<ThreeLevels._SwiftTLASystem>(
-            configuration: EmptyModelConfiguration(), turns: turns, cycleStart: nil, property: .replied)
-        var machine = replay.start
-        try replay.run(&machine)
+        let starts = try _CheckedSubject<ThreeLevels>.initialMachines()
+        var machine = try _CheckedSubject<ThreeLevels>.replayStart(in: starts, matching: turns.first)
+        try machine.replay(afterStart: turns.dropFirst())
+        try machine.validateFinding(.replied, after: turns.count - 1)
         let result = try machine._systemModel()
         #expect(result.answer == 1)
     }

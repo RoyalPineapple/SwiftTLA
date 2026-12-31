@@ -14,9 +14,9 @@ struct LivenessAlgorithmTLCTests {
     @Test("TLC checks the exported strongly connected components model and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled), arguments: componentGraphs.indices)
     func tlcFindsTheComponentStates(index: Int) throws {
-        let scenario = CheckRequest<StronglyConnectedComponents.Machine>(
+        let scenario = CheckRequest<StronglyConnectedComponents>(
             "Components\(index)", configuration: .init(successors: Self.componentGraphs[index]),
-            checking: Set(StronglyConnectedComponents.Machine.Property.allCases))
+            checking: Set(StronglyConnectedComponents.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/StronglyConnectedComponents.swift")

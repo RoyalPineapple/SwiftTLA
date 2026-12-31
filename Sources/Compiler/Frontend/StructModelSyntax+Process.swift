@@ -1,3 +1,4 @@
+import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLA
@@ -6,6 +7,60 @@ import SwiftTLACompilerSupport
 import SwiftTLAGateCore
 
 extension StructModelSyntax {
+    /// Only the declaring module needs these signatures to type-check its
+    /// async calls. A downstream binding supplies the executable process plan.
+    package static func templateSignatures(in model: StructDeclSyntax, header: Gate.ModelHeader) throws -> [DeclSyntax] {
+        guard !header.processes.isEmpty else { return [] }
+        let throwing = ThrowingActionSyntax(model)?.throwingMethods ?? []
+        let procedures = Gate.procedures(in: model).values.sorted { $0.position < $1.position }
+        let steps = try header.steps(in: model).map { method in
+            (method, try Gate.StepResult.signature(of: method, in: model).payload)
+        }
+        var signatures: [DeclSyntax] = []
+        for process in header.processes {
+            // The declaration has no bound plan. Reserve a slot under the
+            // process name even when it is the only one. Only the binding
+            // knows which sites are reachable and whether the slot is needed.
+            if !header.modelParameters.isEmpty, model.modifiers.contains(where: { $0.name.text == "public" }) {
+                let position = Gate.NativeStorage.Position(process.function, several: true)
+                signatures.append("@_spi(SwiftTLABinding) public var \(raw: position.storage): Swift.Int = 0")
+            }
+            let source = asyncSignatures(for: process.function, procedures: procedures.filter { process.awaited.contains($0.name.text) },
+                steps: steps.filter { process.awaited.contains($0.0.name.text) }, throwing: throwing)
+            signatures += Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
+        }
+        return signatures
+    }
+
+    private static func asyncSignatures(
+        for function: FunctionDeclSyntax, procedures: [FunctionDeclSyntax],
+        steps: [(FunctionDeclSyntax, TypeSyntax?)], throwing: Set<String>
+    ) -> String {
+        var source = "\n"
+        // Swift checks the original instance procedures and static process
+        // against these signatures. No generated overload executes a body.
+        func overload(_ method: FunctionDeclSyntax, result: TypeSyntax?, instance: Bool = false) -> String {
+            let head = method.name.trimmedDescription + method.signature.parameterClause.trimmedDescription
+            let effect = instance && !throwing.contains(method.name.text) ? "" : " throws"
+            let output = result.map { " -> " + $0.trimmedDescription } ?? ""
+            return """
+            private \(instance ? "" : "static ")func \(head) async\(effect)\(output) {
+                SwiftTLA._unavailableProcessCall()
+            }
+
+            """
+        }
+        for procedure in procedures {
+            source += overload(procedure, result: procedure.signature.returnClause?.type)
+        }
+        let instanceProcess = !function.modifiers.contains { $0.name.text == "static" }
+        for (method, payload) in steps {
+            if instanceProcess || !procedures.isEmpty { source += overload(method, result: payload, instance: true) }
+            source += overload(method, result: payload)
+        }
+        return source
+    }
+
     struct ProcessMethod {
         let function: FunctionDeclSyntax
         let parameter: Parameter?
@@ -35,16 +90,6 @@ extension StructModelSyntax {
             }
         }
 
-        var linkedReturns: [String: String] {
-            linkedCalls.mapValues { $0.returnTypeSyntax.trimmedDescription }
-        }
-
-        var linkedOperations: [String: String] {
-            linkedCalls.mapValues { call in
-                "\(call.serviceType.trimmedDescription)._LinkedOperation_\(call.invocation.name)"
-            }
-        }
-
         /// Preserve the source prefix and append the resolved call's request in
         /// its lexical scope, so a candidate evaluates its inputs once, after
         /// the prefix's own writes. The ordinary authored-step runner collects it.
@@ -64,10 +109,11 @@ extension StructModelSyntax {
                 let action = ExprSyntax(invocation.call.with(\.calledExpression, factory))
                 let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
                 let request: ExprSyntax = """
-                    try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed).Machine.self, \(action.trimmed),
-                        service: \(literal: call.role), process: \(literal: checked.formalName), site: \(literal: index), family: \(family))
+                    try SwiftTLA.TransitionEffectObservation._call(\(linked.serviceType.trimmed)._checkerSubject, \(action.trimmed),
+                        service: Self._swiftTLALink_\(raw: call.role),
+                        process: \(literal: checked.formalName), site: \(literal: index), family: \(family))
                     """
-                let record: ExprSyntax = "_ = SwiftTLA._recordAuthoredEffect(\(request), arriving: nil)"
+                let record: ExprSyntax = "SwiftTLA._recordAuthoredEffect(\(request), in: &_swiftTLARequests)"
                 var statements = Array(body.statements)
                 let requestItem = CodeBlockItemSyntax(item: .expr(record)).with(\.leadingTrivia, .newline)
                 if !turn.captures.isEmpty, statements.last?.item.is(ReturnStmtSyntax.self) == true {
@@ -97,32 +143,11 @@ extension StructModelSyntax {
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
             _ turns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
-            mapsPosition: Bool, several: Bool
+            mapsPosition: Bool, several: Bool, access: String
         ) -> String {
-            var source = "\n"
-            // Swift checks the original instance procedures and static process
-            // against these signatures. No generated overload executes a body.
-            func overload(_ method: FunctionDeclSyntax, result: TypeSyntax?, instance: Bool = false) -> String {
-                let head = method.name.trimmedDescription + method.signature.parameterClause.trimmedDescription
-                let effect = instance && !throwing.contains(method.name.text) ? "" : " throws"
-                let output = result.map { " -> " + $0.trimmedDescription } ?? ""
-                return """
-                private \(instance ? "" : "static ")func \(head) async\(effect)\(output) {
-                    SwiftTLA._unavailableProcessCall()
-                }
-
-                """
-            }
-            for procedure in procedures where owns(procedure.name.text) {
-                source += overload(procedure, result: procedure.signature.returnClause?.type)
-            }
-            let instanceProcess = !function.modifiers.contains { $0.name.text == "static" }
-            for turn in turns where turn.processTurn?.isImplicit == false && turnsByName[turn.function.name.text] != nil {
-                if instanceProcess || procedures.contains(where: { owns($0.name.text) }) {
-                    source += overload(turn.function, result: turn.payloadType, instance: true)
-                }
-                source += overload(turn.function, result: turn.payloadType)
-            }
+            let steps = turns.filter { $0.processTurn?.isImplicit == false && turnsByName[$0.function.name.text] != nil }
+            var source = StructModelSyntax.asyncSignatures(for: function, procedures: procedures.filter { owns($0.name.text) },
+                steps: steps.map { ($0.function, $0.payloadType) }, throwing: throwing)
             // The checked order includes the terminal case and disambiguates
             // labels shared by steps inside different procedures.
             let positions = checked.positions.cases
@@ -131,8 +156,9 @@ extension StructModelSyntax {
                 "case " + step.name + (mapsPosition ? " = " + String(reflecting: step.text) : "")
             }.joined(separator: "\n")
             let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
+            // Only a refinement initializer exposes Position in its signature.
             source += """
-            enum \(position.type): \(raw)Hashable, Sendable, CaseIterable {
+            \(mapsPosition ? access : "")enum \(position.type): \(raw)Hashable, Sendable, CaseIterable {
                 \(cases)
             }
 
@@ -171,17 +197,26 @@ extension StructModelSyntax {
     }
 
     static func processMethods(
-        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult
+        _ header: Gate.ModelHeader, in model: StructDeclSyntax, checked declaration: Gate.DeclarationResult,
+        memberSteps: Set<String>
     ) throws -> [ProcessMethod] {
         let several = header.processes.count > 1
         return try header.processes.enumerated().map { ordinal, signature in
             let method = signature.function
-            guard let process = declaration.processes.first(where: { $0.name.swift == method.name.text }),
-                  let plan = process.plan else {
+            guard var process = declaration.processes.first(where: { $0.name.swift == method.name.text }),
+                  var plan = process.plan else {
                 if let diagnostic = declaration.unresolved.first ?? declaration.diagnostics.first {
                     throw SourceParseDiagnostic(message: diagnostic.message, source: diagnostic.node)
                 }
                 throw SourceParseDiagnostic(message: "The gate could not resolve this process.", source: method)
+            }
+            // An unresolved sibling contributes no local enabledness projection.
+            // These steps run directly on the holder.
+            if declaration.model == nil, !memberSteps.isEmpty {
+                for index in plan.turns.indices where memberSteps.contains(plan.turns[index].name) {
+                    plan.turns[index].asksEnabledness = false
+                }
+                process.plan = plan
             }
             // The gate refuses a step or procedure that no process awaits.
             let owned = signature.awaited

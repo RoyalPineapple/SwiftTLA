@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum PConProofChecks {
-    package typealias Run = PortCheck<PConProofModel.Machine>
+    package typealias Run = PortCheck<PConProofModel>
 
     package static var published: Run {
         get throws {

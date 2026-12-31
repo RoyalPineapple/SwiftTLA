@@ -14,12 +14,12 @@ struct MachineValidationTests {
         var states: [Int: Int] = [:]
         var edges: Set<String> = []
         let result = try CheckerRun.run(
-            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3,
+            initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
-            identity: { $0.state.value % 2 }
+            identity: { $0.value % 2 }
         ) { event in
             switch event {
-            case .state(let id, let snapshot, _, _, _): states[id] = snapshot.state.value
+            case .state(let id, let snapshot, _, _, _): states[id] = snapshot.value
             case .edge(let source, _, let target): edges.insert("\(source)->\(target)")
             default: break
             }
@@ -36,14 +36,14 @@ struct MachineValidationTests {
         let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
         var edges: Set<String> = []
         var failures: [Int] = []
-        let starts = try ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration)
-        let checking = ModelChecks<ConstraintBoundaryCounter.Machine.Property>(
+        let starts = try ConstraintBoundaryCounter.initialMachines(configuration: configuration)
+        let checking = ModelChecks<ConstraintBoundaryCounter.Property>(
             properties: [.Bounded], checkDeadlock: false)
-        func identity(_ machine: ConstraintBoundaryCounter.Machine) -> Int { machine.state.count % 2 }
-        func emit(_ event: MachineValidationEvent<ConstraintBoundaryCounter.Machine>) {
+        func identity(_ machine: ConstraintBoundaryCounter) -> Int { machine.count % 2 }
+        func emit(_ event: MachineValidationEvent<ConstraintBoundaryCounter>) {
             switch event {
             case .edge(let source, _, let target): edges.insert("\(source)->\(target)")
-            case .invariantFailure(_, let snapshot, _, _): failures.append(snapshot.state.count)
+            case .invariantFailure(_, let snapshot, _, _): failures.append(snapshot.count)
             default: break
             }
         }
@@ -53,7 +53,7 @@ struct MachineValidationTests {
         #expect(result.states == 2)
         #expect(result.edges == 1)
         #expect(edges == ["0->1"])
-        #expect(result.violatedInvariants == Set([ConstraintBoundaryCounter.Machine.Property.Bounded]))
+        #expect(result.violatedInvariants == Set([ConstraintBoundaryCounter.Property.Bounded]))
         #expect(failures == [2])
     }
 
@@ -65,12 +65,12 @@ struct MachineValidationTests {
         var discovered: [Int] = []
         var failures: [Int] = []
         let (result, _) = try CheckerRun.validate(
-            initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration),
+            initialMachines: ConstraintBoundaryCounter.initialMachines(configuration: configuration),
             maximumStates: 3, checking: .init(properties: [.Bounded], checkDeadlock: false),
             stopOnViolation: false, stopOnReachability: false, fairness: [], retaining: false,
             identity: { machine, _ in
-                evaluated.append(machine.state.count)
-                return machine.state.count % 2
+                evaluated.append(machine.count)
+                return machine.count % 2
             }, project: { value in .evaluated(EvaluatedIntegerView(value: value)) }
         ) { observation in
             switch observation.event {
@@ -81,13 +81,13 @@ struct MachineValidationTests {
                 }
                 var projected = _NativeProjectionCollector()
                 try projected.field(view, key) { key, sink in try key._visitFormalValue(into: &sink) }
-                #expect(try projected.projection().value(for: view) == .int(snapshot.state.count % 2))
+                #expect(try projected.projection().value(for: view) == .int(snapshot.count % 2))
                 discovered.append(try #require(observation.checkingLevel))
             case .invariantFailure(_, let snapshot, let predecessor, let action):
                 #expect(observation.identity == nil)
                 #expect(predecessor == 1 && action == .advance)
                 #expect(observation.checkingLevel == 3)
-                failures.append(snapshot.state.count)
+                failures.append(snapshot.count)
             default: break
             }
         }
@@ -102,15 +102,15 @@ struct MachineValidationTests {
         var initialValues: [Int] = []
         var failures: [Int] = []
         let result = try CheckerRun.run(
-            initialMachines: ConstraintInitialCounter.Machine.initialMachines(), maximumStates: 3,
+            initialMachines: ConstraintInitialCounter.initialMachines(), maximumStates: 3,
             checking: .init(properties: [.Bounded], checkDeadlock: false),
             stopOnViolation: false, identity: { _ in 0 }
         ) { event in
             switch event {
             case .state(_, let snapshot, let initial, _, _) where initial:
-                initialValues.append(snapshot.state.count)
+                initialValues.append(snapshot.count)
             case .invariantFailure(_, let snapshot, _, _):
-                failures.append(snapshot.state.count)
+                failures.append(snapshot.count)
             default: break
             }
         }
@@ -124,14 +124,14 @@ struct MachineValidationTests {
 
     @Test("distinct generated states remain distinct when their snapshot hashes collide")
     func retainsFullStateIdentityAcrossHashCollisions() throws {
-        let initial = try ReachabilityExportModel.Machine.initialMachines().map(CollidingReachabilityMachine.init(base:))
+        let initial = try ReachabilityExportModel.initialMachines().map(CollidingReachabilityMachine.init(base:))
         var values: Set<Int> = []
         _ = try CheckerRun.run(
             initialMachines: initial, maximumStates: 3,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false
         ) { event in
             if case .state(_, let snapshot, _, _, _) = event {
-                values.insert(snapshot.base.state.value)
+                values.insert(snapshot.base.value)
             }
         }
         #expect(values == [0, 1, 2])
@@ -142,7 +142,7 @@ struct MachineValidationTests {
         var states: [Int: Int] = [:]
         var initials: Set<Int> = []
         var edges: Set<String> = []
-        let initial = try ReachabilityExportModel.Machine.initialMachines()
+        let initial = try ReachabilityExportModel.initialMachines()
         let result = try CheckerRun.run(
             initialMachines: initial + initial, maximumStates: 3,
             checking: .init(properties: [.Positive, .BeyondLimit], checkDeadlock: false),
@@ -150,7 +150,7 @@ struct MachineValidationTests {
         ) { event in
             switch event {
             case .state(let id, let snapshot, let initial, _, _):
-                states[id] = snapshot.state.value
+                states[id] = snapshot.value
                 if initial { initials.insert(id) }
             case .edge(let source, _, let target):
                 edges.insert("\(source)->\(target)")
@@ -170,31 +170,31 @@ struct MachineValidationTests {
     @Test("a generated-machine graph retains labeled edges and terminal states")
     func exposesCompleteLabeledGraph() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3,
+            initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3,
             checking: .init(properties: [], checkDeadlock: false))
         let transitions = graph.transitions
-        #expect(Set(graph.initialStates.map(\.state.value)) == [0])
-        #expect(Set(transitions.keys.map(\.state.value)) == [0, 1, 2])
+        #expect(Set(graph.initialStates.map(\.value)) == [0])
+        #expect(Set(transitions.keys.map(\.value)) == [0, 1, 2])
         for value in 0..<2 {
-            let edges = try #require(transitions.first { $0.key.state.value == value }?.value)
+            let edges = try #require(transitions.first { $0.key.value == value }?.value)
             #expect(edges.count == 1)
             #expect(edges[0].action == .advance)
-            #expect(edges[0].target.state.value == value + 1)
+            #expect(edges[0].target.value == value + 1)
         }
-        #expect(transitions.first { $0.key.state.value == 2 }?.value.isEmpty == true)
+        #expect(transitions.first { $0.key.value == 2 }?.value.isEmpty == true)
     }
 
     @Test("a decisive invariant failure retains the generated successor outside the completed graph")
     func stopsAtGeneratedViolation() throws {
         var failure: (value: Int, predecessor: Int?)?
         let result = try CheckerRun.run(
-            initialMachines: FailingExportModel.Machine.initialMachines(), maximumStates: 3,
+            initialMachines: FailingExportModel.initialMachines(), maximumStates: 3,
             checking: .init(properties: [.BelowTwo, .BelowThree], checkDeadlock: false),
             stopOnViolation: true
         ) { event in
             if case .invariantFailure(let property, let snapshot, let predecessor, _) = event,
                property == .BelowTwo {
-                failure = (snapshot.state.value, predecessor)
+                failure = (snapshot.value, predecessor)
             }
         }
         if case .decisiveViolation = result.completion {} else { Issue.record("Expected an early violation") }
@@ -209,12 +209,12 @@ struct MachineValidationTests {
     func stopsAtReachabilityWitness() throws {
         var witnessed: Int?
         let result = try CheckerRun.run(
-            initialMachines: ReachabilityExportModel.Machine.initialMachines(), maximumStates: 3,
+            initialMachines: ReachabilityExportModel.initialMachines(), maximumStates: 3,
             checking: .init(properties: [.Positive], checkDeadlock: false),
             stopOnViolation: true, stopOnReachability: true
         ) { event in
             if case .reachability(_, let snapshot, _, _) = event {
-                witnessed = snapshot.state.value
+                witnessed = snapshot.value
             }
         }
         if case .decisiveReachability = result.completion {} else {
@@ -273,7 +273,7 @@ struct MachineValidationTests {
     @Test("Unchecked Swift arithmetic stops the isolated startup before any sibling graph")
     func trappingSibling() async {
         expectTrap(.division, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            try atTrap { try TrappingSiblingModel.Machine.initialMachines() }
+            try atTrap { try TrappingSiblingModel.initialMachines() }
         })
     }
     #endif
@@ -296,8 +296,8 @@ struct MachineValidationTests {
         #expect(fault.site == 1 && fault.kind == "divisionByZero" && fault.operands == [0])
         #expect(fault.before.count == 1)
         #expect(fault.before.first?.name == "divisor" && fault.before.first?.value == .int(0))
-        let selected = try InitialFailureWithSiblingModel.Machine.makeMachine(.init(divisor: 1, quotient: 1))
-        #expect(selected.state.quotient == 1)
+        let selected = try InitialFailureWithSiblingModel(validating: .init(divisor: 1, quotient: 1))
+        #expect(selected.quotient == 1)
     }
 
     @Test("Startup parity uses the source-bound TLC event without any graph")
@@ -465,7 +465,7 @@ struct MachineValidationTests {
         #expect(report.deadlock == .satisfied)
         #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("report.json").path))
 
-        let changed = CheckRequest<ConstantStateClaims.Machine>(
+        let changed = CheckRequest<ConstantStateClaims>(
             scenario.name, label: scenario.displayName, configuration: scenario.configuration,
             checking: scenario.checking.properties, expectingViolations: [.absentWitness],
             deadlock: scenario.deadlockExpectation, checkingMode: scenario.checkingMode, behavior: scenario.behavior)
@@ -566,10 +566,10 @@ private struct RenderlessScenario<Base: ModelValidationScenario>: ModelValidatio
 }
 
 struct IncompleteCounterScenario: ModelValidationScenario {
-    typealias Machine = ConfiguredCounter.Machine
-    typealias Property = ConfiguredCounter.Machine.Property
-    let original: CheckRequest<ConfiguredCounter.Machine>
-    static var modelDeclarationName: String { CheckRequest<ConfiguredCounter.Machine>.modelDeclarationName }
+    typealias Machine = ConfiguredCounter
+    typealias Property = ConfiguredCounter.Property
+    let original: CheckRequest<ConfiguredCounter>
+    static var modelDeclarationName: String { CheckRequest<ConfiguredCounter>.modelDeclarationName }
     var compilationIdentity: String { original.compilationIdentity }
     var name: String { original.name }
     var displayName: String { original.displayName }

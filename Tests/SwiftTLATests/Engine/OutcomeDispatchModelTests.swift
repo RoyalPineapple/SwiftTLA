@@ -4,8 +4,8 @@ import Testing
 struct OutcomeDispatchModelTests {
     @Test("Any prefix of distinct successes can fault, only the complete prefix can commit", arguments: 0...4)
     func checksAlternatives(count: Int) throws {
-        let scenario = CheckRequest<OutcomeDispatch.Machine>("alternatives", configuration: .init(alternatives: count),
-            checking: Set(OutcomeDispatch.Machine.Property.allCases), deadlock: nil)
+        let scenario = CheckRequest<OutcomeDispatch>("alternatives", configuration: .init(alternatives: count),
+            checking: Set(OutcomeDispatch.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
         // Each success prefix can keep visiting or end on a fault. Only one scan reaches finish.
@@ -13,7 +13,7 @@ struct OutcomeDispatchModelTests {
         var failuresAt = Set<Int>()
         var completed = 0
         for snapshot in graph.transitions.keys {
-            let state = snapshot.state
+            let state = snapshot
             switch state.phase {
             case .visiting:
                 #expect(state.observations.allSatisfy { $0 })
@@ -35,13 +35,13 @@ struct OutcomeDispatchModelTests {
     @Test("A fault after ambiguity closes dispatch before a later answer")
     func rejectsLaterFailure() throws {
         let configuration = OutcomeDispatch.Configuration(alternatives: 4)
-        var machine = try OutcomeDispatch.Machine.makeMachine(configuration: configuration)
+        var machine = try OutcomeDispatch(configuredWith: configuration)
         try machine.send(.visit(succeeds: true))
         try machine.send(.visit(succeeds: true))
         try machine.send(.visit(succeeds: false))
         let stopped = machine.snapshot
-        #expect(stopped.state.phase == .failed)
-        #expect(stopped.state.observations == [true, true, false])
+        #expect(stopped.phase == .failed)
+        #expect(stopped.observations == [true, true, false])
         for late in [true, false] {
             #expect(throws: GeneratedMachineError.self) { _ = try machine.send(.visit(succeeds: late)) }
         }
@@ -49,9 +49,9 @@ struct OutcomeDispatchModelTests {
         #expect(machine.snapshot == stopped)
 
         // Saturation hides this extra success from the counter. The observed prefix still exposes it.
-        var wrong = machine.state
-        wrong.observations.append(true)
-        let corrupted = OutcomeDispatch.Machine._machineForRefinement(wrong, configuration: configuration)
+        var wrongObservations = machine.observations
+        wrongObservations.append(true)
+        let corrupted = machine.replacing(observations: wrongObservations)
         #expect(try corrupted.violatedInvariants(checking: [.firstFaultEndsTheScan], atLevel: 1) == [.firstFaultEndsTheScan])
     }
 
@@ -83,11 +83,16 @@ struct OutcomeDispatchModelTests {
             visit(1, nil)
         }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try replies.selected(reason: "missing") }
-        let missing = GeneratedMachineError.noMatchingSuccessor(reason: "No outcome")
-        #expect(throws: missing) { try _singleNativeOutcome([Int](), missing: missing, ambiguous: .ambiguousAction) }
-        #expect(throws: GeneratedMachineError.ambiguousAction) {
-            try _singleNativeOutcome([1, 2], missing: missing, ambiguous: .ambiguousAction)
-        }
-        #expect(try _singleNativeOutcome([1], missing: missing, ambiguous: .ambiguousAction) == 1)
+        let start = Replay()
+        #expect(throws: GeneratedMachineError.invalidInitialState) { try Replay(_swiftTLAValidating: []) }
+        #expect(throws: GeneratedMachineError.ambiguousInitialState) { try Replay(_swiftTLAValidating: [start, start]) }
+        #expect(try Replay(_swiftTLAValidating: [start]) == start)
+    }
+}
+
+private extension OutcomeDispatch {
+    func replacing(observations observationsValue: [Bool]? = nil) -> Self {
+        Self(alternatives: alternatives, observations: observationsValue ?? observations, successes: successes,
+            outcome: outcome, phase: phase)
     }
 }

@@ -26,16 +26,12 @@ public func _nativeCollectSendOutcome<Snapshot: Sendable & Equatable>(
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeSendIsEnabled<Snapshot: Sendable>(_ outcome: _NativeSendOutcome<Snapshot>) -> Bool {
-    outcome.isEnabled
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeSelectedSendOutcome<Snapshot: Sendable>(
-    _ outcome: @autoclosure () throws -> _NativeSendOutcome<Snapshot>
+public func _nativeSelectedSendOutcome<Snapshot: Sendable>(
+    resuming selection: _AuthoredCursor?, _ outcome: (_AuthoredCursor) throws -> _NativeSendOutcome<Snapshot>
 ) throws -> Snapshot {
-    let (found, reason) = try RefusalReasons.collecting(outcome)
-    return try found.selected(reason: reason)
+    let refusals = RefusalReasons()
+    let found = try outcome(.init(resuming: selection, refusals: refusals))
+    return try found.selected(reason: refusals.reason)
 }
 
 @_documentation(visibility: internal)

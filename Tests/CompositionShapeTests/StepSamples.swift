@@ -4,7 +4,7 @@
 extension SystemMemberMachine {
     func inputBindings(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
         var result: [(member: Self, requests: [TransitionEffectObservation])] = []
-        try _visitSystemInput(action) { event in
+        try visitOutcomes(for: action) { event in
             if case .step(let move) = event { result.append(try move.memberResult()) }
             return true
         }
@@ -13,7 +13,7 @@ extension SystemMemberMachine {
 
     func siteBindings(_ number: Int) throws -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
         var result: [(action: Action, member: Self, requests: [TransitionEffectObservation])] = []
-        try _visitSystemInside(number, for: nil) { event in
+        try _visitSystemInside(number, for: nil, resuming: nil, services: nil, room: { true }) { event in
             if case .step(let move) = event {
                 let step = try move.memberResult()
                 result.append((move.action, step.member, step.requests))
@@ -24,22 +24,13 @@ extension SystemMemberMachine {
     }
 }
 
-extension SystemMachine {
-    func offeredInputs() throws -> [Action] {
-        var inputs: [Action] = []
-        try Spec.visitInputs(at: snapshot.models) { action, event in
-            if case .step = event { inputs.append(action) }
-        }
-        return inputs
-    }
-}
-
-extension SystemMachine {
-    func steps() throws -> [Step] {
-        var result: [Step] = []
+extension SystemSnapshot {
+    func steps() throws -> [MachineStep<Self>] {
+        var result: [MachineStep<Self>] = []
         try visitOutcomes(for: nil) { event in
-            if case .step(let step) = event, step.visible {
-                result.append(.init(action: step.action, machine: step.successor, outputs: step.outputs, inside: step.inside))
+            if case .step(var step) = event, step.visible {
+                step.detach()
+                result.append(step)
             }
             return true
         }

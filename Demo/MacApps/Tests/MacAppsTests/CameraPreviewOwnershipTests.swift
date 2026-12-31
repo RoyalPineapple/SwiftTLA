@@ -10,7 +10,7 @@ final class CameraPreviewOwnershipTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let media = try CameraMedia(directory: directory)
-        var machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
+        var machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 2, mediaLimit: 2))
         let driver = CameraDriver(media: media) { try machine.send($0) }
         try machine.send(.start)
         try machine.send(.ready)
@@ -19,7 +19,7 @@ final class CameraPreviewOwnershipTests: XCTestCase {
         try machine.send(.preview(item: 1))
         media.player = first
         driver.playbackEnded(first)
-        XCTAssertEqual(machine.state.phase, .live)
+        XCTAssertEqual(machine.phase, .live)
 
         let replacement = AVPlayer()
         try machine.send(.preview(item: 2))
@@ -30,6 +30,6 @@ final class CameraPreviewOwnershipTests: XCTestCase {
         XCTAssertTrue(media.player === replacement)
 
         driver.playbackEnded(replacement)
-        XCTAssertEqual(machine.state.phase, .live)
+        XCTAssertEqual(machine.phase, .live)
     }
 }

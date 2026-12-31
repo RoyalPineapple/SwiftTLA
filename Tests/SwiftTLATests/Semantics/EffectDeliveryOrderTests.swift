@@ -24,7 +24,7 @@ struct EffectDeliveryOrderTests {
 
     @Test("Dispatch distinguishes snapshots whose only difference is the requested effect")
     func selectsHiddenEffectSnapshots() throws {
-        let start = try EnumEffectDelivery.Machine.makeMachine()
+        let start = try EnumEffectDelivery(configuredWith: .init())
         var yields: [NativeBranchYield] = []
         try start.visitOutcomes(for: .split) { outcome in
             if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
@@ -34,7 +34,7 @@ struct EffectDeliveryOrderTests {
         // The machine runs the author's method, which records no branch number.
         #expect(yields.count == 2 && yields.allSatisfy { $0.arm == nil })
         try #require(alternatives.count == 2)
-        #expect(alternatives.allSatisfy { $0.state == start.state })
+        #expect(alternatives.allSatisfy { $0.stage == start.stage })
         #expect(Set(alternatives.map(\.snapshot)).count == 2)
         let requests = try alternatives.map { try $0.describeEffects(arrivingAt: $0.snapshot) }
         #expect(requests.map(\.count) == [1, 1])
@@ -73,7 +73,7 @@ struct EffectDeliveryOrderTests {
     @Test("equal yields commit one request")
     func equalYieldsCommitOneRequest() throws {
         typealias Model = AlternativeEffectCommit
-        let start = try Model.Machine.makeMachine()
+        let start = try Model(configuredWith: .init())
         var yields: [NativeBranchYield] = []
         try start.visitOutcomes(for: .duplicate) { outcome in
             if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
@@ -84,7 +84,7 @@ struct EffectDeliveryOrderTests {
         #expect(yields.count == 2 && yields.allSatisfy { $0.arm == nil })
         try #require(duplicate.count == 1)
         let destination = duplicate[0].snapshot
-        #expect(duplicate[0].state.count == 7)
+        #expect(duplicate[0].count == 7)
 
         var commands: [Model.Output] = []
         let session = start.connect { command, _ in commands.append(command) }
@@ -109,7 +109,7 @@ struct EffectDeliveryOrderTests {
     @Test("a handler gets the state after the step that made its request")
     func handlerGetsTheStateOfTheStep() throws {
         var stages: [Int] = []
-        let session = try EnumEffectDelivery.Machine.makeMachine().connect { _, state in stages.append(state.stage) }
+        let session = try EnumEffectDelivery(configuredWith: .init()).connect { _, state in stages.append(state.stage) }
 
         try session.send(.begin)
 

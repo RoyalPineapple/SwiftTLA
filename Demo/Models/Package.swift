@@ -1,6 +1,5 @@
 // swift-tools-version: 5.9
 
-import CompilerPluginSupport
 import PackageDescription
 
 // The demo models and their checks. Everything here builds and is tested on Linux as well as macOS.
@@ -28,29 +27,22 @@ let package = Package(
         .library(name: "SortAlgorithms", targets: ["SortAlgorithms"])
     ],
     dependencies: [
-        .package(name: "SwiftTLA", path: "../.."),
-        .package(url: "https://github.com/swiftlang/swift-syntax", exact: "602.0.0")
+        .package(name: "SwiftTLA", path: "../..")
     ],
     targets: [
         .target(name: "AccessoryPolicy", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLADeclarations", package: "SwiftTLA")
         ]),
-        .macro(name: "AccessoryModelPlugin", dependencies: [
-            "AccessoryPolicy",
-            .product(name: "SwiftTLA", package: "SwiftTLA"),
-            .product(name: "SwiftTLAModelExpansion", package: "SwiftTLA"),
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ]),
         .target(
             name: "AccessoryReset",
             dependencies: [
-                "AccessoryPolicy", "AccessoryModelPlugin",
+                "AccessoryPolicy",
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
             exclude: accessoryResetViews,
+            swiftSettings: [.enableUpcomingFeature("InferSendableFromCaptures")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(
@@ -59,6 +51,7 @@ let package = Package(
                 .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA")
             ],
+            swiftSettings: [.enableUpcomingFeature("InferSendableFromCaptures")],
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .target(

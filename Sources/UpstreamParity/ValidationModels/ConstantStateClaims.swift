@@ -20,8 +20,8 @@ package struct ConstantStateClaims {
 }
 
 extension ConstantStateClaims {
-    package static func scenarios() -> [CheckRequest<Machine>] {
-        let properties = Set(Machine.Property.allCases)
+    package static func scenarios() -> [CheckRequest<Self>] {
+        let properties = Set(Self.Property.allCases)
         return [
             .init("Enabled", configuration: .init(enabled: true), checking: properties,
                 expectingViolations: [.falseInvariant, .absentWitness]),

@@ -57,7 +57,7 @@ struct InitialFailureBehindConstraintTests {
     @Test("The checked offer reports the exact failed addition before either stop policy can admit a start",
           arguments: [false, true])
     func reportsTheInitialFailure(stopOnViolation: Bool) throws {
-        let request = CheckRequest<CheckedOfferBehindConstraint.Machine>("initial", checking: [])
+        let request = CheckRequest<CheckedOfferBehindConstraint>("initial", checking: [])
         do {
             _ = try request.runValidation(maximumStates: 4, checking: request.checking,
                 stopOnViolation: stopOnViolation, stopOnReachability: false) { _ in

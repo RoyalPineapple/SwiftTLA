@@ -16,23 +16,23 @@ import SwiftSyntax
 @Suite struct OrderedStepTests {
     @Test("Later reads observe earlier writes in one atomic transition")
     func orderedReadsAndRepeatedWrites() throws {
-        var machine = try OrderedCopyModel.Machine.makeMachine()
+        var machine = try OrderedCopyModel(configuredWith: .init())
         let initial = machine.snapshot
-        let transitionBefore = machine.state
+        let transitionBefore = machine
         try machine.step(.copy)
-        let transitionAfter = machine.state
+        let transitionAfter = machine
         #expect(transitionBefore.x == 1)
         #expect(transitionBefore.y == 0)
         #expect(transitionAfter.x == 2)
         #expect(transitionAfter.y == 2)
         let afterCopy = machine.snapshot
-        let repeatedBefore = machine.state
+        let repeatedBefore = machine
         try machine.step(.repeatWrites)
         #expect(repeatedBefore == transitionAfter)
-        #expect(machine.state.x == 4)
-        #expect(machine.state.y == 2)
+        #expect(machine.x == 4)
+        #expect(machine.y == 2)
         let afterRepeat = machine.snapshot
-        let initialMachines = try OrderedCopyModel.Machine.initialMachines()
+        let initialMachines = try OrderedCopyModel.initialMachines()
         #expect(initialMachines.count == 1)
         #expect(initialMachines.first?.snapshot == initial)
         let graph = try ReachabilityGraph(
@@ -62,12 +62,12 @@ import SwiftSyntax
 
     @Test("each emitted read selects the preceding write even when both writes have the same value")
     func equalWritesRetainTheirOwnReadDeclarations() throws {
-        var machine = try EqualWriteReadModel.Machine.makeMachine()
+        var machine = try EqualWriteReadModel(configuredWith: .init())
         try machine.step(.copy)
-        #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
+        #expect(machine.source == 7 && machine.earlier == 7 && machine.later == 7)
 
         // The machine runs the author's method, so only the TLA+ export has its own read declarations to check.
-        let turn = try CheckedTurn(machine: EqualWriteReadModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: EqualWriteReadModel.self, in: "OrderedStepFixtures.swift")
         let action = try turn.action("copy")
         let definition = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(action) == ") })
         let lets = #/\bLET ([A-Za-z_][A-Za-z_0-9]*) == ([A-Za-z_0-9]+) IN\b/#
@@ -79,7 +79,7 @@ import SwiftSyntax
 
     @Test("The checked repeated-write module matches normalized generated TLA")
     func renderedRepeatedWriteProofInput() throws {
-        let turn = try CheckedTurn(machine: OrderedCopyModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: OrderedCopyModel.self, in: "OrderedStepFixtures.swift")
         #expect(try turn.arithmetic("repeatWrites") == [.intAdd, .intAdd])
         #expect(turn.bundle.tla.contains("LET __write"))
         #expect(Int.min <= -2_000_000_000 && 2_000_000_000 <= Int.max)
@@ -99,7 +99,7 @@ import SwiftSyntax
 
     @Test("A later checked addition exports its failing operands")
     func laterAdditionFailure() throws {
-        let turn = try CheckedTurn(machine: OrderedOverflowModel.Machine.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
+        let turn = try CheckedTurn(machine: OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift")
         let failure = try turn.failure("advance")
         let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
         let before = try turn.before("advance")
@@ -113,8 +113,8 @@ import SwiftSyntax
     @Test("A nested addition that overflows in the author's turn stops the process")
     func nestedAdditionStops() async {
         expectTrap(.overflow, await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            let machine = try NestedAdditionOverflowModel.Machine.makeMachine()
-            guard machine.state.count == .max - 1 else { return }
+            let machine = try NestedAdditionOverflowModel(configuredWith: .init())
+            guard machine.count == .max - 1 else { return }
             try atTrap { try machine.successors(for: .advance) }
         })
     }
@@ -122,7 +122,7 @@ import SwiftSyntax
 
     @Test("Nested checked additions retain the selected failure in both outputs")
     func nestedAdditionFailure() throws {
-        let turn = try CheckedTurn(machine: NestedAdditionOverflowModel.Machine.self, in: "OrderedStepFixtures.swift")
+        let turn = try CheckedTurn(machine: NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift")
         let failure = try turn.failure("advance")
         let report = try #require(turn.bundle.tla.split(separator: "\n").first { $0.hasPrefix("\(failure) == ") })
         #expect(try turn.arithmetic("advance") == [.intAdd, .intAdd])
@@ -133,33 +133,53 @@ import SwiftSyntax
 
     @Test("Choices and following statements read their current branch values")
     func orderedChoice() throws {
-        let machine = try OrderedGuardModel.Machine.makeMachine()
+        let machine = try OrderedGuardModel(configuredWith: .init())
         let successors = try machine.successors(for: .choose)
         #expect(successors.count == 1)
         let next = try #require(successors.first)
-        #expect(next.state.value == 2)
-        #expect(next.state.copied == 2)
+        #expect(next.value == 2)
+        #expect(next.copied == 2)
     }
 
     @Test("Assertions read the value at their position in the step")
     func assertionReadsUpdatedValue() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: OrderedAssertionModel.Machine.initialMachines(), maximumStates: 4)
+            initialMachines: OrderedAssertionModel.initialMachines(), maximumStates: 4)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.count == 2)
     }
 
     @Test("A turn's assertion is an invariant of the state the turn starts from, and a false one leaves the turn no successor")
     func assertionInvariantGuardsItsTurn() throws {
-        var machine = try #require(try ChosenAssertionModel.Machine.initialMachines().first)
-        let assertions: Set<ChosenAssertionModel.Machine.Property> = [.__pcal_assert_0, .__pcal_assert_1]
-        #expect(Set(ChosenAssertionModel.Machine.invariantProperties) == assertions)
+        var machine = try #require(try ChosenAssertionModel.initialMachines().first)
+        let assertions: Set<ChosenAssertionModel.Property> = [.__pcal_assert_0, .__pcal_assert_1]
+        #expect(Set(ChosenAssertionModel.invariantProperties) == assertions)
         #expect(try machine.violatedInvariants(checking: assertions, atLevel: 1).isEmpty)
         try machine.step(.write)
-        #expect(machine.state.value == 1)
+        #expect(machine.value == 1)
         #expect(try machine.violatedInvariants(checking: assertions, atLevel: 2) == [.__pcal_assert_1])
         // The choice of 3 fails the assertion and has no successor; the choice of 2 holds it and keeps its own.
-        #expect(try machine.successors(for: .choose).map(\.state.value) == [3])
+        #expect(try machine.successors(for: .choose).map(\.value) == [3])
+    }
+
+    @Test("The selected process assertion lends its successful choice and exact receipt to expansion")
+    func processAssertionSharesItsBinding() throws {
+        var machine = try ChosenAssertionModel(configuredWith: .init())
+        try machine.step(.write)
+        let pending = PendingSource(machine)
+        let source = try #require(pending.leaf)
+        #expect(try machine.violatedInvariants(checking: [.__pcal_assert_0], atLevel: 2, reading: pending.query).isEmpty)
+        #expect(source.bindings.withLock { $0.isEmpty })
+        #expect(try machine._bindingEnabled(.choose, query: pending.query))
+        #expect(try machine.violatedInvariants(checking: [.__pcal_assert_1], atLevel: 2, reading: pending.query) == [.__pcal_assert_1])
+        var values: [Int] = []
+        try _AuthoredCursor.visit(on: machine, for: .choose, selected: false, resuming: pending.cursor, { _, _ in
+            Issue.record("Re-executed a completed binding")
+        }, { next, _, choices in
+            values.append(next.value)
+            #expect(choices.recorded() == RecordedChoice(taken: [0], sizes: [2], values: [.int(2)]))
+        })
+        #expect(values == [3])
     }
 
     #if os(macOS) || os(Linux)
@@ -167,7 +187,7 @@ import SwiftSyntax
     @Test("A false assertion in the first turn is reported, and the author's step never runs into it")
     func failingAssertionIsReported() async {
         await #expect(processExitsWith: .success) {
-            let result = try ReachabilityGraph.check(initialMachines: FailingAssertionModel.Machine.initialMachines(), maximumStates: 2)
+            let result = try ReachabilityGraph.check(initialMachines: FailingAssertionModel.initialMachines(), maximumStates: 2)
             guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
             precondition(witness.violations == [.invariant(.__pcal_assert_0)])
             precondition(witness.trace.count == 1)
@@ -177,7 +197,7 @@ import SwiftSyntax
     @Test("A full check reports the assertion that one choice of a later turn breaks")
     func chosenAssertionIsReported() async {
         await #expect(processExitsWith: .success) {
-            let result = try ReachabilityGraph.check(initialMachines: ChosenAssertionModel.Machine.initialMachines(), maximumStates: 8)
+            let result = try ReachabilityGraph.check(initialMachines: ChosenAssertionModel.initialMachines(), maximumStates: 8)
             guard case .counterexample(let witness) = result else { preconditionFailure("expected a counterexample") }
             precondition(witness.violations == [.invariant(.__pcal_assert_1)])
             precondition(witness.trace.map(\.action) == [nil, .write])
@@ -197,7 +217,7 @@ import SwiftSyntax
         #expect(start.value(for: stack) == .tuple([]))
         try machine.step(.start)
         let entered = try machine.formalProjection(of: machine.snapshot)
-        #expect(machine.state.input == 7 && machine.state.output == 0)
+        #expect(machine.input == 7 && machine.output == 0)
         #expect(entered.value(for: pc) == .string("enter"))
         #expect(entered.value(for: parameter) == .int(7))
         #expect(entered.value(for: stack) == .tuple([.record([
@@ -210,7 +230,7 @@ import SwiftSyntax
         #expect(try machine.formalCall(for: enter).name == "enter")
         try machine.step(enter)
         let returned = try machine.formalProjection(of: machine.snapshot)
-        #expect(machine.state.output == 7)
+        #expect(machine.output == 7)
         #expect(returned.value(for: parameter) == .int(0))
         #expect(returned.value(for: stack) == .tuple([]))
         #expect(returned.value(for: pc) == .string("finished"))
@@ -222,8 +242,8 @@ import SwiftSyntax
         let graph = try scenario.explore(maximumStates: 8)
         #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.isEmpty)
-        #expect(graph.transitions.keys.contains { $0.state.output == 7 })
-        #expect(graph.transitions.keys.allSatisfy { $0.state.output == 0 || $0.state.output == 7 })
+        #expect(graph.transitions.keys.contains { $0.output == 7 })
+        #expect(graph.transitions.keys.allSatisfy { $0.output == 0 || $0.output == 7 })
         let run = try NativeScenarioRun(scenario, maximumStates: 8)
         try run.validateExpectations()
         let rendered = try renderCorpusValidation(scenario)
@@ -273,12 +293,12 @@ import SwiftSyntax
 
     @Test("Ordinary let captures at its declaration and preserves shadowed values")
     func savedValuesAreStable() throws {
-        var machine = try SavedStepValueModel.Machine.makeMachine()
+        var machine = try SavedStepValueModel(configuredWith: .init())
         try machine.step(.advance)
-        #expect(machine.state.count == 4)
-        #expect(machine.state.copied == 3)
+        #expect(machine.count == 4)
+        #expect(machine.copied == 3)
         let graph = try ReachabilityGraph(
-            initialMachines: SavedStepValueModel.Machine.initialMachines(), maximumStates: 4)
+            initialMachines: SavedStepValueModel.initialMachines(), maximumStates: 4)
         #expect(graph.safetyViolations.isEmpty)
     }
 }

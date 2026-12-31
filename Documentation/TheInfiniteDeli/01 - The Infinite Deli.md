@@ -46,7 +46,7 @@ We keep those two numbers in the deli’s *state*. Each `@Action` is something w
 Open the doors and try to serve someone before anybody has ordered.
 
 ```swift
-var deli = try Deli.Machine.makeMachine()
+var deli = try Deli(configuredWith: .init())
 
 do {
     try deli.send(.serve)
@@ -265,7 +265,7 @@ So we hire a clerk. A `@Process` makes them part of the deli.
 The clerk waits until there’s an order, makes one sandwich and goes round again. After the 100th sandwich they go home. Nobody outside [`StaffedDeli`](Sources/01/Chapter.swift) can call `serve()` any more.
 
 ```swift
-var deli = try StaffedDeli.Machine.makeMachine()
+var deli = try StaffedDeli(configuredWith: .init())
 
 try deli.send(.order)   // [.ticket(number: 1), .sandwich(ticket: 1)]
 try deli.send(.order)   // [.ticket(number: 2), .sandwich(ticket: 2)]
@@ -507,7 +507,7 @@ The clerk unplugs the sign. On the counter is a charging rack with three buzzers
 
 ## Run the examples
 
-All four chapters are test targets in [one Swift package](Package.swift). The package builds the [shared menu](Sources/DeliMenu/Menu.swift) and its [compiler plugin](Sources/MenuPlugin/Plugin.swift) for you.
+All four chapters are test targets in [one Swift package](Package.swift). Chapters 2 through 4 import the [shared menu](Sources/DeliMenu/Menu.swift) from the package’s `DeliMenu` target.
 
 I ran the examples on an M2 Max. The first combined check uses a debug build. The larger models use release builds. Timings are for the Swift tests, including the checker process, after the build finished. From the repository root, run one combined check per chapter with these commands.
 
@@ -519,4 +519,4 @@ cd Documentation/TheInfiniteDeli
 ../../scripts/local-validation.sh swiftpm-test checkTheStreet 4 --release
 ```
 
-Replace the test name with `reversePickup` to try the two actors, `lastReuben` to see the stale board sell one Reuben too many, or `lunchHour` to send ten customers into the deli. Scheduling can change the order of events in the live runs.
+Replace the test name with `reversePickup` to try the counter and kitchen, `lastReuben` to see the stale board sell one Reuben too many, or `lunchHour` to send ten customers into the deli. Scheduling can change the order of events in the live runs.

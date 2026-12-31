@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -9,7 +10,7 @@ import Testing
 
 @Suite("Generated refinement behavior")
 struct GeneratedRefinementBehaviorTests {
-    private let fixture = "GeneratedRefinementBehaviorFixtures.swift"
+    private let fixture = "../CheckFixtures/GeneratedRefinementBehaviorFixtures.swift"
     private let counter = "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift"
 
     private func source(_ file: String) throws -> String {
@@ -19,9 +20,9 @@ struct GeneratedRefinementBehaviorTests {
     @Test("generated refinement imports retain abstract model values in the root module and configuration")
     func retainsAbstractModelValues() throws {
         let configuration = ArrayValueMachine.Configuration(input: [])
-        let initial = try #require(try ArrayValueMachine.Machine.initialMachines(configuration: configuration).first)
-        #expect(initial.state.row.isEmpty)
-        #expect(initial.state.choices == [.one, .two, .one])
+        let initial = try #require(try ArrayValueMachine.initialMachines(configuration: configuration).first)
+        #expect(initial.row.isEmpty)
+        #expect(initial.choices == [.one, .two, .one])
         let first = try #require(try ArrayValueMachine.scenarios().first)
         let target = try checkedScenario(first, in: "ArrayValueFixtures.swift").tlaBundle
         try #require(target.cfg.contains("CONSTANT one = one\n"))
@@ -114,7 +115,7 @@ struct GeneratedRefinementBehaviorTests {
 
     @Test("each shifted mapping keeps a distinct owner and dependency, sharing the target module")
     func shiftedMappings() throws {
-        let run = CheckRequest<ShiftedRefinementSource.Machine>("shifted", checking: [.Safety],
+        let run = CheckRequest<ShiftedRefinementSource>("shifted", checking: [.Safety],
             expectingViolations: [.ShiftedSafety, .RepeatedSafety])
         let initial = try #require(try run.initialMachines().first)
         var graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 2)
@@ -144,7 +145,7 @@ struct GeneratedRefinementBehaviorTests {
 
     @Test("generated refinement maps non-initial states and respects selected abstract fairness")
     func explicitSafetyOnlyRefinement() throws {
-        let initial = try StutteringRefinementSource.Machine.initialMachines(configuration: .init(flag: true))
+        let initial = try StutteringRefinementSource.initialMachines(configuration: .init(flag: true))
         var graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 10)
         let machine = try #require(initial.first)
         let failures = try machine.refinementFailures(in: &graph)
@@ -155,7 +156,7 @@ struct GeneratedRefinementBehaviorTests {
         }
 
         func render(_ flag: Bool) throws -> TLAModuleBundle {
-            let run = CheckRequest<StutteringRefinementSource.Machine>("stutter", configuration: .init(flag: flag),
+            let run = CheckRequest<StutteringRefinementSource>("stutter", configuration: .init(flag: flag),
                 checking: [.Safety], expectingViolations: [.Full])
             return try checkedScenario(run, in: fixture).tlaBundle
         }
@@ -164,7 +165,7 @@ struct GeneratedRefinementBehaviorTests {
         let flag = try #require(TLAStateProjection.Token(validating: "flag"))
         let config = try TLAStateProjection(validating: [.init(token: flag, value: .bool(true))])
         let linked = try CheckedGraphSpecification(result: Gate.check(source: text, file: fixture),
-            declaration: "StutteringRefinementSource", validation: ("stutter", .init(value: StutteringRefinementSource.Machine._compilationIdentity)),
+            declaration: "StutteringRefinementSource", validation: ("stutter", .init(value: StutteringRefinementSource._compilationIdentity)),
             settings: config).tlaBundle
         #expect(linked.root == rendered.root)
         #expect(linked.imports == rendered.imports)
@@ -182,9 +183,9 @@ struct GeneratedRefinementBehaviorTests {
         }
 
         let alternate = try render(false)
-        let alternateInitial = try #require(try StutteringRefinementSource.Machine.initialMachines(
+        let alternateInitial = try #require(try StutteringRefinementSource.initialMachines(
             configuration: .init(flag: false)).first)
-        #expect(alternateInitial.state.value == 0)
+        #expect(alternateInitial.value == 0)
         var alternateGraph = try ReachabilityGraph(initialMachines: [alternateInitial], maximumStates: 10)
         let alternateFailures = try alternateInitial.refinementFailures(in: &alternateGraph)
         #expect(alternateGraph.transitions.count == graph.transitions.count)
@@ -196,7 +197,7 @@ struct GeneratedRefinementBehaviorTests {
         #expect(rendered.cfg.contains("CONSTANT flag = TRUE\n"))
         #expect(alternate.cfg.contains("CONSTANT flag = FALSE\n"))
         #expect(rendered.root.tla == alternate.root.tla)
-        let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
+        let concreteField = try #require(ConfiguredCounter.fieldIdentities[\ConfiguredCounter.value]?.formalName)
         let nested = try checkedMapping("ConfiguredCounter", in: counter,
             configuration: ConfiguredCounter.Configuration(limit: 1, stopAtLimit: true), importing: [fixture],
             properties: """

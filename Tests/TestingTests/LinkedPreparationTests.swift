@@ -83,14 +83,14 @@ struct LinkedPreparationTests {
         }
     }
 
-    private struct Arc<Action: Hashable>: Hashable {
-        let source: SystemSnapshot
-        let action: Action
-        let target: SystemSnapshot
+    private struct Arc<Spec: SystemSpecification>: Hashable {
+        let source: SystemSnapshot<Spec>
+        let action: Spec.Action
+        let target: SystemSnapshot<Spec>
     }
 
-    private struct LabeledArc<Action: Hashable>: Hashable {
-        let arc: Arc<Action>
+    private struct LabeledArc<Spec: SystemSpecification>: Hashable {
+        let arc: Arc<Spec>
         let events: RecordedTurn.Events
         let outputs: [TransitionEffectObservation]
 
@@ -101,38 +101,35 @@ struct LinkedPreparationTests {
         }
     }
 
-    private struct Evidence<Action: Hashable>: Equatable {
-        let starts: Set<SystemSnapshot>
-        let states: Set<SystemSnapshot>
-        let arcs: Set<LabeledArc<Action>>
+    private struct Evidence<Spec: SystemSpecification>: Equatable {
+        let starts: Set<SystemSnapshot<Spec>>
+        let states: Set<SystemSnapshot<Spec>>
+        let arcs: Set<LabeledArc<Spec>>
         let claims: [String: SwiftTLATesting.CheckReport.ClaimResult]
         let witnesses: [String: SwiftTLATesting.CheckReport.Trace]
     }
 
     private func evidence<Spec: SystemSpecification>(
-        _ request: CheckRequest<SystemMachine<Spec>>, selection: ClaimSelection<SystemMachine<Spec>>,
-        starts: [SystemMachine<Spec>], plan: LinkedSearch
-    ) throws -> Evidence<Spec.Action> {
-        typealias Machine = SystemMachine<Spec>
+        _ request: CheckRequest<SystemSnapshot<Spec>>, selection: ClaimSelection<SystemSnapshot<Spec>>,
+        starts: [SystemSnapshot<Spec>], plan: LinkedSearch
+    ) throws -> Evidence<Spec> {
+        typealias Machine = SystemSnapshot<Spec>
         let root = try #require(starts.first)
-        let search = try TurnReceipt.recording(for: Machine.self) {
-            try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
-        }
+        let search = try request.checkReport(initial: starts, maximumStates: 2_000, plan: plan)
         guard case .exhausted(let graph) = search.outcome else {
             Issue.record("The preparation comparison's root search did not exhaust")
             throw LinkedPlanError.incomplete
         }
         let report = try SwiftTLATesting.CheckReport(model: request.name, search: search, describedBy: root, claims: selection)
         #expect(report.outcome == .held)
-        var arcs: Set<LabeledArc<Spec.Action>> = []
-        var recorded: Set<Arc<Spec.Action>> = []
+        var arcs: Set<LabeledArc<Spec>> = []
+        var recorded: Set<Arc<Spec>> = []
         for (source, edges) in graph.transitions {
             let from = try plan.key(source)
             for edge in edges {
                 recorded.insert(.init(source: from, action: edge.action, target: try plan.key(edge.target)))
             }
-            let machine = Machine(snapshot: source)
-            for step in try machine.observedTurns() {
+            for step in try source.observedTurns() {
                 let target = try plan.key(step.machine.snapshot)
                 let turn = try step.machine._recordedTurn(step.action, from: source, to: step.machine.snapshot,
                     receipt: step.receipt)
@@ -144,7 +141,7 @@ struct LinkedPreparationTests {
         #expect(Set(arcs.map(\.arc)) == recorded)
         for (name, witness) in report.witnesses {
             let property = try #require(selection.checked.first { ClaimSelection<Machine>.name($0) == name })
-            try request.verifyLinkedWitness(on: root, property: property, turns: witness.steps.compactMap(\.turn))
+            try request.verifyLinkedWitness(initial: starts, property: property, turns: witness.steps.compactMap(\.turn))
         }
         let initialKeys = try Set(graph.initialStates.map(plan.key))
         let keys = try Set(graph.states.map(plan.key))
@@ -184,10 +181,10 @@ struct LinkedPreparationTests {
     }
 
     private func compareWorkers<Spec: SystemSpecification>(
-        _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
+        _: SystemSnapshot<Spec>.Type, name: String, starts: [SystemSnapshot<Spec>],
         expected: Set<Job>, first: Job?, second: Job?
-    ) throws -> Evidence<Spec.Action> {
-        typealias Machine = SystemMachine<Spec>
+    ) throws -> Evidence<Spec> {
+        typealias Machine = SystemSnapshot<Spec>
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
         let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -228,7 +225,7 @@ struct LinkedPreparationTests {
 
     @Test("Independent configured discoveries overlap under one worker budget and preserve both reply histories")
     func independentDiscoveries() throws {
-        typealias Machine = DistinctInventoryAnalysisStore.Machine
+        typealias Machine = _CheckedSubject<DistinctInventoryAnalysisStore>
         let starts = try Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
         let left = Job(phase: .discovery, path: "leftStock")
         let right = Job(phase: .discovery, path: "rightStock")
@@ -242,7 +239,7 @@ struct LinkedPreparationTests {
 
     @Test("A single union discovery prepares two distinct scope partitions concurrently")
     func independentPartitions() throws {
-        typealias Machine = TripleScopeStore.Machine
+        typealias Machine = _CheckedSubject<TripleScopeStore>
         let starts = try Machine.initialMachines()
         let reserve = Job(phase: .partition, path: "firstStock")
         let remove = Job(phase: .partition, path: "damagedStock")
@@ -254,7 +251,7 @@ struct LinkedPreparationTests {
 
     @Test("Two aliases of one faulty service require one discovery and retain the double-grant witness")
     func sharedFaultyService() throws {
-        typealias Machine = ObservableInventoryStore.Machine
+        typealias Machine = _CheckedSubject<ObservableInventoryStore>
         let starts = try Machine.initialMachines()
         let expected: Set<Job> = [.init(phase: .discovery, path: "inventory"), .init(phase: .partition, path: "inventory")]
         let reference = try compareWorkers(Machine.self, name: "ObservableInventoryStore", starts: starts,
@@ -271,7 +268,7 @@ struct LinkedPreparationTests {
     @Test("The default preparation budget overlaps independent discoveries",
           .enabled(if: ProcessInfo.processInfo.activeProcessorCount >= 3))
     func defaultWorkersOverlap() throws {
-        typealias Machine = DistinctInventoryAnalysisStore.Machine
+        typealias Machine = _CheckedSubject<DistinctInventoryAnalysisStore>
         let starts = try Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
         let selection = try ClaimSelection<Machine>(model: "DistinctInventoryAnalysisStore", selection: [])
         let request = CheckRequest<Machine>("DistinctInventoryAnalysisStore", checking: selection.checked, deadlock: nil, starts: { _ in starts })
@@ -355,10 +352,10 @@ struct LinkedPreparationTests {
     }
 
     private func cancelPreparation<Spec: SystemSpecification>(
-        _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
+        _: SystemSnapshot<Spec>.Type, name: String, starts: [SystemSnapshot<Spec>],
         held: Job, sibling: Job
     ) async throws {
-        typealias Machine = SystemMachine<Spec>
+        typealias Machine = SystemSnapshot<Spec>
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
         let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -433,32 +430,62 @@ struct LinkedPreparationTests {
         #expect(started.value - atCancellation <= 3, "\(started.value - atCancellation) jobs started after cancellation")
     }
 
-    @Test("Every lane runs its jobs with the caller's enclosing links")
-    func lanesKeepTheEnclosingLinks() throws {
-        let start = SystemLinkReference.Start(supplied: ["service"], pools: MemberIDPools.current)
-        let seen = try SystemLinkReference.$enclosing.withValue(start) {
-            try LinkedPreparation(workers: 4).map(Array(0..<64)) { _ in
-                Thread.sleep(forTimeInterval: 0.001)
-                return SystemLinkReference.supplied
+    @Test("Concurrent starts bind each caller to its service and its own copy bound")
+    func lanesBindTheirOwnMembers() throws {
+        let widths = (0..<16).map { $0 % 4 }
+        let seen = try LinkedPreparation(workers: 4).map(widths) { width in
+            let starts = try _CheckedSubject<RetiredCallerStore>.initialMachines(copies: ["buyers": width])
+            let owner = try #require(starts.first)
+            #expect(owner.copyBounds == ["buyers": width])
+            #expect(throws: ModelCompositionError.unresolvedLink("Checkout")) {
+                try _CheckedSubject<Checkout>.initialMachines()
             }
+            return try owner.successors().count
         }
-        #expect(seen.allSatisfy { $0 == ["service"] })
+        #expect(seen == widths)
     }
 
     @Test("Cancellation before a discovery or partition join publishes no partial wave",
           arguments: [false, true])
     func cancelledPreparation(duringPartition: Bool) async throws {
         if duringPartition {
-            let starts = try TripleScopeStore.Machine.initialMachines()
-            try await cancelPreparation(TripleScopeStore.Machine.self, name: "TripleScopeStore", starts: starts,
+            let starts = try _CheckedSubject<TripleScopeStore>.initialMachines()
+            try await cancelPreparation(_CheckedSubject<TripleScopeStore>.self, name: "TripleScopeStore", starts: starts,
                                         held: .init(phase: .partition, path: "firstStock"),
                                         sibling: .init(phase: .partition, path: "damagedStock"))
         } else {
-            let starts = try DistinctInventoryAnalysisStore.Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
-            try await cancelPreparation(DistinctInventoryAnalysisStore.Machine.self, name: "DistinctInventoryAnalysisStore", starts: starts,
+            let starts = try _CheckedSubject<DistinctInventoryAnalysisStore>.initialMachines(configuration: .init(rightDebugChangesReserve: true))
+            try await cancelPreparation(_CheckedSubject<DistinctInventoryAnalysisStore>.self, name: "DistinctInventoryAnalysisStore", starts: starts,
                                         held: .init(phase: .discovery, path: "leftStock"),
                                         sibling: .init(phase: .discovery, path: "rightStock"))
         }
     }
 
+}
+
+extension LinkedPreparationTests {
+    @Test("An absent copied receiver starts no proof. Both addresses use the first live binding")
+    func firstLiveCopy() throws {
+        let start = try #require(try _CheckedSubject<AddressedStock>.initialMachines(copies: ["stock": 2]).first)
+        var plan = try LinkedSearch(start.topology([start.snapshot], selection: [], prefix: ""))
+        var began = 0, finished = 0
+        func observe(_ event: LinkedSearch.Discovery) {
+            switch event {
+            case .began: began += 1
+            case .finished: finished += 1
+            }
+        }
+        let empty = try plan.key(start.snapshot, limit: defaultCheckStateLimit, report: observe)
+        #expect(empty == start.snapshot)
+        #expect(!plan.reduced && plan.discoveryStates == 0)
+        #expect(began == 0 && finished == 0)
+        let rows = try start.successors()
+        #expect(rows.count == 2)
+        for step in rows {
+            _ = try plan.key(step.machine.snapshot, limit: defaultCheckStateLimit, report: observe)
+            #expect(plan.roles.map(\.classes) == [2])
+            #expect(plan.reduced)
+            #expect(began == 1 && finished == 1)
+        }
+    }
 }

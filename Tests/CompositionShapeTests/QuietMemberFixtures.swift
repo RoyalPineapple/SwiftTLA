@@ -86,3 +86,14 @@ struct StartupStore {
         open = true
     }
 }
+
+/// A request may arrive before the owned shelf is stocked. Its guard is
+/// false both then and after the last item has been taken.
+@TLAModel
+struct StartupCustomer {
+    @Linked var store = StartupStore()
+
+    @Action mutating func request() throws {
+        try $store.send(.take)
+    }
+}

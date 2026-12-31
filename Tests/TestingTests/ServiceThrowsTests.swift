@@ -27,7 +27,7 @@ struct ServiceThrowsTests {
     @Test("On an actor the reply or the error the gateway gave goes on", arguments: [nil, .declined, .timedOut] as [FailingPayment.PaymentError?])
     func actorTakesTheGatewayOutcome(failure: FailingPayment.PaymentError?) async throws {
         let (said, outputs) = AsyncStream<FailingPayment.Said>.makeStream()
-        let actor = try await FailingPayment.Machine.Actor(services: ServiceThrowsGateways.Processor(failure: failure)) { output, _, _ in
+        let actor = try await FailingPayment.Actor(services: ServiceThrowsGateways.Processor(failure: failure)) { output, _, _ in
             outputs.yield(output)
         }
         try await actor.send(.pay)
@@ -44,7 +44,7 @@ struct ServiceThrowsTests {
     @Test("On an actor a reply of nothing that fails goes into the catch, with the error the gateway threw",
           arguments: [nil, .refused, .unknownOrder] as [FailingRefund.RefundError?])
     func actorRefund(failure: FailingRefund.RefundError?) async throws {
-        let actor = try await FailingRefund.Machine.Actor(services: ServiceThrowsGateways.Refunds(failure: failure))
+        let actor = try await FailingRefund.Actor(services: ServiceThrowsGateways.Refunds(failure: failure))
         try await actor.send(.ask)
         var model = try await actor.model
         for _ in 0..<1_000 where !(model.refunded || model.refusedAgain || model.noOrder) {

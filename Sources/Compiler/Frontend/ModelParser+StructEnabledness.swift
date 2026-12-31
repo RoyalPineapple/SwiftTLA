@@ -9,16 +9,24 @@ extension StructModelSyntax {
     /// While the machine runs a step, `isEnabled(.action(...))` asks the machine whether that action could run from the
     /// state the step started in: whether the argument is in the action's domain and some run of the action's own method
     /// completes there, as an `ENABLED` in a TLA+ action reads the state before the step.
-    static let enablednessDeclarations = """
-    private enum _EnabledStep: Sendable {
-        case action(Action)
-    }
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        switch step {
-        case .action(let action): return SwiftTLA._authoredIsEnabled(action, in: self)
+    static func enablednessDeclarations(targetBinding: Bool, holder: Bool) -> String {
+        // A target-bound claim calls the selector from its original Swift file.
+        let access = targetBinding ? "" : "private "
+        let answer = holder ? "Self._swiftTLAEnabled(action, on: self, query: query)" : "self._bindingEnabled(action, query: query)"
+        return """
+        \(access)enum _EnabledStep: Sendable {
+            case action(Action)
         }
+        \(access)func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                                _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
+            switch step {
+            case .action(let action):
+                return query.answer { try \(answer) }
+            }
+        }
+        """
     }
-    """
 }
 
 extension ParserSession {

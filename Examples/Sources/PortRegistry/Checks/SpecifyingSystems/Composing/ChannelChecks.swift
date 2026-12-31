@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum ChannelChecks {
-    package typealias Run = PortCheck<ChannelModel.Machine>
+    package typealias Run = PortCheck<ChannelModel>
 
     private static func run(_ name: String, _ configuration: ChannelModel.Configuration) -> Run {
         .init(name, configuration: configuration, checking: [.TypeInvariant])

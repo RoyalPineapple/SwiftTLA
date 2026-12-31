@@ -86,10 +86,10 @@ struct LinkedPreparationBenchmarkTests {
         }
     }
 
-    private struct RootEdge<Action: Hashable>: Hashable {
-        let source: SystemSnapshot
-        let action: Action
-        let target: SystemSnapshot
+    private struct RootEdge<Spec: SystemSpecification>: Hashable {
+        let source: SystemSnapshot<Spec>
+        let action: Spec.Action
+        let target: SystemSnapshot<Spec>
     }
 
     private static func milliseconds(since previous: UInt64) -> Double {
@@ -136,11 +136,11 @@ struct LinkedPreparationBenchmarkTests {
     }
 
     private func scopes(families: Int, scopesPerFamily: Int) throws -> [LocalScope] {
-        typealias Machine = LinkedPreparationLeaf.Machine
+        typealias Machine = LinkedPreparationLeaf
         let properties = Array(Machine.Property.allCases)
         var result: [LocalScope] = []
         for offset in 0..<families {
-            let machine = try Machine.makeMachine(configuration: .init(offset: offset))
+            let machine = try Machine(configuredWith: .init(offset: offset))
             for scope in 0..<scopesPerFamily {
                 let claims = Set(["completed", "highDebug", "oddDebug"].enumerated().compactMap {
                     scope & (1 << $0.offset) != 0 ? $0.element : nil
@@ -159,13 +159,16 @@ struct LinkedPreparationBenchmarkTests {
                 let route = SystemLink(role: path, producers: [], receives: true, handler: nil,
                                        dropped: [], capacity: 1, returns: true, operations: operations)
                 let node = LinkedNode(path: path, index: result.count, starts: [SystemMemberState(machine)],
-                                      route: route, copies: false, selection: selection, children: [], reason: nil) { state, positions in
+                                      route: route, copies: false, bounds: [:], selection: selection,
+                                      children: [], reason: nil) { state, positions, query in
                     let leaf = try state.machine(as: Machine.self)
                     let checking = Set(positions.map { properties[$0] })
+                    let failed = try leaf.violatedInvariants(checking: checking, atLevel: 1, reading: query)
+                    let reached = try leaf.matchedReachabilityProperties(checking: checking, reading: query)
                     return LinkedObservation(refused: [],
-                        failed: Set(try leaf.violatedInvariants(checking: checking, atLevel: 1).compactMap { properties.firstIndex(of: $0) }),
-                        reached: Set(try leaf.matchedReachabilityProperties(checking: checking).compactMap { properties.firstIndex(of: $0) }),
-                        idle: try leaf.isIdle)
+                        failed: Set(failed.compactMap { properties.firstIndex(of: $0) }),
+                        reached: Set(reached.compactMap { properties.firstIndex(of: $0) }),
+                        idle: try leaf.isIdle(reading: query))
                 }
                 result.append(LocalScope(spec: spec, node: node))
             }
@@ -239,9 +242,9 @@ struct LinkedPreparationBenchmarkTests {
     }
 
     private func rootEdges<Spec: SystemSpecification>(
-        _ graph: ReachabilityGraph<SystemMachine<Spec>>, using plan: LinkedSearch
-    ) throws -> Set<RootEdge<Spec.Action>> {
-        var result: Set<RootEdge<Spec.Action>> = []
+        _ graph: ReachabilityGraph<SystemSnapshot<Spec>>, using plan: LinkedSearch
+    ) throws -> Set<RootEdge<Spec>> {
+        var result: Set<RootEdge<Spec>> = []
         for (source, edges) in graph.transitions {
             let from = try plan.key(source)
             for edge in edges {
@@ -254,16 +257,14 @@ struct LinkedPreparationBenchmarkTests {
     /// Exercise the ordinary composed checking entry points, then compare every
     /// projected row, selected verdict and concrete reachability witness.
     private func composed<Spec: SystemSpecification>(
-        _ scenario: String, name: String, initial: [SystemMachine<Spec>], selected: Set<Spec.Property>,
+        _ scenario: String, name: String, initial: [SystemSnapshot<Spec>], selected: Set<Spec.Property>,
         repetitions: Int, expected: ExpectedPreparation? = nil
     ) throws where Spec.Configuration == EmptyModelConfiguration {
-        typealias Machine = SystemMachine<Spec>
+        typealias Machine = SystemSnapshot<Spec>
         let root = try #require(initial.first)
         let request = CheckRequest<Machine>(name, checking: selected, deadlock: nil)
         let limit = 1_000_000
-        let concrete = try TurnReceipt.recording(for: Machine.self) {
-            try request.checkReport(initial: initial, maximumStates: limit)
-        }
+        let concrete = try request.checkReport(initial: initial, maximumStates: limit)
         guard case .exhausted(let full) = concrete.outcome else { throw LinkedPlanError.incomplete }
         let referenceEdges = full.transitions.values.reduce(0) { $0 + $1.count }
         let claims = try ClaimSelection<Machine>(model: name, selection: selected.map(ClaimSelection<Machine>.name))
@@ -279,9 +280,7 @@ struct LinkedPreparationBenchmarkTests {
                     let plan = try request.linkedSearch(initial: initial, maximumStates: limit, storage: storage, workers: workers)
                     let preparationMs = Self.milliseconds(since: before)
                     let rootStart = DispatchTime.now().uptimeNanoseconds
-                    let checked = try TurnReceipt.recording(for: Machine.self) {
-                        try request.checkReport(initial: initial, maximumStates: limit, plan: plan)
-                    }
+                    let checked = try request.checkReport(initial: initial, maximumStates: limit, plan: plan)
                     let rootMs = Self.milliseconds(since: rootStart)
                     let validationStart = DispatchTime.now().uptimeNanoseconds
                     guard case .exhausted(let reduced) = checked.outcome else { throw LinkedPlanError.incomplete }
@@ -318,7 +317,7 @@ struct LinkedPreparationBenchmarkTests {
                         if turns.count != witness.steps.count {
                             equivalent = false
                         } else {
-                            try request.verifyLinkedWitness(on: root, property: goal, turns: turns)
+                            try request.verifyLinkedWitness(initial: initial, property: goal, turns: turns)
                         }
                     }
                     let validationMs = Self.milliseconds(since: validationStart)
@@ -343,16 +342,16 @@ struct LinkedPreparationBenchmarkTests {
         let combined = ExpectedPreparation(roles: ["firstReserve", "firstRemove", "secondReserve", "secondRemove"],
             operations: [["reserve"], ["remove"], ["reserve"], ["remove"]], states: [7, 7, 7, 7],
             classes: [2, 2, 2, 2], analyses: 2, discoveryStates: 14, partitions: 4)
-        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: LinkedPreparationCombinedRoot.Machine.initialMachines(),
-                     selected: Set(LinkedPreparationCombinedRoot.Machine.Property.allCases), repetitions: repetitions, expected: combined)
-        try composed("three_levels", name: "ThreeLevels", initial: ThreeLevels.Machine.initialMachines(),
-                     selected: Set(ThreeLevels.Machine.Property.allCases), repetitions: repetitions)
-        let shared: Set<ReducedInventoryStore.Machine.Property> = [
+        try composed("combined_root", name: "LinkedPreparationCombinedRoot", initial: _CheckedSubject<LinkedPreparationCombinedRoot>.initialMachines(),
+                     selected: Set(_CheckedSubject<LinkedPreparationCombinedRoot>.Property.allCases), repetitions: repetitions, expected: combined)
+        try composed("three_levels", name: "ThreeLevels", initial: _CheckedSubject<ThreeLevels>.initialMachines(),
+                     selected: Set(_CheckedSubject<ThreeLevels>.Property.allCases), repetitions: repetitions)
+        let shared: Set<_CheckedSubject<ReducedInventoryStore>.Property> = [
             .noDoubleAllocation, .successRequiresAnswer, .exactlyOneAfterBothAnswers, .checkoutWins, .warehouseWins
         ]
-        try composed("inventory_shared", name: "ReducedInventoryStore", initial: ReducedInventoryStore.Machine.initialMachines(),
+        try composed("inventory_shared", name: "ReducedInventoryStore", initial: _CheckedSubject<ReducedInventoryStore>.initialMachines(),
                      selected: shared, repetitions: repetitions)
-        try composed("inventory_triple", name: "TripleScopeStore", initial: TripleScopeStore.Machine.initialMachines(),
-                     selected: Set(TripleScopeStore.Machine.Property.allCases), repetitions: repetitions)
+        try composed("inventory_triple", name: "TripleScopeStore", initial: _CheckedSubject<TripleScopeStore>.initialMachines(),
+                     selected: Set(_CheckedSubject<TripleScopeStore>.Property.allCases), repetitions: repetitions)
     }
 }

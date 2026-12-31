@@ -2,16 +2,16 @@ import SwiftTLA
 
 struct CollidingReachabilityMachine: StateMachine {
     struct Snapshot: Hashable, Sendable {
-        let base: ReachabilityExportModel.Machine.Snapshot
+        let base: ReachabilityExportModel
 
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 
     typealias Action = ReachabilityExportModel.Action
-    typealias Property = ReachabilityExportModel.Machine.Property
+    typealias Property = ReachabilityExportModel.Property
 
 
-    let base: ReachabilityExportModel.Machine
+    let base: ReachabilityExportModel
 
     var snapshot: Snapshot { Snapshot(base: base.snapshot) }
     func hasSameConfiguration(as other: Self) -> Bool { base.hasSameConfiguration(as: other.base) }
@@ -19,23 +19,26 @@ struct CollidingReachabilityMachine: StateMachine {
         try base.formalProjection(of: snapshot.base)
     }
     func formalCall(for action: Action) throws -> FormalActionCall { try base.formalCall(for: action) }
-    static var formalPropertyNames: [Property: String] { ReachabilityExportModel.Machine.formalPropertyNames }
-    static var propertyDisplayNames: [Property: String] { ReachabilityExportModel.Machine.propertyDisplayNames }
-    static var checksDeadlock: Bool { ReachabilityExportModel.Machine.checksDeadlock }
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
+    static var formalPropertyNames: [Property: String] { ReachabilityExportModel.formalPropertyNames }
+    static var propertyDisplayNames: [Property: String] { ReachabilityExportModel.propertyDisplayNames }
+    static var checksDeadlock: Bool { ReachabilityExportModel.checksDeadlock }
     func assumptionsHold() throws -> Bool { try base.assumptionsHold() }
-    func satisfiesStateConstraint() throws -> Bool { try base.satisfiesStateConstraint() }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
+        try base.satisfiesStateConstraint(reading: query)
+    }
     func fairnessConditions() throws -> [(name: String, isStrong: Bool, matches: @Sendable (Action) -> Bool,
         changes: (@Sendable (Snapshot, Snapshot) throws -> Bool)?)] { [] }
     func temporalProperties(checking: Set<Property>) throws
         -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
-        try base.violatedInvariants(checking: checking, atLevel: level)
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try base.violatedInvariants(checking: checking, atLevel: level, reading: query)
     }
-    static var invariantProperties: [Property] { ReachabilityExportModel.Machine.invariantProperties }
-    static var reachabilityProperties: [Property] { ReachabilityExportModel.Machine.reachabilityProperties }
-    static var refinementProperties: [Property] { ReachabilityExportModel.Machine.refinementProperties }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
-        try base.matchedReachabilityProperties(checking: checking)
+    static var invariantProperties: [Property] { ReachabilityExportModel.invariantProperties }
+    static var reachabilityProperties: [Property] { ReachabilityExportModel.reachabilityProperties }
+    static var refinementProperties: [Property] { ReachabilityExportModel.refinementProperties }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
+        try base.matchedReachabilityProperties(checking: checking, reading: query)
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func successors() throws -> [(action: Action, machine: Self)] {
@@ -43,8 +46,9 @@ struct CollidingReachabilityMachine: StateMachine {
     }
 
     func actionCandidates() throws -> [Action] { try base.actionCandidates() }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
-        try base.visitOutcomes(for: selected) { outcome in
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try base.visitOutcomes(for: selected, resuming: cursor) { outcome in
             switch outcome {
             case .attempt(let action): return try visit(.attempt(action))
             case .capacityRejected(let action): return try visit(.capacityRejected(action))

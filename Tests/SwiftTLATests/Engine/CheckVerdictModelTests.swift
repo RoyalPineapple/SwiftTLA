@@ -21,11 +21,11 @@ struct CheckVerdictModelTests {
                         else { .held }
                     let config = CheckVerdict.Configuration(maximumRequirements: 0, claims: claims,
                         deadlock: deadlock, stateLimit: stateLimit)
-                    var machine = try CheckVerdict.Machine.makeMachine(configuration: config)
+                    var machine = try CheckVerdict(configuredWith: config)
                     try machine.send(.finish)
-                    #expect(machine.state.report == expected)
-                    #expect(machine.state.firstViolation == (firstViolation ?? -1))
-                    #expect(machine.state.firstUndetermined == (firstUndetermined ?? -1))
+                    #expect(machine.report == expected)
+                    #expect(machine.firstViolation == (firstViolation ?? -1))
+                    #expect(machine.firstUndetermined == (firstUndetermined ?? -1))
                     #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
                 }
             }
@@ -39,19 +39,19 @@ struct CheckVerdictModelTests {
             for second in reports {
                 for third in reports {
                     let values = [first, second, third]
-                    var machine = try CheckVerdict.Machine.makeMachine(configuration: .init(maximumRequirements: values.count,
+                    var machine = try CheckVerdict(configuredWith: .init(maximumRequirements: values.count,
                         claims: [], deadlock: .notSelected, stateLimit: false))
                     for value in values { try machine.send(.record(observed: value, explicit: .satisfied, goal: false)) }
                     let expected: CheckVerdict.Summary = values.contains(.violated) ? .failed
                         : (values.contains(.undetermined) ? .undetermined : .metWithinScope)
-                    #expect(machine.state.summary == expected)
+                    #expect(machine.summary == expected)
                     #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
                 }
             }
         }
-        let report = try CheckRequest<CheckVerdict.Machine>("verdicts", configuration: .init(maximumRequirements: 3,
+        let report = try CheckRequest<CheckVerdict>("verdicts", configuration: .init(maximumRequirements: 3,
             claims: [.undetermined, .violated], deadlock: .present, stateLimit: true),
-            checking: Set(CheckVerdict.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
+            checking: Set(CheckVerdict.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
         #expect(report.selectionSummary == .metWithinScope)
     }
 
@@ -59,19 +59,16 @@ struct CheckVerdictModelTests {
     func rejectsWrongSelection() throws {
         let configuration = CheckVerdict.Configuration(maximumRequirements: 1, claims: [.violated, .violated],
             deadlock: .notSelected, stateLimit: false)
-        var machine = try CheckVerdict.Machine.makeMachine(configuration: configuration)
+        var machine = try CheckVerdict(configuredWith: configuration)
         try machine.send(.record(observed: .violated, explicit: .undetermined, goal: true))
-        #expect(machine.state.summary == .noRequirements)
-        #expect(machine.state.lastClaim == .notReached)
-        #expect(machine.state.selectedRequirements == 0)
+        #expect(machine.summary == .noRequirements)
+        #expect(machine.lastClaim == .notReached)
+        #expect(machine.selectedRequirements == 0)
         try machine.send(.finish)
-        var wrong = machine.state
-        #expect(try machine.satisfies(.firstFindingIsSelectedInNameOrder))
-        #expect(try machine.snapshot.satisfies(.firstFindingIsSelectedInNameOrder, configuration: configuration))
-        wrong.firstViolation = 1
-        #expect(!wrong.satisfies(.firstFindingIsSelectedInNameOrder, configuration: configuration))
-        #expect(!wrong.satisfiesAll(configuration: configuration))
-        let corrupted = CheckVerdict.Machine._machineForRefinement(wrong, configuration: configuration)
+        #expect(machine.satisfies(.firstFindingIsSelectedInNameOrder))
+        let corrupted = machine.replacing(firstViolation: 1)
+        #expect(!corrupted.satisfies(.firstFindingIsSelectedInNameOrder))
+        #expect(!corrupted.satisfiesAll)
         #expect(try corrupted.violatedInvariants(checking: [.firstFindingIsSelectedInNameOrder], atLevel: 1)
             == [.firstFindingIsSelectedInNameOrder])
     }
@@ -88,5 +85,16 @@ struct CheckVerdictModelTests {
         #expect(CheckVerdict.expectedObservation(goal: true, explicit: .undetermined) == .undetermined)
         #expect(CheckVerdict.expectedObservation(goal: false, explicit: .undetermined) == .satisfied)
         #expect(CheckVerdict.expectedObservation(goal: true, explicit: .violated) == .violated)
+    }
+}
+
+private extension CheckVerdict {
+    func replacing(firstViolation firstViolationValue: Int? = nil) -> Self {
+        Self(maximumRequirements: maximumRequirements, claims: claims, deadlock: deadlock,
+            stateLimit: stateLimit, recorded: recorded, selectedRequirements: selectedRequirements,
+            lastObservation: lastObservation, lastExplicit: lastExplicit, lastWasGoal: lastWasGoal,
+            lastExpectation: lastExpectation, lastClaim: lastClaim,
+            firstViolation: firstViolationValue ?? firstViolation, firstUndetermined: firstUndetermined,
+            mismatches: mismatches, unknown: unknown, summary: summary, report: report)
     }
 }

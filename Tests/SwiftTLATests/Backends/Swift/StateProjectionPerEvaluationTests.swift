@@ -27,14 +27,14 @@ struct StateProjectionPerEvaluationTests {
 
     private typealias Model = ProjectedStatePerEvaluationModel
 
-    private func values(_ first: Int, _ second: Int, rounds: Int) -> Model.State {
-        Model.State(values: ["a": first, "b": second], rounds: rounds)
+    private func values(_ first: Int, _ second: Int, rounds: Int) -> Model {
+        Model(values: ["a": first, "b": second], rounds: rounds)
     }
 
     @Test("Successors, invariant verdicts and action constraint verdicts follow the specification")
     func behaviourFollowsTheSpecification() throws {
-        let initial = try Model.Machine.makeMachine()
-        #expect(initial.state == values(0, 1, rounds: 0))
+        let initial = try Model(configuredWith: .init())
+        #expect(initial == values(0, 1, rounds: 0))
 
         // Hand-derived: shift sets first to second + 1 while first <= second and rounds < 3; reset sets it back to 0.
         let expected = [
@@ -50,16 +50,16 @@ struct StateProjectionPerEvaluationTests {
             for action in Model.Action.allCases {
                 for successor in try machine.successors(for: action) {
                     #expect(try machine.satisfiesActionConstraint(to: successor))
-                    if !reached.contains(where: { $0.state == successor.state }) { reached.append(successor) }
+                    if !reached.contains(successor) { reached.append(successor) }
                 }
             }
         }
-        #expect(reached.map(\.state) == expected)
+        #expect(reached == expected)
 
         let shifted = try #require(try initial.successors(for: .shift).first)
         #expect(try initial.successors(for: .reset).isEmpty)
         #expect(try shifted.successors(for: .shift).isEmpty)
-        #expect(try shifted.successors(for: .reset).map(\.state) == [values(0, 1, rounds: 1)])
+        #expect(try shifted.successors(for: .reset) == [values(0, 1, rounds: 1)])
         #expect(try !initial.satisfiesActionConstraint(to: initial))
     }
 }

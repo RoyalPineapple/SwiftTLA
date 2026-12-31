@@ -26,7 +26,7 @@ struct ConfiguredAlgorithmBindingMachine {
 }
 
 extension ConfiguredAlgorithmBindingMachine {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("one", label: "One", configuration: .init(limit: 1), checking: [.Bounded]),
             .init("two", label: "Two", configuration: .init(limit: 2), checking: [.Bounded])
@@ -55,7 +55,7 @@ struct ConfiguredSequenceDomainMachine {
 }
 
 extension ConfiguredSequenceDomainMachine {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("empty", label: "Empty", configuration: .init(members: [], lengths: [0, 1, 2]), checking: [.Bounded]),
             .init("one", label: "One", configuration: .init(members: [1], lengths: [0, 1, 2]), checking: [.Bounded]),

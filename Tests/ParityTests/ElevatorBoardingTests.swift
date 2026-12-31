@@ -8,14 +8,14 @@ struct ElevatorBoardingTests {
     func independentDoors() throws {
         let configuration = MultiCarElevator.Configuration(
             people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
-        let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
+        let initial = try MultiCarElevator.initialMachines(configuration: configuration)
         var machine = try #require(initial.first { machine in
-            machine.state.riders[.p1].location == .floor(1)
-                && machine.state.riders[.p1].destination == 2
-                && machine.state.riders[.p2].location == .floor(2)
-                && machine.state.riders[.p2].destination == 1
-                && machine.state.cars[.e1].floor == 1
-                && machine.state.cars[.e2].floor == 2
+            machine.riders[.p1].location == .floor(1)
+                && machine.riders[.p1].destination == 2
+                && machine.riders[.p2].location == .floor(2)
+                && machine.riders[.p2].destination == 1
+                && machine.cars[.e1].floor == 1
+                && machine.cars[.e2].floor == 2
         })
         try machine.send(.callElevator(person: .p1))
         try machine.send(.dispatchElevator(call: .init(at: 1, going: .up)))
@@ -28,20 +28,20 @@ struct ElevatorBoardingTests {
         #expect(try machine.isEnabled(.enterElevator(car: .e2)))
         #expect(try !machine.isEnabled(.closeElevatorDoors(car: .e2)))
         try machine.send(.closeElevatorDoors(car: .e1))
-        #expect(machine.state.cars[.e1].doorsOpen == false)
-        #expect(machine.state.cars[.e2].doorsOpen == true)
+        #expect(machine.cars[.e1].doorsOpen == false)
+        #expect(machine.cars[.e2].doorsOpen == true)
     }
 
     @Test("One EnterElevator action boards everyone waiting at the floor in that direction")
     func boardsBothRiders() throws {
         let configuration = MultiCarElevator.Configuration(
             people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
-        let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
+        let initial = try MultiCarElevator.initialMachines(configuration: configuration)
         #expect(initial.count == 64)
         var machine = try #require(initial.first { machine in
-            machine.state.riders.values.allSatisfy { $0.location == .floor(1) && $0.destination == 2 }
-                && machine.state.cars[.e1].floor == 1
-                && machine.state.cars[.e2].floor == 2
+            machine.riders.values.allSatisfy { $0.location == .floor(1) && $0.destination == 2 }
+                && machine.cars[.e1].floor == 1
+                && machine.cars[.e2].floor == 2
         })
         try machine.send(.callElevator(person: .p1))
         try machine.send(.callElevator(person: .p2))
@@ -49,9 +49,9 @@ struct ElevatorBoardingTests {
         try machine.send(.openElevatorDoors(car: .e1))
         #expect(try !machine.isEnabled(.closeElevatorDoors(car: .e1)))
         try machine.send(.enterElevator(car: .e1))
-        #expect(machine.state.riders[.p1].location == .car(.e1))
-        #expect(machine.state.riders[.p2].location == .car(.e1))
-        #expect(machine.state.cars[.e1].buttonsPressed == [2])
+        #expect(machine.riders[.p1].location == .car(.e1))
+        #expect(machine.riders[.p2].location == .car(.e1))
+        #expect(machine.cars[.e1].buttonsPressed == [2])
         #expect(try machine.isEnabled(.closeElevatorDoors(car: .e1)))
     }
 }

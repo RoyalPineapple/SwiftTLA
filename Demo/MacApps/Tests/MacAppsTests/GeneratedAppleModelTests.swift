@@ -8,9 +8,9 @@ import XCTest
 final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testTheLiveModelDeliversTheMessagesBetweenItsTwoMembers() throws {
-        var outputs: [BluetoothLink.Machine.Output] = []
+        var outputs: [BluetoothLink.Output] = []
         var devicePhases: [BluetoothLink.Device.Phase] = []
-        let session = try BluetoothLink.Machine.makeMachine().connect { output, state in
+        let session = try BluetoothLink(configuredWith: .init()).connect { output, state in
             outputs.append(output)
             devicePhases.append(state.device.phase)
         }
@@ -59,7 +59,7 @@ final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testBluetoothGeneratedLifecycleExposesScanActions() async throws {
         var requests: [BluetoothLink.Central.Output] = []
-        let session = try BluetoothLink.Central.Machine.makeMachine().connect { effect, _ in requests.append(effect) }
+        let session = try BluetoothLink.Central(configuredWith: .init()).connect { effect, _ in requests.append(effect) }
         try session.send(.unauthorized)
         // A step into a phase without a radio tells the device, also when the radio was not on before.
         XCTAssertEqual(requests, [.connectionsLost])
@@ -69,14 +69,14 @@ final class GeneratedAppleModelTests: XCTestCase {
 
         try session.send(.startScan)
         XCTAssertEqual(requests, [.connectionsLost, .startScanning])
-        let scanning = session.machine.state
+        let scanning = session.machine
         XCTAssertEqual(scanning.phase, .scanning)
         XCTAssertFalse(try session.machine.isEnabled(.startScan))
         XCTAssertTrue(try session.machine.isEnabled(.stopScan))
 
         try session.send(.stopScan)
         XCTAssertEqual(requests, [.connectionsLost, .startScanning, .stopScanning])
-        let poweredOn = session.machine.state
+        let poweredOn = session.machine
         XCTAssertEqual(poweredOn.phase, .poweredOn)
     }
 
@@ -89,33 +89,33 @@ final class GeneratedAppleModelTests: XCTestCase {
     @MainActor
     func testUnsolicitedDisconnectEntersThroughTheLiveEventSender() async throws {
         var commands: [String] = []
-        let session = try BluetoothLink.Device.Machine.makeMachine().connect { effect, _ in commands.append("\(effect)") }
+        let session = try BluetoothLink.Device(configuredWith: .init()).connect { effect, _ in commands.append("\(effect)") }
         try session.send(.connect)
         try session.send(.connected)
         try session.send(.disconnect)
-        XCTAssertEqual(session.machine.state.phase, .disconnected)
+        XCTAssertEqual(session.machine.phase, .disconnected)
         XCTAssertEqual(try session.machine.describeEffects(arrivingAt: session.machine.snapshot), [])
         XCTAssertEqual(commands, ["requestLink"])
     }
 
     func testPeripheralGeneratedLifecycle() async throws {
-        var machine = try BluetoothLink.Device.Machine.makeMachine()
+        var machine = try BluetoothLink.Device(configuredWith: .init())
         try machine.send(.connect)
         try machine.send(.connected)
         try machine.send(.beginDiscovery)
         try machine.send(.finishDiscovery)
-        let ready = machine.state
+        let ready = machine
         XCTAssertEqual(ready.phase, .ready)
         try machine.send(.disconnect)
-        let disconnected = machine.state
+        let disconnected = machine
         XCTAssertEqual(disconnected.phase, .disconnected)
 
-        var failedDiscovery = try BluetoothLink.Device.Machine.makeMachine()
+        var failedDiscovery = try BluetoothLink.Device(configuredWith: .init())
         try failedDiscovery.send(.connect)
         try failedDiscovery.send(.connected)
         try failedDiscovery.send(.beginDiscovery)
         try failedDiscovery.send(.discoveryFailed)
-        XCTAssertEqual(failedDiscovery.state.phase, .connected)
+        XCTAssertEqual(failedDiscovery.phase, .connected)
         try failedDiscovery.send(.beginDiscovery)
         try failedDiscovery.send(.cancelConnection)
         XCTAssertThrowsError(try failedDiscovery.send(.finishDiscovery))
@@ -124,25 +124,25 @@ final class GeneratedAppleModelTests: XCTestCase {
     }
 
     func testSaveFailureAndLateCallbackCannotSaveAnotherRecording() throws {
-        var camera = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.record)
         try camera.send(.writerFinished(attempt: 1))
         try camera.send(.saveCompleted(attempt: 1, outcome: .failed))
-        XCTAssertEqual(camera.state.lastSavedAttempt, 0)
-        XCTAssertEqual(camera.state.lastFailedAttempt, 1)
+        XCTAssertEqual(camera.lastSavedAttempt, 0)
+        XCTAssertEqual(camera.lastFailedAttempt, 1)
         try camera.send(.record)
         let before = camera.snapshot
         XCTAssertThrowsError(try camera.send(.writerFinished(attempt: 1)))
         XCTAssertEqual(camera.snapshot, before)
-        XCTAssertEqual(camera.state.phase, .recording)
-        XCTAssertEqual(camera.state.currentAttempt, 2)
+        XCTAssertEqual(camera.phase, .recording)
+        XCTAssertEqual(camera.currentAttempt, 2)
         try camera.send(.cancelRecording)
         try camera.send(.writerFinished(attempt: 2))
         try camera.send(.discardCompleted(attempt: 2, outcome: .failed))
-        XCTAssertEqual(camera.state.lastFailedAttempt, 2)
-        XCTAssertEqual(camera.state.lastSavedAttempt, 0)
-        XCTAssertEqual(camera.state.phase, .live)
+        XCTAssertEqual(camera.lastFailedAttempt, 2)
+        XCTAssertEqual(camera.lastSavedAttempt, 0)
+        XCTAssertEqual(camera.phase, .live)
     }
 }

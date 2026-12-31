@@ -40,12 +40,13 @@ struct GameOfLifeCorpusConfigurationTests {
             TotalMap(keys: positions) { alive.contains($0) }
         }
         let scenario = GameOfLifeChecks.gameOfLife.request
-        var machine = try GameOfLifeModel.Machine.makeMachine(
-            .init(grid: grid(vertical)), configuration: scenario.configuration)
+        var machine = try GameOfLifeModel(
+            validating: .init(gridSize: scenario.configuration.gridSize, grid: grid(vertical)),
+            configuredWith: scenario.configuration)
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
         try machine.send(.advanceGeneration)
-        #expect(machine.state.grid == grid(horizontal))
+        #expect(machine.grid == grid(horizontal))
         try machine.send(.advanceGeneration)
-        #expect(machine.state.grid == grid(vertical))
+        #expect(machine.grid == grid(vertical))
     }
 }

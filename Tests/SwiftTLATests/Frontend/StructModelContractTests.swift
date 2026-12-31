@@ -7,29 +7,29 @@ import Testing
 struct StructModelContractTests {
     @Test("the struct handshake reaches the hand-counted 4 states and runs its actions by name")
     func handshake() throws {
-        var machine = try StructHandshake.Machine.makeMachine()
+        var machine = try StructHandshake(configuredWith: .init())
         try machine.send(.produce)
-        #expect(machine.state.p == 1 && machine.state.c == 0)
+        #expect(machine.p == 1 && machine.c == 0)
         try machine.send(.consume)
-        #expect(machine.state.p == 1 && machine.state.c == 1)
-        let graph = try CheckRequest<StructHandshake.Machine>(
-            "handshake", checking: Set(StructHandshake.Machine.Property.allCases)).explore(maximumStates: 100)
+        #expect(machine.p == 1 && machine.c == 1)
+        let graph = try CheckRequest<StructHandshake>(
+            "handshake", checking: Set(StructHandshake.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 4)
     }
 
     @Test("configuration, parameter domains and oneOf reach the hand-counted 9 states")
     func tokens() throws {
-        let graph = try CheckRequest<StructTokens.Machine>("tokens",
-            configuration: .init(limit: 2), checking: Set(StructTokens.Machine.Property.allCases)).explore(maximumStates: 100)
+        let graph = try CheckRequest<StructTokens>("tokens",
+            configuration: .init(limit: 2), checking: Set(StructTokens.Property.allCases)).explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 9)
     }
 
     @Test("a domain read from the configuration through a computed property reaches the hand-counted 4 states")
     func ballots() throws {
-        let graph = try CheckRequest<StructBallots.Machine>("ballots",
-            configuration: .init(maxBallot: 3), checking: Set(StructBallots.Machine.Property.allCases))
+        let graph = try CheckRequest<StructBallots>("ballots",
+            configuration: .init(maxBallot: 3), checking: Set(StructBallots.Property.allCases))
             .explore(maximumStates: 100)
         #expect(graph.safetyViolations.isEmpty, "\(graph.safetyViolations)")
         #expect(graph.transitions.count == 4)
@@ -37,7 +37,7 @@ struct StructModelContractTests {
 
     @Test("an init start, a fair action and temporal properties: weak fairness is what makes the countdown finish")
     func countdown() throws {
-        let fair = try CheckRequest<StructCountdown.Machine>("fair", configuration: .init(start: 3),
+        let fair = try CheckRequest<StructCountdown>("fair", configuration: .init(start: 3),
             checking: [.Done, .Down], deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = fair.outcome else {
             Issue.record("\(fair)")
@@ -47,7 +47,7 @@ struct StructModelContractTests {
         #expect(graph.temporalResults[.Done]?.status == .satisfied)
         #expect(graph.temporalResults[.Down]?.status == .satisfied)
 
-        let unfair = try CheckRequest<StructUnfairCountdown.Machine>("unfair", configuration: .init(start: 3),
+        let unfair = try CheckRequest<StructUnfairCountdown>("unfair", configuration: .init(start: 3),
             checking: [], expectingViolations: [.Done], deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let unfairGraph) = unfair.outcome else {
             Issue.record("\(unfair)")
@@ -55,7 +55,7 @@ struct StructModelContractTests {
         }
         #expect(unfairGraph.temporalResults[.Done]?.status == .violated)
 
-        let nextFair = try CheckRequest<StructNextFairCountdown.Machine>("next", configuration: .init(start: 3),
+        let nextFair = try CheckRequest<StructNextFairCountdown>("next", configuration: .init(start: 3),
             checking: [.Done], deadlock: nil).checkReport(maximumStates: 100)
         guard case .exhausted(let nextFairGraph) = nextFair.outcome else {
             Issue.record("\(nextFair)")

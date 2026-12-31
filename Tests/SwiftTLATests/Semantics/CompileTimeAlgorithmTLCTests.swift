@@ -33,9 +33,9 @@ struct CompileTimeAlgorithmTLCTests {
     @Test("TLC and generated dependency ordering agree on the complete labeled graph and selected outcomes",
           .enabled(if: pinnedTLCIsInstalled), arguments: orderings.indices)
     func tlcFindsTheOrderingStates(index: Int) throws {
-        let scenario = CheckRequest<DependencyOrder.Machine>(
+        let scenario = CheckRequest<DependencyOrder>(
             "Order\(index)", configuration: .init(dependencies: Self.orderings[index]),
-            checking: Set(DependencyOrder.Machine.Property.allCases))
+            checking: Set(DependencyOrder.Property.allCases))
         let maximumStates = 100_000
         let graph = try scenario.explore(maximumStates: maximumStates)
         #expect(graph.safetyViolations.isEmpty)
@@ -51,9 +51,9 @@ struct CompileTimeAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: closures.indices)
     func tlcFindsTheClosureStates(index: Int) throws {
         let closure = Self.closures[index]
-        let scenario = CheckRequest<ShortestTraceSearch.Machine>(
+        let scenario = CheckRequest<ShortestTraceSearch>(
             "Closure\(index)", configuration: .init(successors: closure.successors, initial: closure.seeds),
-            checking: Set(ShortestTraceSearch.Machine.Property.allCases))
+            checking: Set(ShortestTraceSearch.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ShortestTraceSearch.swift")
@@ -71,9 +71,9 @@ struct CompileTimeAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: walks.indices)
     func tlcFindsTheDepthFirstStates(index: Int) throws {
         let walk = Self.walks[index]
-        let scenario = CheckRequest<PostOrderClosure.Machine>(
+        let scenario = CheckRequest<PostOrderClosure>(
             "Walk\(index)", configuration: .init(successors: walk.successors, roots: walk.roots),
-            checking: Set(PostOrderClosure.Machine.Property.allCases))
+            checking: Set(PostOrderClosure.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/PostOrderClosure.swift")
@@ -91,9 +91,9 @@ struct CompileTimeAlgorithmTLCTests {
     @Test("TLC checks the exported symbol fold and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled), arguments: folds.indices)
     func tlcFindsTheSymbolFoldStates(index: Int) throws {
-        let scenario = CheckRequest<VisibleSymbols.Machine>(
+        let scenario = CheckRequest<VisibleSymbols>(
             "Fold\(index)", configuration: ModuleLinker.symbolConfiguration(Self.folds[index]).configuration,
-            checking: Set(VisibleSymbols.Machine.Property.allCases))
+            checking: Set(VisibleSymbols.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/VisibleSymbols.swift")
@@ -104,9 +104,9 @@ struct CompileTimeAlgorithmTLCTests {
     @Test("TLC checks the exported certificate model and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled), arguments: certificates.indices)
     func tlcFindsTheCertificateStates(index: Int) throws {
-        let scenario = CheckRequest<InitializationCertificate.Machine>(
+        let scenario = CheckRequest<InitializationCertificate>(
             "Certificate\(index)", configuration: .init(count: 3, declared: 2, entries: Self.certificates[index]),
-            checking: Set(InitializationCertificate.Machine.Property.allCases))
+            checking: Set(InitializationCertificate.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/InitializationCertificate.swift")
@@ -118,9 +118,9 @@ struct CompileTimeAlgorithmTLCTests {
           .enabled(if: pinnedTLCIsInstalled), arguments: numberings.indices)
     func tlcFindsTheNumberingStates(index: Int) throws {
         let dag = Self.numberings[index]
-        let scenario = CheckRequest<ValueNumbering.Machine>(
+        let scenario = CheckRequest<ValueNumbering>(
             "Numbering\(index)", configuration: .init(code: dag.code, children: dag.children, roots: dag.roots),
-            checking: Set(ValueNumbering.Machine.Property.allCases))
+            checking: Set(ValueNumbering.Property.allCases))
         let graph = try scenario.explore(maximumStates: 100_000)
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/ValueNumbering.swift")

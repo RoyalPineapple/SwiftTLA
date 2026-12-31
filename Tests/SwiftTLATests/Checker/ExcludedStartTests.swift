@@ -7,6 +7,7 @@ private struct CandidateStart: StateMachine {
     enum Property: String, CaseIterable, Sendable { case fairOnly, nested, off, positive, safe }
     let snapshot: Int
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
     }
@@ -18,7 +19,7 @@ private struct CandidateStart: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { snapshot == 0 }
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool { snapshot == 0 }
 
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
@@ -34,11 +35,12 @@ private struct CandidateStart: StateMachine {
         return all.filter { checking.contains($0.key) }
     }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] { [] }
     func actionCandidates() throws -> [Action] { [] }
     func successors() throws -> [(action: Action, machine: Self)] { [] }
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
     func formalCall(for action: Action) throws -> FormalActionCall { throw ExplorationError.configurationMismatch }
 }

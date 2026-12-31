@@ -20,15 +20,15 @@ struct KVsnapCorpusExecutionTests {
 
     @Test("Snapshot-isolation generated initialization and transaction choices remain typed")
     func nativeSnapshotIsolationRelation() throws {
-        var native = try KVsnapModel.Machine.makeMachine()
+        var native = try KVsnapModel(configuredWith: .init())
         let projection = try native.formalProjection(of: native.snapshot)
         #expect(Set(projection.entries.map { $0.token.description }) == [
             "pc", "store", "tx", "missed", "snapshotStore", "read_keys", "write_keys", "ops"
         ])
-        #expect(native.state.tx.isEmpty)
-        #expect(Set(native.state.store.keys) == [.k1, .k2])
-        #expect(native.state.store.values.allSatisfy { $0 == .noValue })
-        #expect(native.state.missed.values.allSatisfy { $0.isEmpty })
+        #expect(native.tx.isEmpty)
+        #expect(Set(native.store.keys) == [.k1, .k2])
+        #expect(native.store.values.allSatisfy { $0 == .noValue })
+        #expect(native.missed.values.allSatisfy { $0.isEmpty })
         #expect(try native.violatedInvariants(atLevel: 1).isEmpty)
         #expect(try Set(native.enabledActions()) == [
             .start(process: .t1), .start(process: .t2), .start(process: .t3)
@@ -37,17 +37,17 @@ struct KVsnapCorpusExecutionTests {
         #expect(nativeAlternatives.count == 9)
         #expect(Set(nativeAlternatives.map { $0.machine.snapshot }).count == 9)
         #expect(nativeAlternatives.allSatisfy {
-            $0.machine.state.tx == [.t1] && $0.machine.state.store == native.state.store
-                && $0.machine.state.missed == native.state.missed
+            $0.machine.tx == [.t1] && $0.machine.store == native.store
+                && $0.machine.missed == native.missed
         })
-        let before = native.state
+        let before = native
         do {
-            try native.step(.start(process: .t1))
+            try native._step(.start(process: .t1))
             Issue.record("Distinct read/write key choices must remain ambiguous")
         } catch GeneratedMachineError.ambiguousAction {}
-        #expect(native.state == before)
+        #expect(native == before)
         var nativeFrontier = nativeAlternatives.map(\.machine)
-        let stages: [KVsnapModel.Machine.Action] = [
+        let stages: [KVsnapModel.Action] = [
             .read(process: .t1), .update(process: .t1), .commit(process: .t1)
         ]
         for action in stages {
@@ -57,14 +57,14 @@ struct KVsnapCorpusExecutionTests {
             #expect(!nativeFrontier.isEmpty)
             #expect(try nativeFrontier.allSatisfy { try $0.violatedInvariants(atLevel: 1).isEmpty })
             if action == .commit(process: .t1) {
-                #expect(nativeFrontier.allSatisfy { $0.state.tx.isEmpty })
+                #expect(nativeFrontier.allSatisfy { $0.tx.isEmpty })
                 #expect(nativeFrontier.allSatisfy {
-                    $0.state.store.values.contains(.transaction(.t1))
-                        && $0.state.store.values.allSatisfy { $0 == .transaction(.t1) || $0 == .noValue }
+                    $0.store.values.contains(.transaction(.t1))
+                        && $0.store.values.allSatisfy { $0 == .transaction(.t1) || $0 == .noValue }
                 })
             } else {
                 #expect(nativeFrontier.allSatisfy {
-                    $0.state.tx == [.t1] && $0.state.store == native.state.store
+                    $0.tx == [.t1] && $0.store == native.store
                 })
             }
         }
@@ -76,7 +76,7 @@ struct KVsnapCorpusExecutionTests {
         let writeKeys = try #require(TLAStateProjection.Token(validating: "write_keys"))
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         enum StartError: Error { case noWriterOfFirstKey(Model.Transaction) }
-        func start(_ transaction: Model.Transaction, from machine: Model.Machine) throws -> Model.Machine {
+        func start(_ transaction: Model.Transaction, from machine: Model) throws -> Model {
             let starts = try machine.successors().filter { $0.action == .start(process: transaction) }
             let selected = try starts.first { successor in
                 let projection = try successor.machine.formalProjection(of: successor.machine.snapshot)
@@ -87,23 +87,30 @@ struct KVsnapCorpusExecutionTests {
             return selected.machine
         }
 
-        var machine = try start(.t1, from: Model.Machine.makeMachine())
+        var machine = try start(.t1, from: Model(configuredWith: .init()))
         machine = try start(.t2, from: machine)
         for transaction in [Model.Transaction.t1, .t2] {
             try machine.step(.read(process: transaction))
             try machine.step(.update(process: transaction))
         }
         try machine.step(.commit(process: .t1))
-        #expect(machine.state.store[.k1] == .transaction(.t1))
-        #expect(machine.state.missed[.t2] == [.k1])
-        let beforeConflict = machine.state
+        #expect(machine.store[.k1] == .transaction(.t1))
+        #expect(machine.missed[.t2] == [.k1])
+        let beforeConflict = machine
+        #expect(machine.position == [.t1: .finished, .t2: .commit, .t3: .start])
         try machine.step(.commit(process: .t2))
-        #expect(machine.state == beforeConflict)
+        #expect(machine != beforeConflict)
+        #expect(machine.position == [.t1: .finished, .t2: .finished, .t3: .start])
+        #expect(machine.store == beforeConflict.store)
+        #expect(machine.tx == beforeConflict.tx)
+        #expect(machine.missed == beforeConflict.missed)
+        #expect(machine.snapshotStore == beforeConflict.snapshotStore)
+        #expect(machine.readKeys == beforeConflict.readKeys)
+        #expect(machine.writeKeys == beforeConflict.writeKeys)
+        #expect(machine.ops == beforeConflict.ops)
         let completed = try machine.formalProjection(of: machine.snapshot)
-        guard case .function(let positions) = completed.value(for: pc) else {
-            Issue.record("The complete snapshot must retain the transaction positions.")
-            return
-        }
-        #expect(positions[.constant("t2")] == .string("Done"))
+        #expect(completed.value(for: pc) == .function([
+            .constant("t1"): .string("Done"), .constant("t2"): .string("Done"), .constant("t3"): .string("START")
+        ]))
     }
 }

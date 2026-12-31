@@ -42,29 +42,30 @@ struct UpstreamParityTests {
     @Test("Channel application transitions and complete checking agree for every upstream configuration")
     func channelGraphParity() throws {
         struct Edge: Hashable {
-            let source: ChannelModel.Machine.Snapshot
-            let action: ChannelModel.Machine.Action
-            let target: ChannelModel.Machine.Snapshot
+            let source: ChannelModel
+            let action: ChannelModel.Action
+            let target: ChannelModel
         }
         for scenario in ChannelChecks.scenarios.map(\.request) {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.dataValues.count
             #expect(exploration.initialStates.count == 2 * count)
-            #expect(exploration.initialStates.allSatisfy { $0.state.chan.ack == $0.state.chan.rdy })
+            #expect(exploration.initialStates.allSatisfy { $0.chan.ack == $0.chan.rdy })
             let checkedEdges = Set(exploration.transitions.flatMap { source, transitions in
                 transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
             })
             var pending = try scenario.initialMachines()
             #expect(Set(pending.map(\.snapshot)) == exploration.initialStates)
-            #expect(exploration.initialStates.contains(try ChannelModel.Machine.makeMachine(configuration: configuration).snapshot))
+            #expect(exploration.initialStates.contains(try ChannelModel(configuredWith: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try ChannelModel.Machine.makeMachine(.init(chan: .init(ack: 1, rdy: 0, val: datum)),
-                    configuration: configuration)
+                try ChannelModel(
+                    validating: .init(dataValues: configuration.dataValues, chan: .init(ack: 1, rdy: 0, val: datum)),
+                    configuredWith: configuration)
             }
-            let actions = configuration.dataValues.map { ChannelModel.Machine.Action.send(d: $0) } + [.receive]
-            var states: Set<ChannelModel.Machine.Snapshot> = []
+            let actions = configuration.dataValues.map { ChannelModel.Action.send(d: $0) } + [.receive]
+            var states: Set<ChannelModel> = []
             var edges: Set<Edge> = []
             while let machine = pending.popLast() {
                 guard states.insert(machine.snapshot).inserted else { continue }
@@ -78,14 +79,14 @@ struct UpstreamParityTests {
                     var next = machine
                     guard let successor = successors.first else {
                         #expect { try next.send(action) } throws: { isRefusal($0) }
-                        #expect(next.state == machine.state)
+                        #expect(next == machine)
                         continue
                     }
                     try #require(successors.count == 1)
-                    let transitionBefore = next.state
+                    let transitionBefore = next
                     try next.send(action)
-                    #expect(transitionBefore == machine.state)
-                    #expect(next.state == successor.state)
+                    #expect(transitionBefore == machine)
+                    #expect(next == successor)
                     edges.insert(Edge(source: machine.snapshot, action: action, target: next.snapshot))
                     pending.append(next)
                 }
@@ -100,31 +101,32 @@ struct UpstreamParityTests {
     @Test("AsynchInterface application transitions and complete checking agree for every upstream configuration")
     func asynchInterfaceGraphParity() throws {
         struct Edge: Hashable {
-            let source: AsynchInterfaceModel.Machine.Snapshot
-            let action: AsynchInterfaceModel.Machine.Action
-            let target: AsynchInterfaceModel.Machine.Snapshot
+            let source: AsynchInterfaceModel
+            let action: AsynchInterfaceModel.Action
+            let target: AsynchInterfaceModel
         }
         for scenario in AsynchInterfaceChecks.scenarios.map(\.request) {
             let configuration = scenario.configuration
             let exploration = try scenario.explore(maximumStates: 100)
             let count = configuration.dataValues.count
             #expect(exploration.initialStates.count == 2 * count)
-            #expect(exploration.initialStates.allSatisfy { $0.state.acknowledged == $0.state.ready })
+            #expect(exploration.initialStates.allSatisfy { $0.acknowledged == $0.ready })
             let checkedEdges = Set(exploration.transitions.flatMap { source, transitions in
                 transitions.map { Edge(source: source, action: $0.action, target: $0.target) }
             })
             var pending = try scenario.initialMachines()
             #expect(Set(pending.map(\.snapshot)) == exploration.initialStates)
             #expect(exploration.initialStates.contains(
-                try AsynchInterfaceModel.Machine.makeMachine(configuration: configuration).snapshot))
+                try AsynchInterfaceModel(configuredWith: configuration).snapshot))
             let datum = try #require(configuration.dataValues.first)
             #expect(throws: GeneratedMachineError.invalidInitialState) {
-                try AsynchInterfaceModel.Machine.makeMachine(.init(value: datum, ready: 0, acknowledged: 1),
-                    configuration: configuration)
+                try AsynchInterfaceModel(
+                    validating: .init(dataValues: configuration.dataValues, value: datum, ready: 0, acknowledged: 1),
+                    configuredWith: configuration)
             }
-            var states: Set<AsynchInterfaceModel.Machine.Snapshot> = []
+            var states: Set<AsynchInterfaceModel> = []
             var edges: Set<Edge> = []
-            let actions: [AsynchInterfaceModel.Machine.Action] = [.send, .receive]
+            let actions: [AsynchInterfaceModel.Action] = [.send, .receive]
             while let machine = pending.popLast() {
                 guard states.insert(machine.snapshot).inserted else { continue }
                 try #require(states.count <= 4 * count)
@@ -140,10 +142,10 @@ struct UpstreamParityTests {
                         #expect { try sent.send(action) } throws: { isRefusal($0) }
                         #expect(sent.snapshot == machine.snapshot)
                     case 1:
-                        let transitionBefore = sent.state
+                        let transitionBefore = sent
                         try sent.send(action)
-                        #expect(transitionBefore == machine.state)
-                        #expect(sent.state == candidates[0].state)
+                        #expect(transitionBefore == machine)
+                        #expect(sent == candidates[0])
                         #expect(sent.snapshot == candidates[0].snapshot)
                     default:
                         try sent.send(action)
@@ -173,7 +175,7 @@ struct UpstreamParityTests {
             Set<DijkstraMutexModel.Process>([.one, .two, .three]),
             Set<DijkstraMutexModel.Process>([.one, .two, .three, .four])
         ] {
-            let initial = try DijkstraMutexModel.Machine.initialMachines(
+            let initial = try DijkstraMutexModel.initialMachines(
                 configuration: DijkstraMutexModel.Configuration(processes: .init(population)))
             let members = Set(population.map(\.tlaValue))
             let flags = TLAValue.function(Dictionary(uniqueKeysWithValues: members.map { ($0, TLAValue.bool(true)) }))
@@ -191,7 +193,7 @@ struct UpstreamParityTests {
                 #expect(state.value(for: temporary) == initialTemporary)
             }
         }
-        let initial = try DijkstraMutexModel.Machine.initialMachines(
+        let initial = try DijkstraMutexModel.initialMachines(
             configuration: DijkstraMutexModel.Configuration(processes: [.one, .two, .three]))
         let graph = try ReachabilityGraph(
             initialMachines: initial,
@@ -213,7 +215,7 @@ struct UpstreamParityTests {
         #expect(scenario.behavior == .specification)
         #expect(scenario.checking.properties == [.MutualExclusion])
         #expect(scenario.checking.checkDeadlock)
-        #expect(Set(DijkstraMutexModel.Machine.Property.allCases) ==
+        #expect(Set(DijkstraMutexModel.Property.allCases) ==
             [.MutualExclusion, .DeadlockFree, .StarvationFree, .DeadlockFreedom])
 
         let rendered = try renderCorpusValidation(scenario)
@@ -299,7 +301,7 @@ struct UpstreamParityTests {
     @Test("Reachable bounded source port checks its generated machine")
     func reachableBoundedPort() throws {
         let graph = try ReachabilityGraph(
-            initialMachines: ReachableModel.Machine.initialMachines(configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1)),
+            initialMachines: ReachableModel.initialMachines(configuration: .init(nodes: [.n1, .n2, .n3, .n4], start: .n1)),
             maximumStates: 50_000
         )
         #expect(graph.transitions.count == 8)

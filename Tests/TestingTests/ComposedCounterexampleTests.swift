@@ -62,7 +62,7 @@ struct ComposedCounterexampleTests {
         #expect(events.moves.map(\.path) == ["visit"])
         #expect(events.moves.map(\.action) == ["arrive"])
         let location = try #require(events.moves.first?.location)
-        let arrival = try #require(FinishingVisit.Machine._actionLocations["arrive"])
+        let arrival = try #require(FinishingVisit._actionLocations["arrive"])
         #expect(location == arrival)
         #expect(location.fileID.hasSuffix("/ChildProcessCheckFixtures.swift"))
         #expect(events.pending.map(\.effect) == ["arrived"])
@@ -108,7 +108,7 @@ struct ComposedCounterexampleTests {
         let sites = try moves.map { try #require($0.location) }
         #expect(sites.allSatisfy { $0.fileID.hasSuffix("/ComposedCounterexampleFixtures.swift") })
         #expect(Set(sites).count == moves.count)
-        let hear = try #require(DoubleChime.Machine._actionLocations["hear"])
+        let hear = try #require(DoubleChime._actionLocations["hear"])
         #expect(moves.first { $0.action == "hear" }?.location == hear)
     }
 
@@ -144,13 +144,13 @@ struct ComposedCounterexampleTests {
         #expect(moves.map { $0.path + "." + $0.action } ==
             ["self.issue", "left.grant", "self.leftSaid", "right.grant", "self.rightSaid"])
         let sites = try moves.map { try #require($0.location) }
-        let grant = try #require(LeasePeer.Machine._actionLocations["grant"])
+        let grant = try #require(LeasePeer._actionLocations["grant"])
         #expect(moves.filter { $0.action == "grant" }.map(\.location) == [grant, grant])
         #expect(Set(sites).count == 4)
         #expect(steps[1].turn?.events.pending.map(\.receiver) == ["left", "right"])
         #expect(steps.compactMap { $0.turn?.events.delivered.first?.receiver } == ["left", "self", "right", "self"])
         #expect(steps.last?.turn?.events.pending.isEmpty == true)
-        var reversed = try SplitLease.Machine.makeMachine()
+        var reversed = try _CheckedSubject<SplitLease>(configuredWith: .init())
         try reversed.step(.issue)
         try reversed.step(.deliver_self__send_right)
         #expect(try reversed._liveState.$right.member.ownsLease)

@@ -29,7 +29,7 @@ private nonisolated func runCheck<Machine: StateMachine>(
 }
 
 public nonisolated func observeCounter() throws -> CounterObservation {
-    var machine = try IsolationCounter.Machine.makeMachine()
+    var machine = try IsolationCounter(configuredWith: .init())
     let start = machine.snapshot
     let report = try runCheck(machine, property: .belowThree)
     guard case .exhausted(let graph) = report.outcome else { throw ProbeError.didNotExhaust }
@@ -37,8 +37,8 @@ public nonisolated func observeCounter() throws -> CounterObservation {
     try machine.send(.advance)
     let checkedSuccessor = graph.transitions[start]?.first { $0.action == .advance }
     return CounterObservation(
-        reachedValues: graph.transitions.keys.map { $0.state.value }.sorted(),
-        valueAfterSend: machine.state.value,
+        reachedValues: graph.transitions.keys.map { $0.value }.sorted(),
+        valueAfterSend: machine.value,
         propertyHeld: report.selectionSummary == .metWithinScope && report.propertyResults[.belowThree]?.observed == .satisfied,
         sendMatchedTransition: checkedSuccessor?.target == machine.snapshot
     )

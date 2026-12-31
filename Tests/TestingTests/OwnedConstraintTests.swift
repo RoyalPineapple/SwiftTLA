@@ -4,7 +4,7 @@ import Testing
 
 struct OwnedConstraintTests {
     @Test func memberActionQueriesLocalInputAtEntry() throws {
-        var machine = try GuardedPanel.Machine.makeMachine()
+        var machine = try _CheckedSubject<GuardedPanel>(configuredWith: .init())
         #expect(try machine.isEnabled(.press))
         try machine.step(.press)
         #expect(try machine._systemModelForStep().lamp.on)
@@ -18,7 +18,7 @@ struct OwnedConstraintTests {
     }
 
     @Test func authoredFilterSeesTheChildAtEachEndpoint() throws {
-        var machine = try OwnedPanel.Machine.makeMachine()
+        var machine = try _CheckedSubject<OwnedPanel>(configuredWith: .init())
         for presses in 0...2 {
             if presses > 0 { try machine.step(.press) }
             let panel = try machine._systemModel()
@@ -29,8 +29,8 @@ struct OwnedConstraintTests {
     }
 
     @Test func admissionIsIndependentOfSelectedProperties() throws {
-        let start = try OwnedPanel.Machine.makeMachine()
-        let twin = try UnconstrainedPanel.Machine.makeMachine()
+        let start = try _CheckedSubject<OwnedPanel>(configuredWith: .init())
+        let twin = try _CheckedSubject<UnconstrainedPanel>(configuredWith: .init())
         let limited = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 4)
         let full = try twin.checkReport(properties: [], checkDeadlock: false, maximumStates: 4)
         guard case .exhausted(let retained) = limited.outcome,
@@ -40,9 +40,9 @@ struct OwnedConstraintTests {
         }
         #expect(retained.stateCount == 1 && retained.edgeCount == 0)
         #expect(unrestricted.stateCount == 2 && unrestricted.edgeCount == 2)
-        #expect(OwnedPanel.Machine.stateConstraintNames == ["admitted"])
-        #expect(OwnedPanel.Machine.hasStateConstraintForReport == true)
-        #expect(UnconstrainedPanel.Machine.stateConstraintNames.isEmpty)
+        #expect(_CheckedSubject<OwnedPanel>.stateConstraintNames == ["admitted"])
+        #expect(_CheckedSubject<OwnedPanel>.hasStateConstraintForReport == true)
+        #expect(_CheckedSubject<UnconstrainedPanel>.stateConstraintNames.isEmpty)
         let check = try start.checkReport(properties: [.off], checkDeadlock: false, maximumStates: 4)
         guard case .counterexample(let evidence) = check.outcome else {
             Issue.record("The first press must violate off at the boundary")
@@ -62,8 +62,8 @@ struct OwnedConstraintTests {
     }
 
     @Test func sameNamedChildAndOwnerBothFilter() throws {
-        #expect(FilteredPanel.Machine.stateConstraintNames == ["Admitted", "lamp_Admitted"])
-        let start = try FilteredPanel.Machine.makeMachine()
+        #expect(_CheckedSubject<FilteredPanel>.stateConstraintNames == ["Admitted", "lamp_Admitted"])
+        let start = try _CheckedSubject<FilteredPanel>(configuredWith: .init())
         #expect(try start.satisfiesStateConstraint())
         var child = start
         try child.step(.press)
@@ -76,27 +76,39 @@ struct OwnedConstraintTests {
     }
 
     @Test func fieldOnlyFilterAvoidsProbingOtherProcesses() throws {
-        let machine = try FieldFilteredPanel.Machine.makeMachine()
+        let machine = try _CheckedSubject<FieldFilteredPanel>(configuredWith: .init())
         #expect(try machine.satisfiesStateConstraint())
         #expect(throws: NativeMachineEvaluationError.self) { _ = try machine._systemModel() }
     }
 
     @Test func ownerProbeThroughAGetterSelectsOnlyTheRequestedAction() throws {
-        let machine = try GetterFilteredPanel.Machine.makeMachine()
+        let machine = try _CheckedSubject<GetterFilteredPanel>(configuredWith: .init())
         #expect(try machine.satisfiesStateConstraint())
-        // A scheduled input must first settle the failing sibling. A guard query must not.
-        var scheduled = machine
-        #expect(throws: NativeMachineEvaluationError.self) { try scheduled.step(.press) }
-        #expect(scheduled.snapshot == machine.snapshot)
+        // The input and the sibling's turn compete. Only an idle observation needs to probe the sibling.
         var authored = try machine._systemModelForStep()
         try authored.press()
         let after = try machine._systemStored(authored)
-        #expect(try !after.satisfiesStateConstraint())
-        #expect(throws: NativeMachineEvaluationError.self) { _ = try after._systemModel() }
+        var scheduled = machine
+        try scheduled.step(.press)
+        #expect(scheduled.snapshot == after.snapshot)
+        let panel = try scheduled._systemModelForStep()
+        #expect(panel.lamp.on && !panel.other.finished)
+        #expect(try !scheduled.satisfiesStateConstraint())
+
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "No step of this action can be taken in this state")) {
+            try scheduled.step(.press)
+        }
+        #expect(scheduled.snapshot == after.snapshot)
+        do {
+            _ = try scheduled._systemModel()
+            Issue.record("Observing idle must reach the sibling's failing finish step")
+        } catch NativeMachineEvaluationError.assertionFailed(let place, _) {
+            #expect(place.contains("OwnedMoveFixtures.swift"))
+        }
     }
 
     @Test func ownerProbeUsesTheCompleteHolder() throws {
-        var machine = try QueryFilteredPanel.Machine.makeMachine()
+        var machine = try _CheckedSubject<QueryFilteredPanel>(configuredWith: .init())
         #expect(try machine.satisfiesStateConstraint())
         try machine.step(.press)
         #expect(try !machine.satisfiesStateConstraint())
@@ -104,7 +116,7 @@ struct OwnedConstraintTests {
 
     @Test("Check each live ID, including the last survivor after removing the first")
     func dynamicChildAdmission() throws {
-        typealias Machine = FilteredBank.Machine
+        typealias Machine = _CheckedSubject<FilteredBank>
         let first = MemberID<BoundedLamp>(number: 1)
         let second = MemberID<BoundedLamp>(number: 2)
         let starts = try Machine.initialMachines(copies: ["lamps": 2])

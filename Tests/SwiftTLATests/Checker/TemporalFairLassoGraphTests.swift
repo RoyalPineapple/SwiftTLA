@@ -96,10 +96,10 @@ struct TemporalFairLassoGraphTests {
     }
 
     private func compare(
-        _ graph: FairnessTestGraph, claim: FairnessGraphClaim, hits: Set<Int>, start: EdgeListWalk.Machine,
+        _ graph: FairnessTestGraph, claim: FairnessGraphClaim, hits: Set<Int>, start: EdgeListWalk,
         fairness: [FairnessGraphRule], admittedEnabledness: [FairnessGraphAction: Set<Int>]? = nil, _ comment: Comment
     ) throws -> TemporalAnalysis<Int, FairnessGraphAction?> {
-        let initial = start.state.node - 1
+        let initial = start.node - 1
         let expected = graph.admitsViolation(of: claim, hits: hits, start: initial, fairness: fairness,
             admittedEnabledness: admittedEnabledness)
         let production = try graph.checker(fairness: fairness, admittedEnabledness: admittedEnabledness)
@@ -143,15 +143,15 @@ struct TemporalFairLassoGraphTests {
 
     private func replay(
         _ witness: FairLassoWitness<Int, FairnessGraphAction?>, in graph: FairnessTestGraph,
-        from start: EdgeListWalk.Machine, _ comment: Comment
+        from start: EdgeListWalk, _ comment: Comment
     ) throws {
         let slots: [EdgeListWalk.Action] = [.followEdge1, .followEdge2, .followEdge3, .followEdge4]
         var machine = start
         func walk(_ states: [Int], actions: [FairnessGraphAction?]) throws {
-            try #require(states.first == machine.state.node - 1, comment)
+            try #require(states.first == machine.node - 1, comment)
             try #require(states.count == actions.count + 1, comment)
             for (destination, action) in zip(states.dropFirst(), actions) {
-                let source = machine.state.node - 1
+                let source = machine.node - 1
                 try #require(graph.rows.indices.contains(source), comment)
                 if let action {
                     guard let slot = graph.rows[source].firstIndex(where: { $0.action == action && $0.target == destination }) else {
@@ -162,7 +162,7 @@ struct TemporalFairLassoGraphTests {
                 } else {
                     #expect(destination == source, comment)
                 }
-                try #require(machine.state.node == destination + 1, comment)
+                try #require(machine.node == destination + 1, comment)
             }
         }
 

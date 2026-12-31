@@ -9,8 +9,7 @@ Define a typed state-transition model as a Swift struct annotated with
 runtime pieces. `SwiftTLAMacros` contains `@TLAModel` and the authoring marks.
 `SwiftTLATesting` contains `#check`.
 
-Application code uses generated `State`, `Action`, machine, and
-`Actor` types.
+Application code drives a model directly or through its `Actor`.
 
 ## Execute the generated machine
 
@@ -18,7 +17,7 @@ The generated machine runs the model's own compiled methods. It does not
 compile the source model at runtime or use an expression interpreter.
 
 ```swift
-var machine = try BoundedCounter.Machine.makeMachine()
+var machine = try IndependentCounter(configuredWith: .init())
 try machine.send(.advance)
 ```
 

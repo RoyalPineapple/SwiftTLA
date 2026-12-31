@@ -120,7 +120,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let requests = CameraRequests()
         let clock = ContinuousClock()
         let start = clock.now
-        let session = try CameraWorkflow.Machine.live().connect { effect, _ in requests.record(effect) }
+        let session = try CameraWorkflow.live().connect { effect, _ in requests.record(effect) }
         XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max - 1, mediaLimit: .max - 1))
         for (index, step) in Self.cameraSession.enumerated() {
             let name = "step \(index + 1), \(step.action)"
@@ -128,7 +128,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
             XCTAssertTrue(try session.machine.isEnabled(step.action), name)
             requests.log = []
             try session.send(step.action)
-            let state = session.machine.state
+            let state = session.machine
             XCTAssertEqual(state.phase, step.phase, name)
             XCTAssertEqual(state.currentAttempt, step.attempt, name)
             XCTAssertEqual(state.lastSavedAttempt, step.saved, name)
@@ -146,7 +146,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
             XCTAssertFalse(try session.machine.isEnabled(late), "\(late)")
             XCTAssertThrowsError(try session.send(late), "\(late)")
         }
-        XCTAssertEqual(session.machine.state.currentAttempt, 5)
+        XCTAssertEqual(session.machine.currentAttempt, 5)
         XCTAssertNotEqual(session.machine.snapshot, before)
         let elapsed = clock.now - start
 
@@ -168,18 +168,18 @@ final class LiveConfigurationSessionTests: XCTestCase {
             case device(BluetoothLink.Device.Action)
         }
 
-        var central: MachineSession<BluetoothLink.Central.Machine>!
-        var device: MachineSession<BluetoothLink.Device.Machine>!
+        var central: MachineSession<BluetoothLink.Central>!
+        var device: MachineSession<BluetoothLink.Device>!
         var log: [String] = []
         var sent: (central: Set<BluetoothLink.Central.Action>, device: Set<BluetoothLink.Device.Action>) = ([], [])
         private var messages: [Message] = []
 
         init() throws {
-            central = try BluetoothLink.Central.Machine.live().connect { [unowned self] effect, _ in
+            central = try BluetoothLink.Central(configuredWith: .init()).connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .connectionsLost { self.messages.append(.device(.disconnect)) }
             }
-            device = try BluetoothLink.Device.Machine.live().connect { [unowned self] effect, _ in
+            device = try BluetoothLink.Device(configuredWith: .init()).connect { [unowned self] effect, _ in
                 self.log.append("\(effect)")
                 if effect == .requestLink { self.messages.append(.central(.linkRequested)) }
             }
@@ -216,8 +216,8 @@ final class LiveConfigurationSessionTests: XCTestCase {
         /// Sends one action and compares both phases and the work requested since the last call.
         func expect(_ central: BluetoothLink.Central.Phase, _ device: BluetoothLink.Device.Phase, requested: [String] = [],
                     file: StaticString = #filePath, line: UInt = #line) {
-            XCTAssertEqual(self.central.machine.state.phase, central, file: file, line: line)
-            XCTAssertEqual(self.device.machine.state.phase, device, file: file, line: line)
+            XCTAssertEqual(self.central.machine.phase, central, file: file, line: line)
+            XCTAssertEqual(self.device.machine.phase, device, file: file, line: line)
             XCTAssertEqual(log, requested, file: file, line: line)
             log = []
         }
@@ -281,7 +281,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
         }
         // Nine picks, six appends, the pick that leaves the loop, and finish.
         XCTAssertEqual(session.status, .finished(steps: 17))
-        XCTAssertEqual(session.machine?.state.merged, [1, 2, 3, 5, 8, 9])
+        XCTAssertEqual(session.machine?.merged, [1, 2, 3, 5, 8, 9])
         XCTAssertEqual(session.steps.prefix(4).map(\.action), [.pick, .append, .pick, .append])
         XCTAssertEqual(session.steps.last?.action, .finish)
         XCTAssertEqual(session.steps.last?.next, .Terminating)
@@ -315,7 +315,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
 
         // One pick for each input value, one append for each distinct value, the pick that leaves the loop, and finish.
         XCTAssertEqual(session.status, .finished(steps: 2 * count + expected.count + 2))
-        XCTAssertEqual(session.machine?.state.merged, expected)
+        XCTAssertEqual(session.machine?.merged, expected)
         // About 650,000 steps: 1.4 seconds in a debug build on a Linux container. A step that reads or copies a
         // whole list would take hours.
         XCTAssertLessThan(elapsed, .seconds(60))

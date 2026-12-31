@@ -1,8 +1,11 @@
 import Crypto
 import Foundation
 import SwiftTLACheckedModel
+import enum SwiftTLACompiler.SwiftBackend
+import SwiftTLACompilerSupport
 import SwiftTLAExport
 import SwiftTLAGateCore
+import SwiftTLAModelExpansion
 
 // Reads Swift files, and for every `@TLAModel` writes `<Name>.tla`, `<Name>.cfg` and `<Name>.names.json`, the Swift
 // name behind each TLA+ variable and action.
@@ -15,29 +18,39 @@ import SwiftTLAGateCore
 // property that holds copies of a member, as `#check(..., copies: [\.name: count])` does.
 // This way of passing values is provisional.
 //
-// `--record <file> --module <name>` writes a small Swift file when nothing was refused. The build plugin compiles it
-// into the target, so the target carries the fact that all of its files went through the gate.
+// `--emit-swift <file> --module <name>` emits the bound operations and reduction
+// plans consumed by authored values. Comparison targets also request the checked IR.
 //
 // The files are meant to be committed. `--check` writes nothing and fails when a committed file
 // differs from what the sources give now, which is what CI runs.
 
-func fail(_ message: String) -> Never {
+func digest(_ data: Data) -> String {
+    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+}
+
+var staging: URL?
+
+@MainActor func fail(_ message: String, status: Int32 = 2) -> Never {
+    if let staging { try? FileManager.default.removeItem(at: staging) }
     FileHandle.standardError.write(Data((message + "\n").utf8))
-    exit(2)
+    exit(status)
 }
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 var checkOnly = false
+var replaceTarget = false
 var output: URL?
 var inputs: [URL] = []
 var libraryInputs: [(module: String, file: String)] = []
 var values: [String: String] = [:]
 var copies: [String: Int] = [:]
-var record: URL?
+var bindings: URL?
+var comparisonRoot: URL?
 var module: String?
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
+    case "--replace-target": replaceTarget = true
     case "--check": checkOnly = true
     case "--output":
         guard !arguments.isEmpty else { fail("--output needs a folder") }
@@ -46,9 +59,12 @@ while !arguments.isEmpty {
         guard let name = arguments.first, !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" })
         else { fail("--module needs the Swift module name") }
         module = arguments.removeFirst()
-    case "--record":
-        guard !arguments.isEmpty else { fail("--record needs a file") }
-        record = URL(fileURLWithPath: arguments.removeFirst())
+    case "--emit-swift":
+        guard !arguments.isEmpty else { fail("--emit-swift needs a file") }
+        bindings = URL(fileURLWithPath: arguments.removeFirst())
+    case "--comparison-root":
+        guard !arguments.isEmpty else { fail("--comparison-root needs the consuming project directory") }
+        comparisonRoot = URL(fileURLWithPath: arguments.removeFirst(), isDirectory: true)
     case "--library-source":
         guard arguments.count >= 2 else { fail("--library-source needs a module and a Swift file") }
         libraryInputs.append((arguments.removeFirst(), arguments.removeFirst()))
@@ -67,16 +83,36 @@ while !arguments.isEmpty {
 }
 guard let output, !inputs.isEmpty else { fail("usage: swifttla-export [--check] --output <folder> <file or folder>...") }
 
-// Do not leave a successful record behind if a later build fails to read, check or export a model.
-let recordHeader = "// Written by swifttla-export: every Swift file of this target passed the gate."
-if let record {
-    guard module != nil else { fail("--record needs --module") }
-    if !checkOnly, FileManager.default.fileExists(atPath: record.path) {
+// A failed build must never leave the old operation implementations in place.
+let header = "// Generated SwiftTLA operation bindings."
+if comparisonRoot != nil && bindings == nil { fail("--comparison-root needs --emit-swift") }
+if let bindings {
+    guard module != nil else { fail("--emit-swift needs --module") }
+    if !checkOnly, FileManager.default.fileExists(atPath: bindings.path) {
         do {
-            let previous = try String(contentsOf: record, encoding: .utf8)
-            guard previous.hasPrefix(recordHeader) else { fail("will not overwrite \(record.path) with a gate record") }
-            try FileManager.default.removeItem(at: record)
-        } catch { fail("cannot clear \(record.path): \(error)") }
+            let previous = try String(contentsOf: bindings, encoding: .utf8)
+            guard previous.hasPrefix(header) else { fail("will not overwrite \(bindings.path) with Swift bindings") }
+            try FileManager.default.removeItem(at: bindings)
+        } catch { fail("cannot clear \(bindings.path): \(error)") }
+    }
+}
+
+// Only Gate owns a whole output folder. Ordinary CLI exports can share a
+// directory with project files and must never prune it.
+if replaceTarget {
+    guard let bindings, output.lastPathComponent == "Exported",
+          output.standardizedFileURL.deletingLastPathComponent().path == bindings.standardizedFileURL.deletingLastPathComponent().path,
+          bindings.lastPathComponent.hasPrefix("SwiftTLABindings"), bindings.pathExtension == "swift"
+    else { fail("--replace-target requires the plugin's private Exported folder beside its bindings") }
+    if !checkOnly {
+        let scratch = output.deletingLastPathComponent().appendingPathComponent(".Exported-\(UUID().uuidString)")
+        do {
+            if FileManager.default.fileExists(atPath: output.path) {
+                try FileManager.default.removeItem(at: output)
+            }
+            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+            staging = scratch
+        } catch { fail("cannot stage \(output.path): \(error)") }
     }
 }
 
@@ -102,20 +138,35 @@ sources.sort { $0.path < $1.path }
 var refused = 0
 var stale: [String] = []
 var written = 0
+var expected = Set<String>()
+var outputs: [String: [String: String]] = [:]
+
+@MainActor func emit(_ data: Data, at file: URL) -> String {
+    let base = output.standardizedFileURL.pathComponents
+    let parts = file.standardizedFileURL.pathComponents
+    guard parts.starts(with: base), parts.count > base.count else { fail("invalid export path \(file.path)") }
+    let name = parts.dropFirst(base.count).joined(separator: "/")
+    guard expected.insert(name).inserted else { fail("duplicate output \(name)") }
+    let destination = staging?.appendingPathComponent(name) ?? file
+    if staging == nil, (try? Data(contentsOf: file)) == data { return name }
+    if checkOnly {
+        stale.append(file.path)
+    } else {
+        do {
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: destination, options: .atomic)
+            written += 1
+        } catch { fail("cannot write \(destination.path): \(error)") }
+    }
+    return name
+}
+
 var seen: [String: String] = [:]
 let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
     return (source.path, text)
 }
-let gaps = module.map { Gate.KnownGaps(sources: target, module: $0) }
-for problem in gaps?.problems ?? [] {
-    print(problem)
-    refused += 1
-}
-if let gaps, !gaps.models.isEmpty {
-    print("warning: \(module ?? ""): \(gaps.models.count) known gap(s) build although no read has judged them")
-}
-let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries, unread: gaps?.files ?? [])
+let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries)
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1
@@ -128,7 +179,7 @@ let required = Set(result.models.flatMap { $0.refinements.map { $0.target.name.t
 for (model, identity) in result.declarations {
     let source = URL(fileURLWithPath: model.span.file)
     let name = model.name.tla ?? model.name.swift
-    let separate = record != nil && groups[name, default: []].count > 1 && !required.contains(name)
+    let separate = bindings != nil && groups[name, default: []].count > 1 && !required.contains(name)
     let folder = separate ? output.appendingPathComponent(source.lastPathComponent).appendingPathComponent(identity.name) : output
     let path = folder.appendingPathComponent(name).path
     if let earlier = seen[path] { fail("two models are named \(name): \(earlier) and \(source.path)") }
@@ -145,90 +196,141 @@ for (model, identity) in result.declarations {
     let main = [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)]
     let searches = exported.reachability.sorted { $0.key < $1.key }.map { ("\(name).reach.\($0.key).cfg", $0.value) }
     for (file, content) in main + searches {
-        let target = folder.appendingPathComponent(file)
-        let current = try? String(contentsOf: target, encoding: .utf8)
-        if current == content { continue }
-        if checkOnly {
-            stale.append(target.path)
-        } else {
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try content.write(to: target, atomically: true, encoding: .utf8)
-                written += 1
-            } catch { fail("cannot write \(target.path): \(error)") }
-        }
+        let data = Data(content.utf8)
+        let path = emit(data, at: folder.appendingPathComponent(file))
+        if comparisonRoot != nil { outputs[identity.key, default: [:]][path] = digest(data) }
     }
 }
-if refused > 0 { exit(1) }
-if let record, let module {
-    let names = result.declarations.map(\.record.key).sorted().map { String(reflecting: $0) }.joined(separator: ", ")
-    // A client that reopens the sources must compare the exact inputs of this build.
-    // Swift requires distinct basenames within each module, including imported libraries.
-    var digests: [String: String] = [:]
-    for (owner, files) in [(module, target)] + libraries.map({ ($0.key, $0.value) }) {
-        for (file, source) in files {
-            let key = owner + "/" + URL(fileURLWithPath: file).lastPathComponent
-            guard digests[key] == nil else { fail("duplicate Swift source \(key)") }
-            digests[key] = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
+if refused > 0 { fail("target export refused", status: 1) }
+if let bindings, let module {
+    let owners = result.memberRecords
+    guard Set(owners.map(\.key)).count == owners.count else { fail("duplicate owner in \(module)") }
+    let models = Dictionary(uniqueKeysWithValues: result.declarations.map { ($0.record.key, $0.model) })
+    var comparisons: [String: String] = [:]
+    if let comparisonRoot {
+        // Use the workspace selected by the build tool. It may be outside the
+        // checkout. The consumer resolves only the relative name supplied by this build.
+        let root = comparisonRoot.standardizedFileURL.pathComponents
+        let folder = output.standardizedFileURL.pathComponents
+        let common = zip(root, folder).prefix { $0 == $1 }.count
+        let relative = Array(repeating: "..", count: root.count - common) + folder.dropFirst(common)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        var inputs: [String: String] = [:]
+        for (owner, files) in [(module, target)] + libraries.map({ ($0.key, $0.value) }) {
+            for (file, source) in files {
+                let key = owner + "/" + URL(fileURLWithPath: file).lastPathComponent
+                guard inputs[key] == nil else { fail("duplicate Swift source \(key)") }
+                inputs[key] = digest(Data(source.utf8))
+            }
+        }
+        let fingerprint = digest(try encoder.encode(inputs))
+        for (model, owner) in result.declarations where owner.canNameMachine {
+            var files = outputs[owner.key] ?? [:]
+            var pending = model.refinements.map(\.target)
+            while let dependency = pending.popLast() {
+                let name = dependency.name.tla ?? dependency.name.swift
+                let file = name + ".tla"
+                if files[file] != nil { continue }
+                guard let group = groups[name], group.count == 1, let info = group.first,
+                      let checksum = outputs[info.record.key]?[file] else { fail("missing refinement module \(name)") }
+                files[file] = checksum
+                pending += dependency.refinements.map(\.target)
+            }
+            let artifact = ComparisonArtifact(declaration: owner.name, digest: owner.digest, inputs: fingerprint,
+                outputs: files, model: model)
+            let data = try encoder.encode(artifact)
+            let path = output.appendingPathComponent("\(owner.name).checked.json")
+            _ = emit(data, at: path)
+            let name = (relative + [path.lastPathComponent]).joined(separator: "/")
+            comparisons[owner.key] = ", comparison: (\(String(reflecting: name)), \(String(reflecting: digest(data))))"
         }
     }
-    let inputs = digests.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
-        .joined(separator: ", ")
-    // What each model proved about swapping its values, for a macro that read the model without the rest of the module.
-    let symmetries = result.declarations.sorted { $0.record.key < $1.record.key }.map { model, record in
-        "\(String(reflecting: record.key)): " + symmetryRecord(model)
-    }.joined(separator: ",\n        ")
-    // Each model the gate accepted. A model the macro could not read alone names its own, so a target without the
-    // plugin cannot build it.
-    let judged = Set(result.declarations.map(\.record.name) + result.memberRecords.map(\.name)).sorted().map {
-        "nonisolated static var \(Gate.Record.judgedName(module: module, model: $0)): Swift.Bool { true }"
-    }.joined(separator: "\n    ")
-    let text = """
-        \(recordHeader)
-        import SwiftTLA
-        extension SwiftTLAGateRecord {
-            \(judged)
-            \(result.demandDeclarations(module: module))
-            \(result.enabledDeclarations(module: module))
-            nonisolated var _record_\(module): [Swift.String] { [\(names)] }
-            nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
-                [\(symmetries.isEmpty ? ":" : symmetries)]
+    let reductions = owners.sorted { $0.key < $1.key }.map { owner in
+        let symmetry = models[owner.key].map(Gate.symmetrySource) ?? "nil"
+        let comparison = comparisons[owner.key] ?? ""
+        return """
+            nonisolated static func resolving(_ signature: \(owner.signature(module: module, parameter: true))) -> Self {
+                Self(name: \(String(reflecting: owner.name)), digest: \(String(reflecting: owner.digest)), symmetry: \(symmetry)\(comparison))
             }
-            package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
+            """
+    }.joined(separator: "\n")
+    let imported: String
+    do {
+        imported = try MacroExpansionHost.importedMembers(result.importedModels, module: module,
+                                                          libraries: result.importedFiles, siblings: result.siblingFiles)
+    } catch { fail("cannot bind imported declarations in \(module): \(error)") }
+    let keyed = result.declarations.compactMap { model, owner -> String? in
+        guard !model.keyParameters.isEmpty, owner.canExtend else { return nil }
+        return """
+            extension \(owner.name) {
+                @_documentation(visibility: internal)
+                \(owner.witnessAccess)static var _swiftTLAReduction: SwiftTLA._ModelReduction<Self> {
+                    guard let checked = Self._boundReduction else {
+                        return .init(name: \(String(reflecting: owner.name)), digest: \(String(reflecting: owner.digest)), symmetry: nil)
+                    }
+                    return checked
+                }
+            }
+            """
+    }.joined(separator: "\n")
+    // A concrete payload or owned receiver is judged by the client target.
+    let machines: String
+    do {
+        machines = try SwiftBackend.machineBindings(result, clientModule: module)
+    } catch {
+        fail("cannot bind the checked model in \(module): \(error)")
+    }
+    let imports = Set(result.bindings.map(\.dependencyImport)).sorted().joined(separator: "\n")
+    let values = result.storedFamilies.map { type, family, access in
+        let shape = family.shape
+        let cases = shape.cases.map { item in
+            VariantValueMembers.Element(name: item.name, tag: item.text,
+                labels: item.tuplePayload ? [] : item.fields.map(\.name), count: item.fields.count)
+        }
+        // The output queue uses a private envelope. A stored .Output
+        // inside a publication uses the same case layout as a value enum.
+        let tag = shape.tagged ? shape.tagField ?? VariantValueMembers.defaultTag : nil
+        return VariantValueMembers.storedValue(type: type, elements: cases, tagField: tag,
+            needsHash: family.needsHash, access: access)
+    }
+    let text = """
+        \(header)
+        import SwiftTLA
+        \(imports)
+        \(imported)
+        \(keyed)
+        \(result.demandDeclarations(module: module))
+        \(result.settingDeclarations(module: module))
+        \(result.enabledDeclarations(module: module))
+        extension SwiftTLA._ModelReduction {
+            \(reductions)
         }
 
-        """
+        """ + result.publicationDeclarations() + values.joined()
+            + (machines.isEmpty ? "" : "\n" + machines + "\n")
     if checkOnly {
-        if (try? String(contentsOf: record, encoding: .utf8)) != text { stale.append(record.path) }
+        if (try? String(contentsOf: bindings, encoding: .utf8)) != text { stale.append(bindings.path) }
     } else {
-        do { try text.write(to: record, atomically: true, encoding: .utf8) } catch { fail("cannot write \(record.path): \(error)") }
+        do {
+            if let staging { try FileManager.default.moveItem(at: staging, to: output) }
+            try text.write(to: bindings, atomically: true, encoding: .utf8)
+        } catch {
+            if staging != nil { try? FileManager.default.removeItem(at: output) }
+            fail("cannot publish \(bindings.path): \(error)")
+        }
     }
 }
 if checkOnly {
+    if replaceTarget, FileManager.default.fileExists(atPath: output.path) {
+        for name in try FileManager.default.subpathsOfDirectory(atPath: output.path) where !expected.contains(name) {
+            let item = output.appendingPathComponent(name)
+            if try item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true { stale.append(item.path) }
+        }
+    }
     for path in stale { print("\(path): error: out of date; run swifttla-export without --check and commit the result") }
     if !stale.isEmpty { exit(1) }
     print("\(seen.count) model(s): exported files are up to date")
 } else {
     print("\(seen.count) model(s), \(written) file(s) written to \(output.path)")
-}
-
-/// A model's `Model.valueSymmetries` as Swift source: claims by Swift name, settings by formal name.
-func symmetryRecord(_ model: Model) -> String {
-    func list<T>(_ values: some Sequence<T>, _ text: (T) -> String) -> String { values.map(text).joined(separator: ", ") }
-    let enums = model.valueSymmetries.map { symmetry in
-        let cases = list(symmetry.type.cases) { ".\($0.isModelValue ? "constant" : "string")(\(String(reflecting: $0.text)))" }
-        let claims = symmetry.claims.map { key, cases -> (String, [Int]) in
-            let name = switch key {
-            case .claim(let index): model.claims[index].name
-            case .temporal(let index): model.temporals[index].name
-            }
-            return (name.unescapedSwift, cases.sorted())
-        }.sorted { $0.0 < $1.0 }
-        let claimText = claims.isEmpty ? ":" : list(claims) { "\(String(reflecting: $0.0)): [\(list($0.1, String.init))]" }
-        let settings = list(symmetry.settings) { String(reflecting: model.settings[$0].name.tla ?? model.settings[$0].name.unescapedSwift) }
-        return ".init(cases: [\(cases)], fixed: [\(list(symmetry.fixed.sorted(), String.init))], claims: [\(claimText)], "
-            + "choosesAmong: \(symmetry.choosesAmong), isSymmetric: \(symmetry.isSymmetric), settings: [\(settings)])"
-    }
-    let texts = model.valueTexts.map { "[\(list($0.sorted()) { String(reflecting: $0) })]" } ?? "nil"
-    return ".init(enums: [\(enums.joined(separator: ", "))], texts: \(texts))"
 }

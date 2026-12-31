@@ -4,14 +4,20 @@ import SwiftTLA
 
 /// Generates a typed Swift state machine from a struct's source model.
 ///
-/// The generated surface includes `State`, `Action`, direct
-/// execution, and a typed actor that owns the generated machine.
+/// The model runs directly. Its generated surface includes `Action`
+/// and a typed actor that owns the model.
 /// The TLA+ module is named by the struct. `@TLAName("Name") @TLAModel struct Counter` gives it another name.
 /// A model with outputs declares them on one `@Outputs` enum inside its struct.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel,
+          AssumptionModel, _SaysOutputs,
+          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
+          ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
+          _PublicActionChecking,
+          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
+          names: named(init), named(_heldFields))
 public macro TLAModel(refinementTarget: Bool = false) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
@@ -19,8 +25,14 @@ public macro TLAModel(refinementTarget: Bool = false) =
 @available(*, unavailable, message: "Write @TLAName(\"Name\") @TLAModel to give the module another TLA+ name.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel,
+          AssumptionModel, _SaysOutputs,
+          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
+          ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
+          _PublicActionChecking,
+          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
+          names: named(init), named(_heldFields))
 public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
@@ -28,8 +40,14 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
 @available(*, unavailable, message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
+@attached(extension, conformances: CheckableModel, ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel,
+          AssumptionModel, _SaysOutputs,
+          Hashable, Equatable, GeneratedModelFields, GeneratedModelMachine, PublicDispatchMachine,
+          ParameterlessGeneratedModel, LiveMachine, ActorMachine, UnconfiguredActorMachine, ConfiguredActorMachine,
+          _PublicActionChecking,
+          ServiceMachine, UnconfiguredSystemMemberMachine, SystemMemberMachine,
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, _AuthoredStepAssertions, Swift.Sendable,
+          names: named(init), named(_heldFields))
 public macro TLAModel(refinementTarget: Bool = false, outputs: Any.Type?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 
@@ -177,9 +195,10 @@ public macro Owned() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Owne
 /// The member has two queues, each holding one message: its inbox (what `$chime.send` sends) and its outbox (its
 /// outputs on their way to the `@Outputs` method). A step that would overfill one is held back until there is room.
 /// `@Linked(capacity: 2) var chime = Chime()` lets each hold two.
+/// `@Linked(capacity: 2, outboxCapacity: 1)` gives two incoming slots and one shared output or reply slot.
 @attached(accessor, names: named(init), named(get))
 @attached(peer, names: prefixed(_), prefixed(`$`))
-public macro Linked(capacity: Int = 1) = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
+public macro Linked(capacity: Int = 1, outboxCapacity: Int? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "LinkedMacro")
 
 /// `@Service var payments: any PaymentProcessor`: something outside the model that its processes call, through a protocol the model
 /// declares. `let receipt = await payments.charge(total)` in a `@Process` is a service call. A check tries every answer the
@@ -322,7 +341,12 @@ public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "For
 
 @_documentation(visibility: internal)
 @attached(body)
-public macro _TLAStartMembers(_ names: [String: String]) = #externalMacro(module: "SwiftTLAModelPlugin", type: "StartMembersMacro")
+public macro _TLAAttempt() = #externalMacro(module: "SwiftTLAModelPlugin", type: "AttemptMacro")
+
+@_documentation(visibility: internal)
+@attached(body)
+public macro _TLAStartMembers(_ defaults: [String: String], selecting: [String]) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "StartMembersMacro")
 
 @_documentation(visibility: internal)
 @attached(accessor, names: named(get), named(set), named(_modify))

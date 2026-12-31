@@ -37,27 +37,29 @@ enum ExecutableFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = ExecutableTwins
-                let starts = try Model.Machine.initialMachines()
-                precondition(starts.map(\.state.second).sorted() == [0, 8])
+                let starts = try Model.initialMachines()
+                precondition(starts.map(\.second).sorted() == [0, 8])
                 for entry in [0, 8] {
-                    let start = try Model.Machine.makeMachine(.init(second: entry))
-                    precondition(start.state == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
+                    let start = try Model(validating: .init(second: entry))
+                    precondition(start == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
                     let destinations = try start.successors(for: .copyTwin).map(\.snapshot)
 
                     var machine = start
                     try machine.step(.copyTwin)
                     precondition(destinations == [machine.snapshot])
                     let expected = 1 + entry
-                    precondition(machine.state == .init(first: 1, second: expected, result: expected, unread: 17, ready: false, decoy: false))
+                    precondition(machine == .init(first: 1, second: expected, result: expected, unread: 17, ready: false, decoy: false))
                     let committed = machine.snapshot
                     let enabled = try machine.enabledActions()
                     precondition(enabled.isEmpty)
                     do {
                         try machine.step(.copyTwin)
                         preconditionFailure("A disabled action committed")
-                    } catch GeneratedMachineError.noMatchingSuccessor {}
+                    } catch {
+                        precondition(error == Refusal(reason: "ready does not hold"))
+                    }
                     precondition(machine.snapshot == committed)
-                    print("entry", entry, "copied", machine.state.result)
+                    print("entry", entry, "copied", machine.result)
                 }
             }
         }
@@ -93,11 +95,11 @@ extension ExecutableFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Counter = FieldIdentityCounter
-                let entry = try Counter.Machine.makeMachine()
+                let entry = try Counter(configuredWith: .init())
                 let before = entry.snapshot
-                precondition(entry.state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
-                let expected = Counter.State(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
-                var visited: [Counter.Machine.Snapshot] = []
+                precondition(entry == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
+                let expected = Counter(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
+                var visited: [Counter] = []
                 let found = try entry.visitSuccessors { label, next in
                     precondition(label == .tick)
                     visited.append(next.snapshot)
@@ -107,10 +109,10 @@ extension ExecutableFieldIdentityFixtures {
                 var sent = entry
                 try sent.step(.tick)
                 precondition(visited == [sent.snapshot])
-                if sent.state == expected {
+                if sent == expected {
                     print("counter frame preserved")
                 } else {
-                    let state = sent.state
+                    let state = sent
                     print("counter frame changed: count=\(state.count) spare=\(state.spare) previous=\(state.previous) members=\(state.seen.sorted()) ready=\(state.ready)")
                 }
             }
@@ -167,39 +169,39 @@ extension ExecutableFieldIdentityFixtures {
                 ordinaryFlags.insert(true)
                 print("host", ordinary.sorted(), ordinaryFlags.contains(true))
 
-                let counter = try FieldIdentityCounter.Machine.initialMachines()
+                let counter = try FieldIdentityCounter.initialMachines()
                 precondition(counter.count == 1)
-                precondition(counter[0].state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
+                precondition(counter[0] == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let incremented = try execute(counter[0], .tick)
-                precondition(incremented.state == .init(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false))
+                precondition(incremented == .init(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false))
 
-                let reordered = try FieldIdentityReordered.Machine.initialMachines()
+                let reordered = try FieldIdentityReordered.initialMachines()
                 precondition(reordered.count == 1)
-                precondition(reordered[0].state == .init(count: 0, spare: 2, seen: [0], ready: true))
+                precondition(reordered[0] == .init(count: 0, spare: 2, seen: [0], ready: true))
                 let beforeIncrement = try execute(reordered[0], .tick)
-                precondition(beforeIncrement.state == .init(count: 2, spare: 2, seen: [0], ready: false))
+                precondition(beforeIncrement == .init(count: 2, spare: 2, seen: [0], ready: false))
 
-                let flagSet = try FieldIdentityFlagSet.Machine.initialMachines()
+                let flagSet = try FieldIdentityFlagSet.initialMachines()
                 precondition(flagSet.count == 1)
-                precondition(flagSet[0].state == .init(flags: [false], ready: true, decoy: false))
+                precondition(flagSet[0] == .init(flags: [false], ready: true, decoy: false))
                 let flagged = try execute(flagSet[0], .tick)
-                precondition(flagged.state == .init(flags: [false, true], ready: false, decoy: false))
+                precondition(flagged == .init(flags: [false, true], ready: false, decoy: false))
                 print("Counter, Reordered and FlagSet matched their authored states")
             }
 
             static func execute<Model: PublicDispatchMachine>(_ initial: Model, _ action: Model.Action) throws -> Model {
-                var visited: [Model.Snapshot] = []
+                var visited: [Model.Identity] = []
                 let found = try initial.visitSuccessors { label, next in
                     precondition(label == action)
                     visited.append(next.snapshot)
                     return true
                 }
                 var machine = initial
-                try machine.step(action)
+                try machine._step(action)
                 precondition(found && visited == [machine.snapshot])
                 let committed = machine.snapshot
                 do {
-                    try machine.step(action)
+                    try machine._step(action)
                     preconditionFailure("A disabled action committed")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(machine.snapshot == committed)

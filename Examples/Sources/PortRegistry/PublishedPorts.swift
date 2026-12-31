@@ -4,8 +4,6 @@ import UpstreamParity
 import UpstreamPorts
 
 package func publishedPorts() -> PortCatalog {
-    let source = "Sources/UpstreamPorts"
-    let directory = FileManager.default.fileExists(atPath: source) ? source : "Examples/" + source
     func messages(_ fields: [String]) -> [String: PortCatalog.TupleRecord] {
         ["sent": .init(in: [.set], fields: fields), "rcvd": .init(in: [.sequence, .set], fields: fields)]
     }
@@ -84,11 +82,7 @@ package func publishedPorts() -> PortCatalog {
     let colours = tagging(["blue", "red", "yellow"], as: "colored").merging([.constant("Faded"): tagged("faded")]) { $1 }
     let places = Dictionary(uniqueKeysWithValues: (1...4).map { (TLAValue.int($0), TLAValue.record(["tag": "waiting", "creature": .int($0)])) })
         .merging([.constant("MeetingPlaceEmpty"): tagged("vacant")]) { $1 }
-    return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
-        refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
-        sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
-            libraries: ["GermanProtocolTypes": ["../GermanProtocolTypes/GermanProtocolTypes.swift"],
-                        "UpstreamModelPlugin": ["../../Plugins/UpstreamModelPlugin/UpstreamModelPlugin.swift"]]),
+    return PortCatalog(models: models, assumptions: assumptions,
         referenceRecords: ["dining-philosophers": hunger, "ap-dining-philosophers": hunger],
         referenceTuples: ["ap-readers-writers": request, "readers-writers": request,
                           "spanning": message, "ap-spanning": message,
@@ -154,7 +148,7 @@ package func publishedPorts() -> PortCatalog {
         referenceNextNames: ["diskpaxos-hdisksynod": "HNext", "diskpaxos-hdisksynod-small": "HNext"])
 }
 
-private let models: [PortModel] = [
+private let models: [CorpusEntry] = [
     .init(id: "bounded-btree", file: "btree/BoundedBTree.swift", checks: { [BoundedBTreeChecks.upstream] }),
     .init(id: "test-graphs-workers", file: "TLC/OrderedGraphChecker.swift", checks: { try OrderedGraphCheckerChecks.scenarios }),
     .init(id: "sailfish", file: "dag-consensus/SailfishConsensus.swift", checks: { try SailfishConsensusChecks.scenarios }),
@@ -296,20 +290,20 @@ private let models: [PortModel] = [
 
 
 private let assumptions: [PortAssumptions] = [
-    .init(id: "block-dag-test", file: "dag-consensus/BlockDAGAssumptions.swift", declaration: BlockDAGAssumptions._modelDeclarationName,
+    .init(id: "block-dag-test", file: "dag-consensus/BlockDAGAssumptions.swift", owner: BlockDAGAssumptions.self, declaration: BlockDAGAssumptions._modelDeclarationName,
         compilationIdentity: BlockDAGAssumptions._compilationIdentity, checks: { [BlockDAGAssumptionsChecks.published] }),
-    .init(id: "reachability-assumptions", file: "MisraReachability/ReachabilityAssumptions.swift", declaration: ReachabilityAssumptions._modelDeclarationName,
+    .init(id: "reachability-assumptions", file: "MisraReachability/ReachabilityAssumptions.swift", owner: ReachabilityAssumptions.self, declaration: ReachabilityAssumptions._modelDeclarationName,
         compilationIdentity: ReachabilityAssumptions._compilationIdentity, checks: { [ReachabilityAssumptionsChecks.allGraphs, ReachabilityAssumptionsChecks.randomGraphs, ReachabilityAssumptionsChecks.twoNodes] }),
-    .init(id: "car-talk-puzzle", file: "CarTalkPuzzle/CarTalkPuzzle.swift", declaration: CarTalkPuzzleModel._modelDeclarationName,
+    .init(id: "car-talk-puzzle", file: "CarTalkPuzzle/CarTalkPuzzle.swift", owner: CarTalkPuzzleModel.self, declaration: CarTalkPuzzleModel._modelDeclarationName,
         compilationIdentity: CarTalkPuzzleModel._compilationIdentity, checks: { [CarTalkPuzzleChecks.arithmetic, CarTalkPuzzleChecks.allSolutions, CarTalkPuzzleChecks.fivePieceSolutions] }),
-    .init(id: "print-values", file: "SpecifyingSystems/AsynchronousInterface/PrintValues.swift", declaration: PrintValuesModel._modelDeclarationName,
+    .init(id: "print-values", file: "SpecifyingSystems/AsynchronousInterface/PrintValues.swift", owner: PrintValuesModel.self, declaration: PrintValuesModel._modelDeclarationName,
         compilationIdentity: PrintValuesModel._compilationIdentity, checks: { [PrintValuesChecks.published] }),
-    .init(id: "simple-math", file: "SpecifyingSystems/SimpleMath/SimpleMath.swift", declaration: SimpleMathModel._modelDeclarationName,
+    .init(id: "simple-math", file: "SpecifyingSystems/SimpleMath/SimpleMath.swift", owner: SimpleMathModel.self, declaration: SimpleMathModel._modelDeclarationName,
         compilationIdentity: SimpleMathModel._compilationIdentity, checks: { [SimpleMathChecks.published, SimpleMathChecks.repeatedAtom] }),
-    .init(id: "transitive-closure", file: "TransitiveClosure/TransitiveClosure.swift", declaration: TransitiveClosureModel._modelDeclarationName,
+    .init(id: "transitive-closure", file: "TransitiveClosure/TransitiveClosure.swift", owner: TransitiveClosureModel.self, declaration: TransitiveClosureModel._modelDeclarationName,
         compilationIdentity: TransitiveClosureModel._compilationIdentity, checks: { [TransitiveClosureChecks.published] }),
-    .init(id: "sums-even", file: "sums_even/SumsEven.swift", declaration: SumsEvenModel._modelDeclarationName,
+    .init(id: "sums-even", file: "sums_even/SumsEven.swift", owner: SumsEvenModel.self, declaration: SumsEvenModel._modelDeclarationName,
         compilationIdentity: SumsEvenModel._compilationIdentity, checks: { [SumsEvenChecks.published, SumsEvenChecks.small] }),
-    .init(id: "stones", file: "Stones/Stones.swift", declaration: StonesModel._modelDeclarationName,
+    .init(id: "stones", file: "Stones/Stones.swift", owner: StonesModel.self, declaration: StonesModel._modelDeclarationName,
         compilationIdentity: StonesModel._compilationIdentity, checks: { [StonesChecks.published, StonesChecks.small] })
 ]

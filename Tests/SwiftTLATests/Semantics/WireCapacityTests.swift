@@ -32,13 +32,13 @@ struct WireCapacityTests {
 
     @Test("The fourth push waits at the sender even after there is room for another output")
     func refusedRequestAtBothSmallerCapacities() throws {
-        try refusedPush(WireCapacityOne.Interleaving.makeMachine(), capacity: 1,
+        try refusedPush(_CheckedSubject<WireCapacityOne>(configuredWith: .init()), capacity: 1,
             claim: .NoUnacceptedMessage, push: .push, accept: .deliver_self__send_sender, deliver: .deliver_sender_outputs) { model in
             #expect(model.$sender.member.pushes == 3)
             #expect(model.receiver.deliveries == 2)
         }
 
-        try refusedPush(WireCapacityTwo.Interleaving.makeMachine(), capacity: 2,
+        try refusedPush(_CheckedSubject<WireCapacityTwo>(configuredWith: .init()), capacity: 2,
             claim: .NoUnacceptedMessage, push: .push, accept: .deliver_self__send_sender, deliver: .deliver_sender_outputs) { model in
             #expect(model.$sender.member.pushes == 3)
             #expect(model.receiver.deliveries == 1)
@@ -46,7 +46,7 @@ struct WireCapacityTests {
     }
 
     private func refusedPush<Spec: SystemSpecification>(
-        _ start: SystemMachine<Spec>, capacity: Int, claim: Spec.Property,
+        _ start: SystemSnapshot<Spec>, capacity: Int, claim: Spec.Property,
         push: Spec.Action, accept: Spec.Action, deliver: Spec.Action, verify: (Spec.Model) -> Void
     ) throws {
         // With identical queue lengths, waiting for outbox room alone admits the request.
@@ -56,7 +56,7 @@ struct WireCapacityTests {
             try full.step(accept)
         }
         try full.step(push)
-        #expect(full.snapshot.queues.map(\.count) == [capacity, 1])
+        #expect(full.snapshot.queues.map(\.pending.count) == [capacity, 1])
         #expect(try !full.isEnabled(accept))
         #expect(try full.violatedInvariants(checking: [claim], atLevel: 0).isEmpty)
 
@@ -77,23 +77,23 @@ struct WireCapacityTests {
             try replay.step(try #require(transition.action))
             #expect(replay.snapshot == transition.after)
         }
-        #expect(replay.snapshot.queues.map(\.count) == [capacity, 1])
+        #expect(replay.snapshot.queues.map(\.pending.count) == [capacity, 1])
         #expect(try !replay.isEnabled(accept))
         verify(try replay._systemModel())
         // Free one output slot. The sender's three-push guard still refuses the front.
         try replay.step(deliver)
-        #expect(replay.snapshot.queues.map(\.count) == [capacity - 1, 1])
+        #expect(replay.snapshot.queues.map(\.pending.count) == [capacity - 1, 1])
         #expect(try !replay.isEnabled(accept))
         #expect(try replay.violatedInvariants(checking: [claim], atLevel: 0) == [claim])
     }
 
     @Test("The selected invariant sees the third queued output until the receiver takes it")
     func readsWaitingOutputs() throws {
-        var machine = try WireCapacityThree.Interleaving.makeMachine()
+        var machine = try _CheckedSubject<WireCapacityThree>(configuredWith: .init())
         for number in 1...3 {
             try machine.step(.push)
             try machine.step(.deliver_self__send_sender)
-            try #require(machine.snapshot.queues.map(\.count) == [number, 0])
+            try #require(machine.snapshot.queues.map(\.pending.count) == [number, 0])
             let failed = try machine.violatedInvariants(checking: [.noThreeWaiting], atLevel: 2 * number)
             #expect(failed == (number == 3 ? [.noThreeWaiting] : []))
         }
@@ -103,8 +103,8 @@ struct WireCapacityTests {
 
     @Test("The first violation needs three outputs in flight before any is taken")
     func firstViolationAtCapacityThree() throws {
-        try check(WireCapacityOne.Interleaving.makeMachine(), property: .noThreeWaiting, push: .push, capacity: 1)
-        try check(WireCapacityTwo.Interleaving.makeMachine(), property: .noThreeWaiting, push: .push, capacity: 2)
-        try check(WireCapacityThree.Interleaving.makeMachine(), property: .noThreeWaiting, push: .push, capacity: 3)
+        try check(_CheckedSubject<WireCapacityOne>(configuredWith: .init()), property: .noThreeWaiting, push: .push, capacity: 1)
+        try check(_CheckedSubject<WireCapacityTwo>(configuredWith: .init()), property: .noThreeWaiting, push: .push, capacity: 2)
+        try check(_CheckedSubject<WireCapacityThree>(configuredWith: .init()), property: .noThreeWaiting, push: .push, capacity: 3)
     }
 }

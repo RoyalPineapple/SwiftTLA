@@ -32,7 +32,7 @@ private func show(_ name: String, _ report: CheckReport) {
 }
 
 @Test func chapterOneRuntime() throws {
-    var deli = try Deli.Machine.makeMachine()
+    var deli = try Deli(configuredWith: .init())
     do {
         try deli.send(.serve)
         Issue.record("Served an empty line")
@@ -40,7 +40,7 @@ private func show(_ name: String, _ report: CheckReport) {
     #expect(try deli.send(.order) == [.ticket(number: 1)])
     #expect(try deli.send(.order) == [.ticket(number: 2)])
     #expect(try deli.send(.serve) == [.sandwich(ticket: 1)])
-    var staffed = try StaffedDeli.Machine.makeMachine()
+    var staffed = try StaffedDeli(configuredWith: .init())
     #expect(try staffed.send(.order) == [.ticket(number: 1), .sandwich(ticket: 1)])
     #expect(try staffed.send(.order) == [.ticket(number: 2), .sandwich(ticket: 2)])
 }

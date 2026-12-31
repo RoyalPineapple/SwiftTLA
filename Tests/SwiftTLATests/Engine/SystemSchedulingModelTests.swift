@@ -11,7 +11,7 @@ import UpstreamParity
 /// enabled runs. Every action is taken and every outcome is reached, so the claims are not vacuous. With no wire and
 /// only process steps, the model is the fair scheduler alone.
 struct SystemSchedulingModelTests {
-    private typealias Machine = SystemScheduling.Machine
+    private typealias Machine = SystemScheduling
     private typealias Configuration = SystemScheduling.Configuration
 
     /// One wire from box 1 to box 2, and one process step.
@@ -69,7 +69,7 @@ struct SystemSchedulingModelTests {
     func wiresKeepTheClaims() throws {
         let configuration = Self.twoWires()
         guard let graph = try Self.exhausted(Self.scenario("Wires", configuration)) else { return }
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.transitions.keys
         #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "routeReturn", "answer", "pick"])
         // A queue fills to its capacity and a message is delivered.
         #expect(states.contains { state in (0..<2).contains { state.length[$0] == configuration.capacities[$0] } })
@@ -91,13 +91,13 @@ struct SystemSchedulingModelTests {
         print("SystemScheduling: two wires, \(graph.transitions.count) states")
     }
 
-    private static func enabled(_ state: SystemScheduling.State, _ configuration: Configuration) -> [Int] {
+    private static func enabled(_ state: SystemScheduling, _ configuration: Configuration) -> [Int] {
         SystemScheduling.enabledSteps(length: state.length, accepting: state.accepting, replies: state.replies,
                                       ready: state.ready, processes: configuration.processes,
                                       capacities: configuration.capacities)
     }
 
-    private static func next(_ state: SystemScheduling.State, _ configuration: Configuration) -> Int {
+    private static func next(_ state: SystemScheduling, _ configuration: Configuration) -> Int {
         SystemScheduling.nextToRun(order: state.order, enabled: enabled(state, configuration),
                                    oldestFirst: configuration.oldestFirst)
     }
@@ -106,7 +106,7 @@ struct SystemSchedulingModelTests {
     func wiresAndAProcessShareTheScheduler(oldestFirst: Bool) throws {
         let configuration = Self.wireAndProcess(oldestFirst: oldestFirst)
         guard let graph = try Self.exhausted(Self.scenario("WireAndProcess", configuration)) else { return }
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.transitions.keys
         // The wire's receiver sends on no wire of its own; the process step sends on the wire, so `answer` is taken.
         #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "routeReturn", "answer", "enable", "disable", "pick"])
         #expect(states.contains { $0.outcome == .processTurn })
@@ -119,7 +119,7 @@ struct SystemSchedulingModelTests {
     func processStepSendsUnderTheCapacityRule(oldestFirst: Bool) throws {
         let configuration = Self.wireAndProcess(oldestFirst: oldestFirst)
         guard let graph = try Self.exhausted(Self.scenario("ProcessSends", configuration)) else { return }
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.transitions.keys
         // A process step put a message on the wire.
         #expect(states.contains { $0.outcome == .processTurn && $0.ranSent == 1 })
         // The wire's queue is full, and a process step that can run and sends on it waits: it is not enabled.
@@ -139,8 +139,8 @@ struct SystemSchedulingModelTests {
         let capacity = 2
         for queued in 0...3 {
             #expect(SystemScheduling.processRuns(length: [queued], reply: 1, capacities: [capacity])
-                == (queued == 0 || queued + 1 <= capacity))
-            #expect(SystemScheduling.processRuns(length: [queued], reply: 0, capacities: [capacity]))
+                == (queued + 1 <= capacity))
+            #expect(SystemScheduling.processRuns(length: [queued], reply: 0, capacities: [capacity]) == (queued <= capacity))
         }
         // The enabled steps of one wire and one ready process step that sends on it, as the wire's queue fills.
         for queued in 0...2 {
@@ -150,82 +150,70 @@ struct SystemSchedulingModelTests {
         }
     }
 
-    @Test("A step that sends more than the capacity on an empty queue overfills it, and the claim reports it")
-    func overfillingAnEmptyQueueIsReported() throws {
-        let report = try Machine.makeMachine(configuration: Self.twoWires(capacities: [1, 1]))
-            .checkReport(properties: [.queueWithinCapacity], checkDeadlock: false, maximumStates: 200_000)
-        guard case .counterexample = report.outcome else {
-            Issue.record("no queue held more than its capacity:\n\(report)")
-            return
-        }
-        #expect(report.description.contains("queueWithinCapacity"))
+    @Test("An empty capacity-one wire refuses a pair before either send")
+    func oversizedBatchWaits() throws {
+        let routes = Configuration(boxes: 3, senders: [1, 1], receivers: [2, 3], processes: 0,
+                                   capacities: [1, 1], oldestFirst: false)
+        var machine = try Machine(configuredWith: routes)
+        let initial = machine.snapshot
+        #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
+        #expect(machine.snapshot == initial)
+        try machine.send(.input(box: 1, first: 1, second: 2))
+        #expect(machine.queueIDs == [[0], [0]])
+        #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1).isEmpty)
     }
 
     @Test("A step that would overfill a queue holding a message is not a step")
     func overfillingAQueueThatHoldsAMessageIsRefused() throws {
-        var machine = try Machine.makeMachine(configuration: Self.twoWires())
+        var machine = try Machine(configuredWith: Self.twoWires())
         try machine.send(.input(box: 1, first: 1, second: 0))
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
         try machine.send(.input(box: 1, first: 1, second: 0))
-        #expect(machine.state.length == [2, 0])
+        #expect(machine.length == [2, 0])
         #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 0)))
         // The first message goes first: the queue's window starts at the oldest.
         try machine.send(.accept(wire: 1))
         try machine.send(.pick)
-        #expect(machine.state.ran == 1)
-        #expect(machine.state.removed == [1, 0])
-        #expect(machine.state.sent == [2, 0])
+        #expect(machine.ran == 1)
+        #expect(machine.removed == [1, 0])
+        #expect(machine.sent == [2, 0])
     }
 
-    @Test("FIFO preserves both IDs even on an overfilled capacity-one wire, then rejects reordered or wrong removal evidence")
+    @Test("FIFO preserves both IDs on an exactly full wire, then rejects reordered or wrong removal evidence")
     func fifoSequenceWitness() throws {
-        let configuration = Self.twoWires(capacities: [1, 1], processes: 1)
-        var machine = try Machine.makeMachine(configuration: configuration)
+        let configuration = Self.twoWires(capacities: [2, 1], processes: 1)
+        var machine = try Machine(configuredWith: configuration)
         try machine.send(.input(box: 1, first: 1, second: 1))
-        #expect(machine.state.queueIDs == [[0, 1], []])
+        #expect(machine.queueIDs == [[0, 1], []])
         #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
-        #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1) == [.queueWithinCapacity])
+        #expect(try machine.violatedInvariants(checking: [.queueWithinCapacity], atLevel: 1).isEmpty)
 
         // The counters and length alone are unchanged by this mutation. The queue-order claim must detect it.
-        var reordered = machine.state
-        reordered.queueIDs[0].swapAt(0, 1)
-        let wrongQueue = Machine._machineForRefinement(reordered, configuration: configuration)
+        var reorderedQueueIDs = machine.queueIDs
+        reorderedQueueIDs[0].swapAt(0, 1)
+        let wrongQueue = machine.replacing(queueIDs: reorderedQueueIDs)
         #expect(try wrongQueue.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1) == [.firstInFirstOut])
 
         try machine.send(.accept(wire: 1))
         try machine.send(.pick)
-        #expect(machine.state.queueIDs == [[1], []])
-        #expect(machine.state.lastRemoved == 0)
+        #expect(machine.queueIDs == [[1], []])
+        #expect(machine.lastRemoved == 0)
         #expect(try machine.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1).isEmpty)
-        var wrong = machine.state
-        wrong.lastRemoved = 1
-        let wrongRemoval = Machine._machineForRefinement(wrong, configuration: configuration)
+        let wrongRemoval = machine.replacing(lastRemoved: 1)
         #expect(try wrongRemoval.violatedInvariants(checking: [.firstInFirstOut], atLevel: 1) == [.firstInFirstOut])
 
         // An intervening process turn is not a removal. The remaining message is still the next one to deliver.
         try machine.send(.enable(step: 3))
         try machine.send(.pick)
-        #expect(machine.state.ran == 3 && machine.state.lastRemoved == -1)
-        #expect(machine.state.queueIDs == [[1], []])
+        #expect(machine.ran == 3 && machine.lastRemoved == -1)
+        #expect(machine.queueIDs == [[1], []])
         try machine.send(.pick)
-        #expect(machine.state.ran == 1 && machine.state.lastRemoved == 1)
-        #expect(machine.state.queueIDs == [[], []])
+        #expect(machine.ran == 1 && machine.lastRemoved == 1)
+        #expect(machine.queueIDs == [[], []])
         #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
     }
 
     // MARK: The decisions, written out by hand
-
-    @Test("A request goes to its first matching wire, otherwise its first matching output, otherwise nowhere")
-    func requestRoutingIsTheRule() {
-        let masks: [[Bool]] = [[], [false], [true], [false, false], [false, true], [true, false], [true, true]]
-        for wires in masks {
-            for outputs in masks {
-                let expected = wires.firstIndex(of: true).map { $0 + 1 }
-                    ?? outputs.firstIndex(of: true).map { -($0 + 1) } ?? 0
-                #expect(SystemScheduling.requestRoute(wireMatches: wires, passthroughMatches: outputs) == expected)
-            }
-        }
-    }
 
     @Test("A return always requires its original operation and valid recipient binding")
     func returnRoutingIsTheRule() throws {
@@ -239,39 +227,35 @@ struct SystemSchedulingModelTests {
                                                          recipientMatches: recipientMatches) == expected)
                     let route = Machine.Action.routeReturn(wire: 1, retired: retired, operationMatches: operationMatches,
                                                            recipientMatches: recipientMatches)
-                    var machine = try Machine.makeMachine(configuration: config)
+                    var machine = try Machine(configuredWith: config)
                     // An empty wire cannot route a return. A real request first occupies the wire.
                     #expect(try !machine.isEnabled(route))
                     try machine.send(.input(box: 1, first: 1, second: 0))
                     try machine.send(.accept(wire: 1))
                     try machine.send(route)
-                    #expect(machine.state.queueIDs == [[0]])
-                    #expect(machine.state.accepting.contains(1) == (expected != .invalid))
+                    #expect(machine.queueIDs == [[0]])
+                    #expect(machine.accepting.contains(1) == (expected != .invalid))
                     #expect(try machine.isEnabled(.pick) == (expected != .invalid))
                     if expected != .invalid {
                         try machine.send(.pick)
-                        #expect(machine.state.lastRemoved == 0)
-                        #expect(machine.state.queueIDs == [[]])
+                        #expect(machine.lastRemoved == 0)
+                        #expect(machine.queueIDs == [[]])
                     } else {
                         // Neither an invalid operation nor an invalid binding can inherit the prior accepting mark, even after retirement.
-                        #expect(machine.state.queueIDs == [[0]])
-                        #expect(SystemScheduling.isUnaccepted(queued: machine.state.length[0], accepted: false))
+                        #expect(machine.queueIDs == [[0]])
+                        #expect(SystemScheduling.isUnaccepted(queued: machine.length[0], accepted: false))
                     }
                 }
             }
         }
     }
 
-    @Test("Retirement matches the exact role and copy, and a live address collision blocks a new call")
+    @Test("Retirement matches the exact role and copy")
     func callerLifetimeIsTheRule() {
         #expect(SwiftTLA.AdmissionRules.retiresCaller(sameRole: true, sameCopy: true))
         #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: true, sameCopy: false))
         #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: false, sameCopy: true))
         #expect(!SwiftTLA.AdmissionRules.retiresCaller(sameRole: false, sameCopy: false))
-        for collisions in [[], [false], [false, false], [true], [true, false], [false, true], [true, true]] {
-            let count = collisions.filter { $0 }.count
-            #expect(SystemScheduling.admitsCaller(collisions: collisions) == (count == 0))
-        }
     }
 
     @Test("Only an unfinished process with no successor stops a process model")
@@ -288,9 +272,10 @@ struct SystemSchedulingModelTests {
     @Test("An overtake without spending an earlier position violates the scheduler's progress claim")
     func overtakingWithoutProgressIsRejected() throws {
         let configuration = Self.processesOnly(3, oldestFirst: true)
-        var state = try Machine.makeMachine(configuration: configuration).state
-        state.overtaken[2] = 1
-        let incorrect = Machine._machineForRefinement(state, configuration: configuration)
+        let state = try Machine(configuredWith: configuration)
+        var stateOvertaken = state.overtaken
+        stateOvertaken[2] = 1
+        let incorrect = state.replacing(overtaken: stateOvertaken)
         #expect(try incorrect.violatedInvariants(checking: [.overtakingUsesEarlierPositions], atLevel: 1)
             == [.overtakingUsesEarlierPositions])
     }
@@ -306,7 +291,7 @@ struct SystemSchedulingModelTests {
         }
     }
 
-    @Test("A step is refused exactly when a queue that held a message gets more than its own wire's capacity")
+    @Test("Each wire reserves its complete batch against its own capacity")
     func admissionIsTheRule() {
         // Wire 1 holds one message, wire 2 three: each queue is held to its own wire's capacity.
         let capacities = [1, 3]
@@ -314,11 +299,13 @@ struct SystemSchedulingModelTests {
             for before in 0...4 {
                 for added in 0...4 {
                     let after = before + added
-                    let refused = before > 0 && added > 0 && after > capacities[wire]
+                    let refused = after > capacities[wire]
                     var lengthBefore = [0, 0], lengthAfter = [0, 0]
                     lengthBefore[wire] = before
                     lengthAfter[wire] = after
-                    #expect(SystemScheduling.admits(before: lengthBefore, after: lengthAfter, capacities: capacities)
+                    var batch = [0, 0]
+                    batch[wire] = added
+                    #expect(SystemScheduling.admits(length: lengthBefore, adding: batch, capacities: capacities)
                         == !refused)
                     #expect(SystemScheduling.withinCapacity(lengthAfter, capacities: capacities)
                         == (after <= capacities[wire]))
@@ -347,7 +334,7 @@ struct SystemSchedulingModelTests {
         // An outside input sends up to two messages, so every capacity here is at least two (see `queueWithinCapacity`).
         let configuration = Self.twoWires(capacities: [2, 3])
         guard let graph = try Self.exhausted(Self.scenario("UnequalCapacities", configuration)) else { return }
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.transitions.keys
         // Wire 2 fills to three; wire 1 refuses a third message.
         #expect(states.contains { $0.length[1] == 3 })
         #expect(states.contains { $0.length[0] == 2 })
@@ -361,7 +348,7 @@ struct SystemSchedulingModelTests {
     func schedulerKeepsTheClaims(count: Int, oldestFirst: Bool) throws {
         guard let graph = try Self.exhausted(Self.scenario("Processes\(count)",
             Self.processesOnly(count, oldestFirst: oldestFirst))) else { return }
-        let states = graph.transitions.keys.map(\.state)
+        let states = graph.transitions.keys
         #expect(Self.actionKinds(graph).isSuperset(of: ["enable", "disable", "pick"]))
         #expect(Set(states.map(\.ready)).count == 1 << count)
         // Oldest first passes a step over at most count - 1 times, and that bound is reached. Round robin keeps no count.
@@ -372,12 +359,12 @@ struct SystemSchedulingModelTests {
     }
 
     /// Sends the steps to a fresh machine for three process steps.
-    private func replay(_ steps: [Machine.Action], oldestFirst: Bool) throws -> [SystemScheduling.State] {
-        var machine = try Machine.makeMachine(configuration: Self.processesOnly(3, oldestFirst: oldestFirst))
-        var states: [SystemScheduling.State] = []
+    private func replay(_ steps: [Machine.Action], oldestFirst: Bool) throws -> [SystemScheduling] {
+        var machine = try Machine(configuredWith: Self.processesOnly(3, oldestFirst: oldestFirst))
+        var states: [SystemScheduling] = []
         for step in steps {
             try machine.send(step)
-            states.append(machine.state)
+            states.append(machine)
         }
         return states
     }
@@ -400,7 +387,7 @@ struct SystemSchedulingModelTests {
     @Test("Nothing is picked while no inside step is enabled")
     func nothingIsPickedWhileQuiet() throws {
         for oldestFirst in [true, false] {
-            var quiet = try Machine.makeMachine(configuration: Self.processesOnly(3, oldestFirst: oldestFirst))
+            var quiet = try Machine(configuredWith: Self.processesOnly(3, oldestFirst: oldestFirst))
             if !oldestFirst {
                 try quiet.send(.enable(step: 1))
                 try quiet.send(.disable(step: 1))
@@ -412,7 +399,7 @@ struct SystemSchedulingModelTests {
             }
             #expect(quiet.snapshot == before)
         }
-        var machine = try Machine.makeMachine(configuration: Self.twoWires())
+        var machine = try Machine(configuredWith: Self.twoWires())
         try machine.send(.input(box: 1, first: 1, second: 0))
         #expect(try !machine.isEnabled(.pick))
     }
@@ -434,6 +421,12 @@ struct SystemSchedulingModelTests {
     func choiceIsTheRule(count: Int) {
         let subsets = (0..<(1 << count)).map { bits in (1...count).filter { bits & (1 << ($0 - 1)) != 0 } }
         for order in Self.permutations(count) {
+            for index in order.indices {
+                var expected = order
+                let turn = expected.remove(at: index)
+                expected.append(turn)
+                #expect(SwiftTLA.AdmissionRules.afterRunning(turn, in: order) == expected)
+            }
             for enabled in subsets {
                 // Oldest first: the enabled step earliest in the order.
                 let oldest = order.first { enabled.contains($0) } ?? 0
@@ -461,7 +454,7 @@ struct SystemSchedulingModelTests {
         for claim in ["enabledStepRuns", "onlyAnEnabledStepIsPicked", "quietExactlyWhenNothingIsEnabled",
                       "idleSystemIsQuiet",
                       "firstInFirstOut", "removedOnlyByAcceptance", "queueWithinCapacity",
-                      "routingChoosesFirstMatch", "stoppingIsTheRule", "overtakingUsesEarlierPositions",
+                      "stoppingIsTheRule", "overtakingUsesEarlierPositions",
                       "oldestFirstChoosesEarliest",
                       "insideSendsAreAdmitted"] {
             #expect(bundle.root.tla.contains(claim))
@@ -492,17 +485,17 @@ extension SystemSchedulingModelTests {
     @Test("An earlier pick cannot satisfy a new obligation while the same process stays ready")
     func progressPhasesRequireFreshPicks() throws {
         for oldestFirst in [false, true] {
-            var machine = try Machine.makeMachine(configuration: Self.processesOnly(2, oldestFirst: oldestFirst))
+            var machine = try Machine(configuredWith: Self.processesOnly(2, oldestFirst: oldestFirst))
             try machine.send(.enable(step: 1))
             try machine.send(.enable(step: 2))
-            #expect(machine.state.progress == [false, false])
+            #expect(machine.progress == [false, false])
             try machine.send(.pick)
-            #expect(machine.state.progress == [true, false])
+            #expect(machine.progress == [true, false])
             try machine.send(.pick)
-            #expect(machine.state.progress == [true, true])
+            #expect(machine.progress == [true, true])
             try machine.send(.pick)
-            #expect(machine.state.progress == [false, true])
-            #expect(machine.state.ready == [1, 2])
+            #expect(machine.progress == [false, true])
+            #expect(machine.ready == [1, 2])
         }
     }
 
@@ -510,47 +503,63 @@ extension SystemSchedulingModelTests {
     func wireAndProcessPhases() throws {
         let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 1,
                                    capacities: [2], oldestFirst: false)
-        var machine = try Machine.makeMachine(configuration: config)
-        try machine.send(.input(box: 1, first: 1, second: 1))
+        var machine = try Machine(configuredWith: config)
+        try machine.send(.input(box: 1, first: 1, second: 0))
         try machine.send(.accept(wire: 1))
         try machine.send(.answer(step: 1, sending: 1))
-        #expect(machine.state.removed == [0])
-        #expect(machine.state.progress == [false])
-        #expect(try machine._systemModel().phases == [false, false])
+        #expect(machine.removed == [0])
+        #expect(machine.progress == [false])
+        #expect(machine.phases == [false, false])
 
         for (removed, phase) in [(1, true), (2, true), (0, false)] {
             try machine.send(.pick)
-            #expect(machine.state.ran == 1)
-            #expect(machine.state.length == [2])
-            #expect(machine.state.removed == [removed])
-            #expect(machine.state.progress == [false])
-            #expect(try machine._systemModel().phases == [phase, false])
+            #expect(machine.ran == 1)
+            #expect(machine.length == [1] && machine.queueIDs == [[removed]])
+            #expect(machine.removed == [removed])
+            #expect(machine.progress == [false])
+            #expect(machine.phases == [phase, false])
         }
 
         try machine.send(.enable(step: 2))
         try machine.send(.pick)
-        #expect(machine.state.ran == 2)
-        #expect(machine.state.removed == [0])
-        #expect(machine.state.progress == [true])
-        #expect(try machine._systemModel().phases == [false, true])
+        #expect(machine.ran == 2)
+        #expect(machine.removed == [0])
+        #expect(machine.progress == [true])
+        #expect(machine.phases == [false, true])
     }
 
-    @Test("A delivery that replaces a full queue’s front is admitted at its actual edge")
+    @Test("A delivery reserves its reply before taking the front, even on the same queue")
     func admissionBelongsToThePick() throws {
-        let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
-                                   capacities: [1], oldestFirst: false)
-        var machine = try Machine.makeMachine(configuration: config)
-        try machine.send(.input(box: 1, first: 1, second: 0))
-        try machine.send(.accept(wire: 1))
-        try machine.send(.answer(step: 1, sending: 1))
+        func waiting(capacity: Int) throws -> Machine {
+            let config = Configuration(boxes: 1, senders: [1], receivers: [1], processes: 0,
+                                       capacities: [capacity], oldestFirst: false)
+            var machine = try Machine(configuredWith: config)
+            try machine.send(.input(box: 1, first: 1, second: 0))
+            try machine.send(.accept(wire: 1))
+            try machine.send(.answer(step: 1, sending: 1))
+            return machine
+        }
+
+        var full = try waiting(capacity: 1)
+        let before = full.snapshot
+        #expect(try !full.isEnabled(.pick))
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "chosen != 0 does not hold")) {
+            try full.send(.pick)
+        }
+        #expect(full.snapshot == before)
+        try full.send(.answer(step: 1, sending: 0))
+        try full.send(.pick)
+        #expect(full.lastRemoved == 0 && full.length == [0] && full.ranSent == 0)
+
+        var machine = try waiting(capacity: 2)
+        #expect(try machine.isEnabled(.pick))
         try machine.send(.pick)
-        #expect(machine.state.ranAdmitted)
-        #expect(machine.state.ranSent == 1)
-        #expect(machine.state.length == [1])
+        #expect(machine.lastRemoved == 0 && machine.queueIDs == [[1]])
+        #expect(machine.ranAdmitted)
+        #expect(machine.ranSent == 1)
+        #expect(machine.length == [1])
         #expect(try machine.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1).isEmpty)
-        var wrong = machine.state
-        wrong.ranAdmitted = false
-        let rejected = Machine._machineForRefinement(wrong, configuration: config)
+        let rejected = machine.replacing(ranAdmitted: false)
         #expect(try rejected.violatedInvariants(checking: [.insideSendsAreAdmitted], atLevel: 1) == [.insideSendsAreAdmitted])
     }
 }
@@ -579,9 +588,21 @@ private struct StarvingScheduler {
 extension SystemSchedulingModelTests {
     @Test("An unfair pick loop with a stale last pick violates fresh progress")
     func unfairNegativeControl() throws {
-        let scenario = CheckRequest<StarvingScheduler.Machine>(
+        let scenario = CheckRequest<StarvingScheduler>(
             "StarvingScheduler", checking: [.enabledStepRuns], deadlock: nil)
         let graph = try scenario.explore(maximumStates: 200_000)
         #expect(graph.temporalResults[.enabledStepRuns]?.status == .violated)
+    }
+}
+
+private extension SystemScheduling {
+    func replacing(queueIDs queueIDsValue: [[Int]]? = nil, lastRemoved lastRemovedValue: Int? = nil,
+        ranAdmitted ranAdmittedValue: Bool? = nil, overtaken overtakenValue: [Int]? = nil) -> Self {
+        Self(boxes: boxes, senders: senders, receivers: receivers, processes: processes, capacities: capacities,
+            oldestFirst: oldestFirst, length: length, sent: sent, removed: removed,
+            queueIDs: queueIDsValue ?? queueIDs, lastRemoved: lastRemovedValue ?? lastRemoved,
+            accepting: accepting, replies: replies, ready: ready, order: order, ran: ran, outcome: outcome,
+            ranAccepted: ranAccepted, ranSent: ranSent, ranAdmitted: ranAdmittedValue ?? ranAdmitted,
+            progress: progress, overtaken: overtakenValue ?? overtaken)
     }
 }

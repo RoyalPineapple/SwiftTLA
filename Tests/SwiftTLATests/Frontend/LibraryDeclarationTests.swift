@@ -1,26 +1,63 @@
 import Foundation
+import SwiftTLACompilerSupport
+import SwiftTLAModelExpansion
 import enum SwiftTLAGateCore.Gate
 import SharedTypeFixtures
+import SwiftTLAMacros
+import SwiftTLATesting
+@testable import LinkedLibraryFixtures
 import Testing
 @testable import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
-    @Test("A model with an owned member under a plugin's own model macro starts, with its output graph")
-    func pluginMacroModelWithMembers() throws {
-        #expect(LibraryHoldingModel._swiftTLAOutputGraph.members.keys.sorted() == ["counter"])
-        #expect(try LibraryHoldingModel.Machine.initialMachines().count == 1)
+    @Test("The imported claim fails on the pulse before the private handler drains it")
+    func pendingPulseWitness() async throws {
+        let report = try await #check(LibraryPulseCounter.self, failing: \.caughtUp)
+        #expect(report.outcome == .violated("caughtUp"))
+        let steps = try #require(report.trace?.steps)
+        try #require(steps.count == 2)
+        let events = try #require(steps[1].turn?.events)
+        #expect(events.moves.map(\.path) == ["source"])
+        #expect(events.moves.map(\.action) == ["fire"])
+        #expect(events.pending.map(\.effect) == ["pulse"])
+        #expect(events.delivered.isEmpty)
+        #expect(steps[1].state["counter.count"] == "0")
+    }
+
+    @Test("An imported helper sees the pending pulse and the private handler's committed effect")
+    func importedHelperInMemberOnlyHolder() throws {
+        var machine = try _CheckedSubject<LibraryPulseCounter>(configuredWith: .init())
+        #expect(try machine._systemModel().caughtUp)
+        try machine.step(._inside_source(.fire))
+        let pending = try machine._systemModel()
+        #expect(!pending.caughtUp)
+        #expect(pending.counter.count == 0)
+        try machine.step(.deliver_source_outputs)
+        let delivered = try machine._systemModel()
+        #expect(delivered.caughtUp)
+        #expect(delivered.counter.count == 1)
+    }
+
+    @Test("An owned counter runs the imported library action")
+    func importedLibraryInOwnedMember() throws {
+        let starts = try _CheckedSubject<LibraryHoldingModel>.initialMachines()
+        try #require(starts.count == 1)
+        var machine = starts[0]
+        #expect(try machine._systemModel().counter.count == 0)
+        _ = try machine.send(.advance)
+        #expect(try machine._systemModel().counter.count == 1)
     }
 
     @Test("a linked authored function runs in the native step")
     func linkedFunctionPreservesCheckedArithmetic() throws {
-        var machine = try LibraryCounterModel.Machine.makeMachine()
+        var machine = try LibraryCounterModel(configuredWith: .init())
         try machine.send(.advance)
-        #expect(machine.state.count == 1)
+        #expect(machine.count == 1)
     }
 
-    /// Reuse the Swift bodies supplied by the macro plugin, including an alternate
+    /// Check the imported Swift bodies, including an alternate
     /// linked type with the same Swift name for the wrong-body control.
     private struct LinkedModel {
         let compiled: CompiledModel
@@ -28,16 +65,14 @@ struct LibraryDeclarationTests {
         let name: String
 
         init(_ name: String, counter: any TLALinked.Type = CounterLibrary.self) throws {
-            let file = testSourceFile("LibraryDeclarationFixtures.swift")
-            let plugin = testSourceFile("../LibraryFixturePlugin/Plugin.swift")
+            let file = testSourceFile("../LinkedLibraryFixtures/LibraryDeclarationFixtures.swift")
             let linked: [any TLALinked.Type] = [counter, NestedOuterLibrary.self, NestedInnerLibrary.self]
             self.name = name
             compiled = try CompiledModel(contentsOf: file, declarationNamed: name, linked: TLAStandardLibrary.linked + linked)
-            result = try Self.check(source: String(contentsOf: file, encoding: .utf8), linked: linked,
-                plugin: String(contentsOf: plugin, encoding: .utf8))
+            result = try Self.check(source: String(contentsOf: file, encoding: .utf8), linked: linked)
         }
 
-        static func check(source: String, linked: [any TLALinked.Type], plugin: String? = nil) throws -> Gate.Result {
+        static func check(source: String, linked: [any TLALinked.Type]) throws -> Gate.Result {
             var files: [(file: String, source: String)] = []
             var seen: Set<ObjectIdentifier> = []
             for library in linked where seen.insert(ObjectIdentifier(library)).inserted {
@@ -46,14 +81,11 @@ struct LibraryDeclarationTests {
                 }
                 files.append(("Library\(files.count).swift", "@TLALibrary " + body))
             }
-            var libraries = ["SharedTypeFixtures": files]
-            if let plugin { libraries["LibraryFixturePlugin"] = [("Plugin.swift", plugin)] }
-            let input = plugin == nil && !files.isEmpty ? "import SharedTypeFixtures\n" + source : source
-            return Gate.check(sources: [("Model.swift", input)], libraries: libraries)
+            return Gate.check(sources: [("Model.swift", source)], libraries: ["SharedTypeFixtures": files])
         }
 
         func bundle(_ configuration: ConfiguredLibraryModel.Configuration) throws -> TLAModuleBundle {
-            let scenario = CheckRequest<ConfiguredLibraryModel.Machine>("configuration", configuration: configuration,
+            let scenario = CheckRequest<ConfiguredLibraryModel>("configuration", configuration: configuration,
                 checking: [], deadlock: nil)
             return try CheckedGraphSpecification(result: result, identity: compiled.validatedIdentity(for: scenario),
                 scenario: scenario).tlaBundle
@@ -77,10 +109,10 @@ struct LibraryDeclarationTests {
         #expect(Model.Configuration.modelCompilationIdentity == original.compiled.program.identity.value)
         #expect(changedLink.compiled.program.identity != original.compiled.program.identity)
 
-        var machine = try Model.Machine.makeMachine(configuration: configuration)
-        #expect(machine.state.count == 0)
+        var machine = try Model(configuredWith: configuration)
+        #expect(machine.count == 0)
         try machine.send(.advance)
-        #expect(machine.state.count == 4)
+        #expect(machine.count == 4)
         let selected = try original.bundle(configuration)
         #expect(selected == (try original.bundle(parameters: configuration.formalParameters())))
         try selected.validateDeclaredClosure()
@@ -145,10 +177,12 @@ struct LibraryDeclarationTests {
 
     @Test("The nested library definitions precede their direct and transitive consumers")
     func nestedLibraryInstancePrecedesConsumers() throws {
-        var machine = try NestedLibraryModel.Machine.makeMachine()
-        #expect(!machine.state.flag)
+        var machine = try NestedLibraryModel(configuredWith: .init())
+        #expect(!machine.flag)
+        #expect(try machine.matchedReachabilityProperties(checking: [.canAdvance]) == [.canAdvance])
         try machine.send(.advance)
-        #expect(machine.state.flag)
+        #expect(machine.flag)
+        #expect(try machine.matchedReachabilityProperties(checking: [.canAdvance]).isEmpty)
 
         let bundle = try LinkedModel("NestedLibraryModel").bundle()
         try bundle.validateDeclaredClosure()
@@ -183,7 +217,8 @@ struct LibraryDeclarationTests {
 
     private static func counterBundle(_ source: String, linked: [any TLALinked.Type]) throws -> TLAModuleBundle {
         let compiled = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: linked)
-        let result = try LinkedModel.check(source: source, linked: linked)
+        let input = linked.isEmpty ? source : "import SharedTypeFixtures\n" + source
+        let result = try LinkedModel.check(source: input, linked: linked)
         return try CheckedGraphSpecification(result: result, declaration: "LibraryCounter",
             validation: ("Counter", compiled.program.identity)).tlaBundle
     }
@@ -195,6 +230,9 @@ struct LibraryDeclarationTests {
         #expect(bundle.tla.contains("CounterLibrary_plusOne("))
         #expect(bundle.tla.contains("CounterLibrary_advance("))
         #expect(!bundle.tla.contains("unused("))
+        let unimported = try LinkedModel.check(source: source, linked: [CounterLibrary.self])
+        #expect(!unimported.diagnostics.isEmpty)
+        #expect(unimported.declarations.isEmpty)
         let missing = try LinkedModel.check(source: source, linked: [])
         #expect(!missing.diagnostics.isEmpty)
         do {
@@ -205,11 +243,7 @@ struct LibraryDeclarationTests {
         }
     }
 
-    private enum LinkedRow: TLALinked {
-        static var tlaSwiftName: String { "EdgeRow" }
-        static let body = "struct EdgeRow: Hashable, Sendable { let targets: [Int] }"
-        static var tlaLinkage: TLALinkage { .source(body) }
-    }
+    private static let row = "struct EdgeRow: Hashable, Sendable { let targets: [Int] }"
 
     private enum RowLookup: TLALinked {
         static var tlaSwiftName: String { "RowLookup" }
@@ -236,11 +270,13 @@ struct LibraryDeclarationTests {
 
     @Test func aLinkedLibrarySubscriptsAnArrayInASharedRecord() throws {
         let source = Self.rowClient()
-        let linked = TLAStandardLibrary.linked + [LinkedRow.self, RowLookup.self]
-        let compiled = try CompiledModel(fixtureSource: source, declarationNamed: "RowClient", linked: linked)
+        let files = ["@TLAShared " + Self.row, "@TLALibrary " + RowLookup.body]
+        let target = try MacroExpansionHost.sourceDeclarations(in: files.map(MacroExpansionHost.parseEngineSource))
+        let declaration = try CompiledModel.sourceDeclaration(in: source, named: "RowClient")
+        let compiled = try CompiledModel(declaration: declaration, links: LinkedDeclarations(TLAStandardLibrary.linked, target: target))
         _ = try compiled.nativeMembers()
         let checked = Gate.check(sources: [("RowClient.swift", "import Rows\n" + source)], libraries: [
-            "Rows": [("EdgeRow.swift", "@TLAShared " + LinkedRow.body), ("RowLookup.swift", "@TLALibrary " + RowLookup.body)]
+            "Rows": [("EdgeRow.swift", files[0]), ("RowLookup.swift", files[1])]
         ])
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let bundle = try CheckedGraphSpecification(result: checked, declaration: "RowClient",
@@ -252,7 +288,7 @@ struct LibraryDeclarationTests {
     }
 
     @Test func aCallerRecordCannotSupplyAMissingLibraryDependency() throws {
-        let source = Self.rowClient(nested: LinkedRow.body)
+        let source = Self.rowClient(nested: Self.row)
         let linked = TLAStandardLibrary.linked + [RowLookup.self]
         // The same declaration inside the caller is sufficient for the field, but invisible to RowLookup.
         _ = try CompiledModel(fixtureSource: source.replacingOccurrences(of: "RowLookup.matches(row, at: 0)",
@@ -403,5 +439,22 @@ struct LibraryDeclarationTests {
             #expect(without == withLinks)
             #expect(try plain.nativeMembers().map(\.description) == linked.nativeMembers().map(\.description))
         }
+    }
+}
+
+// Alternative linked definitions belong only to the wrong-body and ambiguity controls.
+public enum FirstLibraryNamespace {
+    @TLALibrary
+    public enum CounterLibrary {
+        public static func advance(_ value: Int) -> Int { value + 101 }
+        public static func contains(_ value: Int) -> Bool { value == 1 }
+    }
+}
+
+public enum SecondLibraryNamespace {
+    @TLALibrary
+    public enum CounterLibrary {
+        public static func advance(_ value: Int) -> Int { value + 202 }
+        public static func contains(_ value: Int) -> Bool { value == 2 }
     }
 }

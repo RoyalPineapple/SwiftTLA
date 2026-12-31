@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum SailfishConsensusChecks {
-    package typealias Run = PortCheck<SailfishConsensus.Machine>
+    package typealias Run = PortCheck<SailfishConsensus>
 
     package static var threeNodes: Run {
         get throws {

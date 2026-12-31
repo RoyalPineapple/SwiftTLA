@@ -4,6 +4,8 @@ import SwiftTLA
 
 package enum MachineValidationEvidenceError: Error, Equatable {
     case invalidPropertyName
+    case missingDiscoveryLevel
+    case inconsistentDiscovery(id: Int)
 }
 
 private struct MachineValidationProfile: Encodable {
@@ -39,8 +41,8 @@ package enum MachineValidationEvidence {
         maximumStates: Int, stopOnViolation: Bool,
         stopOnReachability: Bool = false,
         checking: ModelChecks<Scenario.Property>? = nil,
-        fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = [],
-        fairnessFailure: (any Error)? = nil, retaining: Bool = false, to output: URL
+        fairness: [MachineFairnessCondition<Scenario.Machine.Identity, Scenario.Machine.Action>] = [],
+        fairnessFailure: (any Error)? = nil, retaining: Bool = false, linked: LinkedProjection? = nil, to output: URL
     ) throws -> (summary: MachineValidationSummary<Scenario.Property>, graph: CheckedGraph<Scenario.Machine>?) {
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let propertyNames = scenario.formalPropertyNames
@@ -81,14 +83,15 @@ package enum MachineValidationEvidence {
                 throw BinaryGraphEvidenceError.invalid("action count")
             }
             actionIDs[action] = id
-            try writer.action(id: id, name: machine.formalCall(for: action).description)
+            let call = try machine.formalCall(for: action)
+            try writer.action(id: id, name: (linked?.action(call) ?? call).description)
             previousAction = (action, id)
             return id
         }
 
-        func encode(_ snapshot: Scenario.Machine.Snapshot, observation: MachineValidationObservation<Scenario.Machine>,
+        func encode(_ snapshot: Scenario.Machine.Identity, observation: MachineValidationObservation<Scenario.Machine>,
                     sampled: Bool = false) throws -> [UInt8]? {
-            guard let level = observation.checkingLevel else { throw ExplorationError.configurationMismatch }
+            guard let level = observation.checkingLevel else { throw MachineValidationEvidenceError.missingDiscoveryLevel }
             let start = sampled ? DispatchTime.now().uptimeNanoseconds : 0
             var projectionTime: UInt64 = 0
             defer {
@@ -120,7 +123,7 @@ package enum MachineValidationEvidence {
                     projection: {
                         let full = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level)
                         if sampled { projectionTime = DispatchTime.now().uptimeNanoseconds - start }
-                        return full
+                        return try linked?.state(full) ?? full
                     })
                 return nil
             }
@@ -156,7 +159,9 @@ package enum MachineValidationEvidence {
             let event = observation.event
             switch event {
             case .state(let id, let snapshot, let isInitial, let predecessor, _):
-                guard id == stateEvents, isInitial == (predecessor == nil) else { throw ExplorationError.configurationMismatch }
+                guard id == stateEvents, isInitial == (predecessor == nil) else {
+                    throw MachineValidationEvidenceError.inconsistentDiscovery(id: id)
+                }
                 stateEvents += 1
                 let sampled = stateEvents % 256 == 1
                 let full = try encode(snapshot, observation: observation, sampled: sampled)

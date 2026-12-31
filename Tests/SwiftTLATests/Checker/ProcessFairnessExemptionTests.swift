@@ -12,7 +12,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("An external input cannot discharge the weak fairness of a single process")
     func soloProgress() throws {
-        let machine = try SoloWorker.Machine.makeMachine()
+        let machine = try SoloWorker(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         try #require(conditions.count == 1)
         #expect(!conditions[0].isStrong)
@@ -20,7 +20,7 @@ struct ProcessFairnessExemptionTests {
         #expect(!conditions[0].matches(.post))
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.temporalResults[.finishes]?.status == .satisfied)
-        let model = try CheckedTurn(machine: SoloWorker.Machine.self, in: fixture)
+        let model = try CheckedTurn(machine: SoloWorker.self, in: fixture)
         let obligations = model.bundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
         try #require(obligations.count == 1)
         #expect(obligations[0].contains("finish"))
@@ -29,7 +29,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("A strong process can wait forever at an exempt step")
     func strongExemption() throws {
-        let machine = try StrongWorker.Machine.makeMachine()
+        let machine = try StrongWorker(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         try #require(conditions.count == 1)
         #expect(conditions[0].isStrong)
@@ -37,7 +37,7 @@ struct ProcessFairnessExemptionTests {
         #expect(!conditions[0].matches(.waitForInput))
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10)
         #expect(graph.temporalResults[.finishes]?.status == .violated)
-        let model = try CheckedTurn(machine: StrongWorker.Machine.self, in: fixture)
+        let model = try CheckedTurn(machine: StrongWorker.self, in: fixture)
         let obligations = model.bundle.tla.split(separator: "\n").filter { $0.contains("SF_") }
         try #require(obligations.count == 1)
         #expect(obligations[0].contains("finish"))
@@ -72,7 +72,7 @@ struct ProcessFairnessExemptionTests {
         #expect(violation.status == .violated)
         let lasso = try #require(violation.witness)
         #expect(lasso.cycle.first == lasso.cycle.last)
-        #expect(lasso.cycle.allSatisfy { !$0.state.bobOwns })
+        #expect(lasso.cycle.allSatisfy { !$0.bobOwns })
         #expect(!lasso.cycleActions.isEmpty && lasso.cycleActions.allSatisfy { $0 == nil })
         #expect(empty.description.contains("Checked fair cycle"))
         #expect(empty.description.contains("unchanged (implicit stutter)"))
@@ -104,11 +104,11 @@ struct ProcessFairnessExemptionTests {
         #expect(strict.temporalResults[.Entered]?.status == .satisfied)
         #expect(relaxed.temporalResults[.Entered]?.status == .violated)
         struct Edge: Hashable {
-            let source: ScenarioFairnessSelectionModel.Machine.Snapshot
+            let source: ScenarioFairnessSelectionModel
             let action: ScenarioFairnessSelectionModel.Action
-            let target: ScenarioFairnessSelectionModel.Machine.Snapshot
+            let target: ScenarioFairnessSelectionModel
         }
-        func edges(_ graph: ReachabilityGraph<ScenarioFairnessSelectionModel.Machine>) -> Set<Edge> {
+        func edges(_ graph: ReachabilityGraph<ScenarioFairnessSelectionModel>) -> Set<Edge> {
             Set(graph.transitions.flatMap { source, outgoing in
                 outgoing.map { Edge(source: source, action: $0.action, target: $0.target) }
             })
@@ -144,8 +144,8 @@ struct ProcessFairnessExemptionTests {
 
     @Test("A profile omitting all process turns removes the obligation without removing edges")
     func omitsAllProcessTurnFairness() throws {
-        typealias Machine = ScenarioFairnessSelectionModel.Machine
-        let active = try Machine.makeMachine()
+        typealias Machine = ScenarioFairnessSelectionModel
+        let active = try Machine(configuredWith: .init())
         let run = try #require(try ScenarioFairnessSelectionModel.scenarios().first { $0.name == "noFairness" })
         let start = try #require(try run.initialMachines().first)
         #expect(start.snapshot == active.snapshot)
@@ -167,14 +167,14 @@ struct ProcessFairnessExemptionTests {
 
     @Test("process fairness is one obligation over all eligible atomic steps")
     func groupedProcessFairness() throws {
-        let machine = try ProcessFairnessGroupModel.Machine.makeMachine()
+        let machine = try ProcessFairnessGroupModel(configuredWith: .init())
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 1)
         let first = try #require(machine.successors().first)
         let second = try #require(first.machine.successors().first)
         #expect(conditions[0].matches(first.action))
         #expect(conditions[0].matches(second.action))
-        let rendered = try CheckedTurn(machine: ProcessFairnessGroupModel.Machine.self, in: fixture)
+        let rendered = try CheckedTurn(machine: ProcessFairnessGroupModel.self, in: fixture)
         let obligations = rendered.bundle.tla.split(separator: "\n").filter { $0.contains("WF_") }
         try #require(obligations.count == 1)
         #expect(obligations[0].contains("WF_vars(first(member) \\/ second(member))"))
@@ -185,7 +185,7 @@ struct ProcessFairnessExemptionTests {
 
     @Test("an exempt entry step permits a generated-machine stuttering counterexample")
     func exemptEntry() throws {
-        let machine = try ProcessFairnessExemptionModel.Machine.makeMachine()
+        let machine = try ProcessFairnessExemptionModel(configuredWith: .init())
         let native = try ReachabilityGraph(initialMachines: [machine], maximumStates: 10,
             checking: .init(properties: [.Entered], checkDeadlock: false))
         #expect(native.transitions.count == 4)
@@ -195,7 +195,7 @@ struct ProcessFairnessExemptionTests {
         #expect(witness.cycle == [machine.snapshot, machine.snapshot])
         #expect(witness.cycleActions == [nil])
         #expect(try machine.fairnessConditions().count == 1)
-        let rendered = try CheckedTurn(machine: ProcessFairnessExemptionModel.Machine.self, in: fixture)
+        let rendered = try CheckedTurn(machine: ProcessFairnessExemptionModel.self, in: fixture)
         #expect(rendered.bundle.tla.contains("vars == <<entered, position>>"))
         let fairness = rendered.bundle.tla.split(separator: "\n").filter { $0.contains("WF_") }.joined()
         #expect(fairness.contains("WF_vars(cs(member))"))

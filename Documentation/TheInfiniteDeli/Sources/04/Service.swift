@@ -6,7 +6,7 @@ import Testing
 
 @Test func lunchHour() async throws {
     let events = Mutex([Street.Output]())
-    let street = try await Street.Machine.Actor(configuration: .init(menu: [.reuben])) {
+    let street = try await Street.Actor(configuration: .init(menu: [.reuben])) {
         output, _, _ in events.withLock { $0.append(output) }
     }
     for _ in 1...10 {

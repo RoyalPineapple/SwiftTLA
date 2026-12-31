@@ -8,9 +8,9 @@ the upstream examples, this pipeline, or GitHub Actions.
 
 The authored ports live in `Examples/Sources/UpstreamPorts`. The `tlc-validate` tool uses registered scenarios to compare native execution with TLC.
 
-Before rendering, the tool checks the registered machine identity and the SHA-256 digests of the Swift sources recorded by the build plugin. Changing a refinement target or a linked library also requires a rebuild. A matching digest establishes which source was compiled. The graph comparison checks its behavior.
+At build time, the plugin stores each checked model with a digest of its compiler inputs. It binds the artifact’s path and SHA-256 digest to the native model. Rebuild when a refinement target or imported library changes.
 
-`CorpusRenderBatch` passes the verified files to the gate. `CheckedGraphSpecification` applies the scenario settings and asks Export for a comparison bundle. Export supplies the formal identifiers and the operators for claims, assertions and failures. The tool uses these names to select checks and relate counterexamples to native events. It reads each upstream reference configuration separately.
+Before rendering, the tool verifies the artifact digest, decodes the checked model and checks the declaration and file identity. `CheckedGraphSpecification` applies the scenario settings and asks Export for a comparison bundle. Export supplies the formal identifiers and the operators for claims, assertions and failures. The tool uses these names to select checks and relate counterexamples to native events. It reads each upstream reference configuration separately.
 
 The native checker and TLC use separate transition and property logic. Their
 output adapters write the same evidence format for comparison. If the parity

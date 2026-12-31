@@ -16,7 +16,7 @@ struct GeneratedParameterSymmetryModel {
 }
 
 extension GeneratedParameterSymmetryModel {
-    static func scenarios() throws -> [CheckRequest<Machine>] {
+    static func scenarios() throws -> [CheckRequest<Self>] {
         [
             .init("first", configuration: .init(members: [1, 2]), checking: [.TypeOK], symmetry: "membersSymmetry"),
             .init("second", configuration: .init(members: [3, 4]), checking: [.TypeOK], symmetry: "membersSymmetry")

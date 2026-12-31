@@ -6,9 +6,9 @@ struct ProcedureCaseCollisionTests {
     @Test("Declared inputs reserve their Swift names before procedure and termination cases are generated")
     func collisionPreservesActions() throws {
         typealias Worker = ProcedureCaseCollisionWorker
-        typealias Machine = Worker.Machine
+        typealias Machine = Worker
         typealias Action = Worker.Action
-        var machine = try Machine.makeMachine()
+        var machine = try Machine(configuredWith: .init())
         let actions: [Action] = [.begin, .procedure_Measure_done_2, .finish,
                                  .procedure_Measure_done, .Terminating, .Terminating_3]
         #expect(Set(Action.allCases) == Set(actions))
@@ -38,26 +38,29 @@ struct ProcedureCaseCollisionTests {
         ]
         for row in rows {
             #expect(try machine.enabledActions() == [row.action])
+            let before = machine.snapshot
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "\(row.action) is a step inside the model, not an input")) {
-                _ = try machine._liveInputOutcomes(row.action)
+                try machine.send(row.action)
             }
+            #expect(machine.snapshot == before)
             try machine.step(row.action)
-            #expect(machine.state.value == row.value)
+            #expect(machine.value == row.value)
             #expect(try machine._systemModel().position == row.position)
         }
 
         #expect(try Set(machine.enabledActions()) == [.procedure_Measure_done, .Terminating_3])
         let finished = machine.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "Terminating_3 is a step inside the model, not an input")) {
-            _ = try machine._liveInputOutcomes(.Terminating_3)
+            try machine.send(.Terminating_3)
         }
+        #expect(machine.snapshot == finished)
         try machine.step(.Terminating_3)
         #expect(machine.snapshot == finished)
         try machine.send(.procedure_Measure_done)
-        #expect(machine.state.value == 4)
+        #expect(machine.value == 4)
         #expect(try Set(machine.enabledActions()) == [.Terminating, .Terminating_3])
         try machine.send(.Terminating)
-        #expect(machine.state.value == 5)
+        #expect(machine.value == 5)
         #expect(try machine.enabledActions() == [.Terminating_3])
         let end = machine.snapshot
         try machine.step(.Terminating_3)

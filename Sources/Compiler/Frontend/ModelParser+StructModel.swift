@@ -141,7 +141,7 @@ extension ParserSession {
             sourceScope = sourceScope.extending(binding: name.sourceIdentifierName, to: value,
                 shape: typedFacadeValueType(expression, scope: sourceScope))
         }
-        let methods = Dictionary(grouping: model.model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }) {
+        let methods = Dictionary(grouping: model.layoutMembers.compactMap { $0.decl.as(FunctionDeclSyntax.self) }) {
             $0.name.sourceIdentifierName
         }.filter { _, overloads in
             overloads.contains { method in
@@ -163,7 +163,8 @@ extension ParserSession {
             let needsAssertions = model.checkedModel?.actions.contains { action in
                 action.body.contains { !$0.assertionSites.isEmpty }
             } ?? true
-            captures = needsAssertions ? StructHelperCaptures(definitions, stateRoots: Set(components.variables.map(\.name))) : nil
+            captures = !model.holdsMembers && needsAssertions
+                ? StructHelperCaptures(definitions, stateRoots: Set(components.variables.map(\.name))) : nil
         } catch {
             components.diagnostics.append(error)
             return components
@@ -178,15 +179,9 @@ extension ParserSession {
             }
         }
         for action in model.actions where !action.isProcessTurn {
-            guard let step = parseActionMethod(action, model: model.typeName, helpers: helpers, into: &components) else { continue }
-            if let conflict = captures?.reorderedAssertionRead(in: step.model.statements) {
-                components.diagnostics.append(.init(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after "
-                    + "this action may have written it. Pass the current field as a helper argument.", source: action.function))
-                continue
-            }
-            components.sourceAtomicSteps.append(step)
-            guard let input = action.input else { continue }
-            let name = step.model.label.name
+            guard registerAction(action, model: model, helpers: helpers, captures: captures, into: &components),
+                  let input = action.input else { continue }
+            let name = action.formalName
             let condition: FairnessCondition? = switch input.fairness {
             case .none: nil
             case .weak: .weakFairness(name)
@@ -413,7 +408,7 @@ extension ParserSession {
             components.assumptions.append(.init(body: try predicateBody(), sourceOffset: offset))
         case .constraint:
             components.constraints.append(.init(body: try predicateBody(), sourceOffset: offset))
-        case .invariant where Gate.readsPrevious(property.body):
+        case .invariant where property.check.readsPrevious:
             // A claim about moves: `[][P]_vars`. The machine asks the author's property on each move, with the state
             // before it lent as `previous`; the formula's one leaf stands for that answer.
             let reference = property.displayLabel.map { PropertyReference(name: name, displayLabel: $0) }
@@ -456,7 +451,7 @@ extension ParserSession {
             let syntax = Gate.modelPropertyName(in: written, model: model).map {
                 ExprSyntax(DeclReferenceExprSyntax(baseName: $0))
             } ?? written
-            guard let choice = choiceDomain(syntax, scope: sourceScope), choice.element == type else {
+            guard let choice = choiceDomain(syntax, scope: sourceScope, element: type), choice.element == type else {
                 throw SourceParseDiagnostic(
                     message: "The domain of '\(parameter.name)' is a finite collection of the parameter's type.", source: written)
             }
@@ -474,8 +469,8 @@ extension ParserSession {
 
     /// One `@Action` method as one atomic step: a parameter ranges over the domain written on it as `@In(values)`;
     /// without one, a Bool over both values and a finite enum over its cases. An Int or String needs one.
-    private func parseActionMethod(_ action: StructModelSyntax.ActionMethod, model: String, helpers: StructActionHelpers,
-                                   into components: inout TLASpec) -> AtomicStep? {
+    private func registerAction(_ action: StructModelSyntax.ActionMethod, model: StructModelSyntax, helpers: StructActionHelpers,
+                                captures: StructHelperCaptures?, into components: inout TLASpec) -> Bool {
         algorithmParseFailure = nil
         algorithmFailureSite = nil
         algorithmSourceDiagnostic = nil
@@ -488,11 +483,36 @@ extension ParserSession {
                (try? sourceTypeResolver.resolve(parameter.type)).flatMap(wholeTypeDomain) == nil {
                 declarationLocations.sentByHolder[action.swiftName, default: []].append(index)
             }
-            do {
-                (domain, element) = try parameterDomain(parameter, model: model, holderSends: true)
+            do throws(SourceParseDiagnostic) {
+                if let written = parameter.domain,
+                   let property = Gate.modelPropertyName(in: written, model: model.typeName),
+                   model.memberGetters.contains(property.sourceIdentifierName),
+                   let input = action.input {
+                    // A standalone expansion may not see the member's declaration. Never
+                    // let a layout-only domain stand in for the values of a fairness group.
+                    let grouped = model.properties.contains { property in
+                        guard !property.parameters.isEmpty, let rule = property.check.fairness,
+                              case .group = rule.target else { return false }
+                        return rule.actions.contains(input.name.unescapedSwift)
+                    }
+                    if grouped || input.fairness == .weakEach || input.fairness == .strongEach {
+                        throw SourceParseDiagnostic(message: Gate.fixedFairnessDomain(Name.unescaped(parameter.name)),
+                                                    source: parameter.syntax)
+                    }
+                    // A holder binds an authored turn. Its @In function on the complete
+                    // owner supplies both enumeration and membership. There are no
+                    // independent values to enumerate from the owner's scalar layout.
+                    guard let resolved = try? sourceTypeResolver.resolve(parameter.type) else {
+                        throw SourceParseDiagnostic(message: "The holder needs a known input type.", source: parameter.type)
+                    }
+                    element = resolved
+                    domain = .value(.set([]))
+                } else {
+                    (domain, element) = try parameterDomain(parameter, model: model.typeName, holderSends: true)
+                }
             } catch {
                 components.diagnostics.append(error)
-                return nil
+                return false
             }
             // Keep the authored argument label, but resolve a shadowed state field and its parameter separately.
             let name = (parameter.syntax.secondName ?? parameter.syntax.firstName).sourceIdentifierName
@@ -501,24 +521,41 @@ extension ParserSession {
             bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
             bodyScope = bodyScope.extending(binding: name, to: .variable(binder), shape: element)
         }
+        declarationLocations.actions[action.formalName, default: []].append(
+            action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
+        // The holder already owns the complete checked operation, including all
+        // synchronous child calls. Bind the typed input directly to that body.
+        if model.holdsMembers {
+            guard let identity = model.turnIdentity, let input = action.input else {
+                components.diagnostics.append(.init(message: "Missing the checked holder input.", source: action.function))
+                return false
+            }
+            let reference = AuthoredTurn(position: .input, method: input.name.unescapedSwift, identity: identity)
+            components.actions.append(.init(name: action.formalName, body: .authoredTurn(reference), bindings: bindings))
+            return true
+        }
         guard let statements = parseAlgorithmStatements(action.updates, scope: bodyScope,
             helpers: helpers) else {
             let message = algorithmParseFailure ?? "The action's body is not a supported atomic step."
             components.diagnostics.append(algorithmSourceDiagnostic
                 ?? algorithmFailureSite.map { .init(message: message, source: $0) }
                 ?? .init(message: message, source: action.function))
-            return nil
+            return false
         }
         let step = AtomicStep(model: .init(label: .init(name: action.formalName), statements: statements), bindings: bindings)
         do {
             try step.requireIndependentStep()
         } catch {
             components.diagnostics.append(.init(message: String(describing: error), source: action.function))
-            return nil
+            return false
         }
-        declarationLocations.actions[action.formalName, default: []].append(
-            action.function.positionAfterSkippingLeadingTrivia.utf8Offset)
-        return step
+        if let conflict = captures?.reorderedAssertionRead(in: step.model.statements) {
+            components.diagnostics.append(.init(message: "Helper '\(conflict.helper)' reads '\(conflict.field)' after "
+                + "this action may have written it. Pass the current field as a helper argument.", source: action.function))
+            return false
+        }
+        components.sourceAtomicSteps.append(step)
+        return true
     }
 }
 

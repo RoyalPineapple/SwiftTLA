@@ -80,43 +80,33 @@ enum NestedFieldIdentityFixtures {
         @main struct Client {
             static func main() throws {
                 typealias Model = NestedIdentity
-                let starts = try Model.Machine.initialMachines()
-                precondition(starts.map(\.state.y).sorted() == [2, 5])
+                let starts = try Model.initialMachines()
+                precondition(starts.map(\.y).sorted() == [2, 5])
                 for entry in starts {
-                    let y = entry.state.y
-                    let initial = Model.State(y: y)
-                    precondition(entry.state == initial)
-                    var arithmetic = initial
-                    arithmetic.x = 5
-                    arithmetic.sum = y == 2 ? 11 : 14
-                    arithmetic.product = y == 2 ? -22 : -70
-                    arithmetic.quotient = y == 2 ? -7 : -23
-                    arithmetic.remainder = -1
-                    arithmetic.ready = false
-                    var comparisons = initial
-                    comparisons.lt = false
-                    comparisons.le = y == 5
-                    comparisons.gt = true
-                    comparisons.ge = y == 5
-                    comparisons.eq = true
-                    comparisons.ne = false
-                    comparisons.inverted = y == 2
-                    comparisons.ready = false
-                    var lazyBooleans = initial
-                    lazyBooleans.either = true
-                    lazyBooleans.both = false
-                    lazyBooleans.ready = false
-                    let expected: [Model.Action: Model.State] = [
+                    let y = entry.y
+                    let initial = Model(y: y)
+                    precondition(entry == initial)
+                    let arithmetic = Model(x: 5, y: y, delta: 3, divisor: 3, zero: 0, unread: 17,
+                        sum: y == 2 ? 11 : 14, product: y == 2 ? -22 : -70, quotient: y == 2 ? -7 : -23, remainder: -1,
+                        ready: false, decoy: false, lt: true, le: false, gt: false, ge: false, eq: false, ne: true,
+                        inverted: false, either: false, both: true)
+                    let comparisons = Model(x: 6, y: y, delta: 3, divisor: 3, zero: 0, unread: 17,
+                        sum: 0, product: 0, quotient: 0, remainder: 0, ready: false, decoy: false, lt: false, le: y == 5,
+                        gt: true, ge: y == 5, eq: true, ne: false, inverted: y == 2, either: false, both: true)
+                    let lazyBooleans = Model(x: 6, y: y, delta: 3, divisor: 3, zero: 0, unread: 17,
+                        sum: 0, product: 0, quotient: 0, remainder: 0, ready: false, decoy: false, lt: true, le: false,
+                        gt: false, ge: false, eq: false, ne: true, inverted: false, either: true, both: false)
+                    let expected: [Model.Action: Model] = [
                         .combine: arithmetic, .compare: comparisons, .lazy: lazyBooleans
                     ]
-                    var destinations: [Model.Action: [Model.Machine.Snapshot]] = [:]
+                    var destinations: [Model.Action: [Model]] = [:]
                     for label in expected.keys {
                         destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }
                     for (label, state) in expected {
                         var sent = entry
                         try sent.send(label)
-                        precondition(sent.state == state && destinations[label] == [sent.snapshot])
+                        precondition(sent == state && destinations[label] == [sent.snapshot])
                         let enabled = try sent.enabledActions()
                         precondition(enabled.isEmpty)
                     }

@@ -14,7 +14,7 @@ struct NativeSampledValidationTests {
         }
     }
 
-    private func sampledScenario(_ name: String = "sampledFailure") throws -> CheckRequest<TraceReplayInitialFailure.Machine> {
+    private func sampledScenario(_ name: String = "sampledFailure") throws -> CheckRequest<TraceReplayInitialFailure> {
         try #require(TraceReplayInitialFailure.scenarios().first { $0.name == name })
     }
 
@@ -132,7 +132,7 @@ struct NativeSampledValidationTests {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let caseID = "sampled-stream-mutations"
-        func scenario(_ rejectedValue: Int) throws -> CheckRequest<Model.Machine> {
+        func scenario(_ rejectedValue: Int) throws -> CheckRequest<Model> {
             .init(caseID, configuration: .init(rejectedValue: rejectedValue), checking: [], expectingViolations: [.Allowed],
                 deadlock: nil, checkingMode: .simulation(traces: 12, maximumDepth: 1))
         }
@@ -206,11 +206,60 @@ struct NativeSampledValidationTests {
         }
     }
 
+    @Test("Sampled validation rejects a substituted binding or output order even with the original call and state")
+    func physicalStepEvidence() throws {
+        let caseID = "ordered-effects"
+        let scenario = CheckRequest<SampledOrderedEffects>(caseID, checking: [], expectingViolations: [.BeforeTwo],
+            deadlock: nil, checkingMode: .simulation(traces: 1, maximumDepth: 2))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let report = try NativeValidationRunner.run(scenario: scenario, caseID: caseID,
+            rendered: checkedFixture(scenario, in: "SampledEvidenceMutationFixtures.swift"),
+            maximumStates: 4, to: directory)
+        let stream = directory.appendingPathComponent("sampled-traces.jsonl")
+        let bytes = try Data(contentsOf: stream)
+        let object = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let steps = try #require(object["steps"] as? [[String: Any]])
+        try #require(steps.count == 3)
+        // The second action violates on the first successful arm, before the next random draw.
+        let final = steps[2]
+        #expect(final["slot"] as? Int == 1)
+        #expect(final["ordinal"] as? Int == 1)
+        let choice = try #require(final["choice"] as? [String: Any])
+        let script = try JSONDecoder().decode(RecordedChoice.self, from: JSONSerialization.data(withJSONObject: choice))
+        #expect(script == RecordedChoice(taken: [0], sizes: [2], values: [.int(0)]))
+        let outputs = try #require(final["outputs"] as? [Any])
+        let observed = try JSONDecoder().decode([TLAValue].self, from: JSONSerialization.data(withJSONObject: outputs))
+        let expected = try [0, 1].map { digit in
+            try TransitionEffectObservation(digit, named: "digit", fields: [.init("value", digit)]).formalValue
+        }
+        #expect(observed == expected)
+        try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: report, in: directory)
+
+        func reject(_ field: String, _ replacement: Any) throws {
+            var changed = object
+            var altered = steps
+            altered[2][field] = replacement
+            changed["steps"] = altered
+            var data = try JSONSerialization.data(withJSONObject: changed)
+            data.append(0x0A)
+            try data.write(to: stream)
+            #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native trace stream")) {
+                try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: report, in: directory)
+            }
+        }
+        try reject("slot", 2)
+        try reject("ordinal", 2)
+        let other = RecordedChoice(taken: [1], sizes: [2], values: [.int(1)])
+        try reject("choice", JSONSerialization.jsonObject(with: JSONEncoder().encode(other)))
+        try reject("outputs", Array(outputs.reversed()))
+    }
+
     @Test("sampled replay allows a failing excluded endpoint and rejects excluded intermediate steps", arguments: [false, true])
     func respectsSampledConstraints(includeBoundary: Bool) throws {
         typealias Model = TraceReplaySampledConstraints
         let caseID = includeBoundary ? "sampled-disallowed-action" : "sampled-excluded-endpoint"
-        let scenario = CheckRequest<Model.Machine>(caseID, configuration: .init(includeBoundary: includeBoundary),
+        let scenario = CheckRequest<Model>(caseID, configuration: .init(includeBoundary: includeBoundary),
             checking: [.BelowThree], expectingViolations: [.BelowThree], deadlock: nil,
             checkingMode: .simulation(traces: 2, maximumDepth: 4))
         let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")
@@ -234,7 +283,7 @@ struct NativeSampledValidationTests {
         if includeBoundary {
             // Replace the first two legal advances with a raw jump to the same admitted state.
             let jump = try #require(try start.successors(for: .jump).first)
-            try #require(jump.state.x == 2)
+            try #require(jump.x == 2)
             try #require(try jump.satisfiesStateConstraint())
             try #require(try !start.satisfiesActionConstraint(to: jump))
             let call = try start.formalCall(for: .jump)
@@ -245,10 +294,10 @@ struct NativeSampledValidationTests {
             // The raw next step exists, but the sample must stop at the failure on the excluded boundary.
             var boundary = start
             for _ in 0..<3 { try boundary.send(.advance) }
-            try #require(boundary.state.x == 3)
+            try #require(boundary.x == 3)
             try #require(try !boundary.satisfiesStateConstraint())
             try boundary.send(.advance)
-            try #require(boundary.state.x == 4)
+            try #require(boundary.x == 4)
             var continued = steps[3]
             continued["state"] = ["x": ["version": 1, "tag": "int", "value": 4]]
             steps.append(continued)

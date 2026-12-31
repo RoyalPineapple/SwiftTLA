@@ -2,6 +2,49 @@ import Testing
 
 /// A model is declared in one file and first used in another, inside a generic call.
 struct CrossFileMachineConformanceTests {
+    @Test("Only the declaring root can present a machine for checking")
+    func checkingRequiresTheDeclaredOwner() throws {
+        let models = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @TLAModel struct Button {
+            private(set) var down = false
+            @Action mutating func press() { down = true }
+        }
+        @TLAModel struct Panel {
+            @Owned private(set) var button = Button()
+            @Action mutating func press() { button.press() }
+        }
+        """
+        let use = """
+        import SwiftTLA
+        func accept<Root: CheckableModel>(_ root: Root.Type) -> _CheckedSubject<Root>.Type { _CheckedSubject<Root>.self }
+        @main struct Client {
+            static func main() {
+                let _: Button.Type = accept(Button.self)
+                let _: _CheckedSubject<Panel>.Type = accept(Panel.self)
+            }
+        }
+        """
+        let valid = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("Use.swift", use)], run: false)
+        try #require(valid.status == 0, "\(valid.output)")
+        for name in ["Button", "Panel"] {
+            let client = use + """
+
+            struct Impostor: CheckableModel {
+                typealias Borrowed = _CheckedSubject<\(name)>
+                static var _checkerSubject: Borrowed.Type { Borrowed.self }
+                static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { \(name)._swiftTLAValueSymmetry }
+            }
+            """
+            let invalid = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("Use.swift", client)], run: false)
+            #expect(invalid.status != 0, "accepted a borrowed \(name) checker subject")
+            #expect(invalid.output.contains("Impostor") && invalid.output.contains("CheckableModel")
+                    && invalid.output.contains("SystemModel"), "\(invalid.output)")
+        }
+    }
+
     /// The state's conformances come from a macro. The machine's conformance must not depend on
     /// which file asks for them first.
     @Test("A machine conforms when its first use is a generic call in another file")
@@ -39,26 +82,26 @@ struct CrossFileMachineConformanceTests {
         import SwiftTLA
 
         func reachedValues() throws -> Set<Int> {
-            let graph = try ReachabilityGraph(initialMachines: CrossFileChoice.Machine.initialMachines(), maximumStates: 4)
-            let reached = Set(graph.transitions.keys.map(\.state.value))
-            var pending = try CrossFileChoice.Machine.initialMachines()
-            var seen: Set<CrossFileChoice.Machine.Snapshot> = []
+            let graph = try ReachabilityGraph(initialMachines: CrossFileChoice.initialMachines(), maximumStates: 4)
+            let reached = Set(graph.transitions.keys.map(\.value))
+            var pending = try CrossFileChoice.initialMachines()
+            var seen: Set<CrossFileChoice> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
-                pending.append(contentsOf: try machine.successors().filter { $0.machine.state.value <= 2 }.map(\.machine))
+                pending.append(contentsOf: try machine.successors().filter { $0.machine.value <= 2 }.map(\.machine))
             }
             return seen.count == reached.count ? reached : []
         }
 
         func configuredReachedValues() throws -> Set<Int> {
-            let initial = try CrossFileConfiguredChoice.Machine.initialMachines(configuration: .init(limit: 2))
+            let initial = try CrossFileConfiguredChoice.initialMachines(configuration: .init(limit: 2))
             let graph = try ReachabilityGraph(initialMachines: initial, maximumStates: 4)
-            let reached = Set(graph.transitions.keys.map(\.state.value))
-            var pending = try CrossFileConfiguredChoice.Machine.initialMachines(configuration: .init(limit: 2))
-            var seen: Set<CrossFileConfiguredChoice.Machine.Snapshot> = []
+            let reached = Set(graph.transitions.keys.map(\.value))
+            var pending = try CrossFileConfiguredChoice.initialMachines(configuration: .init(limit: 2))
+            var seen: Set<CrossFileConfiguredChoice> = []
             while let machine = pending.popLast() {
                 guard seen.insert(machine.snapshot).inserted else { continue }
-                pending.append(contentsOf: try machine.successors().filter { $0.machine.state.value <= 2 }.map(\.machine))
+                pending.append(contentsOf: try machine.successors().filter { $0.machine.value <= 2 }.map(\.machine))
             }
             return seen.count == reached.count ? reached : []
         }

@@ -10,33 +10,12 @@ struct TarjanSplitter {
         case split(into: [Set<Int>])
     }
 
-    nonisolated struct OutputRequests: SwiftTLA.WiredEffects {
+    nonisolated struct OutputRequests {
         init() {
         }
-        /// The family's effects, as a wire of a system names one: `.name`.
-        struct Effect: Sendable {
-            private init() {
-            }
-            static var `split`: Effect {
-                Effect()
-            }
-        }
-        /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-        /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-        /// Swift names an effect the wiring leaves out.
+        /// A holder without an @Outputs handler has to conform without naming a case.
         protocol _EveryEffect {
             associatedtype `split`: SwiftTLA.SystemNameMark
-        }
-        /// The values each effect carries, in order, for the wires of a system.
-        @dynamicMemberLookup
-        struct _Payload {
-            init() {
-            }
-            func `split`(_: [Set<Int>]) {
-            }
-            subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                SwiftTLA.SystemNoPayload()
-            }
         }
         typealias Declaration = Output
         /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
@@ -47,6 +26,15 @@ struct TarjanSplitter {
             }
             mutating func `split`(`into` _arg0: [Set<Int>]) {
         _said.append(Output.`split`(into: _arg0))
+            }
+            static var _case_split: SwiftTLA._OutputCase<Output> {
+        .init("split", index: 0)
+            }
+            static func _caseIndex(_ output: Output) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch output {
+                case .`split`(into: _):
+                    return 0
+                }
             }
             static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
                 OutputRequests._observation(output)
@@ -67,11 +55,11 @@ struct TarjanSplitter {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "113195264f6e3ac88f993e2ed05183874ac60df24406e4d588b426ca84900e87"
+            "6a2768d2f9634f61dc0555e96148e0e99d487d20d0e4351ddfc6510b596125b4"
         }
     }
     private(set) var graph: StateGraph {
-        get {
+        @_transparent get {
             _swiftTLAState_graph
         }
         set {
@@ -82,7 +70,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var asked: SwiftTLA.TLAValue.BooleanLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_asked
         }
         set {
@@ -93,7 +81,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var nodes: Set<Int> {
-        get {
+        @_transparent get {
             _swiftTLAState_nodes
         }
         set {
@@ -106,7 +94,7 @@ struct TarjanSplitter {
     /// Per state, the order the walk reached it in, counted over every request; reached in this request when above
     /// `base`. A request never clears the tables, so it costs the states it asks about, not every state.
     private(set) var index: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_index
         }
         set {
@@ -117,7 +105,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var lowlink: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_lowlink
         }
         set {
@@ -129,7 +117,7 @@ struct TarjanSplitter {
     }
     /// Per state, the next edge it will read.
     private(set) var next: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_next
         }
         set {
@@ -141,7 +129,7 @@ struct TarjanSplitter {
     }
     /// Per state, its slot on the stack when the walk reached it.
     private(set) var slot: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_slot
         }
         set {
@@ -152,7 +140,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var reached: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_reached
         }
         set {
@@ -164,7 +152,7 @@ struct TarjanSplitter {
     }
     /// `reached` when the request came.
     private(set) var base: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_base
         }
         set {
@@ -176,7 +164,7 @@ struct TarjanSplitter {
     }
     /// The request's states in state order, and how many of them a walk has been tried from.
     private(set) var order: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_order
         }
         set {
@@ -187,7 +175,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var tried: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_tried
         }
         set {
@@ -200,7 +188,7 @@ struct TarjanSplitter {
     /// The states of groups not yet done, in the order they were reached, are the first `height` of `stack`; the
     /// slots above are left over and get written again.
     private(set) var stack: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_stack
         }
         set {
@@ -211,7 +199,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var height: SwiftTLA.TLAValue.IntegerLiteralType {
-        get {
+        @_transparent get {
             _swiftTLAState_height
         }
         set {
@@ -223,7 +211,7 @@ struct TarjanSplitter {
     }
     /// The walk from its start to the state it is at.
     private(set) var path: [Int] {
-        get {
+        @_transparent get {
             _swiftTLAState_path
         }
         set {
@@ -234,7 +222,7 @@ struct TarjanSplitter {
         }
     }
     private(set) var groups: [Set<Int>] {
-        get {
+        @_transparent get {
             _swiftTLAState_groups
         }
         set {
@@ -249,25 +237,7 @@ struct TarjanSplitter {
     /// asks, one request at a time; a new request starts over, so it never refuses. The tables are kept while the
     /// graph is the same.
     mutating func split(graph: StateGraph, _ nodes: Set<Int>) {
-        if graph != self.graph {
-            self.graph = graph
-            index = []
-            reached = 0
-        }
-        asked = true
-        self.nodes = nodes
-        if index.count != nodeCount {
-            index = (0..<nodeCount).map { _ in 0 }
-            lowlink = (0..<nodeCount).map { _ in 0 }
-            next = (0..<nodeCount).map { _ in 0 }
-            slot = (0..<nodeCount).map { _ in 0 }
-        }
-        base = reached
-        order = (1..<nodeCount + 1).filter { state in nodes.contains(state) }
-        tried = 0
-        height = 0
-        path = []
-        groups = []
+        return self.split(graph: graph, nodes, _swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private static func run() async throws {
@@ -280,54 +250,26 @@ struct TarjanSplitter {
                     try await answer()
                 }
     }
-
     private mutating func takeRequest() throws {
-        try SwiftTLA._when(asked, "asked does not hold")
+        return try self.takeRequest(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// Tries the next state of the request, in state order: a walk starts there unless an earlier walk reached it.
     /// Returns false when every state has been tried.
     private mutating func startWalk() -> Bool {
-        if tried == order.count { return false }
-        let state = order[tried]
-        tried += 1
-        if index[state - 1] <= base { reach(state) }
-        return true
+        return self.startWalk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     /// One move of the walk. Returns whether the walk goes on.
     private mutating func walk() -> Bool {
-        if path.isEmpty { return false }
-        let state = path[path.count - 1]
-        if next[state - 1] < offsets[state] {
-            let target = targets[next[state - 1]]
-            next[state - 1] += 1
-            if nodes.contains(target) && index[target - 1] <= base {
-                reach(target)
-            } else if isOnStack(target) && index[target - 1] < lowlink[state - 1] {
-                lowlink[state - 1] = index[target - 1]
-            }
-        } else {
-            if lowlink[state - 1] == index[state - 1] {
-                let at = slot[state - 1]
-                groups.append(Set((at..<height).map { place in stack[place] }))
-                height = at
-            }
-            path.removeLast()
-            if !path.isEmpty && lowlink[state - 1] < lowlink[path[path.count - 1] - 1] {
-                lowlink[path[path.count - 1] - 1] = lowlink[state - 1]
-            }
-        }
-        return !path.isEmpty
+        return self.walk(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     var nodeCount: Int { graph.count }
     var offsets: [Int] { graph.offsets }
     var targets: [Int] { graph.targets }
-
     private mutating func answer() {
-        asked = false
-        outputs.split(into: groups)
+        return self.answer(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)
     }
 
     private mutating func reach(_ state: Int) {
@@ -390,69 +332,6 @@ struct TarjanSplitter {
             && groups.reduce(0) { total, group in total + group.count } == nodes.count)
     }
 
-    struct State : SwiftTLA._AuthoredModelState {
-        var graph : StateGraph
-        var asked : SwiftTLA.TLAValue.BooleanLiteralType
-        var nodes: Set<Int>
-        var index: [Int]
-        var lowlink: [Int]
-        var next: [Int]
-        var slot: [Int]
-        var reached : SwiftTLA.TLAValue.IntegerLiteralType
-        var base : SwiftTLA.TLAValue.IntegerLiteralType
-        var order: [Int]
-        var tried : SwiftTLA.TLAValue.IntegerLiteralType
-        var stack: [Int]
-        var height : SwiftTLA.TLAValue.IntegerLiteralType
-        var path: [Int]
-        var groups: [Set<Int>]
-        public init(graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), asked: SwiftTLA.TLAValue.BooleanLiteralType = false, nodes: Set<Int> = [], index: [Int] = [], lowlink: [Int] = [], next: [Int] = [], slot: [Int] = [], reached: SwiftTLA.TLAValue.IntegerLiteralType = 0, base: SwiftTLA.TLAValue.IntegerLiteralType = 0, order: [Int] = [], tried: SwiftTLA.TLAValue.IntegerLiteralType = 0, stack: [Int] = [], height: SwiftTLA.TLAValue.IntegerLiteralType = 0, path: [Int] = [], groups: [Set<Int>] = []) {
-            self.graph = graph
-            self.asked = asked
-            self.nodes = nodes
-            self.index = index
-            self.lowlink = lowlink
-            self.next = next
-            self.slot = slot
-            self.reached = reached
-            self.base = base
-            self.order = order
-            self.tried = tried
-            self.stack = stack
-            self.height = height
-            self.path = path
-            self.groups = groups
-        }
-        public typealias Effects = OutputRequests
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.graph: .init(swiftName: "graph", formalName: "graph"), \State.asked: .init(swiftName: "asked", formalName: "asked"), \State.nodes: .init(swiftName: "nodes", formalName: "nodes"), \State.index: .init(swiftName: "index", formalName: "index"), \State.lowlink: .init(swiftName: "lowlink", formalName: "lowlink"), \State.next: .init(swiftName: "next", formalName: "next"), \State.slot: .init(swiftName: "slot", formalName: "slot"), \State.reached: .init(swiftName: "reached", formalName: "reached"), \State.base: .init(swiftName: "base", formalName: "base"), \State.order: .init(swiftName: "order", formalName: "order"), \State.tried: .init(swiftName: "tried", formalName: "tried"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.height: .init(swiftName: "height", formalName: "height"), \State.path: .init(swiftName: "path", formalName: "path"), \State.groups: .init(swiftName: "groups", formalName: "groups")]
-        }
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.graph: "graph", \State.asked: "asked", \State.nodes: "nodes", \State.index: "index", \State.lowlink: "lowlink", \State.next: "next", \State.slot: "slot", \State.reached: "reached", \State.base: "base", \State.order: "order", \State.tried: "tried", \State.stack: "stack", \State.height: "height", \State.path: "path", \State.groups: "groups"]
-        }
-        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = TarjanSplitter(_swiftTLALoading: self)
-            return invariant._read(_value)
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = TarjanSplitter(_swiftTLALoading: self)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            return _all
-        }
-    }
-
     enum Action: Hashable, Sendable {
         case split(graph: StateGraph, nodes: Set<Int>)
         case takeRequest
@@ -476,10 +355,14 @@ struct TarjanSplitter {
         case action(Action)
     }
 
-    private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
+    private func isEnabled(_ step: _EnabledStep, _swiftTLAChoices: SwiftTLA.ChoiceScript? = nil,
+                            _swiftTLAAssertions: SwiftTLA._AuthoredAssertions? = nil) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let query = SwiftTLA._AuthoredCursor.Query.authored(choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            return query.answer {
+                try self._bindingEnabled(action, query: query)
+            }
         }
     }
 
@@ -542,1309 +425,1556 @@ struct TarjanSplitter {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
-        public typealias State = TarjanSplitter.State
-        public typealias Action = TarjanSplitter.Action
-        public typealias Effects = TarjanSplitter.Effects
-        public enum Property: Hashable, CaseIterable, Sendable {
-            case stackHoldsOpenStates
-            case groupsAreComponents
-            case pathIsInDiscoveryOrder
-            case answerCoversTheRequest
-        }
-        public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.stackHoldsOpenStates: "stackHoldsOpenStates",
-                .groupsAreComponents: "groupsAreComponents",
-                .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
-                .answerCoversTheRequest: "answerCoversTheRequest"]
-        }
-        public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.stackHoldsOpenStates: "stackHoldsOpenStates",
-                .groupsAreComponents: "groupsAreComponents",
-                .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
-                .answerCoversTheRequest: "answerCoversTheRequest"]
-        }
-        public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.stackHoldsOpenStates: "stackHoldsOpenStates",
-                .groupsAreComponents: "groupsAreComponents",
-                .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
-                .answerCoversTheRequest: "answerCoversTheRequest"]
-        }
-        public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("takeRequest"), SwiftTLA.TLAValue.string("startWalk"), SwiftTLA.TLAValue.string("walk"), SwiftTLA.TLAValue.string("answer"), SwiftTLA.TLAValue.string("Done")],
-            fixed: [],
-            claims: [:],
-            choosesAmong: false, isSymmetric: false,
-            settings: [])], texts: ["Done", "answer", "split", "startWalk", "takeRequest", "walk"])
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.stackHoldsOpenStates: .init(file: "TarjanSplitter.swift", line: 160, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                .groupsAreComponents: .init(file: "TarjanSplitter.swift", line: 168, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                .pathIsInDiscoveryOrder: .init(file: "TarjanSplitter.swift", line: 173, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                .answerCoversTheRequest: .init(file: "TarjanSplitter.swift", line: 178, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
-        }
-        public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
-            "TarjanSplitter"
-        }
-        public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "691eef2ef24752ba4368e4a6d15a1834d8559f93eb8c2f784d9a19dc770325fd"
-        }
-        public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> [Self] {
-
-            return try Self.initialMachines()
-        }
-        private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, value: try TarjanSplitter.Machine._nativeFormalValue1(state.graph)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, value: SwiftTLA.TLAValue.bool(state.asked)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, value: try TarjanSplitter.Machine._nativeFormalValue2(state.nodes)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "index")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.index)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.lowlink)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "next")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.next)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.slot)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, value: SwiftTLA._nativeFormalInt(state.reached)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "base")!, value: SwiftTLA._nativeFormalInt(state.base)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.order)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, value: SwiftTLA._nativeFormalInt(state.tried)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.stack)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "height")!, value: SwiftTLA._nativeFormalInt(state.height)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try TarjanSplitter.Machine._nativeFormalValue0(state.path)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, value: try TarjanSplitter.Machine._nativeFormalValue3(state.groups))])
-        }
-        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try Self.__swifttlaInteractionProjection(state)
-        }
-        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            try Self._formalCall(for: action)
-        }
-        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
-            try Self.makeMachine(state)
-        }
-        public func _checkArrivalEvaluation() throws {
-            try visitOutcomes(for: nil) { _ in
-                true
+    mutating func split(graph: StateGraph, _ nodes: Set<Int>, _swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            if graph != self.graph {
+                self.graph = graph
+                index = []
+                reached = 0
             }
-        }
-        public struct Snapshot: Hashable, Sendable {
-            public let state: State
-            let _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation]
-            let _value_pc_16: _ControlLocation
-            typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
-            var _swiftTLACarried: _Carried {
-                func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-                switch value {
-                case .location0:
-                return "takeRequest"
-            case .location1:
-                return "startWalk"
-            case .location2:
-                return "walk"
-            case .location3:
-                return "answer"
-            case .location4:
-                return "Done"
-            case .location5:
-                return "split"
+            asked = true
+            self.nodes = nodes
+            if index.count != nodeCount {
+                index = (0 ..< nodeCount).map { _ in
+                    0
+                }
+                lowlink = (0 ..< nodeCount).map { _ in
+                    0
+                }
+                next = (0 ..< nodeCount).map { _ in
+                    0
+                }
+                slot = (0 ..< nodeCount).map { _ in
+                    0
                 }
             }
-                return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_15, stored_pc: label(_value_pc_16))
+            base = reached
+            order = (1 ..< nodeCount + 1).filter { state in
+                nodes.contains(state)
             }
-            public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = try Machine._authoredModel(self)
-            return invariant._read(_value)
+            tried = 0
+            height = 0
+            path = []
+            groups = []
+        }
+
+    private mutating func takeRequest(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws {
+            try SwiftTLA._when(asked, "asked does not hold")
+        }
+
+    private mutating func startWalk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if tried == order.count {
+                return false
             }
-            var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-                get throws {
-                    let _value = try Machine._authoredModel(self)
-                    var _all = true
-                    if !Machine._readInvariant0(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant1(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant2(_value) {
-                        _all = false
-                    }
-                    if !Machine._readInvariant3(_value) {
-                        _all = false
-                    }
-                    return _all
+            let state = order[tried]
+            tried += 1
+            if index[state - 1] <= base {
+                reach(state)
+            }
+            return true
+        }
+
+    private mutating func walk(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) -> Bool {
+            if path.isEmpty {
+                return false
+            }
+            let state = path[path.count - 1]
+            if next[state - 1] < offsets[state] {
+                let target = targets[next[state - 1]]
+                next[state - 1] += 1
+                if nodes.contains(target) && index[target - 1] <= base {
+                    reach(target)
+                } else if isOnStack(target) && index[target - 1] < lowlink[state - 1] {
+                    lowlink[state - 1] = index[target - 1]
+                }
+            } else {
+                if lowlink[state - 1] == index[state - 1] {
+                    let at = slot[state - 1]
+                    groups.append(Set((at ..< height).map { place in
+                                stack[place]
+                            }))
+                    height = at
+                }
+                path.removeLast()
+                if !path.isEmpty && lowlink[state - 1] < lowlink[path[path.count - 1] - 1] {
+                    lowlink[path[path.count - 1] - 1] = lowlink[state - 1]
                 }
             }
+            return !path.isEmpty
         }
-        private var _execution: Snapshot
-        private init(execution: Snapshot) {
-            _execution = execution
 
+    private mutating func answer(_swiftTLAChoices: SwiftTLA.ChoiceScript?, _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) {
+            asked = false
+            outputs.split(into: groups)
         }
-        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried) throws -> Self {
-            func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-            switch label {
-            case "takeRequest":
-                return .location0
-            case "startWalk":
-                return .location1
-            case "walk":
-                return .location2
-            case "answer":
-                return .location3
-            case "Done":
-                return .location4
-            case "split":
-                return .location5
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
-            }
-            }
-            return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_15: carried.stored__swiftTLA_effects, _value_pc_16: try location(carried.stored_pc)))
+
+    public enum Property: Hashable, CaseIterable, Sendable {
+        case stackHoldsOpenStates
+        case groupsAreComponents
+        case pathIsInDiscoveryOrder
+        case answerCoversTheRequest
+    }
+
+    public static var formalPropertyNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.stackHoldsOpenStates: "stackHoldsOpenStates",
+            .groupsAreComponents: "groupsAreComponents",
+            .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
+            .answerCoversTheRequest: "answerCoversTheRequest"]
+    }
+
+    public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.stackHoldsOpenStates: "stackHoldsOpenStates",
+            .groupsAreComponents: "groupsAreComponents",
+            .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
+            .answerCoversTheRequest: "answerCoversTheRequest"]
+    }
+
+    public static var claimSwiftNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
+        [.stackHoldsOpenStates: "stackHoldsOpenStates",
+            .groupsAreComponents: "groupsAreComponents",
+            .pathIsInDiscoveryOrder: "pathIsInDiscoveryOrder",
+            .answerCoversTheRequest: "answerCoversTheRequest"]
+    }
+
+    public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
+        guard let proof = Self._swiftTLAValueSymmetry else {
+            return .unknown
         }
-        public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
-            snapshot.state._nativeReportFields
+        return proof.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+    }
+
+    public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+        [.stackHoldsOpenStates: .init(file: "TarjanSplitter.swift", line: 160, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+            .groupsAreComponents: .init(file: "TarjanSplitter.swift", line: 168, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+            .pathIsInDiscoveryOrder: .init(file: "TarjanSplitter.swift", line: 173, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+            .answerCoversTheRequest: .init(file: "TarjanSplitter.swift", line: 178, column: 5, endLine: 181, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
+    }
+
+    public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
+        "TarjanSplitter"
+    }
+
+    public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
+        "691eef2ef24752ba4368e4a6d15a1834d8559f93eb8c2f784d9a19dc770325fd"
+    }
+
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        throws -> [Self] {
+
+        return try Self.initialMachines()
+    }
+
+    private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, value: try TarjanSplitter._nativeFormalValue1(state.graph)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, value: SwiftTLA.TLAValue.bool(state.asked)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, value: try TarjanSplitter._nativeFormalValue2(state.nodes)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "index")!, value: try TarjanSplitter._nativeFormalValue0(state.index)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, value: try TarjanSplitter._nativeFormalValue0(state.lowlink)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "next")!, value: try TarjanSplitter._nativeFormalValue0(state.next)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, value: try TarjanSplitter._nativeFormalValue0(state.slot)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, value: SwiftTLA._nativeFormalInt(state.reached)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "base")!, value: SwiftTLA._nativeFormalInt(state.base)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try TarjanSplitter._nativeFormalValue0(state.order)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, value: SwiftTLA._nativeFormalInt(state.tried)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try TarjanSplitter._nativeFormalValue0(state.stack)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "height")!, value: SwiftTLA._nativeFormalInt(state.height)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try TarjanSplitter._nativeFormalValue0(state.path)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, value: try TarjanSplitter._nativeFormalValue3(state.groups))])
+    }
+
+    public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
+        try Self.__swifttlaInteractionProjection(state)
+    }
+
+    public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        try Self._formalCall(for: action)
+    }
+
+    public static func _interactionMachine(_ state: Self, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+        try Self(validating: state)
+    }
+
+    public static var _checksArrivalEvaluation: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    var _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] {
+        self._swiftTLAArriving ?? []
+    }
+
+    var _value_pc_16: _ControlLocation {
+        Self._authoredLocation(self._swiftTLAPosition)
+    }
+
+    typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+
+    var _swiftTLACarried: _Carried {
+        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch value {
+        case .location0:
+            return "takeRequest"
+        case .location1:
+            return "startWalk"
+        case .location2:
+            return "walk"
+        case .location3:
+            return "answer"
+        case .location4:
+            return "Done"
+        case .location5:
+            return "split"
         }
-        public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
-            snapshot.state._nativeReportFieldList
         }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try SwiftTLA._nativeFormalProjection([])
+        return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_15, stored_pc: label(_value_pc_16))
+    }
+
+    private static func _binding(_value: Self, _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation], _value_pc_16: _ControlLocation) -> Self {
+        var _subject = _value
+
+        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_16)
+        _subject._swiftTLAArriving = _value__swiftTLA_effects_15
+        return _subject
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        guard lhs.graph == rhs.graph else {
+            return false
         }
-        public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
+        guard lhs.asked == rhs.asked else {
+            return false
         }
-        public var state: State {
-            _execution.state
+        guard lhs.nodes == rhs.nodes else {
+            return false
         }
-        public var snapshot: Snapshot {
-            _execution
+        guard lhs.index == rhs.index else {
+            return false
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, SwiftTLA._nativeFormalProjectionToken(validating: "index")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, SwiftTLA._nativeFormalProjectionToken(validating: "next")!, SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, SwiftTLA._nativeFormalProjectionToken(validating: "base")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "height")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
-        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _visitFormalProjection(of: snapshot, into: &sink)
-            return try sink.projection()
+        guard lhs.lowlink == rhs.lowlink else {
+            return false
         }
-        public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.asked, TarjanSplitter.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.base, TarjanSplitter.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.graph, TarjanSplitter.Machine._nativeFormalVisit8)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.state.groups, TarjanSplitter.Machine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.height, TarjanSplitter.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.index, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.lowlink, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.next, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.nodes, TarjanSplitter.Machine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.order, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.path, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), snapshot._value_pc_16, TarjanSplitter.Machine._nativeFormalVisit17)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.reached, TarjanSplitter.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot._value__swiftTLA_effects_15) {
+        guard lhs.next == rhs.next else {
+            return false
+        }
+        guard lhs.slot == rhs.slot else {
+            return false
+        }
+        guard lhs.reached == rhs.reached else {
+            return false
+        }
+        guard lhs.base == rhs.base else {
+            return false
+        }
+        guard lhs.order == rhs.order else {
+            return false
+        }
+        guard lhs.tried == rhs.tried else {
+            return false
+        }
+        guard lhs.stack == rhs.stack else {
+            return false
+        }
+        guard lhs.height == rhs.height else {
+            return false
+        }
+        guard lhs.path == rhs.path else {
+            return false
+        }
+        guard lhs.groups == rhs.groups else {
+            return false
+        }
+        guard (lhs.`_value__swiftTLA_effects_15` == rhs.`_value__swiftTLA_effects_15`) else {
+            return false
+        }
+        guard (lhs.`_value_pc_16` == rhs.`_value_pc_16`) else {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+
+        hasher.combine(self.graph)
+        hasher.combine(self.asked)
+        hasher.combine(self.nodes)
+        hasher.combine(self.index)
+        hasher.combine(self.lowlink)
+        hasher.combine(self.next)
+        hasher.combine(self.slot)
+        hasher.combine(self.reached)
+        hasher.combine(self.base)
+        hasher.combine(self.order)
+        hasher.combine(self.tried)
+        hasher.combine(self.stack)
+        hasher.combine(self.height)
+        hasher.combine(self.path)
+        hasher.combine(self.groups)
+        hasher.combine(self.`_value__swiftTLA_effects_15`)
+        hasher.combine(self.`_value_pc_16`)
+    }
+
+    static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
+        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
+        switch label {
+        case "takeRequest":
+            return .location0
+        case "startWalk":
+            return .location1
+        case "walk":
+            return .location2
+        case "answer":
+            return .location3
+        case "Done":
+            return .location4
+        case "split":
+            return .location5
+        default:
+            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+        }
+        }
+        return Self._binding(_value: state, _value__swiftTLA_effects_15: carried.stored__swiftTLA_effects, _value_pc_16: try location(carried.stored_pc))
+    }
+
+    public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
+        snapshot._nativeReportFields
+    }
+
+    public func describeFieldsForReport(_ snapshot: Self) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
+        snapshot._nativeReportFieldList
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+        return try SwiftTLA._nativeFormalProjection([])
+    }
+
+    public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+        [\Self.graph: "graph",
+            \Self.asked: "asked",
+            \Self.nodes: "nodes",
+            \Self.index: "index",
+            \Self.lowlink: "lowlink",
+            \Self.next: "next",
+            \Self.slot: "slot",
+            \Self.reached: "reached",
+            \Self.base: "base",
+            \Self.order: "order",
+            \Self.tried: "tried",
+            \Self.stack: "stack",
+            \Self.height: "height",
+            \Self.path: "path",
+            \Self.groups: "groups"]
+    }
+
+    public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+        [\Self.graph: .init(swiftName: "graph", formalName: "graph"),
+            \Self.asked: .init(swiftName: "asked", formalName: "asked"),
+            \Self.nodes: .init(swiftName: "nodes", formalName: "nodes"),
+            \Self.index: .init(swiftName: "index", formalName: "index"),
+            \Self.lowlink: .init(swiftName: "lowlink", formalName: "lowlink"),
+            \Self.next: .init(swiftName: "next", formalName: "next"),
+            \Self.slot: .init(swiftName: "slot", formalName: "slot"),
+            \Self.reached: .init(swiftName: "reached", formalName: "reached"),
+            \Self.base: .init(swiftName: "base", formalName: "base"),
+            \Self.order: .init(swiftName: "order", formalName: "order"),
+            \Self.tried: .init(swiftName: "tried", formalName: "tried"),
+            \Self.stack: .init(swiftName: "stack", formalName: "stack"),
+            \Self.height: .init(swiftName: "height", formalName: "height"),
+            \Self.path: .init(swiftName: "path", formalName: "path"),
+            \Self.groups: .init(swiftName: "groups", formalName: "groups")]
+    }
+
+    public var snapshot: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sameFields(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard lhs.graph == rhs.graph else {
+            return false
+        }
+        guard lhs.asked == rhs.asked else {
+            return false
+        }
+        guard lhs.nodes == rhs.nodes else {
+            return false
+        }
+        guard lhs.index == rhs.index else {
+            return false
+        }
+        guard lhs.lowlink == rhs.lowlink else {
+            return false
+        }
+        guard lhs.next == rhs.next else {
+            return false
+        }
+        guard lhs.slot == rhs.slot else {
+            return false
+        }
+        guard lhs.reached == rhs.reached else {
+            return false
+        }
+        guard lhs.base == rhs.base else {
+            return false
+        }
+        guard lhs.order == rhs.order else {
+            return false
+        }
+        guard lhs.tried == rhs.tried else {
+            return false
+        }
+        guard lhs.stack == rhs.stack else {
+            return false
+        }
+        guard lhs.height == rhs.height else {
+            return false
+        }
+        guard lhs.path == rhs.path else {
+            return false
+        }
+        guard lhs.groups == rhs.groups else {
+            return false
+        }
+        return true
+    }
+
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, SwiftTLA._nativeFormalProjectionToken(validating: "index")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, SwiftTLA._nativeFormalProjectionToken(validating: "next")!, SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, SwiftTLA._nativeFormalProjectionToken(validating: "base")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "height")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+
+    public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
+        var sink = SwiftTLA._NativeProjectionCollector()
+        _ = try _visitFormalProjection(of: snapshot, into: &sink)
+        return try sink.projection()
+    }
+
+    public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_15)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor<TarjanSplitter>>(
+        into visitor: inout Visitor
+    ) throws(Visitor.Failure) {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
+                model.asked
+            }, TarjanSplitter._nativeFormalVisit4)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
+                model.base
+            }, TarjanSplitter._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
+                model.graph
+            }, TarjanSplitter._nativeFormalVisit8)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), { model in
+                model.groups
+            }, TarjanSplitter._nativeFormalVisit10)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
+                model.height
+            }, TarjanSplitter._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
+                model.index
+            }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
+                model.lowlink
+            }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
+                model.next
+            }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
+                model.nodes
+            }, TarjanSplitter._nativeFormalVisit9)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
+                model.order
+            }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
+                model.path
+            }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), { model in
+                model._value_pc_16
+            }, TarjanSplitter._nativeFormalVisit17)
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
+                model.reached
+            }, TarjanSplitter._nativeFormalVisit5)
+        if visitor.finished {
+            return
+        }
+        let arriving = visitor.arrivals
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), { model in
+                arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+            }, {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
-            }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.slot, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.stack, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.tried, TarjanSplitter.Machine._nativeFormalVisit5)
-            return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: TarjanSplitter, _ right: TarjanSplitter, into visitor: inout Visitor
-        ) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.asked, right.asked, TarjanSplitter.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.base, right.base, TarjanSplitter.Machine._nativeFormalVisit5)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.graph, right.graph, TarjanSplitter.Machine._nativeFormalVisit8)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.groups, right.groups, TarjanSplitter.Machine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.height, right.height, TarjanSplitter.Machine._nativeFormalVisit5)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.index, right.index, TarjanSplitter.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lowlink, right.lowlink, TarjanSplitter.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.next, right.next, TarjanSplitter.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.nodes, right.nodes, TarjanSplitter.Machine._nativeFormalVisit9)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.order, right.order, TarjanSplitter.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.path, right.path, TarjanSplitter.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), TarjanSplitter.Machine._nativeFormalVisit17)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.reached, right.reached, TarjanSplitter.Machine._nativeFormalVisit5)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
-                    try $1.projected(.tuple(try $0.map {
-                                try $0.formalValue
-                            }))
-                })
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.slot, right.slot, TarjanSplitter.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.stack, right.stack, TarjanSplitter.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.tried, right.tried, TarjanSplitter.Machine._nativeFormalVisit5)
-        }
-        public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["answer": .init(file: "TarjanSplitter.swift", line: 118, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "split": .init(file: "TarjanSplitter.swift", line: 42, column: 5, endLine: 62, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "startWalk": .init(file: "TarjanSplitter.swift", line: 80, column: 5, endLine: 86, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "takeRequest": .init(file: "TarjanSplitter.swift", line: 74, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
-                "walk": .init(file: "TarjanSplitter.swift", line: 89, column: 5, endLine: 112, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
-        }
-        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Snapshot] {
-            var result: [Snapshot] = []
-            let _choices = SwiftTLA._InitialChoices(checking: _checking)
-            repeat {
-                _choices.begin()
-                let _model = TarjanSplitter()
-                let _start = State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups)
-                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
-                    continue
-                }
-                let _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] = []
-                let _value_pc_16: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 16, projectingBefore: { [_value__swiftTLA_effects_15] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_15.map {
-                                            try $0.formalValue
-                                        }))])
-                    }) {
-                    _ControlLocation.location0
-                }
-                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start, _value__swiftTLA_effects_15: _value__swiftTLA_effects_15, _value_pc_16: _value_pc_16))
-
-            } while _choices.advance()
-            return result
-        }
-        public static func initialMachines() throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._initialStates(_selectedInitial: nil as State?, _checking: true) as [Snapshot]) {
-                Self(execution: $0)
-            }
-        }
-        public static func makeMachine() throws -> Self {
-            var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(using: &generator)
-        }
-        /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(using generator:
-            inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
-            let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Snapshot],
-            missing: .noInitialState, using: &generator)
-            return Self(execution: execution)
-        }
-        public static func makeMachine(_ initial: State) throws -> Self {
-            let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Snapshot],
-                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution)
-        }
-        private struct _StopSuccessorTraversal: Error {
-            let cause: (any Error)?
-            init(cause: (any Error)? = nil) {
-                self.cause = cause
-            }
-        }
-        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<SwiftTLA.TLAValue.IntegerLiteralType>, model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`split`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-
-                let candidate = Snapshot(state: State(graph: _next.graph, asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_15: _effects, _value_pc_16: state._value_pc_16)
-                try visit(candidate, nil)
-                })
-
-        }
-        private static func _visitSuccessors1(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location0) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
+            })
+        if visitor.finished {
             return
-            }
-
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`takeRequest`())
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-                let _to: _ControlLocation
-                    _to = _ControlLocation.location1
-                let candidate = Snapshot(state: State(graph: _next.graph, asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-                try visit(candidate, nil)
-                })
-
         }
-        private static func _visitSuccessors2(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location1) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
+                model.slot
+            }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
             return
-            }
-            var _turn: (Bool)?
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`startWalk`()))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-                let _to: _ControlLocation
-                    if SwiftTLA._handedValue(_turn) {
-                        _to = _ControlLocation.location2
-                    } else {
-                        _to = _ControlLocation.location3
-                    }
-                let candidate = Snapshot(state: State(graph: _next.graph, asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-                try visit(candidate, nil)
-                })
-
         }
-        private static func _visitSuccessors3(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location2) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
+                model.stack
+            }, TarjanSplitter._nativeFormalVisit7)
+        if visitor.finished {
             return
-            }
-            var _turn: (Bool)?
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    _turn = .some(try SwiftTLA._authoredResult($0.`walk`()))
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-                let _to: _ControlLocation
-                    if SwiftTLA._handedValue(_turn) {
-                        _to = _ControlLocation.location2
-                    } else {
-                        _to = _ControlLocation.location1
-                    }
-                let candidate = Snapshot(state: State(graph: _next.graph, asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-                try visit(candidate, nil)
-                })
-
         }
-        private static func _visitSuccessors4(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location3) else {
-            SwiftTLA._noteRefusal("The process is not at this step")
-            return
-            }
-
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answer`())
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-                let _to: _ControlLocation
-                    _to = _ControlLocation.location0
-                let candidate = Snapshot(state: State(graph: _next.graph, asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
-                try visit(candidate, nil)
-                })
-
-        }
-        private static func _visitSuccessors5(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>,
-                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-
-            let _model = try _loaded.get()
-
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
-                }, said: {
-                    SwiftTLA._takeSaid(&$0)
-                }, effects: { _next, _effects in
-
-                let candidate = Snapshot(state: State(graph: _next.graph, asked: _next.asked, nodes: _next.nodes, index: _next.index, lowlink: _next.lowlink, next: _next.next, slot: _next.slot, reached: _next.reached, base: _next.base, order: _next.order, tried: _next.tried, stack: _next.stack, height: _next.height, path: _next.path, groups: _next.groups), _value__swiftTLA_effects_15: state._value__swiftTLA_effects_15, _value_pc_16: state._value_pc_16)
-                try visit(candidate, nil)
-                })
-
-        }
-        private static func _authoredModel(_ state: Snapshot) throws -> TarjanSplitter {
-            var model = TarjanSplitter(_swiftTLALoading: state.state, position: Self._authoredPosition(state._value_pc_16))
-            model._swiftTLAArriving = state._value__swiftTLA_effects_15
-            return model
-        }
-        private static func _authoredPosition(_ location: _ControlLocation) -> TarjanSplitter.Position {
-            switch location {
-            case .location0:
-                return .`takeRequest`
-            case .location1:
-                return .`startWalk`
-            case .location2:
-                return .`walk`
-            case .location3:
-                return .`answer`
-            case .location4:
-                return .finished
-            default:
-                Swift.preconditionFailure("The process stands at a location that is no step of its function.")
-            }
-        }
-        private static func _authoredLocation(_ position: TarjanSplitter.Position)
-            -> _ControlLocation {
-            switch position {
-            case .`takeRequest`:
-                return .location0
-            case .`startWalk`:
-                return .location1
-            case .`walk`:
-                return .location2
-            case .`answer`:
-                return .location3
-            case .finished:
-                return .location4
-
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "split" where call.arguments.count == 2:
-                return .split(graph: try call._recordedArgument(0), nodes: try call._recordedArgument(1))
-            case "takeRequest" where call.arguments.count == 0:
-                return .takeRequest
-            case "startWalk" where call.arguments.count == 0:
-                return .startWalk
-            case "walk" where call.arguments.count == 0:
-                return .walk
-            case "answer" where call.arguments.count == 0:
-                return .answer
-            case "Terminating" where call.arguments.count == 0:
-                return .Terminating
-            default:
-                return nil
-            }
-        }
-        public func formalCall(for action: Action) throws -> FormalActionCall {
-                try Self._formalCall(for: action)
-        }
-        fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-            switch action {
-                case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-                return FormalActionCall(name: "split", arguments: [try TarjanSplitter.Machine._nativeFormalValue1(___binder_4_1_16_0_4_0_1_0_s0_0), try TarjanSplitter.Machine._nativeFormalValue2(___binder_4_1_16_0_4_0_1_1_s0_1)])
-            case .takeRequest:
-                return FormalActionCall(name: "takeRequest", arguments: [])
-            case .startWalk:
-                return FormalActionCall(name: "startWalk", arguments: [])
-            case .walk:
-                return FormalActionCall(name: "walk", arguments: [])
-            case .answer:
-                return FormalActionCall(name: "answer", arguments: [])
-            case .Terminating:
-                return FormalActionCall(name: "Terminating", arguments: [])
-            }
-        }
-        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
-        /// writes them as a record (`_LinkedFormal.message`).
-        @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
-            switch action {
-            case .split:
-                ["__binder_4_1_16_0_4_0_1_0_s0", "__binder_4_1_16_0_4_0_1_1_s0"]
-            case .takeRequest:
-                []
-            case .startWalk:
-                []
-            case .walk:
-                []
-            case .answer:
-                []
-            case .Terminating:
-                []
-            }
-        }
-        private func _loadedModel() -> SwiftTLA._AuthoredLoad<TarjanSplitter> {
-            SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution)
-            }
-        }
-        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
-        @_documentation(visibility: internal)
-        public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            switch action {
-            case .split:
-                return true
-            default:
-                return false
-            }
-        }
-
-        private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>,
-                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
-            switch action {
-                case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, model: _loaded, visit)
-            case .takeRequest:
-                return try Self._visitSuccessors1(from: _execution, model: _loaded, visit)
-            case .startWalk:
-                return try Self._visitSuccessors2(from: _execution, model: _loaded, visit)
-            case .walk:
-                return try Self._visitSuccessors3(from: _execution, model: _loaded, visit)
-            case .answer:
-                return try Self._visitSuccessors4(from: _execution, model: _loaded, visit)
-            case .Terminating:
-                return try Self._visitSuccessors5(from: _execution, model: _loaded, visit)
-            }
-        }
-        public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        public func actionCandidates() throws -> [Action] {
-            var result: [Action] = []
-            try Self._visitActionCandidates(model: _loadedModel()) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            return result
-        }
-        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            let _loaded = _loadedModel()
-            do {
-                func _visitAction(_ action: Action) throws {
-                    guard try visit(.attempt(action)) else {
-                        throw _StopSuccessorTraversal()
-                    }
-                    var callbackFailed = false
-                    do {
-                        try _visitOutcomes(for: action, model: _loaded, { execution, reply in
-                            let next = Self(execution: execution)
-                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
-                            do {
-                                guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: execution),
-                                    reply: reply, branch: branch))) else {
-                                    throw _StopSuccessorTraversal()
-                                }
-                            } catch {
-                                callbackFailed = true
-                                throw error
-                            }
-                        })
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        throw MachineActionEvaluationFailure(action: action, reason: reason)
-                    }
-                }
-                if let selected {
-                    try _visitAction(selected)
-                }
-                else {
-                    try Self._visitActionCandidates(model: _loaded, _visitAction)
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-        }
-        public func enabledActions() throws -> [Action] {
-            try SwiftTLA._nativeFilter(actionCandidates()) {
-                try isEnabled($0)
-            }
-        }
-        private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
-            try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitOutcomes(for: action, model: _loadedModel(), { execution, reply in
-                    visit(execution, reply)
-                })
-            }
-        }
-        private mutating func _applySelected(_ action: Action) throws {
-            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
-            _execution = next
-        }
-        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
-        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
-        public mutating func step(_ action: Action) throws {
-            try SwiftTLA._pickingChoices {
-                try _step(action)
-            }
-        }
-        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
-        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
-            throws {
-            try SwiftTLA._pickingChoices(using: &generator) {
-                try _step(action)
-            }
-        }
-        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
-        /// is part of, and throws `ambiguousAction` in a check.
-        public mutating func _step(_ action: Action) throws {
-            try _applySelected(action)
-        }
-        public typealias Output = OutputRequests.Declaration
-        @_documentation(visibility: internal)
-        public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-            try OutputRequests._output(_request)
-        }
-        @_documentation(visibility: internal)
-        public var _liveState: State {
-            state
-        }
-        @_documentation(visibility: internal)
-        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            switch action {
-            case .split:
-                return true
-            default:
-                return false
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard Self._isInput(action) else {
-                return false
-            }
-            return try actionCandidates().contains(action)
-        }
-        @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            4
-        }
-        @_documentation(visibility: internal)
-        public func _liveInputOutcomes(_ action: Action) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            var next = self
-            try next._step(action)
-            return [(machine: next, requests: Self._effectObservations(in: next._execution))]
-        }
-        @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomes({
-                        if case .takeRequest = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 2:
-                return try _liveTurnOutcomes({
-                        if case .startWalk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 3:
-                return try _liveTurnOutcomes({
-                        if case .walk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 4:
-                return try _liveTurnOutcomes({
-                        if case .answer = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            default:
-                return []
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _liveMemberOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
-            -> [[(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])]] {
-            switch number {
-            case 1:
-                return try _liveTurnOutcomesByMember({
-                        if case .takeRequest = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 2:
-                return try _liveTurnOutcomesByMember({
-                        if case .startWalk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 3:
-                return try _liveTurnOutcomesByMember({
-                        if case .walk = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            case 4:
-                return try _liveTurnOutcomesByMember({
-                        if case .answer = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }, requests: { next in
-                        Self._effectObservations(in: next._execution)
-                    })
-            default:
-                return []
-            }
-        }
-        public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_15.map(OutputRequests.describe)
-        }
-        private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_15
-        }
-        public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
-        public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        @_documentation(visibility: internal)
-        public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution._value_pc_16 != _ControlLocation.location4
-        }
-        public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _readInvariant0(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`stackHoldsOpenStates`
-        }
-        private static func _invariant0(in state: Snapshot, model _model: TarjanSplitter,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`groupsAreComponents`
-        }
-        private static func _invariant1(in state: Snapshot, model _model: TarjanSplitter,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`pathIsInDiscoveryOrder`
-        }
-        private static func _invariant2(in state: Snapshot, model _model: TarjanSplitter,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`answerCoversTheRequest`
-        }
-        private static func _invariant3(in state: Snapshot, model _model: TarjanSplitter,
-            atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        public static var invariantProperties: [Property] {
-            [.stackHoldsOpenStates, .groupsAreComponents, .pathIsInDiscoveryOrder, .answerCoversTheRequest]
-        }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
-            var result: [Property] = []
-            let _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter> = SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution)
-            }
-            if SwiftTLA._nativeSetContains(checking, .stackHoldsOpenStates), try !Self._invariant0(in: _execution, model: _loaded.get(), atLevel: level) {
-                SwiftTLA._appendNativeOutcome(&result, .stackHoldsOpenStates)
-            }
-            if SwiftTLA._nativeSetContains(checking, .groupsAreComponents), try !Self._invariant1(in: _execution, model: _loaded.get(), atLevel: level) {
-                SwiftTLA._appendNativeOutcome(&result, .groupsAreComponents)
-            }
-            if SwiftTLA._nativeSetContains(checking, .pathIsInDiscoveryOrder), try !Self._invariant2(in: _execution, model: _loaded.get(), atLevel: level) {
-                SwiftTLA._appendNativeOutcome(&result, .pathIsInDiscoveryOrder)
-            }
-            if SwiftTLA._nativeSetContains(checking, .answerCoversTheRequest), try !Self._invariant3(in: _execution, model: _loaded.get(), atLevel: level) {
-                SwiftTLA._appendNativeOutcome(&result, .answerCoversTheRequest)
-            }
-            return result
-        }
-        public static var reachabilityProperties: [Property] {
-            []
-        }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
-            return []
-        }
-        @_documentation(visibility: internal)
-        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
-            return [:]
-        }
-
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            try _temporalBindings(checking: checking).mapValues {
-                $0._predicates()
-            }
-        }
-        public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
-                        if case .takeRequest = action {
-                            return true
-                        };
-                        if case .startWalk = action {
-                            return true
-                        };
-                        if case .walk = action {
-                            return true
-                        };
-                        if case .answer = action {
-                            return true
-                        };
-                        return false
-                    }, changes: nil)]
-
-            return _fairness.sorted {
-                $0.name < $1.name
-            }
-        }
-        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            before != after && (before.state != after.state || before._value_pc_16 != after._value_pc_16 || !after._value__swiftTLA_effects_15.isEmpty)
-        }
-        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
-            nil
-        }
-        public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        public static var refinementProperties: [Property] {
-            []
-        }
-        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
-
-        }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
-        }
-        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-            get throws {
-                try violatedInvariants(checking: Set(Self.invariantProperties), atLevel: 1).isEmpty
-            }
-        }
-        public typealias Actor = SwiftTLA.MachineActor<Self>
-        @_documentation(visibility: internal)
-        public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-            case location0 = 0
-            case location1 = 1
-            case location2 = 2
-            case location3 = 3
-            case location4 = 4
-            case location5 = 5
-        }
-        struct Tuple0: Hashable, Sendable {
-
-            init() {
-            }
-        }
-        public typealias SystemModel = TarjanSplitter
-        public typealias SystemEffects = OutputRequests
-        @_documentation(visibility: internal)
-        public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["split": "split"]
-        }
-        @_documentation(visibility: internal)
-        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
-            ("position", nil)
-        }
-
-        @_documentation(visibility: internal)
-        public typealias _OwnedState = State
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ machine: Self) -> State {
-            machine.state
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedState(_ _model: SystemModel) -> State {
-            State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups)
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedModel(_ state: State) -> SystemModel {
-            SystemModel(_swiftTLALoading: state)
-        }
-
-        @_documentation(visibility: internal)
-        public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
-            guard Self._isInput(action) else {
-                throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
-            }
-            return try _formalCall(for: action)
-        }
-        /// The model's actions, as a model holding it names them.
-        @dynamicMemberLookup
-        public struct SystemActions: Sendable {
-            public init() {
-            }
-            public var split: _SystemCall_split<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
-                        if case .split = $0 {
-                            true
-                        } else {
-                            false
-                        }
-                    }))
-            }
-            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
-                SwiftTLA.SystemNoAction()
-            }
-            public static var split: Self {
-                Self()
-            }
-        }
-        /// `split` with its arguments, as the action of a model that holds this one.
-        public struct _SystemCall_split<Result>: SwiftTLA.SystemActionCall {
-            public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(graph _a0: StateGraph, nodes _a1: Set<SwiftTLA.TLAValue.IntegerLiteralType>) -> Result {
-                _lift.wrap(Action.split(graph: _a0, nodes: _a1))
-            }
-            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
-                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_split<Outer> {
-                .init(_lift: _lift.lifted(wrap, unwrap))
-            }
-        }
-        @_documentation(visibility: internal)
-        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_15: [], _value_pc_16: _execution._value_pc_16)), Self._effectObservations(in: _execution))
-        }
-        @_documentation(visibility: internal)
-        public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
-            4
-        }
-        @_documentation(visibility: internal)
-        public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
-                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
-            switch number {
-            case 1:
-                return try _visitSystemTurn(of: .takeRequest, for: selected, visit)
-            case 2:
-                return try _visitSystemTurn(of: .startWalk, for: selected, visit)
-            case 3:
-                return try _visitSystemTurn(of: .walk, for: selected, visit)
-            case 4:
-                return try _visitSystemTurn(of: .answer, for: selected, visit)
-            default:
-                return
-            }
-        }
-        @_documentation(visibility: internal)
-        public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = _execution._value_pc_16
-            switch number {
-            case 1:
-            guard case .location0 = _at else {
-                return false
-            }
-            var _model = try Self._authoredModel(_execution)
-            _execution = Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: [], index: [], lowlink: [], next: [], slot: [], reached: _model.reached, base: _model.base, order: [], tried: _model.tried, stack: [], height: _model.height, path: [], groups: []), _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-            defer {
-                _execution = Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-            }
-            guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`takeRequest`())
-                }) else {
-                return false
-            }
-            _at = _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: [], index: [], lowlink: [], next: [], slot: [], reached: _model.reached, base: _model.base, order: [], tried: _model.tried, stack: [], height: _model.height, path: [], groups: []), _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-                defer {
-                _execution = Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard case .location2 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: [], index: [], lowlink: [], next: [], slot: [], reached: _model.reached, base: _model.base, order: [], tried: _model.tried, stack: [], height: _model.height, path: [], groups: []), _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-                defer {
-                _execution = Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: [], _value_pc_16: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
-            }
-        }
-        @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter,
-                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            switch number {
-            case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-                return false
-            }
-            var _at = _ControlLocation.location0
-            guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`takeRequest`())
-                }) else {
-                return false
-            }
-            _at = _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                    return false
-                }
-                var _at = _ControlLocation.location1
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startWalk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                    return false
-                }
-                var _at = _ControlLocation.location2
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 4:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
-                    return false
-                }
-                var _at = _ControlLocation.location3
-                guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`answer`())
-                }) else {
-                return false
-            }
-            _at = _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            default:
-                return nil
-            }
-        }
-
-        @_documentation(visibility: internal)
-        public func _systemModel() throws -> TarjanSplitter {
-            try Self._authoredModel(_execution)
-        }
-        @_documentation(visibility: internal)
-        public func _systemStored(_ _model: TarjanSplitter) throws -> Self {
-            Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: [], _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
-                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
-                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _loaded = try _systemModel()
-            var _released = _loaded
-            _released.nodes = []
-            _released.index = []
-            _released.lowlink = []
-            _released.next = []
-            _released.slot = []
-            _released.order = []
-            _released.stack = []
-            _released.path = []
-            _released.groups = []
-            self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
-                                         committed: &_committed, loaded: _loaded, store: {
-                    Self._heldMachine($0)
-                },
-                                         unmoved: {
-                    Self._heldUnmoved($0)
-                }, deliver: _deliver)
-        }
-        private static func _heldUnmoved(_ _model: TarjanSplitter) -> Self {
-            Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: _model._swiftTLAArriving ?? [], _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
-        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            .init(1 ... 4)
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter,
-                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
-            } catch is SwiftTLA.Refusal {
-            return false
-            }
-        }
-        @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
-            Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || Self._admits(_input, on: _model) else {
-                return false
-            }
-            guard let _request = TarjanSplitter._stepInput(_input) else {
-                return false
-            }
-            return SwiftTLA._stepInPlace {
-                _ = try _model._performStep(_request)
-                return true
-            } == true
-        }
-        private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    SwiftTLA._nativeFormalInt(element)
-                })
-        }
-        private static func _nativeFormalValue1(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try TarjanSplitter.Machine._nativeFormalValue0(value.`offsets`)), .init("targets", try TarjanSplitter.Machine._nativeFormalValue0(value.`targets`)), .init("initial", try TarjanSplitter.Machine._nativeFormalValue0(value.`initial`))]))
-        }
-        private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-            return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            }
-        }
-        private static func _nativeFormalValue3(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                    try TarjanSplitter.Machine._nativeFormalValue2(element)
-                })
-        }
-        private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
-        }
-        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
-        }
-        private static let _nativeFormalRecord6: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, TarjanSplitter.Machine._nativeFormalVisit5)
-        }
-        private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.record(TarjanSplitter.Machine._nativeFormalRecord6) { ordinal, child in
-                switch ordinal {
-                case 0:
-                    try TarjanSplitter.Machine._nativeFormalVisit5(value.`count`, &child)
-                case 1:
-                    try TarjanSplitter.Machine._nativeFormalVisit7(value.`offsets`, &child)
-                case 2:
-                    try TarjanSplitter.Machine._nativeFormalVisit7(value.`targets`, &child)
-                case 3:
-                    try TarjanSplitter.Machine._nativeFormalVisit7(value.`initial`, &child)
-                default:
-                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-                }
-            }
-        }
-        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.members(value, TarjanSplitter.Machine._nativeFormalVisit5)
-        }
-        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, TarjanSplitter.Machine._nativeFormalVisit9)
-        }
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("takeRequest"))
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("startWalk"))
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
-        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("answer"))
-        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("split"))
-        private static func _nativeFormalVisit17<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .location0:
-                try out.literal(TarjanSplitter.Machine._nativeFormalLiteral11)
-            case .location1:
-                try out.literal(TarjanSplitter.Machine._nativeFormalLiteral12)
-            case .location2:
-                try out.literal(TarjanSplitter.Machine._nativeFormalLiteral13)
-            case .location3:
-                try out.literal(TarjanSplitter.Machine._nativeFormalLiteral14)
-            case .location4:
-                try out.literal(TarjanSplitter.Machine._nativeFormalLiteral15)
-            case .location5:
-                try out.literal(TarjanSplitter.Machine._nativeFormalLiteral16)
-            }
-        }
-        /// The checker supplies a lazy projection. Live calls supply the actual value.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action,
-                                    on _load: @autoclosure () throws -> TarjanSplitter) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
-                        try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
-                    }
-                }
-            }
-
-            do {
-                try visit(.takeRequest)
-            }
-
-            do {
-                try visit(.startWalk)
-            }
-
-            do {
-                try visit(.walk)
-            }
-
-            do {
-                try visit(.answer)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
-        }
-        static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-        static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
+                model.tried
+            }, TarjanSplitter._nativeFormalVisit5)
     }
+
+    public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
+        ["answer": .init(file: "TarjanSplitter.swift", line: 118, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+            "split": .init(file: "TarjanSplitter.swift", line: 42, column: 5, endLine: 62, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+            "startWalk": .init(file: "TarjanSplitter.swift", line: 80, column: 5, endLine: 86, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+            "takeRequest": .init(file: "TarjanSplitter.swift", line: 74, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
+            "walk": .init(file: "TarjanSplitter.swift", line: 89, column: 5, endLine: 112, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift")]
+    }
+
+    private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: _checking)
+        repeat {
+            _choices.begin()
+            let _model = TarjanSplitter()
+            if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
+                continue
+            }
+            let _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] = []
+            let _value_pc_16: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 16, projectingBefore: { [_value__swiftTLA_effects_15] in
+                    try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_15.map {
+                                        try $0.formalValue
+                                    }))])
+                }) {
+                _ControlLocation.location0
+            }
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_15: _value__swiftTLA_effects_15, _value_pc_16: _value_pc_16))
+
+        } while _choices.advance()
+        return result
+    }
+
+    public static func initialMachines() throws -> [Self] {
+        try Self._initialStates(_selectedInitial: nil as Self?, _checking: true)
+    }
+
+    public init(configuredWith _: SwiftTLA.EmptyModelConfiguration) throws {
+        var generator = SwiftTLA._NativeSystemGenerator()
+        try self.init(using: &generator)
+    }
+
+    /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
+    public init(using generator:
+        inout some SwiftTLA._NativeRandomNumberGenerator) throws {
+        try self.init(_swiftTLAStarts:
+            Self._initialStates(_selectedInitial: nil as Self?, _checking: false) as [Self],
+            using: &generator)
+    }
+
+    public init(validating initial: Self) throws {
+        try self.init(_swiftTLAValidating:
+            Self._initialStates(_selectedInitial: initial as Self?, _checking: false) as [Self])
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: SwiftTLA.EmptyModelConfiguration,
+                                       binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+        try Self._recordedInitial(saved)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
+        guard _saved.entries.count == 17 else {
+            return nil
+        }
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: StateGraph.self) else {
+            return nil
+        }
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+            return nil
+        }
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+            return nil
+        }
+        guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+            return nil
+        }
+        guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: [Set<SwiftTLA.TLAValue.IntegerLiteralType>].self) else {
+            return nil
+        }
+        let _initial = try Self(validating: Self(_swiftTLAFields: (), graph: _decoded0, asked: _decoded1, nodes: _decoded2, index: _decoded3, lowlink: _decoded4, next: _decoded5, slot: _decoded6, reached: _decoded7, base: _decoded8, order: _decoded9, tried: _decoded10, stack: _decoded11, height: _decoded12, path: _decoded13, groups: _decoded14))
+        guard try _initial.formalProjection(of: _initial.snapshot) == _saved else {
+            return nil
+        }
+        return _initial
+    }
+
+    private struct _StopSuccessorTraversal: Error {
+        let cause: (any Error)?
+        init(cause: (any Error)? = nil) {
+            self.cause = cause
+        }
+    }
+
+    private static func _visitSuccessors0(
+        from state: Self, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`split`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects, _choices in
+
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: state._value_pc_16)
+            try visit(candidate, nil, _choices)
+            })
+    }
+
+    private static func _visitSuccessors1(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location0) else {
+        _cursor?.refusals?.record("The process is not at this step")
+        return
+        }
+
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`takeRequest`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects, _choices in
+            let _to: _ControlLocation
+                _to = _ControlLocation.location1
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
+            try visit(candidate, nil, _choices)
+            })
+    }
+
+    private static func _visitSuccessors2(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location1) else {
+        _cursor?.refusals?.record("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`startWalk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects, _choices in
+            let _to: _ControlLocation
+                if SwiftTLA._handedValue(_turn) {
+                    _to = _ControlLocation.location2
+                } else {
+                    _to = _ControlLocation.location3
+                }
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
+            try visit(candidate, nil, _choices)
+            })
+    }
+
+    private static func _visitSuccessors3(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location2) else {
+        _cursor?.refusals?.record("The process is not at this step")
+        return
+        }
+        var _turn: (Bool)?
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            _turn = .some(try SwiftTLA._authoredResult(_attempt.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects, _choices in
+            let _to: _ControlLocation
+                if SwiftTLA._handedValue(_turn) {
+                    _to = _ControlLocation.location2
+                } else {
+                    _to = _ControlLocation.location1
+                }
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
+            try visit(candidate, nil, _choices)
+            })
+    }
+
+    private static func _visitSuccessors4(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+        guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location3) else {
+        _cursor?.refusals?.record("The process is not at this step")
+        return
+        }
+
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`answer`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects, _choices in
+            let _to: _ControlLocation
+                _to = _ControlLocation.location0
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _value_pc_16: _to)
+            try visit(candidate, nil, _choices)
+            })
+    }
+
+    private static func _visitSuccessors5(
+        from state: Self, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
+    ) throws {
+
+        let _model = state
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
+            try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
+            }, said: {
+                SwiftTLA._takeSaid(&$0)
+            }, effects: { _next, _effects, _choices in
+
+            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: state._value__swiftTLA_effects_15, _value_pc_16: state._value_pc_16)
+            try visit(candidate, nil, _choices)
+            })
+    }
+
+    private static func _authoredPosition(_ location: _ControlLocation) -> TarjanSplitter.Position {
+        switch location {
+        case .location0:
+            return .`takeRequest`
+        case .location1:
+            return .`startWalk`
+        case .location2:
+            return .`walk`
+        case .location3:
+            return .`answer`
+        case .location4:
+            return .finished
+        default:
+            Swift.preconditionFailure("The process stands at a location that is no step of its function.")
+        }
+    }
+
+    private static func _authoredLocation(_ position: TarjanSplitter.Position)
+        -> _ControlLocation {
+        switch position {
+        case .`takeRequest`:
+            return .location0
+        case .`startWalk`:
+            return .location1
+        case .`walk`:
+            return .location2
+        case .`answer`:
+            return .location3
+        case .finished:
+            return .location4
+
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+        switch call.name {
+        case "split" where call.arguments.count == 2:
+            return .split(graph: try call._recordedArgument(0), nodes: try call._recordedArgument(1))
+        case "takeRequest" where call.arguments.count == 0:
+            return .takeRequest
+        case "startWalk" where call.arguments.count == 0:
+            return .startWalk
+        case "walk" where call.arguments.count == 0:
+            return .walk
+        case "answer" where call.arguments.count == 0:
+            return .answer
+        case "Terminating" where call.arguments.count == 0:
+            return .Terminating
+        default:
+            return nil
+        }
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
+            try Self._formalCall(for: action)
+    }
+
+    fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
+        switch action {
+            case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
+            return FormalActionCall(name: "split", arguments: [try TarjanSplitter._nativeFormalValue1(___binder_4_1_16_0_4_0_1_0_s0_0), try TarjanSplitter._nativeFormalValue2(___binder_4_1_16_0_4_0_1_1_s0_1)])
+        case .takeRequest:
+            return FormalActionCall(name: "takeRequest", arguments: [])
+        case .startWalk:
+            return FormalActionCall(name: "startWalk", arguments: [])
+        case .walk:
+            return FormalActionCall(name: "walk", arguments: [])
+        case .answer:
+            return FormalActionCall(name: "answer", arguments: [])
+        case .Terminating:
+            return FormalActionCall(name: "Terminating", arguments: [])
+        }
+    }
+
+    /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+    /// writes them as a record.
+    @_documentation(visibility: internal)
+    public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+        switch action {
+        case .split:
+            ["__binder_4_1_16_0_4_0_1_0_s0", "__binder_4_1_16_0_4_0_1_1_s0"]
+        case .takeRequest:
+            []
+        case .startWalk:
+            []
+        case .walk:
+            []
+        case .answer:
+            []
+        case .Terminating:
+            []
+        }
+    }
+
+    /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+    @_documentation(visibility: internal)
+    public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch action {
+        case .split:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
+        switch action {
+            case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
+        return try Self._visitSuccessors0(from: self, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, resuming: _cursor, visit)
+        case .takeRequest:
+            return try Self._visitSuccessors1(from: self, resuming: _cursor, visit)
+        case .startWalk:
+            return try Self._visitSuccessors2(from: self, resuming: _cursor, visit)
+        case .walk:
+            return try Self._visitSuccessors3(from: self, resuming: _cursor, visit)
+        case .answer:
+            return try Self._visitSuccessors4(from: self, resuming: _cursor, visit)
+        case .Terminating:
+            return try Self._visitSuccessors5(from: self, resuming: _cursor, visit)
+        }
+    }
+
+    public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try _bindingEnabled(action, query: .observation)
+    }
+
+    func _bindingEnabled(_ action: Action, query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+        return try _hasOutcome(for: action, query: query)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _needsPendingSource: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private func _hasOutcome(for action: Action, query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try SwiftTLA._AuthoredCursor.enabled(on: self, for: action, query: query) { probe, accept in
+            try _visitOutcomes(for: action, resuming: probe, accept)
+        }
+    }
+
+    public func actionCandidates() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) {
+            SwiftTLA._appendNativeOutcome(&result, $0)
+        }
+        return result
+    }
+
+    public func visitOutcomes(for selected: Action?, resuming _cursor: SwiftTLA._AuthoredCursor?,
+                                  _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        do {
+            func _visitAction(_ action: Action) throws {
+                guard try visit(.attempt(action)) else {
+                    throw _StopSuccessorTraversal()
+                }
+                var callbackFailed = false
+                do {
+
+                    try SwiftTLA._AuthoredCursor.visit(on: self, for: action, selected: selected != nil, resuming: _cursor, { cursor, accept in
+                        try _visitOutcomes(for: action, resuming: cursor, accept)
+                    }, { next, reply, _choices in
+                        let branch = SwiftTLA.NativeBranchYield(arm: nil)
+                        do {
+                            guard try visit(.step(.init(action: action, successor: next, outputs: Self._effectObservations(in: next),
+                                reply: reply, branch: branch, choices: _choices))) else {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    })
+                } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                    throw MachineActionEvaluationFailure(action: action, reason: reason)
+                }
+            }
+            if let selected {
+                try _visitAction(selected)
+            }
+            else {
+                try Self._visitActionCandidates(model: self, _visitAction)
+            }
+        } catch is _StopSuccessorTraversal {
+        }
+    }
+
+    public func enabledActions() throws -> [Action] {
+        var result: [Action] = []
+        try Self._visitActionCandidates(model: self) { action in
+            if try _hasOutcome(for: action) {
+                SwiftTLA._appendNativeOutcome(&result, action)
+            }
+        }
+        return result
+    }
+
+    private func _sendOutcome(for action: Action,
+                              resuming _cursor: SwiftTLA._AuthoredCursor?) throws -> SwiftTLA._NativeSendOutcome<Self> {
+
+        return try SwiftTLA._nativeCollectSendOutcome { visit in
+            try _visitOutcomes(for: action, resuming: _cursor) { next, reply, _ in
+                visit(next, reply)
+            }
+        }
+    }
+
+    /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+    /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
+    @_disfavoredOverload
+    public mutating func step(_ action: Action) throws {
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random()) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
+    }
+
+    /// Selects a checked action or process turn using `generator` for its random choices.
+    public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+        throws {
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: SwiftTLA._AuthoredCursor.random(using: &generator)) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
+    }
+
+    /// A check takes one outcome and throws `ambiguousAction` for distinct outcomes.
+    public mutating func _step(_ action: Action) throws {
+        self = try SwiftTLA._nativeSelectedSendOutcome(resuming: nil) {
+            try _sendOutcome(for: action, resuming: $0)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static func _liveOutput(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+        try OutputRequests._output(_request)
+    }
+
+    @_documentation(visibility: internal)
+    public var _liveState: Self {
+        self
+    }
+
+    @_documentation(visibility: internal)
+    public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch action {
+        case .split:
+            return true
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _acceptsArguments(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Self._isInput(action) && !Self._sentByHolder(action) && Self._admits(action, on: self)
+    }
+
+    public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
+        try snapshot._value__swiftTLA_effects_15.map(OutputRequests.describe)
+    }
+
+    private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
+        snapshot._value__swiftTLA_effects_15
+    }
+
+    public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
+
+    public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var hasProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
+        self._value_pc_16 != _ControlLocation.location4
+    }
+
+    public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType)? {
+        return nil
+    }
+
+    fileprivate static func _readInvariant0(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`stackHoldsOpenStates`
+    }
+
+    fileprivate static func _readInvariant1(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`groupsAreComponents`
+    }
+
+    fileprivate static func _readInvariant2(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`pathIsInDiscoveryOrder`
+    }
+
+    fileprivate static func _readInvariant3(_ _model: TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        return _model.`answerCoversTheRequest`
+    }
+
+    public static var invariantProperties: [Property] {
+        [.stackHoldsOpenStates, .groupsAreComponents, .pathIsInDiscoveryOrder, .answerCoversTheRequest]
+    }
+
+    public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
+        var result: [Property] = []
+        if Self._checksInvariant(.stackHoldsOpenStates, named: "stackHoldsOpenStates", in: checking), !Self._readInvariant0(self) {
+            SwiftTLA._appendNativeOutcome(&result, .stackHoldsOpenStates)
+        }
+        if Self._checksInvariant(.groupsAreComponents, named: "groupsAreComponents", in: checking), !Self._readInvariant1(self) {
+            SwiftTLA._appendNativeOutcome(&result, .groupsAreComponents)
+        }
+        if Self._checksInvariant(.pathIsInDiscoveryOrder, named: "pathIsInDiscoveryOrder", in: checking), !Self._readInvariant2(self) {
+            SwiftTLA._appendNativeOutcome(&result, .pathIsInDiscoveryOrder)
+        }
+        if Self._checksInvariant(.answerCoversTheRequest, named: "answerCoversTheRequest", in: checking), !Self._readInvariant3(self) {
+            SwiftTLA._appendNativeOutcome(&result, .answerCoversTheRequest)
+        }
+        return result
+    }
+
+    public static var reachabilityProperties: [Property] {
+        []
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases), reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> [Property] {
+        return []
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: SwiftTLA._TemporalBinding<Self>] {
+        return [:]
+    }
+
+    public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Self, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        try _temporalBindings(checking: checking).mapValues {
+            $0.condition._predicates()
+        }
+    }
+
+    public func fairnessConditions() throws -> [MachineFairnessCondition<Self, Action>] {
+        try Self._memberFairness(configuration: SwiftTLA.EmptyModelConfiguration(), pools: .unbounded)
+    }
+
+    public static func _memberFairness(configuration: SwiftTLA.EmptyModelConfiguration, pools _: SwiftTLA.MemberIDPools) throws -> [MachineFairnessCondition<Self, Action>] {
+        let _fairness: [MachineFairnessCondition<Self, Action>] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
+                    if case .takeRequest = action {
+                        return true
+                    };
+                    if case .startWalk = action {
+                        return true
+                    };
+                    if case .walk = action {
+                        return true
+                    };
+                    if case .answer = action {
+                        return true
+                    };
+                    return false
+                }, changes: nil)]
+
+        return _fairness.sorted {
+            $0.name < $1.name
+        }
+    }
+
+    public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        before != after && (!Self._sameFields(before, after) || before._value_pc_16 != after._value_pc_16 || !after._value__swiftTLA_effects_15.isEmpty)
+    }
+
+    public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+        nil
+    }
+
+    public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var refinementProperties: [Property] {
+        []
+    }
+
+    public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
+    }
+
+    public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    @_documentation(visibility: internal)
+    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
+        case location0 = 0
+        case location1 = 1
+        case location2 = 2
+        case location3 = 3
+        case location4 = 4
+        case location5 = 5
+    }
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
+    }
+
+    public typealias SystemModel = TarjanSplitter
+
+    public typealias SystemEffects = OutputRequests
+
+    @_documentation(visibility: internal)
+    public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
+        ["split": "split"]
+    }
+
+    @_documentation(visibility: internal)
+    public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+        ("position", nil)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _systemFormalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+        guard Self._isInput(action) else {
+            throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+        }
+        return try _formalCall(for: action)
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+        (Self._binding(_value: self, _value__swiftTLA_effects_15: [], _value_pc_16: self._value_pc_16), Self._effectObservations(in: self))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
+        4
+    }
+
+    @_documentation(visibility: internal)
+    public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                     resuming _cursor: SwiftTLA._AuthoredCursor?, services _: SwiftTLA.ServiceCalls? = nil,
+                                     room: () throws -> SwiftTLA.TLAValue.BooleanLiteralType,
+                                     _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
+        switch number {
+        case 1:
+            return try _visitSystemTurn(of: .takeRequest, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location0), visit)
+        case 2:
+            return try _visitSystemTurn(of: .startWalk, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location1), visit)
+        case 3:
+            return try _visitSystemTurn(of: .walk, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location2), visit)
+        case 4:
+            return try _visitSystemTurn(of: .answer, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_16, _ControlLocation.location3), visit)
+        default:
+            return
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _systemStored(_ _model: Self) throws -> Self {
+        Self._binding(_value: _model, _value__swiftTLA_effects_15: [], _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition))
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _liveRunOnModel(_ _action: Action?, cursor _cursor: SwiftTLA._AuthoredCursor,
+                                         services _services: SwiftTLA.ServiceCalls?,
+                                         admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                         everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                         schedule _schedule: inout SwiftTLA._TurnOrder,
+                                         deliver _deliver: ([Output], Self) throws -> Void) throws {
+        let _loaded = self
+        self.nodes = []
+        self.index = []
+        self.lowlink = []
+        self.next = []
+        self.slot = []
+        self.order = []
+        self.stack = []
+        self.path = []
+        self.groups = []
+        try SwiftTLA._runOnModel(&self, input: _action, cursor: _cursor, admitted: _admitted, everyStep: _everyStep,
+                                     schedule: &_schedule, services: _services, loaded: _loaded, store: {
+                try Self._ownedProjection($0, binding: .root)
+            },
+                                     unmoved: {
+                $0
+            }, deliver: _deliver)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _ownedProjection(_ model: Self, binding _: SwiftTLA.SystemLinkReference.Start) throws -> Self {
+        var value = model
+        value._swiftTLAArriving = SwiftTLA._heldOutputs(model._swiftTLAOutputs)
+        value._swiftTLAOutputs._said = []
+        return value
+    }
+
+    @_documentation(visibility: internal)
+    public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+        case 2:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+        case 3:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+        case 4:
+            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+        .init(1 ... 4)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter,
+                           includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false, services _services: SwiftTLA.ServiceCalls? = nil,
+                           choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
+        switch _turn {
+        case 1:
+        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+            return false
+        }
+
+        try SwiftTLA._authoredStep(_model.`takeRequest`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+        let _to: _ControlLocation
+        _to = _ControlLocation.location1
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 2:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            return false
+        }
+            var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`startWalk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location3
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        case 3:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
+            return false
+        }
+            let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
+        let _count = _model._swiftTLAOutputs._said.count
+        var _turn: (Bool)?
+        _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
+        let _to: _ControlLocation
+        if SwiftTLA._handedValue(_turn) {
+            _to = _ControlLocation.location2
+        } else {
+            _to = _ControlLocation.location1
+        }
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+        if !_includeStutters, _to == _ControlLocation.location2, let _before, _before == SwiftTLA._HeldKey<Self>(_model), _count == _model._swiftTLAOutputs._said.count {
+            return false
+        }
+        return true
+        case 4:
+            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
+            return false
+        }
+
+        try SwiftTLA._authoredStep(_model.`answer`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+        let _to: _ControlLocation
+        _to = _ControlLocation.location0
+        _model._swiftTLAPosition = Self._authoredPosition(_to)
+
+
+        return true
+        default:
+            return false
+        }
+        } catch is SwiftTLA.Refusal {
+        return false
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _apply(_ _input: Action, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType,
+                                choices _choices: SwiftTLA.ChoiceScript?, assertions _assertions: SwiftTLA._AuthoredAssertions?)
+        -> SwiftTLA.TLAValue.BooleanLiteralType {
+        guard _admitted || Self._admits(_input, on: self, refusals: _choices?.refusals),
+          let _request = TarjanSplitter._stepInput(_input) else {
+            return false
+        }
+        return SwiftTLA._stepInPlace(choices: _choices) {
+            _ = try _performStep(_request, choices: _choices, assertions: _assertions)
+            return true
+        } == true
+    }
+
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalValue1(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try TarjanSplitter._nativeFormalValue0(value.`offsets`)), .init("targets", try TarjanSplitter._nativeFormalValue0(value.`targets`)), .init("initial", try TarjanSplitter._nativeFormalValue0(value.`initial`))]))
+    }
+
+    private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
+        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
+            SwiftTLA._nativeFormalInt(element)
+        }
+    }
+
+    private static func _nativeFormalValue3(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                try TarjanSplitter._nativeFormalValue2(element)
+            })
+    }
+
+    private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.boolean(value)
+    }
+
+    private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.integer(value)
+    }
+
+    private static let _nativeFormalRecord6: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
+
+    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.sequence(value, TarjanSplitter._nativeFormalVisit5)
+    }
+
+    private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.record(TarjanSplitter._nativeFormalRecord6) { ordinal, child in
+            switch ordinal {
+            case 0:
+                try TarjanSplitter._nativeFormalVisit5(value.`count`, &child)
+            case 1:
+                try TarjanSplitter._nativeFormalVisit7(value.`offsets`, &child)
+            case 2:
+                try TarjanSplitter._nativeFormalVisit7(value.`targets`, &child)
+            case 3:
+                try TarjanSplitter._nativeFormalVisit7(value.`initial`, &child)
+            default:
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+            }
+        }
+    }
+
+    private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.members(value, TarjanSplitter._nativeFormalVisit5)
+    }
+
+    private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
+        try out.sequence(value, TarjanSplitter._nativeFormalVisit9)
+    }
+
+    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("takeRequest"))
+
+    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("startWalk"))
+
+    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
+
+    private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("answer"))
+
+    private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+
+    private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("split"))
+
+    private static func _nativeFormalVisit17<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+        switch value {
+        case .location0:
+            try out.literal(TarjanSplitter._nativeFormalLiteral11)
+        case .location1:
+            try out.literal(TarjanSplitter._nativeFormalLiteral12)
+        case .location2:
+            try out.literal(TarjanSplitter._nativeFormalLiteral13)
+        case .location3:
+            try out.literal(TarjanSplitter._nativeFormalLiteral14)
+        case .location4:
+            try out.literal(TarjanSplitter._nativeFormalLiteral15)
+        case .location5:
+            try out.literal(TarjanSplitter._nativeFormalLiteral16)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
+        Self.__swifttlaFormalProjectionTokens.map {
+            $0.description
+        }
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> TarjanSplitter,
+                                refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _visitActionCandidates(model _model: TarjanSplitter, _ visit: (Action) throws -> Void) throws {
+        do {
+            for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
+                    try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
+                }
+            }
+        }
+
+        do {
+            try visit(.takeRequest)
+        }
+
+        do {
+            try visit(.startWalk)
+        }
+
+        do {
+            try visit(.walk)
+        }
+
+        do {
+            try visit(.answer)
+        }
+
+        do {
+            try visit(.Terminating)
+        }
+
+    }
+
+    static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
+
+    static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
 
     public enum StepInput: Sendable {
         case split(graph: StateGraph, nodes: Set<SwiftTLA.TLAValue.IntegerLiteralType>)
+
     }
 
-    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+    @_documentation(visibility: internal)
+    public static func _stepInput(_ _action: Action) -> StepInput? {
         switch _action {
         case .split(let _v0, let _v1):
             return .split(graph: _v0, nodes: _v1)
@@ -1853,22 +1983,33 @@ struct TarjanSplitter {
         }
     }
 
-    public enum StepReply: Sendable {
+    @_documentation(visibility: internal)
+    public static func _deliveryOperation(_ input: StepInput) -> (index: SwiftTLA.TLAValue.IntegerLiteralType, action: Action) {
+        switch input {
+        case .split(let _v0, let _v1):
+            return (0, .split(graph: _v0, nodes: _v1))
+        }
+    }
+
+    public enum StepReply: SwiftTLA._LinkedReply {
         case split
+
     }
 
     @discardableResult
-    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    public mutating func step(_ input: StepInput, _swiftTLAChoices: SwiftTLA.ChoiceScript?,
+                              _swiftTLAAssertions: SwiftTLA._AuthoredAssertions?) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            try _performStep(input)
+            try _performStep(input, choices: _swiftTLAChoices, assertions: _swiftTLAAssertions)
         }
     }
 
     // Internal checking callers must see errors other than a modeled refusal.
-    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+    mutating func _performStep(_ input: StepInput, choices _choices: SwiftTLA.ChoiceScript?,
+                                       assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> StepReply {
         switch input {
         case .split(let _v0, let _v1):
-            try SwiftTLA._authoredStep(self.`split`(graph: _v0, _v1))
+            try SwiftTLA._authoredStep(self.`split`(graph: _v0, _v1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             return .split
         }
     }
@@ -1877,69 +2018,83 @@ struct TarjanSplitter {
         false
     }
 
+    public static var _checkerSubject: Self.Type {
+        Self.self
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
-        fileprivate let _property: Machine.Property
+        fileprivate let _property: TarjanSplitter.Property
         fileprivate let _read: @Sendable (TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+        private init(_ property: TarjanSplitter.Property, read: @escaping @Sendable (TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
             self._read = read
         }
         static var `stackHoldsOpenStates`: Self {
             Self(.stackHoldsOpenStates, read: {
-                    Machine._readInvariant0($0)
+                    TarjanSplitter._readInvariant0($0)
                 })
         }
         static var `groupsAreComponents`: Self {
             Self(.groupsAreComponents, read: {
-                    Machine._readInvariant1($0)
+                    TarjanSplitter._readInvariant1($0)
                 })
         }
         static var `pathIsInDiscoveryOrder`: Self {
             Self(.pathIsInDiscoveryOrder, read: {
-                    Machine._readInvariant2($0)
+                    TarjanSplitter._readInvariant2($0)
                 })
         }
         static var `answerCoversTheRequest`: Self {
             Self(.answerCoversTheRequest, read: {
-                    Machine._readInvariant3($0)
+                    TarjanSplitter._readInvariant3($0)
                 })
         }
     }
 
     public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
+        invariant._read(self)
     }
 
     var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
         var _all = true
-        if !Machine._readInvariant0(_value) {
+        if !TarjanSplitter._readInvariant0(self) {
             _all = false
         }
-        if !Machine._readInvariant1(_value) {
+        if !TarjanSplitter._readInvariant1(self) {
             _all = false
         }
-        if !Machine._readInvariant2(_value) {
+        if !TarjanSplitter._readInvariant2(self) {
             _all = false
         }
-        if !Machine._readInvariant3(_value) {
+        if !TarjanSplitter._readInvariant3(self) {
             _all = false
         }
         return _all
     }
 
-    public typealias _Input = Machine.Action
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAStartCopy() {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _bindServices: (@Sendable (inout Self, SwiftTLA.ServiceCalls?) throws -> Void)? {
+        nil
+    }
+
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`split`:
+            return .init(toHolder: 0)
+        }
+    }
+
+    public typealias _Input = Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
     public typealias _Said = _Outputs.Output
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
 
     public var _said: [_Said] {
         get {
@@ -1951,17 +2106,17 @@ struct TarjanSplitter {
     }
 
     public static var _fixedTurns: [_Turn]? {
-        Machine._heldTurns
+        Self._heldTurns
     }
 
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
+        for _turn in Self._heldTurns {
             try _visit(_turn)
         }
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+        SwiftTLA.LinkSlots([{ () -> SwiftTLA.TLAValue.IntegerLiteralType in
                     if _turn == 1 {
                         return 0
                     }
@@ -1979,61 +2134,24 @@ struct TarjanSplitter {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`split` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if let _request = Self._stepInput(_input) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([0])
     }
 
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._stepInPlace {
-            try _take(_turn, includeStutters: false)
-        } == true
-    }
-
-    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _apply(_input, admitted: false)
-    }
-
-    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self, admitted: _admitted)
-    }
-
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try Machine._heldFields(_left, _right, into: &_visitor)
-    }
-
-    public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(self.structuralIdentity)
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType,
+                               services _services: SwiftTLA.ServiceCalls?, choices _choices: SwiftTLA.ChoiceScript?,
+                               assertions _assertions: SwiftTLA._AuthoredAssertions?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Self._heldTake(_turn, on: &self, includeStutters: _includeStutters,
+                           services: _services, choices: _choices, assertions: _assertions)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
     }
 
-    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+    public static func _ownedAction(_ _turn: _Turn) -> Action? {
         switch _turn {
         case 1:
             .takeRequest
@@ -2063,42 +2181,9 @@ struct TarjanSplitter {
         }
     }
 
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
-        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
-        if Machine._isInput(_candidate) {
-            try _visit(_candidate)
-        }
-        }
-    }
-
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
-    }
-
-    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("run", strong: false, covers: {
-                    if case .turn(let _turn) = $0 {
-                        [1, 2, 3, 4].contains(_turn)
-                    } else {
-                        false
-                    }
-                })]
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> _Said? {
-        _said
-    }
-
-    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(graph: StateGraph = TarjanSplitter._swiftTLAStart_graph, asked: SwiftTLA.TLAValue.BooleanLiteralType = TarjanSplitter._swiftTLAStart_asked, nodes: Set<Int> = TarjanSplitter._swiftTLAStart_nodes, index: [Int] = TarjanSplitter._swiftTLAStart_index, lowlink: [Int] = TarjanSplitter._swiftTLAStart_lowlink, next: [Int] = TarjanSplitter._swiftTLAStart_next, slot: [Int] = TarjanSplitter._swiftTLAStart_slot, reached: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_reached, base: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_base, order: [Int] = TarjanSplitter._swiftTLAStart_order, tried: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_tried, stack: [Int] = TarjanSplitter._swiftTLAStart_stack, height: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_height, path: [Int] = TarjanSplitter._swiftTLAStart_path, groups: [Set<Int>] = TarjanSplitter._swiftTLAStart_groups) {
@@ -2209,14 +2294,32 @@ struct TarjanSplitter {
         []
     }
 
+    private init(_swiftTLAFields _: (), graph: StateGraph, asked: SwiftTLA.TLAValue.BooleanLiteralType, nodes: Set<Int>, index: [Int], lowlink: [Int], next: [Int], slot: [Int], reached: SwiftTLA.TLAValue.IntegerLiteralType, base: SwiftTLA.TLAValue.IntegerLiteralType, order: [Int], tried: SwiftTLA.TLAValue.IntegerLiteralType, stack: [Int], height: SwiftTLA.TLAValue.IntegerLiteralType, path: [Int], groups: [Set<Int>]) {
+        self._swiftTLAState_graph = graph
+        self._swiftTLAState_asked = asked
+        self._swiftTLAState_nodes = nodes
+        self._swiftTLAState_index = index
+        self._swiftTLAState_lowlink = lowlink
+        self._swiftTLAState_next = next
+        self._swiftTLAState_slot = slot
+        self._swiftTLAState_reached = reached
+        self._swiftTLAState_base = base
+        self._swiftTLAState_order = order
+        self._swiftTLAState_tried = tried
+        self._swiftTLAState_stack = stack
+        self._swiftTLAState_height = height
+        self._swiftTLAState_path = path
+        self._swiftTLAState_groups = groups
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, asked _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, nodes _field2: @escaping (_Source) throws -> Set<Int>, index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], slot _field6: @escaping (_Source) throws -> [Int], reached _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, base _field8: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, order _field9: @escaping (_Source) throws -> [Int], tried _field10: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, stack _field11: @escaping (_Source) throws -> [Int], height _field12: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, path _field13: @escaping (_Source) throws -> [Int], groups _field14: @escaping (_Source) throws -> [Set<Int>],
-        _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
+        _ _carry: @escaping (_Source) -> Self._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, asked _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, nodes _field2: @escaping (_Source) throws -> Set<Int>, index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], slot _field6: @escaping (_Source) throws -> [Int], reached _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, base _field8: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, order _field9: @escaping (_Source) throws -> [Int], tried _field10: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, stack _field11: @escaping (_Source) throws -> [Int], height _field12: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, path _field13: @escaping (_Source) throws -> [Int], groups _field14: @escaping (_Source) throws -> [Set<Int>],
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
 
-        return try check(Machine.initialMachines()) { _snapshot in
-            let state = try State(graph: _field0(_snapshot), asked: _field1(_snapshot), nodes: _field2(_snapshot), index: _field3(_snapshot), lowlink: _field4(_snapshot), next: _field5(_snapshot), slot: _field6(_snapshot), reached: _field7(_snapshot), base: _field8(_snapshot), order: _field9(_snapshot), tried: _field10(_snapshot), stack: _field11(_snapshot), height: _field12(_snapshot), path: _field13(_snapshot), groups: _field14(_snapshot))
-            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot))
+        return try check(Self.initialMachines()) { _snapshot in
+            let state = try Self(_swiftTLAFields: (), graph: _field0(_snapshot), asked: _field1(_snapshot), nodes: _field2(_snapshot), index: _field3(_snapshot), lowlink: _field4(_snapshot), next: _field5(_snapshot), slot: _field6(_snapshot), reached: _field7(_snapshot), base: _field8(_snapshot), order: _field9(_snapshot), tried: _field10(_snapshot), stack: _field11(_snapshot), height: _field12(_snapshot), path: _field13(_snapshot), groups: _field14(_snapshot))
+            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
         }
     }
 
@@ -2233,69 +2336,45 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("4375d4f36275b4dc0528197f656bed12a0b529ca4cfa96624a87b2b7cbf858a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
-    }
-
-    /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
-    /// outputs answer each other without end.
-    static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
-        SwiftTLA.OwnedOutputGraph(
-            model: "TarjanSplitter",
-            outputs: ["split"],
-            actions: ["split": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
-        )
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TarjanSplitter.swift:TarjanSplitter:f5261cc266204871")
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
-        let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["TarjanSplitter.swift:TarjanSplitter:f5261cc266204871"]
+        return ("e24e5598717dbe34d2165af6d7ee5629b02dd96804b8556ef6fd1c1bb9a25b9a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("TarjanSplitter", "f5261cc266204871")
     }
-}
 
-extension TarjanSplitter: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
-}
-
-extension TarjanSplitter {
-    private init(_swiftTLALoading _swiftTLAState: State, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
-        self.`_swiftTLAState_asked` = _swiftTLAState.`asked`
-        self.`_swiftTLAState_nodes` = _swiftTLAState.`nodes`
-        self.`_swiftTLAState_index` = _swiftTLAState.`index`
-        self.`_swiftTLAState_lowlink` = _swiftTLAState.`lowlink`
-        self.`_swiftTLAState_next` = _swiftTLAState.`next`
-        self.`_swiftTLAState_slot` = _swiftTLAState.`slot`
-        self.`_swiftTLAState_reached` = _swiftTLAState.`reached`
-        self.`_swiftTLAState_base` = _swiftTLAState.`base`
-        self.`_swiftTLAState_order` = _swiftTLAState.`order`
-        self.`_swiftTLAState_tried` = _swiftTLAState.`tried`
-        self.`_swiftTLAState_stack` = _swiftTLAState.`stack`
-        self.`_swiftTLAState_height` = _swiftTLAState.`height`
-        self.`_swiftTLAState_path` = _swiftTLAState.`path`
-        self.`_swiftTLAState_groups` = _swiftTLAState.`groups`
-        if let _swiftTLALoadedPosition {
-            self._swiftTLAPosition = _swiftTLALoadedPosition
-        }
+    public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
+        .init(name: "TarjanSplitter", digest: "f5261cc266204871",
+              symmetry: .init(enums: [.init(cases: [.string("takeRequest"), .string("startWalk"), .string("walk"), .string("answer"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "answer", "split", "startWalk", "takeRequest", "walk"]))
     }
+}
+
+extension TarjanSplitter: SwiftTLA.StateMachine, SwiftTLA.GeneratedModelMachine, SwiftTLA.ModelDefinition, SwiftTLA.GeneratedModelFields, Swift.Hashable, Swift.Equatable, SwiftTLA.LiveMachine, SwiftTLA.ActorMachine, SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA.SystemMemberModel, SwiftTLA._HeldFields {
 }
 
 extension TarjanSplitter: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
-extension TarjanSplitter: SwiftTLA.Model, SwiftTLA._HeldFields {
+extension TarjanSplitter: SwiftTLA.Model {
+}
+
+extension TarjanSplitter: SwiftTLA.CheckableModel {
+}
+
+extension TarjanSplitter: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension TarjanSplitter: Swift.Sendable {
 }
 
 extension TarjanSplitter: SwiftTLA._SaysOutputs {
+}
+
+extension TarjanSplitter {
+    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+        switch input {
+        case .`split`: return true
+        }
+    }
 }

@@ -30,19 +30,19 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
         for scenario in MissionariesAndCannibalsChecks.scenarios.map(\.request) {
             let initial = try #require(scenario.initialMachines().first)
             let people = scenario.configuration.missionaries.union(scenario.configuration.cannibals)
-            #expect(initial.state.boat == .east)
-            let initialEast = initial.state.people[.east]
+            #expect(initial.boat == .east)
+            let initialEast = initial.people[.east]
             #expect(initialEast == people)
-            #expect(initial.state.people[.west] == [])
+            #expect(initial.people[.west] == [])
             let sample = try #require(people.first)
             #expect(sample.tlaValue == (!scenario.name.hasPrefix("AP")
                 ? .constant(sample.rawValue) : .string(sample.rawValue)))
             let successors = try initial.successors()
             #expect(!successors.isEmpty)
             for (_, successor) in successors {
-                let east = successor.state.people[.east]
-                let west = successor.state.people[.west]
-                #expect(successor.state.boat == .west)
+                let east = successor.people[.east]
+                let west = successor.people[.west]
+                #expect(successor.boat == .west)
                 #expect((1...2).contains(west.count))
                 #expect(east.isDisjoint(with: west))
                 #expect(east.union(west) == people)

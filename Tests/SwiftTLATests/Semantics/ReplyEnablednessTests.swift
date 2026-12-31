@@ -6,15 +6,15 @@ import Testing
 
 struct ReplyEnablednessTests {
     @Test func aRefinementTargetCanReturnAValueWithoutAMemberTransport() throws {
-        let start = try ReturningTarget.Machine.makeMachine()
+        let start = try ReturningTarget(configuredWith: .init())
         let outcomes = try start.successors(for: .increment)
-        #expect(outcomes.map { $0.state.count } == [1])
-        #expect(start.state.count == 0)
+        #expect(outcomes.map { $0.count } == [1])
+        #expect(start.count == 0)
     }
 
     @Test func aTypedReplyReadsEnablednessFromTheSourceMachine() throws {
-        typealias Machine = ReplyQuery.Machine
-        let initial = try Machine.makeMachine()
+        typealias Machine = ReplyQuery
+        let initial = try Machine(configuredWith: .init())
         let initialSnapshot = initial.snapshot
         #expect(Machine._hasReply(.ask))
         #expect(!Machine._hasReply(.switchTicket))
@@ -35,18 +35,18 @@ struct ReplyEnablednessTests {
             #expect(machine.snapshot == before)
         }
 
-        #expect(initial.state.ticket == 2)
+        #expect(initial.ticket == 2)
         try checkReply(initial, expected: true)
         var switched = initial
         try switched.send(.switchTicket)
-        #expect(switched.state.ticket == 1)
+        #expect(switched.ticket == 1)
         #expect(initial.snapshot == initialSnapshot)
         try checkReply(switched, expected: false)
         try checkReply(initial, expected: true)
     }
 
     @Test func theResultContributesTheQueriedActionDependency() throws {
-        let turn = try CheckedTurn(machine: ReplyQuery.Machine.self, in: "ReplyEnablednessFixtures.swift")
+        let turn = try CheckedTurn(machine: ReplyQuery.self, in: "ReplyEnablednessFixtures.swift")
         let model = turn.checked
         let ask = try #require(model.actions.firstIndex { $0.name.swift == "ask" })
         let inspect = try #require(model.actions.firstIndex { $0.name.swift == "inspect" })

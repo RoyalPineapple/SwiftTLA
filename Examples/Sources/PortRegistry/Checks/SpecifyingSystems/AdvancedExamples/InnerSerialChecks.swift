@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum InnerSerialChecks {
-    package typealias Run = PortCheck<InnerSerialModel.Machine>
+    package typealias Run = PortCheck<InnerSerialModel>
 
     package static var upstream: Run {
         get throws {

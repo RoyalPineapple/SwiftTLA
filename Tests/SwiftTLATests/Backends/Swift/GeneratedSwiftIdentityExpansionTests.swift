@@ -26,9 +26,10 @@ struct GeneratedSwiftIdentityExpansionTests {
             .first { $0.name.text == "DigestLeaf" })
         let members = model.memberBlock.members
         let digest = try generatedSwiftDigest(in: members.map(\.decl))
-        let machine = try #require(members.compactMap { $0.decl.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        #expect(machine.description.contains(".init(file: \"\(GeneratorDriverAgreementTests.absolutePath)\", line: "))
-        return (digest, GeneratorDriverAgreementTests.tokens(machine))
+        let locations = try #require(members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+            .first { $0.bindings.first?.pattern.trimmedDescription == "_actionLocations" })
+        #expect(locations.description.contains(".init(file: \"\(GeneratorDriverAgreementTests.absolutePath)\", line: "))
+        return (digest, GeneratorDriverAgreementTests.tokens(locations))
     }
 
     @Test func unrelatedSourceOffsetsDoNotChangeTheLeafDigest() throws {

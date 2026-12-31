@@ -3,7 +3,7 @@ extension Model.Process {
     package var formalName: String { name.tla ?? name.unescapedSwift }
 
     /// What an awaited turn hands back to the process function.
-    package enum TurnResult: Hashable, Sendable {
+    package enum TurnResult: Hashable, Sendable, Codable {
         case unit
         case boolean
         case value
@@ -23,8 +23,8 @@ extension Model.Process {
     /// What remains of the process when the machine calls the author's step itself.
     /// The arguments and the paths out of the call are the same checked statements
     /// that the gate splices into the corresponding action.
-    package struct Plan: Hashable, Sendable {
-        package struct Local: Hashable, Sendable {
+    package struct Plan: Hashable, Sendable, Codable {
+        package struct Local: Hashable, Sendable, Codable {
             package let field: FieldID
             package let name: String
             package var storageName: String { "process_\(name)" }
@@ -42,7 +42,7 @@ extension Model.Process {
 
         /// A suspended void procedure has one call site. The native snapshot may
         /// expose its parameters and return location even though its turns are inlined.
-        package struct Frame: Hashable, Sendable {
+        package struct Frame: Hashable, Sendable, Codable {
             /// Keep the declaration identity and its formal stack label together.
             package let owner: Name
             package var procedure: String { owner.tla ?? owner.unescapedSwift }
@@ -72,7 +72,7 @@ extension Model.Process {
 
         /// The binding made for a step parameter, distinct from any
         /// same-named local in the process or an enclosing procedure.
-        package struct Input: Hashable, Sendable {
+        package struct Input: Hashable, Sendable, Codable {
             package let binding: LocalID
             package let name: String
             package let label: String?
@@ -89,7 +89,7 @@ extension Model.Process {
         /// A request issued at the end of a turn. The enclosing process and
         /// turn index identify its caller. Only delivery may fill the result
         /// field and follow the enclosing turn's checked continuation.
-        package struct Call: Hashable, Sendable {
+        package struct Call: Hashable, Sendable, Codable {
             package let role: String
             package let action: Name
             package var operation: String { action.tla ?? Name.unescaped(action.swift) }
@@ -114,7 +114,7 @@ extension Model.Process {
         /// One synchronous region can carry several live lexical values across
         /// a suspension. Its executable returns their right-nested Pair; each
         /// capture names the field and the checked projection from that value.
-        package struct Capture: Hashable, Sendable {
+        package struct Capture: Hashable, Sendable, Codable {
             package let field: FieldID
             package let path: [Int]
 
@@ -124,7 +124,7 @@ extension Model.Process {
             }
         }
 
-        package struct Turn: Hashable, Sendable {
+        package struct Turn: Hashable, Sendable, Codable {
             package let isImplicit: Bool
             package let isServiceReply: Bool
             package let call: Call?

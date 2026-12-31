@@ -43,3 +43,27 @@ struct PairedLamps {
     @Refinement(behavior: .initialAndNext)
     var lighting: LinkedLamps { LinkedLamps(lamps: $lamps) }
 }
+
+@TLAModel
+struct MailboxReplacement {
+    @Linked(capacity: 1) var desks: [MemberID<MailRecipient>: MailRecipient] = [:]
+
+    @Action mutating func open(_ id: MemberID<MailRecipient>) throws {
+        try #when($desks[id] == nil)
+        $desks.insert(MailRecipient(), forKey: id)
+    }
+
+    @Action mutating func postAndClose(_ id: MemberID<MailRecipient>) throws {
+        try #when($desks[id] != nil)
+        try $desks[id]?.send(.record(value: 1))
+        $desks.removeValue(forKey: id)
+    }
+
+    @Action mutating func postAndReopen(_ id: MemberID<MailRecipient>) throws {
+        try #when($desks[id] != nil)
+        try $desks[id]?.send(.record(value: 1))
+        $desks.removeValue(forKey: id)
+        $desks.insert(MailRecipient(), forKey: id)
+        try $desks[id]?.send(.record(value: 2))
+    }
+}

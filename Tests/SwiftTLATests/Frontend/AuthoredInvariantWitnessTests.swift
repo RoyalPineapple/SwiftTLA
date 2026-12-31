@@ -10,11 +10,11 @@ import Testing
 struct AuthoredInvariantWitnessTests {
     @Test("An invariant witness identifies its declaration and the failing sibling arm with its argument")
     func locatesFailedInvariantAndReachedArm() throws {
-        typealias Machine = InvariantSourceModel.Machine
-        let initial = try Machine.makeMachine()
+        typealias Machine = InvariantSourceModel
+        let initial = try Machine(configuredWith: .init())
         var safe = initial
         try safe.step(.choose(selection: 1))
-        #expect(safe.state.result == 1)
+        #expect(safe.result == 1)
 
         let report = try initial.checkReport(properties: [.Safe, .Nonnegative], checkDeadlock: false, maximumStates: 4)
         guard case .counterexample(let witness) = report.outcome else {
@@ -23,7 +23,7 @@ struct AuthoredInvariantWitnessTests {
         }
         #expect(witness.violations == [.invariant(.Safe)])
         #expect(Machine.propertyDisplayNames[.Safe] == "Below two")
-        #expect(witness.trace.map(\.state.state.result) == [0, 2])
+        #expect(witness.trace.map(\.state.result) == [0, 2])
         let action = try #require(witness.transitions.last?.action)
         #expect(action == .choose(selection: 2))
         #expect(try initial.formalCall(for: action) == FormalActionCall(name: "choose", arguments: [.int(2)]))
@@ -50,7 +50,7 @@ struct AuthoredInvariantWitnessTests {
         let movedBundle = try exported("\n\n" + source)
         #expect(originalBundle.tla == movedBundle.tla)
         #expect(originalBundle.configuration == movedBundle.configuration)
-        let range = try #require(InvariantSourceModel.Machine.authoredInvariantLocations[.Safe])
+        let range = try #require(InvariantSourceModel.authoredInvariantLocations[.Safe])
         #expect(try text(at: range, in: source)
             == #"@TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }"#)
         let path = String(reflecting: range.file)

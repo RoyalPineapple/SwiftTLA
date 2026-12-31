@@ -12,6 +12,7 @@ struct ExplorationDriverProbe: StateMachine {
     var constraintFailureAtMiddle: Int? = nil
     var expansion: (@Sendable (Snapshot) -> Void)? = nil
 
+    static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] { [.allowed: "Allowed", .reachedTerminal: "ReachedTerminal"] }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { true }
@@ -23,7 +24,7 @@ struct ExplorationDriverProbe: StateMachine {
         includesReturn == other.includesReturn && constraintFailureAtMiddle == other.constraintFailureAtMiddle
     }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool {
+    func satisfiesStateConstraint(reading query: _AuthoredCursor.Query) throws -> Bool {
         if snapshot == .middle, let constraintFailureAtMiddle {
             throw ExplorationError.stateLimitExceeded(constraintFailureAtMiddle)
         }
@@ -34,15 +35,16 @@ struct ExplorationDriverProbe: StateMachine {
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
 
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int, reading query: _AuthoredCursor.Query) throws -> [Property] {
         snapshot == .outside && checking.contains(.allowed) ? [.allowed] : []
     }
 
-    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+    func matchedReachabilityProperties(checking: Set<Property>, reading query: _AuthoredCursor.Query) throws -> [Property] {
         snapshot == .terminal && checking.contains(.reachedTerminal) ? [.reachedTerminal] : []
     }
 
-    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+    func visitOutcomes(for selected: Action?, resuming cursor: _AuthoredCursor?,
+                       _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         expansion?(snapshot)
         let callbacks: [(Action, Snapshot)]
         switch snapshot {

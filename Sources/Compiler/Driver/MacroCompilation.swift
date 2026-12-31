@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -30,11 +31,13 @@ package struct GeneratedSurface: Sendable {
     var shadowedSwiftCollections: Set<String> = []
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
-    /// The author's Swift type of each field of each record the model declares, by the record's type.
-    package var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] = [:]
+    /// The Swift spelling to use from generated scopes, alongside each record's declared field types.
+    var authoredRecords: [CompiledValueType: (swiftName: String, fields: [String: AuthoredSwiftType])] = [:]
     /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
     package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
+    /// A separately emitted operation has to call through the declaring type for private access.
+    package var targetBinding = false
     package var emitsValueStep = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
@@ -51,37 +54,26 @@ package struct GeneratedSurface: Sendable {
     /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
     /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
     package var ownedMembers: [String] = []
-    /// The steps blanked in the own view and whether the whole holder supplies a state key for stutter checks.
+    /// The steps that access a member and whether the whole holder supplies a state key for stutter checks.
     package var memberSteps: Set<String> = []
     /// Own actions whose bodies are absent from this view because they use owned members.
     package var memberActions: Set<String> = []
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
-    /// What the compiler proved about swapping the cases of a model's plain enums.
-    package struct ValueSymmetry: Sendable {
-        package struct Enumeration: Sendable {
-            /// Each case's formal text, and whether it is a model value rather than text.
-            let cases: [(text: String, modelValue: Bool)]
-            let fixed: [Int]
-            /// The cases each claim names, by the claim's formal name.
-            let claims: [String: [Int]]
-            let choosesAmong: Bool
-            let isSymmetric: Bool
-            /// The Swift names of the settings that are sets of the cases.
-            let settings: [String]
-        }
-        let enums: [Enumeration]
-        let texts: Set<String>?
-    }
-
     package struct AuthoredStruct: Sendable {
+        package var reads = Gate.EnabledReads()
+        package enum Domain: Sendable {
+            case authored(String)
+            case copyID(String)
+        }
+
         package struct Method: Sendable {
             /// The argument label of each parameter, `nil` for `_`.
             package var labels: [String?]
-            /// For each parameter with `@In(values)`, the name of the methods of the author's struct the macro declares for
-            /// the values and their membership (`StructModelSyntax.domainFunctions`); `nil` for a parameter without one.
-            package var domains: [String?] = []
+            /// Keep the local Swift name for diagnostics when the parameter shadows a stored field.
+            /// Implicit finite types have no explicit domain. Copy IDs use the check's bound by type.
+            package var domains: [(parameter: String, domain: Domain?)] = []
             /// The parameters without `@In` that take what the model's holder sends: none is tried alone, and the holder's
             /// value is never refused for not being one.
             package var sentByHolder: Set<Int> = []
@@ -100,10 +92,6 @@ package struct GeneratedSurface: Sendable {
         /// Each parameter that takes what the model's holder sends, as "`action`'s `parameter`", in declaration order.
         /// The model has no check of its own, and its machine takes no such action from outside a holder.
         package var sentByHolder: [String] = []
-        /// Methods that make no request: they call no `outputs`, directly or through the struct's other methods, and the
-        /// struct holds no member. A model holding this one takes such a turn of its process in place, since nothing it
-        /// routes can refuse the step after the method writes.
-        package var quietSteps: Set<String> = []
         /// Methods that change no field and say nothing (`Gate.DeclarationResult.stillSteps`): a turn of one that leaves
         /// its process where it stood is no step.
         package var stillSteps: Set<String> = []
@@ -118,12 +106,10 @@ package struct GeneratedSurface: Sendable {
         /// Parameter labels of the checked author initializer, and the order Swift consumes its choices.
         package var startParameters: [String] = []
         package var startChoices: [String] = []
-        /// The struct declares `static var initial: State`, the start of `makeMachine()`.
+        /// The struct declares `static var initial: State`, the preferred start for `init(configuredWith:)`.
         package var hasPreferredStart = false
         /// The struct has generic parameters, where Swift allows no static stored property.
         package var isGeneric = false
-        /// A sibling-dependent declaration cannot rule out queries in a returned value.
-        var needsReplyContext = false
         var turnIdentity: String?
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
@@ -131,10 +117,8 @@ package struct GeneratedSurface: Sendable {
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
         /// The process functions in reading order and the continuations the parser resolved for both backends.
         package var processes: [SwiftTLACheckedModel.Model.Process] = []
-        /// Checked linked operation's exact Swift result alias, keyed by the synthetic region name.
-        var linkedReturns: [String: String] = [:]
-        /// The service's resolved formal operation name, including any @TLAName.
-        var linkedOperations: [String: String] = [:]
+        /// The receiver type supplies both the Swift reply case and its formal operation name.
+        var linkedReplies: [String: (receiver: String, method: String)] = [:]
         /// One getter serves both the checker and any visible value queries. A
         /// missing input set means the declaration needs a sibling to resolve it.
         struct Claim: Sendable {
@@ -149,18 +133,14 @@ package struct GeneratedSurface: Sendable {
         package var claimSwiftNames: [String: String] = [:]
         /// The argument label of each parameter of each `@Temporal` method, `nil` for `_`, by formal name. A `@Temporal`
         /// property has no entry.
-        /// Typed successor selections for an authored step. The condition
-        /// itself always comes from the original Swift declaration.
-        package var temporalSelections: [String: String] = [:]
+        /// Bound two-endpoint readers for declarations containing a selected step.
+        package var temporalMoves: [String: String] = [:]
         package var temporalLabels: [String: [String?]] = [:]
         /// The claims marked with a temporal word, by formal name. The property is the formula's Bool leaf: the machine
         /// reads it as `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(source, p)`.
         package var temporalMarks: [String: TemporalMark] = [:]
         /// The `@Invariant` properties that read `previous`, by formal name: claims about moves.
         package var moveClaims: Set<String> = []
-        /// What the compiler proved about swapping the cases of the model's plain enums. Nil when the model was not
-        /// read into a checked model: then a check swaps nothing.
-        package var valueSymmetry: GeneratedSurface.ValueSymmetry?
         package struct TemporalMark {
             /// The `TemporalCondition` case that wraps the leaf.
             let word: String
@@ -176,7 +156,7 @@ package struct GeneratedSurface: Sendable {
         package var actionConstraints: [(formalName: String, swiftName: String)] = []
         package var assumptions: [String] = []
         /// The getter and evaluation context of each `@StateView`, by formal name.
-        package var views: [String: (swiftName: String, needsEnabledness: Bool)] = [:]
+        package var views: [String: String] = [:]
         /// The Swift name of each @Fairness property, by formal name.
         package var fairnessGroups: [String: String] = [:]
     }
@@ -228,7 +208,7 @@ package final class MacroCompilation: Sendable {
     /// model with a process, where the process stands: the system keeps that as it is.
     /// The process's turns are the member's inside steps.
     package var isSystemMember: Bool {
-        guard namespace, !isParameterlessRefinementTarget else { return false }
+        guard namespace else { return false }
         let state = Set(api.variables.map(\.id))
         let hasProcess = surface.authoredStruct?.processes.isEmpty == false
         return program.layout.variables.allSatisfy { variable in
@@ -308,16 +288,23 @@ package final class MacroCompilation: Sendable {
             let id = entry.compiledAction
             let action = program[id]
             if case .authoredTurn(let reference) = action.body {
-                guard processes.indices.contains(reference.process),
-                      processes[reference.process].turns.indices.contains(reference.index),
-                      processes[reference.process].turns[reference.index].action == action.declaration.name,
-                      processes[reference.process].turns[reference.index].name == reference.method,
-                      authored?.turnIdentity == reference.identity, !action.isTermination else {
+                let matches: Bool
+                switch reference.position {
+                case .input:
+                    matches = surface.isOwnPart && indices[action.declaration.name] == nil
+                        && surface.actionCases[action.declaration.name]?.name == reference.method
+                        && authored?.actions[reference.method]?.labels.count == action.bindings.count
+                case .process(let owner, let index):
+                    matches = processes.indices.contains(owner) && processes[owner].turns.indices.contains(index)
+                        && processes[owner].turns[index].action == action.declaration.name
+                        && processes[owner].turns[index].name == reference.method
+                }
+                guard matches, authored?.turnIdentity == reference.identity, !action.isTermination else {
                     throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                         path: "actions.\(action.declaration.name)", expected: "the checked method and its process position",
                         actual: "a turn from another process or declaration", nextSafeAction: "Recompile the model declaration.")
                 }
-            } else if authored?.turnIdentity != nil, indices[action.declaration.name] != nil {
+            } else if !action.isTermination && (surface.isOwnPart || indices[action.declaration.name] != nil) {
                 throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                     path: "actions.\(action.declaration.name)", expected: "a checked process turn",
                     actual: "a missing method reference", nextSafeAction: "Recompile the model declaration.")
@@ -492,7 +479,7 @@ package final class MacroCompilation: Sendable {
                 walk(first, firstType)
                 walk(second, secondType)
             case (.nominalRecord(_, let fields), .nominal):
-                guard visitedRecords.insert(type).inserted, let authoredFields = surface.authoredRecordFields[type] else { return }
+                guard visitedRecords.insert(type).inserted, let authoredFields = surface.authoredRecords[type]?.fields else { return }
                 for field in fields {
                     if let fieldType = authoredFields[field.name] { walk(field.type, fieldType) }
                 }
@@ -508,7 +495,7 @@ package final class MacroCompilation: Sendable {
             if let authored = surface.authoredConfigurationTypes[parameter.reference.name],
                let type = program.bindingTypes[parameter.binder] { walk(type, authored) }
         }
-        for record in surface.authoredRecordFields.keys { walk(record, .nominal("")) }
+        for record in surface.authoredRecords.keys { walk(record, .nominal("")) }
         // The first conflict in spelling order, so the same model always reports the same one.
         if let (type, spelled) = spellings.filter({ $0.value.count > 1 }).min(by: { $0.key.swiftType < $1.key.swiftType }) {
             let names = spelled.map { spelling -> String in
@@ -572,7 +559,7 @@ package final class MacroCompilation: Sendable {
             guard let cases = program.enums.cases[name] else { return false }
             return Set(cases.map(\.value)).count == cases.count
         case .nominalRecord(_, let fields):
-            guard !surface.customEqualityTypes.contains(type), surface.authoredRecordFields[type] != nil else { return false }
+            guard !surface.customEqualityTypes.contains(type), surface.authoredRecords[type] != nil else { return false }
             return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
         case .array(let element), .set(let element):
             return swiftEqualityIsFormal(element, program: program, surface: surface, visiting: &visiting)
@@ -596,8 +583,7 @@ package final class MacroCompilation: Sendable {
     }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
     /// Every record the model declares is stored as the author's own struct.
-    var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecordFields.keys) }
-    var authoredRecordFields: [CompiledValueType: [String: AuthoredSwiftType]] { surface.authoredRecordFields }
+    var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecords.keys) }
     var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
     var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
@@ -606,11 +592,9 @@ package final class MacroCompilation: Sendable {
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
+
+    var requiresOldestFirst: Bool { program.behavior.fairness.contains(where: \.isStrong) }
     var directOwner: Bool { surface.isOwnPart }
-    var machineTypeName: String {
-        namespace && !directOwner && hasMachine ? typeName + "." + machineName : typeName
-    }
-    /// Whether the model has a machine: state, steps or outputs. A model with none is a stateless assumption module.
     /// Only actual snapshot storage travels through a refinement. A single
     /// unconditional loop can have a process without a stored program counter.
     var carriedFields: [CompiledVariableLayout] {
@@ -624,25 +608,14 @@ package final class MacroCompilation: Sendable {
     package var hasMachine: Bool {
         !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
     }
-    var machineName: String { "Machine" }
 
     /// Use the registered type of the authored actions. A holder's Machine.Action
     /// also carries deliveries and member turns.
     var inputActionType: String {
         if surface.isOwnPart, let actions = authoredHeader?.actions { return actions }
-        return directOwner ? "Action" : "\(machineName).Action"
+        return "Action"
     }
 
-    /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>) throws -> MacroCompilation {
-        var surface = surface
-        surface.isOwnPart = true
-        surface.emitsValueStep = true
-        surface.ownedMembers = members
-        surface.memberSteps = Set(memberSteps)
-        surface.memberActions = memberActions
-        return try MacroCompilation(program: program, surface: surface)
-    }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
         var pending = [type]
         while let value = pending.popLast() {
@@ -691,15 +664,10 @@ package final class MacroCompilation: Sendable {
 
 /// The Swift backend's entry point: emits a model's generated Swift members through `SwiftEmitter`.
 package enum SwiftBackend {
-    static func hostTypeAlias(_ name: String, registered: String?) -> String? {
-        guard name != registered else { return nil }
-        return registered ?? "Machine." + name
-    }
-
     /// What a caller that awaits one of the model's actions names on the model's struct, whether or not the model has
     /// members: the request, the answer's type, an optional answer's present value, and the operation the request
     /// names, spelled as TLA+ spells the action.
-    package static func answerMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+    package static func answerMembers(for compilation: MacroCompilation, holder: Bool) throws -> [DeclSyntax] {
         let types = compilation.api.actions.flatMap { api -> [DeclSyntax] in
             let action = compilation.program[api.compiledAction]
             guard let method = compilation.methods[action.id]?.name,
@@ -708,7 +676,7 @@ package enum SwiftBackend {
                 + (answer.presentType.map { ["public typealias _LinkedPresent_\(raw: method) = \(raw: $0)"] } ?? [])
                 + ["public static var _LinkedOperation_\(raw: method): String { \(literal: action.renderedName) }"]
         }
-        return try SwiftEmitter(model: compilation).linkedRequestMembers().map { DeclSyntax(stringLiteral: $0) } + types
+        return try SwiftEmitter(model: compilation).linkedRequestMembers(holder: holder).map { DeclSyntax(stringLiteral: $0) } + types
     }
 
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
@@ -718,6 +686,11 @@ package enum SwiftBackend {
     }
 
     private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        guard !compilation.directOwner else {
+            throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                path: "model.\(compilation.typeName)", expected: "a standalone model",
+                actual: "a holder's storage projection", nextSafeAction: "Emit the complete composed system.")
+        }
         var emitter = SwiftEmitter(model: compilation)
         if !compilation.hasMachine {
             return try emitter.assumptionMembers()
@@ -725,66 +698,31 @@ package enum SwiftBackend {
         var domains: [DeclSyntax] = []
         var members = try emitter.machineMembers(domains: &domains)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
-        if !compilation.surface.isOwnPart { members += domains }
+        members += domains
         guard compilation.namespace else { return members }
         var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
-        if compilation.surface.isOwnPart { declarations += domains }
         // A holder calls its child's authored actions even when the child needs
         // a machine to run its own process. Reuse the same facts as value dispatch.
-        if compilation.isSystemMember, !compilation.surface.isOwnPart {
+        if compilation.isSystemMember {
             let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
             declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
         }
-        let machineConformance = compilation.api.actions.isEmpty
-            ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"
-        let owner = compilation.typeName
-        var aliases: [DeclSyntax] = []
-        if let header = compilation.authoredHeader {
-            for name in [header.state, header.actions, header.configuration].compactMap({ $0 }) {
-                aliases.append("public typealias \(raw: name) = \(raw: owner).\(raw: name)")
-            }
+        if compilation.requiresOldestFirst {
+            declarations.append("public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType { true }")
         }
-        let header = compilation.authoredHeader
-        for (role, registered) in [("State", header?.state), ("Action", header?.actions)] {
-            if let target = hostTypeAlias(role, registered: registered) {
-                declarations.append("public typealias \(raw: role) = \(raw: target)")
-            }
-        }
-        if header?.configuration == nil && !compilation.program.layout.parameters.isEmpty {
-            declarations.append("public typealias Configuration = \(raw: compilation.machineName).Configuration")
-        }
+        declarations.append("public static var _checkerSubject: Self.Type { Self.self }")
         if let effects = compilation.effectsType {
             declarations.append("public typealias Effects = \(raw: effects).Declaration")
-            aliases.append("public typealias Effects = \(raw: owner).Effects")
         }
-        var conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
-            (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
-        if !compilation.api.actions.isEmpty {
-            conformance += compilation.program.layout.parameters.isEmpty
-                ? ", SwiftTLA.UnconfiguredActorMachine" : ", SwiftTLA.ConfiguredActorMachine"
+        if compilation.authoredHeader?.serviceNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
+            declarations.append("public typealias Gateway = any \(raw: compilation.typeName).Services")
         }
-        if compilation.supportsPublicActions { conformance += ", SwiftTLA._PublicActionChecking" }
-        if header?.serviceNeeds.isEmpty == false, !compilation.api.actions.isEmpty {
-            conformance += ", SwiftTLA.ServiceMachine"
-            aliases.append("public typealias Gateway = any \(raw: owner).Services")
-        }
-        if compilation.isSystemMember {
-            conformance += compilation.program.layout.parameters.isEmpty
-                ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
-            if !compilation.surface.isOwnPart { conformance += ", SwiftTLA._HeldFields" }
-            if emitter.heldStored() != nil { conformance += ", SwiftTLA._HeldMachine" }
-        }
-        let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
-            // The expansion host reparses the unformatted declaration. Each parsed
-            // fragment can start directly with a keyword, even after a typealias.
-            for member in aliases + members {
-                member.leadingTrivia.isEmpty ? member.with(\.leadingTrivia, .newline) : member
-            }
-        }
-        let queries = emitter.queries.owner
+        let queries = emitter.invariantQueries
         if !queries.isEmpty { declarations += try nativeDeclarations(queries) }
         let kept = emitter.keptDeclarations()
         if !kept.isEmpty { declarations += try nativeDeclarations(kept) }
-        return [DeclSyntax(machine)] + declarations
+        return (members + declarations).map {
+            $0.leadingTrivia.isEmpty ? $0.with(\.leadingTrivia, .newline) : $0
+        }
     }
 }

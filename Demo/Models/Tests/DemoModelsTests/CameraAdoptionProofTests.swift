@@ -4,29 +4,29 @@ import XCTest
 
 final class CameraAdoptionProofTests: XCTestCase {
     func testGeneratedMachineInitializesWithCompleteTypedState() throws {
-        let machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
-        let state: CameraWorkflow.State = machine.state
+        let machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
+        let state: CameraWorkflow = machine
 
         XCTAssertEqual(state.phase, .starting)
     }
 
     func testTypedActionReplacesGeneratedState() throws {
-        var machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
-        let transitionBefore = machine.state
+        var machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
+        let transitionBefore = machine
         try machine.send(.start)
         try machine.send(.ready)
 
         XCTAssertEqual(transitionBefore.phase, .starting)
-        XCTAssertEqual(machine.state.phase, .live)
+        XCTAssertEqual(machine.phase, .live)
     }
 
     func testRejectedTypedActionPreservesGeneratedState() throws {
-        var machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 2, mediaLimit: 2))
-        let before = machine.state
+        var machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 2, mediaLimit: 2))
+        let before = machine
         XCTAssertThrowsError(try machine.send(.record)) { error in
             XCTAssertEqual(error as? GeneratedMachineError, .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
         }
-        XCTAssertEqual(machine.state, before)
+        XCTAssertEqual(machine, before)
     }
 
     func testCameraSettingsHaveDistinctFormalBindings() throws {
@@ -40,7 +40,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testGeneratedActorSerializesConcurrentDuplicateRecords() async throws {
-        let actor = try await CameraWorkflow.Machine.Actor(configuration: .init(attemptLimit: 8, mediaLimit: 2)) { _, _, _ in }
+        let actor = try await CameraWorkflow.Actor(configuration: .init(attemptLimit: 8, mediaLimit: 2)) { _, _, _ in }
         try await actor.send(.start)
         try await actor.send(.ready)
 
@@ -57,7 +57,7 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testPendingPhotoKeepsTheCameraBusyUntilItsCallback() throws {
-        var camera = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["startCapture"])
         try camera.send(.startFailed)
@@ -75,11 +75,11 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testZeroLimitsLeaveTheRecordingAndMediaDomainsEmpty() throws {
-        var camera = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 0, mediaLimit: 0))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 0, mediaLimit: 0))
         try camera.send(.start)
         try camera.send(.ready)
 
-        XCTAssertEqual(camera.state.phase, .live)
+        XCTAssertEqual(camera.phase, .live)
         XCTAssertFalse(try camera.isEnabled(.record))
         XCTAssertFalse(try camera.isEnabled(.preview(item: 1)))
         XCTAssertFalse(try camera.isEnabled(.deleteItem(item: 1)))
@@ -87,22 +87,22 @@ final class CameraAdoptionProofTests: XCTestCase {
     }
 
     func testDeletingThePreviewedItemDismissesItBeforeRemovingItsFile() throws {
-        var camera = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        var camera = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
         try camera.send(.start)
         try camera.send(.ready)
         try camera.send(.preview(item: 2))
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["showPreview(item: 2)"])
         try camera.send(.deleteItem(item: 1))
-        XCTAssertEqual(camera.state.previewedItem, 2)
+        XCTAssertEqual(camera.previewedItem, 2)
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["removeItem(item: 1)"])
         try camera.send(.deleteItem(item: 2))
-        XCTAssertEqual(camera.state.phase, .live)
+        XCTAssertEqual(camera.phase, .live)
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["dismissPreview", "removeItem(item: 2)"])
     }
 
     func testTypedRecordingOutcomesReturnToLiveState() throws {
         for cancel in [false, true] {
-            var machine = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+            var machine = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
             try machine.send(.start)
             try machine.send(.ready)
             try machine.send(.record)
@@ -110,11 +110,11 @@ final class CameraAdoptionProofTests: XCTestCase {
             try machine.send(cancel ? .cancelRecording : .stopRecording)
             try machine.send(.writerFinished(attempt: 1))
             XCTAssertEqual(try machine.describeEffects(arrivingAt: machine.snapshot), cancel ? ["discardClip(attempt: 1)"] : ["keepClip(attempt: 1)"])
-            XCTAssertEqual(machine.state.lastSavedAttempt, 0)
+            XCTAssertEqual(machine.lastSavedAttempt, 0)
             try machine.send(cancel ? .discardCompleted(attempt: 1, outcome: .succeeded)
                 : .saveCompleted(attempt: 1, outcome: .succeeded))
-            XCTAssertEqual(machine.state.phase, .live)
-            XCTAssertEqual(machine.state.lastSavedAttempt, cancel ? 0 : 1)
+            XCTAssertEqual(machine.phase, .live)
+            XCTAssertEqual(machine.lastSavedAttempt, cancel ? 0 : 1)
         }
     }
 
@@ -136,9 +136,9 @@ final class CameraAdoptionProofTests: XCTestCase {
             }
         }
         let writer = Writer()
-        let session = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2))
+        let session = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
             .connect { effect, _ in writer.handle(effect) }
-        writer.phase = { [weak session] in session?.machine.state.phase }
+        writer.phase = { [weak session] in session?.machine.phase }
         // The driver's events arrive after `send` returns, as an application sends them.
         let send = session.send
         try session.send(.start)
@@ -155,8 +155,8 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertEqual(writer.stopped, [7])
         XCTAssertEqual(writer.phaseWhenStopped, .cancelling)
         try send(.writerFinished(attempt: 7))
-        XCTAssertEqual(session.machine.state.phase, .discarding)
-        XCTAssertEqual(session.machine.state.currentAttempt, 7)
+        XCTAssertEqual(session.machine.phase, .discarding)
+        XCTAssertEqual(session.machine.currentAttempt, 7)
         XCTAssertEqual(writer.discarded, [7])
 
         let discarding = session.machine.snapshot
@@ -177,17 +177,17 @@ final class CameraAdoptionProofTests: XCTestCase {
             XCTFail("Accepted writer 7 while recording 8")
         } catch GeneratedMachineError.noMatchingSuccessor {}
         XCTAssertEqual(session.machine.snapshot, before)
-        XCTAssertEqual(session.machine.state.currentAttempt, 8)
+        XCTAssertEqual(session.machine.currentAttempt, 8)
         XCTAssertEqual(writer.discarded, [7])
     }
 
     func testGeneratedApplicationValuesAreSendable() throws {
-        requireSendable(CameraWorkflow.State.self)
+        requireSendable(CameraWorkflow.self)
         requireSendable(CameraWorkflow.Action.self)
-        requireSendable(CameraWorkflow.Machine.Actor.self)
+        requireSendable(CameraWorkflow.Actor.self)
     }
 
-    private func submitRecord(to actor: CameraWorkflow.Machine.Actor) async -> ActorSubmission {
+    private func submitRecord(to actor: CameraWorkflow.Actor) async -> ActorSubmission {
         do {
             try await actor.send(.record)
             return .accepted

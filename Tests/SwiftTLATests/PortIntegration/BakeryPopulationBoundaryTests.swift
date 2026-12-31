@@ -8,7 +8,7 @@ import UpstreamPorts
 
 @Suite(PublishedPortsScope())
 struct BakeryPopulationBoundaryTests {
-    private typealias Machine = BakeryModel.Machine
+    private typealias Machine = BakeryModel
     private static let zero = CheckRequest<Machine>("ZeroProcess",
         configuration: .init(processCount: 0, maximumNatural: 0), checking: [.MutualExclusion, .TypeOK, .Inv],
         deadlock: nil)

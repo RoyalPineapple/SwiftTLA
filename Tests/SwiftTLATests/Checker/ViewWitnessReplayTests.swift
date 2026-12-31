@@ -4,7 +4,7 @@ import UpstreamParity
 @_spi(Checking) @testable import SwiftTLA
 
 struct ViewWitnessReplayTests {
-    private typealias Run = CheckRequest<ViewLassoCounter.Machine>
+    private typealias Run = CheckRequest<ViewLassoCounter>
 
     @Test("a quotient cycle cannot claim that a terminal concrete arrival repeats the start")
     func redirectedEdgeDoesNotProduceAFairLasso() throws {
@@ -15,7 +15,7 @@ struct ViewWitnessReplayTests {
             return
         }
 
-        var concrete = try ViewLassoCounter.Machine.makeMachine()
+        var concrete = try ViewLassoCounter(configuredWith: .init())
         let first = concrete.snapshot
         try concrete.send(.advance)
         let middle = concrete.snapshot
@@ -24,8 +24,8 @@ struct ViewWitnessReplayTests {
         #expect(projectedClosingEdge.target == first)
         #expect(try concrete.successor(for: projectedClosingEdge.action, matching: first) == nil)
         try concrete.send(projectedClosingEdge.action)
-        #expect(concrete.state.phase == first.state.phase)
-        #expect(concrete.state.history == 2)
+        #expect(concrete.phase == first.phase)
+        #expect(concrete.history == 2)
         #expect(concrete.snapshot != projectedClosingEdge.target)
         #expect(try !concrete.isEnabled(.advance))
         #expect(try concrete.successors().isEmpty)
@@ -50,7 +50,7 @@ struct ViewWitnessReplayTests {
         try #require(terminalResult.outcome == .completed, "\(terminalResult.output)")
         print("Semantic probe · view-lasso-terminal · TLC=\(terminalResult.outcome)")
 
-        let cyclingRun = CheckRequest<RepeatableViewedCycle.Machine>("cycle", checking: [.reachesEnd], deadlock: nil)
+        let cyclingRun = CheckRequest<RepeatableViewedCycle>("cycle", checking: [.reachesEnd], deadlock: nil)
         let cycleResult = try pinnedTLCRun(bundle: checkedScenario(cyclingRun, in: fixture).tlaBundle, id: "view-lasso-cycle")
         try #require(cycleResult.outcome == .livenessViolation, "\(cycleResult.output)")
         print("Semantic probe · view-lasso-cycle · TLC=\(cycleResult.outcome)")
@@ -90,11 +90,11 @@ struct ViewWitnessReplayTests {
                 Issue.record("Expected an actual witness for the retained middle state")
                 continue
             }
-            var replay = try ViewLassoCounter.Machine.makeMachine()
+            var replay = try ViewLassoCounter(configuredWith: .init())
             #expect(path.first?.state == replay.snapshot)
             try replay.send(#require(path.last?.action))
             #expect(path.last?.state == replay.snapshot)
-            #expect(replay.state.history == 1)
+            #expect(replay.history == 1)
 
             if omitted {
                 guard case .exhausted(let graph) = report.outcome, case .notReachedWithinView? = report.goals[.atEnd] else {
@@ -160,7 +160,7 @@ struct ViewWitnessReplayTests {
                 Issue.record("Expected the concrete terminal violation")
                 continue
             }
-            #expect(witness.trace.map(\.state.state.history) == [0, 1, 2])
+            #expect(witness.trace.map(\.state.history) == [0, 1, 2])
         }
 
         let projected = Run("projectedSafety", checking: [.beforeEnd], deadlock: nil, view: "phaseOnly")
@@ -211,7 +211,7 @@ struct ViewWitnessReplayTests {
     func concreteCounterexampleIsPreserved() throws {
         let run = Run("mayStutter", checking: [.reachesEnd], deadlock: nil,
             behavior: .initialAndNext, view: "phaseOnly")
-        let start = try ViewLassoCounter.Machine.makeMachine()
+        let start = try ViewLassoCounter(configuredWith: .init())
         let initial = start.snapshot
         let graph = try run.explore(maximumStates: 4)
         let temporal = try #require(graph.temporalResults[.reachesEnd])
@@ -224,7 +224,7 @@ struct ViewWitnessReplayTests {
 
     @Test("a fair concrete cycle survives a VIEW redirect", arguments: [false, true])
     func fairCycleReplaysAcrossClosingEdge(usesView: Bool) throws {
-        typealias Machine = RepeatableViewedCycle.Machine
+        typealias Machine = RepeatableViewedCycle
         let run = CheckRequest<Machine>("repeat", checking: [.reachesEnd], deadlock: nil,
             view: usesView ? "phaseOnly" : nil)
         let report = try run.checkReport(maximumStates: 4)
@@ -233,13 +233,13 @@ struct ViewWitnessReplayTests {
             return
         }
 
-        let initial = try Machine.makeMachine()
+        let initial = try Machine(configuredWith: .init())
         var terminal = initial
         try terminal.send(.advance)
         let middle = terminal.snapshot
         try terminal.send(.abandon)
-        #expect(terminal.state.phase == initial.state.phase)
-        #expect(terminal.state.history == 2)
+        #expect(terminal.phase == initial.phase)
+        #expect(terminal.history == 2)
         #expect(try terminal.successors().isEmpty)
         let redirected = try #require(graph.transitions[middle]?.first { $0.action == .abandon })
         #expect(redirected.target == (usesView ? initial.snapshot : terminal.snapshot))
@@ -274,7 +274,7 @@ struct ViewWitnessReplayTests {
                 #expect(try replay.isEnabled(action))
                 try replay.send(action)
                 #expect(replay.snapshot == target)
-                #expect(replay.state.history != before.state.history)
+                #expect(replay.history != before.history)
             }
             #expect(replay.snapshot == initial.snapshot)
         }
@@ -282,14 +282,14 @@ struct ViewWitnessReplayTests {
 
     @Test("reversing two merged starts keeps concrete findings and discloses a missed goal")
     func initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge() throws {
-        typealias Machine = ViewLassoCounter.Machine
+        typealias Machine = ViewLassoCounter
         let run = Run("starts", checking: [.reachesEnd, .atEnd], deadlock: nil,
             behavior: .initialAndNext, view: "phaseOnly")
-        let start = try Machine.makeMachine()
+        let start = try Machine(configuredWith: .init())
         var terminal = start
         try terminal.send(.advance)
         try terminal.send(.advance)
-        #expect(start.state.phase == terminal.state.phase)
+        #expect(start.phase == terminal.phase)
 
         for initial in [[terminal, terminal], [terminal, start], [start, terminal]] {
             let result = try ReachabilityGraph<Machine>.check(initialMachines: initial, maximumStates: 4,

@@ -12,7 +12,7 @@ Rules
 
 - It goes on a `struct`, and the struct is the whole machine. Stored properties are the state, methods are the steps, and computed properties are the claims (the things you expect to be true).
 - Declare the structs and enums the state uses inside the model's struct, where the macro can read them. An enum without payloads needs nothing more: the checker tries each of its cases.
-- The macro writes `Foo.Machine` for you. Your app sends actions to it, the checker explores it, and both run your own methods. The machine you check is the machine you run.
+- The macro gives `Foo` a typed action API. The app and checker both run your own methods.
 - If the macro can’t give something a precise meaning, you get a compile error right at your line. It never guesses.
 
 Example
@@ -33,9 +33,9 @@ struct Counter {
     @Invariant var neverTooBig: Bool { count <= 3 }
 }
 
-var counter = try Counter.Machine.makeMachine()
+var counter = try Counter(configuredWith: .init())
 try counter.send(.increment)
-counter.state.count // 1
+counter.count // 1
 ```
 
 ## Test an invariant before writing actions
@@ -61,32 +61,33 @@ public struct Seat {
 Try a few values in a Swift Testing test. You can construct a state even if the machine can never reach it.
 
 ```swift
-let sold = Seat.State(booked: [1])
+let sold = Seat(pending: [], booked: [1])
 #expect(sold.satisfiesAll)
 
-let competing = Seat.State(pending: [1, 2])
+let competing = Seat(pending: [1, 2], booked: [])
 #expect(competing.satisfies(.oneSeat))
 #expect(!competing.satisfies(.exclusiveReservation))
 
-let soldTwice = Seat.State(booked: [1, 2])
+let soldTwice = Seat(pending: [], booked: [1, 2])
 #expect(!soldTwice.satisfies(.oneSeat))
 ```
 
 Here `try await #check(Seat.self)` checks the single empty start and finds no transitions. It passes. The double sale still fails the value test. After adding actions, you can keep these tests and use `#check` to explore what the actions can reach.
 
-### Choose a value with enough information
+### Query an authored value
 
-| What you have | What to call |
+The model value carries its fields, settings and process position. You can supply values outside a constraint, save a copy before taking a step, or query the current value directly.
+
+| What to check | What to call |
 | --- | --- |
-| An authored model value | `model.satisfies(.oneSeat)` reads its existing Swift getter. |
-| A state | `state.satisfies(.oneSeat)` uses the supplied fields, including values excluded by a constraint. |
-| A state from a configured model | `state.satisfies(.withinCapacity, configuration: settings)` supplies the settings needed to load the Swift model, even if a particular getter reads only state. |
-| A process snapshot | `try snapshot.satisfies(.consistent)` uses the saved position. Supply `configuration:` for a configured model. |
-| A running machine | `try machine.satisfies(.canAdd)` can ask which actions are enabled without taking a step. |
+| A field invariant | `model.satisfies(.oneSeat)` reads its Swift getter. |
+| A configured value | `CapacityLimit(capacity: 1, booked: [1, 2]).satisfies(.withinCapacity)` returns `false`. |
+| A saved process position | `try saved.satisfies(.consistent)` checks the saved value. |
+| Enabled actions | `try model.satisfies(.canAdd)` checks availability without taking a step. |
 
 Use the Swift property name even when `@TLAName` changes the name in the exported specification. Completion lists the invariants available on that receiver. Goals, constraints and temporal properties keep their own meaning in `#check`. A partial predicate can still trap on a hand-built value. A single query evaluates just the selected getter.
 
-Use `satisfiesAll` for the whole set of invariants. It is available only when the set is nonempty and the receiver can evaluate every obligation. With settings, write `state.satisfiesAll(configuration: settings)`. On a machine, write `try machine.satisfiesAll`. A query is independent of the last selection passed to `#check`.
+Use `satisfiesAll` for the whole set of invariants. It is available only when the set is nonempty and the receiver can evaluate every obligation. Use `model.satisfiesAll` for plain getters and `try model.satisfiesAll` when any query needs process or action checks. A query is independent of the last selection passed to `#check`.
 
 For owned members, `try machine.ownedState` projects the parent's state and its owned children. A linked child's private state stays with the child. Test what the parent has recorded from real messages. An in-flight reply has no effect on that record until delivery. Use the checker report for whole-system safety when the system has linked members.
 
@@ -144,9 +145,9 @@ public enum ResetPolicy {
 }
 ```
 
-For a local library, add its target as a direct dependency of the model target. Import the library in the model file. The build plugin reads the library’s Swift sources too. Use only SwiftTLA imports, `@TLALibrary` enums for functions and `@TLAShared` enums for values in that target. The accessory reset demo uses the same policy in the macro and the export.
+Add the library as a direct dependency of the model target. Import it in the Swift file that uses its declarations. Mark shared value types with `@TLAShared` and helper namespaces with `@TLALibrary`. The ordinary `@TLAModel` macro and the `SwiftTLAGate` build plugin handle both.
 
-For a custom model macro, add the macro target as a direct dependency too. The gate follows `#externalMacro` to the type you marked with `@TLAModelPlugin`.
+The [accessory reset example](../Demo/Models/Sources/AccessoryReset/AccessoryResetPair.swift) uses an imported policy in its claims.
 
 ## Actions
 
@@ -154,13 +155,12 @@ So your model needs a way to take steps and change this state. In SwiftTLA we ca
 
 Rules
 
-- An action is a `mutating` method that `throws`, marked `@Action`. It’s synchronous: one call is one atomic step, all or nothing (more in “Where sync and async go”).
-- Actions are the only methods that are public and mutating. Everything else that mutates is private.
-- `try #when(condition)` says when the action can run. A failed `#when` anywhere in the body aborts the action: it throws, changes no state and sends no effects, even if it comes after some writes, because actions only commit on completion. Think of `#when` as `guard condition else { throw }`, not `else { return }`: a `return` would keep the earlier writes and count as a step that happened.
+- An action is a synchronous `mutating` method marked `@Action`. A call takes one atomic step. Add `throws` when the action can refuse.
+- Put `try #when(condition)` before writes and outputs. A false guard refuses the whole step. A plain `return` completes the step and keeps any changes.
 - `try #when(condition, "reason")` gives the reason a person reads when the action is refused. Your app gets it in the error: `send` throws `GeneratedMachineError.noMatchingSuccessor(reason: "reason")`. The reason is optional and encouraged. Without one, the error gives the condition: `count < limit does not hold`. The reason is a plain string literal, and it isn’t part of the model: the check and the TLA+ are the same with or without it.
 - Parameters need a finite domain so the checker can try them all: `@In(1...3)`, `@In(Self.buyers)` or `@In(\Self.attempts)`. An enum that lists its cases needs no `@In`.
-- Actions don’t call other actions. Share code through a private helper.
-- An action reads only its state, its parameters and its `#oneOf` choices, because those are the inputs the checker tries every value of. So no `Date()`, random numbers, UUIDs, globals, `static var`, files or network, and a process awaits only its own steps and procedures.
+- An action may call an owned member’s actions. Use a private helper to share work between actions of the same model.
+- An action reads its state, parameters and choices. Keep clocks, random number generators, UUID generation, globals, files and networking outside the action.
 - Overflow, a missing dictionary key or a failed `precondition` crashes, in the app and in the check. A crash fails the check, reporting the action, the state and the trace that got there.
 
 Example
@@ -180,7 +180,7 @@ Example
 And in the app:
 
 ```swift
-var foo = try Foo.Machine.makeMachine(.init(limit: 3))
+var foo = try Foo(configuredWith: .init(limit: 3))
 try foo.send(.increment)
 try foo.send(.book(seat: 2))   // throws if the action is not enabled
 ```
@@ -210,7 +210,7 @@ A step you don’t name still shows up in reports, traces and the exported model
 
 - Only the process and its async procedures can await a named step. A linked action that returns a value is a separate kind of await. Its request and the preceding synchronous work commit together. Delivery stores the answer. The next turn runs the statements that use it.
 - Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
-- A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”. A pending turn that changes nothing is not a step: the process waits until the step can change something or complete. A pending turn that writes a field or makes an output is a step that stays put, as a loop does. Whether a turn is a step is decided path by path: an output on one branch makes that branch a step. For fairness, and for an owned member that keeps its holder busy, a step counts only if it changes a field or makes an output; a turn that only clears the outputs of the step before does not count.
+- A step that returns `Progress<Void>` can return `.completed()` to advance or `.pending` to stay at the same position. A pending turn that writes a field or produces an output can still make a move. Otherwise the process waits. For fairness, clearing the previous turn’s outputs alone does not count as a move.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
 - A procedure is a private `async` instance method. Await it in one place.
 - The generated `position` tells you where a process is. Its enum contains the steps in reading order, plus `.finished`. For a family it’s `position[id]`. Compare it to a Swift case such as `.start` or `Position.start`, even when `@TLAName` gives that step a different formal name. You can read it. The machine sets it.
@@ -416,7 +416,7 @@ struct Camera {
 And in the app:
 
 ```swift
-let camera = try Camera.Machine.makeMachine()
+let camera = try Camera(configuredWith: .init())
 let session = camera.connect { output, state in
     switch output {
     case .startWriter(let attempt): writer.start(attempt: attempt)
@@ -452,8 +452,7 @@ Rules
 - A linked member's retained outputs and the messages at its door wait for later delivery steps. The checker tries every permitted order. Its inbox and outbox each hold one message, or as many as `@Linked(capacity: 2)` says. Explicitly dropped outputs never enter the outbox. A default arm or a payload-dependent match can still require space in the outbox. The runtime keeps deliveries fair.
 - A linked member exposes typed messages and results. Its state stays private. Claims follow the same rule. Check private state inside the member and record replies in the parent.
 - A model that holds other models can still have its own state, actions and effects.
-- Every member's invariants are checked on every state of the whole system. One `#check` can be placed at any layer to cover an individual model or composition as a whole.
-- Checked alone, a model gets every input in every order. Held in a model, it only gets what that model sends it, so it reaches only states it could reach alone. An invariant that holds alone still holds in the composition, and a violation found alone may be one the composition never lets happen. Liveness is different: a temporal claim that holds alone can fail in the composition, if the input it was waiting for never comes.
+- By default a check of the outer model includes member claims. Check the composition even if each member passes alone. A member can receive an argument outside its external `@In` domain, and a message it needs for progress may never arrive. Use `#when` for conditions that must hold for every caller.
 
 Example
 
@@ -544,13 +543,13 @@ A handful of small words say where the machine could go more than one way. Every
 | --- | --- | --- |
 | `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
-| `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
+| `#anyOf(s)` | in a starting value | The checker explores every legal start. Use `try Model(validating: state)` to select a legal start in the app. |
 | `#choose(from: s) { test }` | anywhere | The least member that passes the test, in the order of formal values, so the same in each run. Enum cases without raw values come by the spelling of their names, so renaming a case can change the pick |
 | `@In(domain)` | on an action parameter | The values that the checker tries for that argument |
 
 Rules
 
-- `#oneOf` is never random. The checker runs the action once for each member. In the app, if exactly one member lets the action finish, that one runs. If more than one does, `send` throws instead of picking, and you pass the value yourself: `send(.serve, choosing: customer)`.
+- The checker explores the alternatives of `#oneOf`. In the app, `send(_:)` picks at random when several outcomes are possible. Use `send(_:using:)` with a seeded random number generator for a repeatable run.
 - `#choose(from:where:)` is the one way to pick a fixed member. `.first` or `.first(where:)` on a `Set` or `Dictionary` field is a compile error, because two equal sets can list their members in different orders. On an `Array` or a range, go for it.
 - For the least or greatest Int in a nonempty collection, write `#choose(from: xs) { x in xs.allSatisfy { x <= $0 } }` for the least or use `>=` for the greatest. Guard against an empty collection when the model permits one.
 - Set algebra takes array literals as Swift does: `members.subtracting([x])`, `members.intersection([a, b])`, `members.isSubset(of: [a, b])`. No `Set(...)` around the literal.
@@ -692,7 +691,7 @@ Rules
 - In a process family, each member gets its own promise: one for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step.
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
-- Wires need no fairness annotation. Each linked model runs on its own actor, and its steps, deliveries included, are weakly fair: a step that stays possible runs. This rests on the executor giving every actor with work a turn. The runtime assumes that and does not check it.
+- Wires need no fairness annotation. The checker assumes weak fairness for linked deliveries. A delivery that stays enabled eventually runs. In the app, the composition’s actor schedules those deliveries as separate turns.
 - `@Fair(.strong)` holds only for a step whose chance to run depends on its own model. A step that sends to another model’s mailbox, with `$member.send` or an awaited linked call, also waits for room there, and another sender can take that room each time it frees. So that step is only weakly fair, and the compiler refuses `@Fair(.strong)` on it. Sending your own outputs to your holder is fine.
 - When a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests `@Fair`.
 
@@ -727,38 +726,38 @@ One line in a test checks the whole model: every start, every action, every clai
 Rules
 
 - Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to the Swift package target that declares the models. The plugin checks the whole target and writes its TLA+ files at build time.
-- If the record is missing or out of date, `#check` fails the test and gives no report. Its message shows the line to add to that target in Package.swift. The macro reads one declaration, so without the gate's reading of the whole module a check could pass on code the gate refuses.
-- `let report = try await #check(Model.self)` goes in a Swift Testing test (add the `SwiftTLATesting` product). It runs in a child process, so if an action crashes, the test fails with the action, its arguments, the state and the trace, and your test run keeps going.
-- All claims are checked by default. `claims: \.a, \.b` narrows the check to the claims you name; the others are not evaluated, and the report lists them as left out.
+- The generated Swift declarations bind `#check` to the checked model. If the binding is missing, add the plugin to the model target and rebuild.
+- Use `let report = try await #check(Model.self)` in a Swift Testing test with the `SwiftTLATesting` product. The check runs in a child process. If it crashes, the report includes the available evidence and the rest of the test run continues.
+- Omit both `claims:` and `failing:` to check every claim. Otherwise the checker checks the claims named in either list and reports which claims it left out.
 - A stop is a finding only when some process has not finished and no step can run. A model with no process never stops this way, and a finished process is never stuck.
-- Pass `configuration:` for a model with inputs, and `maximumStates:` to change the limit (one million by default).
-- `failing: \.c` names a claim you expect to fail, such as a defect a test keeps on purpose. The claim is checked, and the test passes when it is violated (or, for `@Reachable`, not reached) and everything else holds. The report still shows the failure.
+- Pass `configuration:` for a model with settings, `copies:` to bound member IDs and `maximumStates:` to change the limit (one million by default). With Swift 6.3 or newer, the configuration can refer to Codable, Sendable test parameters, as in `configuration: .init(limit: cap)`. The child process receives the parameters and constructs the model.
+- `failing: \.c` selects a claim and expects it to be violated (or `.notReached` for a `@Reachable` goal). The report keeps that result. If you also name claims in `claims:`, an unexpected failure or an undecided claim still fails the test. Check them separately when the first failure stops the search.
 - `fairness: \.g` assumes a `@Fairness` group instead of the model's own fairness.
-- `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.neverIdle`, `.runsPastGuard`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
+- Use `#expect` to check the report’s outcome, individual claim results, counts (`distinctStates`, `transitions`, `depth`), trace and reachability witnesses. An unexpected finding records a Swift Testing issue and the report still comes back.
 - `.neverIdle` means a model with an input can keep taking its own steps forever, after an input or from its start, so its `send` may never return (a step that picks at random may leave the loop by chance). The trace ends in the steps that repeat.
 - `.runsPastGuard` means every run stops, but one takes more than 100,000 steps after an input, and a running model stops there.
-- The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.
-- An expected failure is still a failure in the report. Name it in `failing:`, or wrap the check in `withKnownIssue`; either way the test notes that you saw it coming.
+- A state limit can leave claims undecided. Check the result of each reachability goal in `report.claims`, since an unreached goal can appear alongside a `.held` outcome.
 - For a model composed of submodels, one `#check` on the outer model checks the submodels too.
 - Belt and suspenders: `#check` runs your real Swift. TLC checks the exported TLA+. The two should agree state for state, and the comparison tool shows you that they do.
 
-Example
+Check both configurations of the [Ticket Office demo](../Demo/Models/Sources/TicketBooking/TicketOffice.swift).
 
 ```swift
 import SwiftTLATesting
 import Testing
+@testable import TicketBooking
 
 @Test func holds() async throws {
-    let report = try await #check(TicketOffice.self)
+    let report = try await #check(TicketOffice.self, configuration: .init(reserveFirst: true))
     #expect(report.outcome == .held)
 }
 
-@Test func smallOffice() async throws {
+@Test func doubleBooking() async throws {
     let report = try await #check(TicketOffice.self,
-                                  configuration: .init(buyers: [1, 2], seats: [1]),
-                                  claims: \.noDoubleSale,
+                                  configuration: .init(reserveFirst: false),
+                                  failing: \.oneSeat,
                                   maximumStates: 10_000)
-    #expect(report.claims["noDoubleSale"] == .held)
+    #expect(report.outcome == .violated("oneSeat"))
 }
 ```
 

@@ -1,8 +1,8 @@
+import SwiftTLA
 @testable import CheckFixtures
 import Foundation
 import GateRecordFixtures
 import SwiftTLATesting
-import ModelRunSupport
 import Testing
 
 /// The Infinite Deli of the docs and the README, one report for each step of the walk. Each expectation is
@@ -12,11 +12,11 @@ struct DeliTests {
     /// The steps of the walk, each run once and kept, in the order the chapter tells them.
     private actor Reports {
         static let shared = Reports()
-        private var done: [String: CheckReport] = [:]
+        private var done: [String: SwiftTLATesting.CheckReport] = [:]
 
-        func report(_ step: String, _ run: () async throws -> CheckReport) async throws -> CheckReport {
+        func report(_ step: String, _ run: () async throws -> SwiftTLATesting.CheckReport) async throws -> SwiftTLATesting.CheckReport {
             if let report = done[step] { return report }
-            var report: CheckReport?
+            var report: SwiftTLATesting.CheckReport?
             await withKnownIssue(isIntermittent: true) { report = try await run() }
             let found = try #require(report)
             done[step] = found
@@ -25,7 +25,7 @@ struct DeliTests {
         }
     }
 
-    private static func steps() async throws -> [CheckReport] {
+    private static func steps() async throws -> [SwiftTLATesting.CheckReport] {
         let reports = Reports.shared
         return [
             try await reports.report("invariant") { try await #check(Deli.self, claims: \.servesInOrder) },
@@ -44,25 +44,23 @@ struct DeliTests {
 
     @Test("the deli runs as plain Swift: serving nobody is refused, a payment then a serve hands over a sandwich")
     func playWithTheDeli() throws {
-        var deli = ModelRun(Deli())
-        do {
+        var deli = Deli()
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "waiting > 0 does not hold")) {
             try deli.send(.serve)
-            Issue.record("served with nobody waiting")
-        } catch {
-            print("=== refused\n\(error)\n=== end")
         }
+        #expect(deli.nowServing == 0 && deli.nextTicket == 0)
         #expect(try deli.send(.pay) == [])
         #expect(try deli.send(.serve) == [.sandwich(ticket: 0)])
-        #expect(deli.state.nowServing == 1)
-        #expect(deli.state.nextTicket == 1)
+        #expect(deli.nowServing == 1)
+        #expect(deli.nextTicket == 1)
     }
 
     @Test("with its own counter, a payment is all it takes: the sandwich comes back")
     func payAndGetServed() throws {
-        var deli = ModelRun(CounterDeli())
+        var deli = CounterDeli()
         #expect(try deli.send(.pay) == [.sandwich(ticket: 0)])
         #expect(try deli.send(.pay) == [.sandwich(ticket: 1)])
-        #expect(deli.state.nowServing == 2)
+        #expect(deli.nowServing == 2)
     }
 
     @Test("five customers: served in order, and everyone can get a sandwich")

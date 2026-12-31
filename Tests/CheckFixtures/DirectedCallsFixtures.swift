@@ -134,6 +134,28 @@ struct TwoCounters {
     @Reachable var secondWins: Bool { first.answered && second.answered && !first.reserved && second.reserved }
 }
 
+/// Keep the same two directed callers and one reply slot while varying
+/// the number of unserved requests the physical recipient can accept.
+@TLAModel
+struct SingleCounters {
+    @Linked var inventory = Inventory()
+    @Owned private(set) var first = Checkout(inventory: \Self.$inventory)
+    @Owned private(set) var second = Checkout(inventory: \Self.$inventory)
+
+    @Invariant var oneWinner: Bool { !(first.reserved && second.reserved) }
+    @Temporal var completed: TemporalProperty { .eventually(first.answered && second.answered) }
+}
+
+@TLAModel
+struct NarrowCounters {
+    @Linked(capacity: 2, outboxCapacity: 1) var inventory = Inventory()
+    @Owned private(set) var first = Checkout(inventory: \Self.$inventory)
+    @Owned private(set) var second = Checkout(inventory: \Self.$inventory)
+
+    @Invariant var oneWinner: Bool { !(first.reserved && second.reserved) }
+    @Temporal var completed: TemporalProperty { .eventually(first.answered && second.answered) }
+}
+
 @Fair @TLAModel
 struct NamedCheckout {
     @Linked var inventory: Inventory

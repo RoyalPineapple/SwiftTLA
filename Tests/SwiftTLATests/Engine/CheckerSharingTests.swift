@@ -38,7 +38,7 @@ struct CheckerSharingTests {
         let end = try #require(rest.range(of: "\n\n"))
         let next = Data(rest[..<end.lowerBound].utf8)
         try #require(SHA256.hex(next) == "73678e84b08771f74e2b143ba7776f44fd4634ccc669828a700dcd98f57e0ad6")
-        try #require(SHA256.hex(Data(exported.configuration.utf8)) == "c27f51cfc30766c9bd2c37256c64bb18ed0dd628c436fe1942136edbdcee6be2")
+        try #require(SHA256.hex(Data(exported.configuration.utf8)) == "c8a2bc12e394ef08a3bd3c7f74e3be95455b049683806f60dc7649f6d579fc93")
 
         let cfg = try String(contentsOf: fixture.appendingPathComponent("Bounded.cfg"), encoding: .utf8)
         let wrapper = try Data(contentsOf: fixture.appendingPathComponent("Bounded.tla"))
@@ -46,7 +46,10 @@ struct CheckerSharingTests {
         try #require(SHA256.hex(wrapper) == "54213a77013abbf98e9f8a0b2e2762e0247f85c3d24cf40eac1c9f55ca7c8823")
         let checks = cfg.components(separatedBy: "\n").filter { $0.hasPrefix("INVARIANT ") }
         try #require(checks.count == 53)
-        try #require(checks == exported.configuration.components(separatedBy: "\n").filter { $0.hasPrefix("INVARIANT ") })
+        // The concurrent schedule puts the four path checks after the parent checks.
+        // Keep the original TLC input and compare every obligation, including multiplicity.
+        let selected = exported.configuration.components(separatedBy: "\n").filter { $0.hasPrefix("INVARIANT ") }
+        try #require(checks.sorted() == selected.sorted())
 
         let (tools, pin) = try pinnedTLCToolchain()
         try #require(pin.jarSHA256 == "294af40cb40bf14b1abeac0b0c1963195b902043ffd4eb24045c402470bb12c2")

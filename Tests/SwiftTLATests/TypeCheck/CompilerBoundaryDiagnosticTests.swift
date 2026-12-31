@@ -92,7 +92,7 @@ struct CompilerBoundaryDiagnosticTests {
         @TLAModel
         struct Counter {
             private(set) var count: Int = 0
-            static var initial: State { .init(count: 1, count: 2) }
+            static var initial: Self { .init(count: 1, count: 2) }
             @Action mutating func stay() throws { try #when(true) }
         }
         """

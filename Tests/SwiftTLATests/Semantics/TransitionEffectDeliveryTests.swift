@@ -91,11 +91,11 @@ struct TransitionEffectDeliveryTests {
             @main struct Client {
                 static func main() throws {
                     let configuration = CameraWorkflow.Configuration(attemptLimit: 2, mediaLimit: 2)
-                    let names = CameraWorkflow.Machine.formalPropertyNames
-                    let property = CameraWorkflow.Machine.Property.cancellingDiscardsTheClip
+                    let names = CameraWorkflow.formalPropertyNames
+                    let property = CameraWorkflow.Property.cancellingDiscardsTheClip
                     let name = names[property]!
-                    let report = try CameraWorkflow.Machine.makeMachine(configuration: configuration).checkReport(
-                        properties: Set(CameraWorkflow.Machine.Property.allCases), checkDeadlock: true, maximumStates: 256)
+                    let report = try CameraWorkflow(configuredWith: configuration).checkReport(
+                        properties: Set(CameraWorkflow.Property.allCases), checkDeadlock: true, maximumStates: 256)
                     switch report.outcome {
                     case .counterexample(let witness):
                         precondition(\#(corrupt) && witness.violations.contains(.invariant(property)))

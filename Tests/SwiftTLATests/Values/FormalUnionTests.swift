@@ -31,12 +31,12 @@ struct RecordUnionFieldModel {
     }
 
     private(set) var message: OneOf<Token, Payload> = OneOf<Token, Payload>.first(Token(type: "tok", q: 1))
-    private(set) var queue: [Pair<Int, OneOf<Token, Int>>] = []
+    private(set) var queue: [Pair<Int, OneOf<Token, Count>>] = []
 
     @Action mutating func consume() throws {
         try #when(message.firstValue != nil)
         let token = message.firstValue!
-        queue.append(Pair(first: 1, second: OneOf<Token, Int>.first(token)))
+        queue.append(Pair(first: 1, second: OneOf<Token, Count>.first(token)))
         message = OneOf<Token, Payload>.second(Payload(type: "pl", src: OneOf<Token, Count>.first(Token(type: "original", q: 2))))
     }
 
@@ -102,7 +102,7 @@ struct FormalUnionTests {
 
     @Test("record-union field guards distinguish alternatives in generated execution")
     func recordUnionFieldGuard() throws {
-        var machine = try RecordUnionFieldModel.Machine.makeMachine()
+        var machine = try RecordUnionFieldModel(configuredWith: .init())
         #expect(try machine.isEnabled(.consume))
         #expect(try machine.isEnabled(.hasTokenFields))
         #expect(try !machine.isEnabled(.hasPayloadFields))
@@ -112,7 +112,7 @@ struct FormalUnionTests {
         #expect(snapshot.value(for: queue) == .tuple([.tuple([.int(1), .record(["type": .string("tok"), "q": .int(1)])])]))
         #expect(try !machine.isEnabled(.hasTokenFields))
         #expect(try machine.isEnabled(.hasPayloadFields))
-        #expect(machine.state.message == .second(.init(type: "pl", src: .first(.init(type: "original", q: 2)))))
+        #expect(machine.message == .second(.init(type: "pl", src: .first(.init(type: "original", q: 2)))))
         #expect(try machine.isEnabled(.inspect))
         #expect(try !machine.isEnabled(.consume))
     }

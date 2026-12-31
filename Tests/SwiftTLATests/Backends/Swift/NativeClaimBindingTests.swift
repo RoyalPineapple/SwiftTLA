@@ -28,9 +28,11 @@ struct NativeClaimBindingTests {
         }
         let source = try generated(model.surface)
         #expect(source.contains("func _assertion"))
-        for getter in ["valid", "bounded", "finished"] {
+        for getter in ["valid", "bounded"] {
             #expect(source.contains("_model.`\(getter)`"))
         }
+        let selected = "if SwiftTLA._nativeSetContains(checking, .End), self.`finished`"
+        #expect(source.contains("\(selected) { SwiftTLA._appendNativeOutcome(&result, .End) }"))
         var missing = model.surface
         missing.authoredStruct?.invariants = [:]
         #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
@@ -107,9 +109,9 @@ struct NativeClaimBindingTests {
             return try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         }
         let source = try generated(model.surface)
-        for name in ["valid", "small", "admitted", "beforeFive", "grows", "increasesAtMostOne"] {
-            #expect(source.contains("_model.`\(name)`"))
-        }
+        #expect(source.contains("return _model.`valid` && _model.`small`"))
+        #expect(source.contains("return self.`admitted` && self.`beforeFive`"))
+        #expect(source.contains("return source.`grows`(next: successor) && source.`increasesAtMostOne`(next: successor)"))
         var missing = model.surface
         missing.authoredStruct?.constraints = []
         #expect(throws: CompilationDiagnostic.self) { try generated(missing) }
@@ -182,7 +184,7 @@ struct NativeClaimBindingTests {
         let nonnegative = try #require(authored.invariants["PublicClaim"])
         #expect(nonnegative.getter == "nonnegative")
         #expect(nonnegative.enabledInputs == Set<String>())
-        #expect(nonnegative.query?.context == .value)
+        #expect(nonnegative.query?.checked == false)
         #expect(nonnegative.query?.access == "public ")
     }
 }

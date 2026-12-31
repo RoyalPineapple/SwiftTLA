@@ -8,8 +8,8 @@ import Testing
 struct UnionAnalysisTests {
     @Test("Separate owners share the required action table but never consume each other's unit")
     func separateOwners() async throws {
-        typealias Machine = IndependentUnionStore.Machine
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<IndependentUnionStore>
+        let start = try Machine(configuredWith: .init())
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)
         #expect(plan.roles.map(\.name) == ["first", "second"])
@@ -46,8 +46,8 @@ struct UnionAnalysisTests {
 
     @Test("Aliases union both callers at the same owner and the first request wins its only unit")
     func sharedOwner() async throws {
-        typealias Machine = SharedUnionStore.Machine
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<SharedUnionStore>
+        let start = try Machine(configuredWith: .init())
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)
         #expect(plan.roles.map(\.name) == ["inventory"])
@@ -86,8 +86,8 @@ struct UnionAnalysisTests {
 
     @Test("An independent reserve-only and remove-only scope each has two classes even though their union needs three")
     func separateScopedPartitions() async throws {
-        typealias Machine = IndependentScopedInventoryStore.Machine
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<IndependentScopedInventoryStore>
+        let start = try Machine(configuredWith: .init())
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -145,16 +145,16 @@ struct UnionAnalysisTests {
         let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "first" || $0.sender == "second" }
         #expect(Set(replies.map(\.receiver)) == ["checkout", "warehouse"])
         #expect(replies.count == 2 && replies.allSatisfy { $0.arguments == [.bool(true)] })
-        let property = try #require(Machine.Property.allCases.firstIndex {
+        let property = try #require(Machine.Property.allCases.first {
             Machine.formalPropertyNames[$0] == "bothGranted"
         })
-        try start.verify(turns, property: property)
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 
     @Test("A shared observable inventory retains the reply distinction in its union and reaches a double grant")
     func sharedObservableScope() async throws {
-        typealias Machine = ObservableInventoryStore.Machine
-        let start = try Machine.makeMachine()
+        typealias Machine = _CheckedSubject<ObservableInventoryStore>
+        let start = try Machine(configuredWith: .init())
         let nodes = try start.topology([start.snapshot], selection: Set(Array(Machine.Property.allCases).indices), prefix: "")
         let plan = try LinkedSearch(nodes)
         #expect(plan.analyses == 1 && plan.discoveryStates == 3)
@@ -174,8 +174,8 @@ struct UnionAnalysisTests {
         let replies = delivered.filter { $0.sender == "inventory" }
         #expect(replies.map(\.receiver) == ["warehouse", "checkout"])
         #expect(replies.map(\.arguments) == [[.bool(true)], [.bool(true)]])
-        let property = try #require(Machine.Property.allCases.firstIndex { Machine.formalPropertyNames[$0] == "bothWin" })
-        try start.verify(turns, property: property)
+        let property = try #require(Machine.Property.allCases.first { Machine.formalPropertyNames[$0] == "bothWin" })
+        try type(of: start).verify(initial: [start], property: property, turns: turns)
     }
 
 }

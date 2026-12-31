@@ -15,9 +15,9 @@ struct ExactExplorationVerdictModelTests {
         for (configuration, reasons) in [(complete, Set<ExactExplorationVerdict.Limit>()),
             (limited, Set(ExactExplorationVerdict.Limit.allCases).subtracting([.deadlockUndetermined]))] {
             for reason in ExactExplorationVerdict.Limit.allCases {
-                var machine = try ExactExplorationVerdict.Machine.makeMachine(configuration: configuration)
+                var machine = try ExactExplorationVerdict(configuredWith: configuration)
                 try machine.send(.assess(reason: reason))
-                #expect(machine.state.applies == reasons.contains(reason))
+                #expect(machine.applies == reasons.contains(reason))
                 #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
             }
         }

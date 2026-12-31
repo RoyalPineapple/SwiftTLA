@@ -1,5 +1,5 @@
 /// A source index is local to one search and one role. Each edge stores the complete ordered
-/// batch before any output is dropped, blocked, or passed through by an enclosing router.
+/// batch before a holder filters and routes its publications.
 struct LinkedInteraction: Hashable, Sendable {
     enum Move: Hashable, Sendable {
         case input(FormalActionCall)
@@ -57,7 +57,7 @@ struct LinkedGraph: Sendable {
             offsets.append(codes.count)
         }
         let configuration = LinkedPartition.Configuration(observations: colors, offsets: offsets, labels: codes, targets: targets)
-        var machine = try LinkedPartition.Machine.makeMachine(configuration: configuration)
+        var machine = try LinkedPartition(configuredWith: configuration)
         // A round is one classify step per row and one finishRound step. The machine runs one round at a time, so a
         // failure knows how many rows were examined: every row of each finished round and `next` of the current one.
         let round = rows.count + 1
@@ -68,22 +68,22 @@ struct LinkedGraph: Sendable {
             while true {
                 let chunk = min(round, limit - steps)
                 do {
-                    steps += try withoutPicking { try machine.runToCompletion(maximumSteps: chunk) }
+                    steps += try machine.runToCompletion(maximumSteps: chunk)
                     break
                 } catch RunToCompletionError.stepLimitExceeded {
                     steps += chunk
                     if steps < limit { continue }
                     if limit < configuration.stepBound { throw LinkedPlanError.budget }
                     throw LinkedRefinementFailure(examined: steps / round * rows.count,
-                        reason: RunToCompletionError.stepLimitExceeded(limit: limit, location: machine.state.pc.rawValue))
+                        reason: RunToCompletionError.stepLimitExceeded(limit: limit, location: machine.pc.rawValue))
                 }
             }
         } catch is CancellationError {
             throw CancellationError()
         } catch let error where !(error is LinkedPlanError || error is LinkedRefinementFailure) {
-            throw LinkedRefinementFailure(examined: steps / round * rows.count + machine.state.next.count, reason: error)
+            throw LinkedRefinementFailure(examined: steps / round * rows.count + machine.next.count, reason: error)
         }
-        let result = machine.state
+        let result = machine
         var classes: [Int: Int] = [:], witnesses: [Int] = []
         let mapping = result.blocks.enumerated().map { index, block in
             if let number = classes[block] { return number }
@@ -115,6 +115,7 @@ struct LinkedRefinementFailure: Error, CustomStringConvertible {
 enum LinkedPlanError: Error, CustomStringConvertible {
     case incomplete
     case unsupported
+    case missingDependency(String)
     case invalid
     case outsideDomain
     case replay
@@ -125,6 +126,7 @@ enum LinkedPlanError: Error, CustomStringConvertible {
         switch self {
         case .incomplete: "incomplete"
         case .unsupported: "unsupported"
+        case .missingDependency(let reason): reason
         case .invalid: "invalid"
         case .outsideDomain: "outsideDomain"
         case .replay: "replay"

@@ -37,9 +37,33 @@ struct LibraryReader {
         }
     }
 
-    func used(by declaration: StructDeclSyntax) -> [Method] {
+    func used(by declaration: StructDeclSyntax, holder: Bool, targetBody: inout Bool) -> [Method] {
         let calls = Calls(viewMode: .sourceAccurate)
-        calls.walk(declaration)
+        calls.collectRoots = holder
+        calls.walk(declaration.memberBlock)
+        calls.collectRoots = false
+        if holder {
+            // A missing receiver stops the lexical read before it checks the
+            // arguments and output handlers. Choose their owner from the same
+            // direct references in both reads, before following any library bodies.
+            var local = Gate.heldTypes(declaration)
+            local.formUnion(ClosedWorld.standardTypes)
+            local.formUnion(ClosedWorld.freeWords)
+            local.formUnion(Self.standard.map(\.name.text))
+            local.formUnion(Gate.systemMembers)
+            local.formUnion([declaration.name.text, "Self", "self", Gate.previous, "MemberID",
+                             "Swift", "SwiftTLA", "FormalSet", "FormalDictionary"])
+            for item in declaration.memberBlock.members {
+                if let variable = item.decl.as(VariableDeclSyntax.self) {
+                    local.formUnion(variable.bindings.compactMap { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text })
+                }
+                if let named = item.decl.asProtocol(NamedDeclSyntax.self) { local.insert(named.name.text) }
+            }
+            targetBody = calls.roots.contains { name in
+                let base = name.hasPrefix("$") ? String(name.dropFirst()) : name
+                return !local.contains(base) && TupleType(rawValue: base) == nil
+            }
+        }
         var used: [Method] = []
         var visited: Set<String> = []
         var index = 0
@@ -80,15 +104,21 @@ struct LibraryReader {
     /// including when another statement really calls this library method.
     private static func isBound(_ root: DeclReferenceExprSyntax) -> Bool {
         let name = root.baseName.text
+        func binds(_ pattern: some SyntaxProtocol) -> Bool {
+            pattern.tokens(viewMode: .sourceAccurate).contains { $0.text == name && $0.parent?.is(IdentifierPatternSyntax.self) == true }
+        }
         var context = root.parent
         while let scope = context {
             if let items = scope.as(CodeBlockItemListSyntax.self) {
                 for item in items.prefix(while: { $0.endPosition <= root.position }) {
-                    if let variable = item.item.as(VariableDeclSyntax.self), variable.bindings.contains(where: {
-                        $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
-                    }) { return true }
+                    if let variable = item.item.as(VariableDeclSyntax.self), variable.bindings.contains(where: { binds($0.pattern) }) { return true }
+                    if let early = item.item.as(GuardStmtSyntax.self), binds(early.conditions) { return true }
                 }
             }
+            if let branch = scope.as(SwitchCaseSyntax.self), case .case(let label) = branch.label, binds(label) { return true }
+            if let loop = scope.as(ForStmtSyntax.self), loop.body.position <= root.position, binds(loop.pattern) { return true }
+            if let conditional = scope.as(IfExprSyntax.self), conditional.body.position <= root.position,
+               root.position < conditional.body.endPosition, binds(conditional.conditions) { return true }
             if let closure = scope.as(ClosureExprSyntax.self), case .simpleInput(let parameters) = closure.signature?.parameterClause,
                parameters.contains(where: { $0.name.text == name }) { return true }
             let signature = scope.as(FunctionDeclSyntax.self)?.signature ?? scope.as(InitializerDeclSyntax.self)?.signature
@@ -104,9 +134,29 @@ struct LibraryReader {
     private final class Calls: SyntaxVisitor {
         var owner: String?
         var names: [String] = []
+        var roots = Set<String>()
+        var collectRoots = false
+
+        private func record(_ base: DeclReferenceExprSyntax) {
+            let name = base.baseName.text
+            if !roots.contains(name), !name.hasPrefix("$") || Int(name.dropFirst()) == nil, !LibraryReader.isBound(base) {
+                roots.insert(name)
+            }
+        }
+
+        // A nested model has its own declaration read and its own lexical names.
+        override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+            Gate.modelAttribute(in: node) == nil ? .visitChildren : .skipChildren
+        }
+
+        override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+            if collectRoots, let base = node.base?.as(DeclReferenceExprSyntax.self) { record(base) }
+            return .visitChildren
+        }
 
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
             if let name = LibraryReader.name(node, owner: owner) { names.append(name) }
+            if collectRoots, let callee = node.calledExpression.as(DeclReferenceExprSyntax.self) { record(callee) }
             return .visitChildren
         }
     }

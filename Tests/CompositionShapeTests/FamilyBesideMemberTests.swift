@@ -3,12 +3,12 @@ import Testing
 
 struct FamilyBesideMemberTests {
     @Test func theFamilyKeepsBothBindingsBesideTheMemberStep() throws {
-        let start = try FamilyBesideMember.Machine.makeMachine()._liveState
+        let start = try _CheckedSubject<FamilyBesideMember>(configuredWith: .init())._liveState
         let turns = start._turnList
         try #require(turns.map(\.number) == [1, 1, 2])
         #expect(FamilyBesideMember._fixedTurns == nil)
         #expect(turns.map { FamilyBesideMember._linkedName($0) } == ["record", "record", "tick"])
-        let actions: [FamilyBesideMember.Machine.Action] = [
+        let actions: [_CheckedSubject<FamilyBesideMember>.Action] = [
             ._inside_self(.record(process: false)), ._inside_self(.record(process: true)), ._inside_self(.tick),
         ]
         #expect(turns.compactMap { FamilyBesideMember._ownedAction($0) } == actions)

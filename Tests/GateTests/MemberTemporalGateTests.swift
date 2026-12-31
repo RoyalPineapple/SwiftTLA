@@ -37,8 +37,16 @@ struct MemberTemporalGateTests {
         #expect(till.temporals.map(\.name.tla) == ["kitchen_railClears"])
     }
 
-    @Test func aRefusedMemberIsTheHoldersOnlyError() {
+    @Test func fixedLinkedReceiverBindsItsStartBeforeLiftingItsClaim() throws {
         let result = Gate.check(source: Self.kitchen.replacingOccurrences(of: "START", with: "#anyOf([[], [1]])"), file: "Till.swift")
-        #expect(result.diagnostics.map(\.message) == ["A member that starts with `#anyOf` is not exported to TLA+ yet."])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let till = try #require(result.models.first { $0.name.swift == "Till" })
+        let field = try #require(till.fields.first { $0.name.swift == "$kitchen" })
+        #expect(field.name.tla == "kitchen")
+        guard case .anyOf = field.start else {
+            Issue.record("The receiver lost its initial choice of tickets")
+            return
+        }
+        #expect(till.temporals.map(\.name.swift) == ["kitchen.railClears"])
     }
 }

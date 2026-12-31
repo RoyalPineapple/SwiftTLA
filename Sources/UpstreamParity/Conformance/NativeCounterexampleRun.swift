@@ -20,7 +20,7 @@ package struct NativeCounterexampleRun: Sendable {
         let actions = Dictionary(uniqueKeysWithValues: rendered.actions.map {
             ($0.sourceInvocationName, $0.renderedName)
         })
-        @Sendable func canonicalTrace(_ steps: [(action: Machine.Action?, state: Machine.Snapshot)]) throws -> GraphTrace {
+        @Sendable func canonicalTrace(_ steps: [(action: Machine.Action?, state: Machine.Identity)]) throws -> GraphTrace {
             try GraphTrace(id: "native-witness", steps: steps.map { step in
                 let action = try step.action.map { action in
                     let invocation = try machine.formalCall(for: action).description

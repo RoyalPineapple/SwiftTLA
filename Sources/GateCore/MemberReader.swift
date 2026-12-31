@@ -1,6 +1,81 @@
 import SwiftSyntax
 import SwiftTLACheckedModel
-import SwiftTLAOutputGraph
+
+extension Gate.Result {
+    /// Concrete receiver and source spelling of each fixed field, in checked
+    /// order. Payload roles remain distinct even when they share a declaration.
+    package struct SuppliedRole: Sendable {
+        package let type: String
+        let payloads: [ModelType]
+        package let settings: [(name: String, type: TypeSyntax)]
+        /// A payload model without a machine witness can use its authored
+        /// initializer exactly when that initializer is its entire start set.
+        package let hasDirectStart: Bool
+        package let children: [String: SuppliedRole]
+
+        init(_ member: Member) {
+            type = member.model.name.unescapedSwift
+            payloads = member.payloadTypes
+            settings = member.directSettings
+            hasDirectStart = member.model.processes.isEmpty && member.suppliedRoles.isEmpty
+                && !member.model.claims.contains { $0.role == .assumption }
+                && member.model.fields.allSatisfy { field in
+                    guard case .value = field.start, case .state = field.storage else { return false }
+                    return true
+                }
+            children = member.suppliedRoles
+        }
+
+        func bind(_ argument: LabeledExprSyntax, at path: [String], in expressions: ExprReader,
+                  to settings: inout [[String]: LabeledExprSyntax]) throws(Refusal) {
+            let role = path.joined(separator: ".")
+            guard let call = argument.expression.as(FunctionCallExprSyntax.self),
+                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+                throw expressions.refuse(argument, "Construct the supplied member `\(role)` with its settings.")
+            }
+            let callee = call.calledExpression
+            let access = callee.as(MemberAccessExprSyntax.self)
+            let target = access?.declName.baseName.text == "init" ? access?.base : callee
+            if let target {
+                let generic = target.as(GenericSpecializationExprSyntax.self)
+                let named = (generic?.expression ?? target).as(DeclReferenceExprSyntax.self)
+                guard let named, Name.unescaped(named.baseName.text) == type, named.argumentNames == nil else {
+                    throw expressions.refuse(callee, "Construct the supplied member `\(role)` as `\(type)` or use `.init`.")
+                }
+                if let generic {
+                    let actual = generic.genericArgumentClause.arguments
+                    let reader = TypeReader(expressions: expressions)
+                    guard actual.count == payloads.count else {
+                        throw expressions.refuse(generic, "Use the bound payload types of `\(role)`.")
+                    }
+                    for (argument, expected) in zip(actual, payloads) {
+                        guard case .type(let written) = argument.argument, try reader.read(written) == expected else {
+                            throw expressions.refuse(argument, "Use the bound payload type of `\(role)`.")
+                        }
+                    }
+                }
+            }
+
+            let expected = Set(self.settings.map(\.name)).union(children.keys)
+            var remaining = expected
+            for leaf in call.arguments {
+                guard let label = leaf.label?.text, remaining.remove(label) != nil else {
+                    let invalid = leaf.label?.text ?? "_"
+                    let labels = expected.sorted().joined(separator: ", ")
+                    throw expressions.refuse(leaf, "Invalid label '\(invalid)' for '\(role)'. Supply each of [\(labels)] once.")
+                }
+                if let child = children[label] {
+                    try child.bind(leaf, at: path + [label], in: expressions, to: &settings)
+                } else {
+                    settings[path + [label]] = leaf
+                }
+            }
+            if let missing = remaining.sorted().first {
+                throw expressions.refuse(call, "Supply the `\(missing)` setting of `\(role)`.")
+            }
+        }
+    }
+}
 
 /// A model as another model holds it: read once on its own, then carried into each holder.
 ///
@@ -10,6 +85,24 @@ import SwiftTLAOutputGraph
 struct Member {
     /// The member as the gate read it, with its `$effects` field when it has outputs.
     let model: Model
+    /// Retain the checked local admission of queried actions. The bodies in
+    /// model.actions are instead admitted by the enclosing operation.
+    private(set) var offers: [ActionID: Model.Action] = [:]
+
+    mutating func bindObservations(of checked: Model) {
+        func bind(_ value: Expr) {
+            for id in value.queriedActions { offers[ActionID(id)] = checked.actions[id] }
+        }
+        for helper in checked.helpers { bind(helper.value) }
+        for claim in checked.claims { bind(claim.condition) }
+        for temporal in checked.temporals {
+            for parameter in temporal.parameters {
+                if case .members(let values) = parameter.domain { bind(values) }
+            }
+            temporal.shape.observations.forEach(bind)
+        }
+    }
+
     /// The `$effects` field, if the member has outputs.
     let outputs: FieldID?
     /// The member's state as one value.
@@ -18,6 +111,20 @@ struct Member {
     let positions: [Int?]
     /// What can be sent to it when it is linked: one case per action, its parameters the values.
     let inputs: ModelType.Enumeration
+    let stepValueIssue: String?
+
+    /// Generated Swift action enums use the same named fields as public actions.
+    /// The linked queue uses a different message envelope.
+    let requests: ModelType.Enumeration
+
+    /// One answer for each input, even when the action returns void.
+    var replies: ModelType.Enumeration {
+        .init(name: model.name.swift + ".Reply", cases: inputs.cases.enumerated().map { index, input in
+            let fields: [ModelType.Record.Field] = model.actions[index].result.map { [.init(name: "result", type: $0.type)] } ?? []
+            return .init(name: input.name, text: input.text, fields: fields, tuplePayload: !fields.isEmpty)
+        })
+    }
+
     let returningInputs: [(index: Int, type: ModelType)]
     /// How many of its actions the author wrote; the rest move the messages of its own linked
     /// members, and run as steps of whatever holds it.
@@ -26,17 +133,40 @@ struct Member {
     private let inputLabels: [[String?]]
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
+    /// Generated guards on addressed sends, including sends carried from children.
+    var roomWaits: Set<SourceSpan> = []
     var enabledSites: [Gate.EnabledSite] = []
     var queriedSites: [Gate.EnabledSite] = []
+    /// Public instance observations, indexed by checked helper.
+    enum Query {
+        case property
+        case function([String?])
+    }
+    var queries: [Int: Query] = [:]
+    var memberSettings: [Gate.MemberSettings] = []
+    var settingPaths: [Int: [String]] = [:]
+    /// Preserve the concrete declaration at each supplied role, even for
+    /// two different receivers whose constructor labels happen to coincide.
+    var suppliedRoles: [String: SuppliedRole] = [:]
+    var payloadTypes: [ModelType] = []
+
+    typealias SuppliedRole = Gate.Result.SuppliedRole
+    var directSettings: [(name: String, type: TypeSyntax)] = []
+
+    var boundSurface: [String: ModelType] = [:]
     var requirements: [String: String] = [:]
     /// Invocations whose required link is bound by an enclosing model.
     var pendingCalls: [LinkedCalls.Invocation] = []
     /// Every queue in its state, at any depth: the path through its record, the room, and for a mailbox of another
     /// model, that model as this one's code names it.
-    var queues: [(path: [Int], room: Int, link: String?)] = []
+    var queues: [(path: [Int], room: Int, link: String?, inbox: [Int]?)] = []
+    /// Record paths of copy dictionaries whose claims observe a pair of continuing values.
+    var pairedCopies: Set<[Int]> = []
+    var comparesEndpoints: Bool { model.claims.contains { $0.role.readsMove } }
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
     let outputGraph: OwnedOutputGraph
     var effects: OperationEffects?
+    var publicationCounts: [PublicationCount] = []
     /// Handler rows belong to the checked member, even if a partial declaration
     /// lacks the process layout needed to expose an executable turn descriptor.
     var responses: [String: [MessageDestination: Int]] = [:]
@@ -59,6 +189,18 @@ struct Member {
             .init(name: action.name.unescapedSwift, text: action.name.unescapedSwift,
                 fields: zip(action.parameters, header.parameters).map { .init(name: Name.unescaped($1.label), type: $0.type) })
         }, effects: true)
+        let requests = ModelType.Enumeration(name: inputs.name, cases: inputs.cases)
+        self.requests = requests
+        stepValueIssue = zip(requests.cases, headers).lazy.compactMap { input, header in
+            let fields = input.fields.map { field in
+                switch field.type {
+                case .bool, .int, .string: return (field.name, true)
+                default: return (field.name, false)
+                }
+            }
+            return Gate.stepValueIssue(action: input.name, result: header.result?.trimmedDescription,
+                tag: requests.tagField, fields: fields)
+        }.first
         outputs = model.fields.firstIndex { $0.name.swift == "$effects" }.map { FieldID($0) }
         var fields: [ModelType.Record.Field] = []
         var positions: [Int?] = []
@@ -86,6 +228,9 @@ struct Held {
     let member: Member
     /// Where the member's helpers start in the holder's list.
     let helperBase: Int
+    var offerBase = 0
+    var offers: [ActionID: MemberOfferID] = [:]
+    var readingOffer = false
     /// A linked member's messages in flight: what the holder sent it, and what it said back.
     var queues: Queues?
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
@@ -109,8 +254,8 @@ struct Held {
         var inbox: FieldID?
         /// `nil` when the member has no outputs.
         var outbox: FieldID?
-        /// Room in each queue, set by `@Linked(capacity:)`.
-        let capacity: Int
+        /// Aliases share the physical endpoint's two declaration-time bounds.
+        let widths: Gate.LinkWidths
         let delivery: LinkedDelivery
     }
 
@@ -139,13 +284,60 @@ struct Held {
         return try .apply(.dictSetting, [.field(field, fieldType, at: span), .local(copies.key, copies.type, at: span), value], at: span)
     }
 
-    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], next: Bool = false, _ scope: inout Scope) -> Expr {
+    func carried(_ value: Expr, parameters: [Model.Helper.Parameter] = [], next: Bool = false,
+                 initial: [Expr?]? = nil, _ scope: inout Scope) -> Expr {
         let locals = Held.fresh(Stmt.locals(in: [.when(value, value.span)]), of: member.model, &scope)
-        return value.moved(move(parameter: { id, span in
+        var translation = move(parameter: { id, span in
             guard next else { return .parameter(id, parameters[id.index].type, at: span) }
             // swiftlint:disable:next force_try
             return try! .recordField(state(at: span, next: true), member.positions[id.index]!, at: span)
-        }, local: { locals[$0]! }))
+        }, local: { locals[$0]! })
+        if let initial {
+            // Ordered starts have already bound each field this expression reads.
+            translation.field = { id, _ in initial[id.index]! }
+        }
+        return value.moved(translation)
+    }
+
+    /// Rebase only the relations selected by this member's predicates.
+    /// The member's own room checks stand. Its parent neither routes the
+    /// outputs nor runs a handler just to ask whether a local step can run.
+    mutating func bindOffers(into bound: inout [Model.Action], using reader: StmtReader, _ scope: inout Scope) throws(Refusal) {
+        let model = member.model
+        guard !member.offers.isEmpty || !model.memberOffers.isEmpty else { return }
+        guard copies == nil else {
+            throw Refusal(message: "An enabledness query in a copy requires a fixed receiver.", span: model.span)
+        }
+        offerBase = bound.count
+        let selected = member.offers.keys.sorted()
+        for (index, action) in selected.enumerated() {
+            offers[action] = MemberOfferID(offerBase + model.memberOffers.count + index)
+        }
+        try appendOffers(model.memberOffers + selected.map { member.offers[$0]! }, into: &bound, using: reader, &scope)
+    }
+
+    func appendOffers(_ actions: [Model.Action], into bound: inout [Model.Action], using reader: StmtReader,
+                      _ scope: inout Scope) throws(Refusal) {
+        var receiver = self
+        receiver.queues = nil
+        receiver.readingOffer = true
+        for action in actions {
+            let bindings = action.parameters.map { Model.Helper.Parameter(name: $0.name, type: $0.type) }
+            let parameters = action.parameters.map { parameter -> Model.Parameter in
+                guard case .members(let values) = parameter.domain else { return parameter }
+                return .init(name: parameter.name, type: parameter.type,
+                    domain: .members(carried(values, parameters: bindings, &scope)), span: parameter.span)
+            }
+            let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                inner.parameters = parameters.map { ($0.name.swift, $0.type) }
+                let moved = try reader.carry(action, of: receiver, arguments: nil,
+                    returning: action.result.map { [$0] } ?? [], &inner)
+                guard let result = moved.values.first else { return moved.statements }
+                let local = inner.bind("offeredResult", result.type, at: result.span)
+                return moved.statements + [.local(local, result, result.span)]
+            }
+            bound.append(.init(name: action.name, parameters: parameters, fairness: .none, body: body, span: action.span))
+        }
     }
 
     /// Deliveries and process turns use the same address. An absent copy has no enabled turn.
@@ -197,7 +389,8 @@ struct Held {
                     try! Expr.recordField(held.state(at: span), positions[id.index]!, at: span)
                 },
                 constant: constant, setting: { id, _ in held.settings[id.index] },
-                parameter: parameter, local: local, helper: { HelperID(base + $0.index) })
+                parameter: parameter, local: local, helper: { HelperID(base + $0.index) },
+                enabled: { held.offers[$0]! }, memberEnabled: { MemberOfferID(held.offerBase + $0.index) })
         }
         return make()
     }
@@ -207,6 +400,9 @@ struct Held {
 struct Holding {
     /// Owned members by property name, linked ones by `$name`.
     var owned: [String: Held] = [:]
+    /// Only an unbound or bound Model role uses typed dispatch. Ordinary
+    /// owned children can still declare an action named step.
+    var modelRoles: Set<String> = []
     /// Required roles expose their action signatures without adding a field or queue.
     var requiredLinks: [String: Member] = [:]
 
@@ -239,22 +435,15 @@ struct Holding {
     /// A declaration can offer result-bearing inputs without any process calling
     /// them. Only allocate queues after resolving the actual calls and bindings.
     mutating func allocateWires(
-        hasOwnSteps: Bool, calls: Set<String>, fields: inout [Model.Field], scope: inout Scope
+        routes: LinkedWire.Routes, hasOwnSteps: Bool, calls: Set<String>, fields: inout [Model.Field], scope: inout Scope
     ) throws(Refusal) -> [Wire] {
         let linked = owned.values.filter { $0.queues != nil }.sorted { $0.field.index < $1.field.index }
         for held in linked where held.member.outputs != nil && handlers[held.name] == nil {
             throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.",
                           span: fields[held.field.index].span)
         }
-        let bindings = owned.values.flatMap { caller in
-            let requested = Set(caller.member.pendingCalls.map(\.service))
-            return caller.bindings.map { label, target in
-                LinkedWire.Binding(caller: caller.name, requirement: label, target: target,
-                    use: requested.contains(label) ? .awaited : .oneWay)
-            }
-        }
         let layout = LinkedWire.Layout(members: linked.map(\.name), handlers: linkedHandlers,
-            hasOwnSteps: hasOwnSteps || !handlers.isEmpty, bindings: bindings, calls: calls)
+            hasOwnSteps: hasOwnSteps || !handlers.isEmpty, routes: routes, calls: calls)
         var result: [Wire] = []
         for wire in layout.wires {
             guard let held = owned[wire.role], var queues = held.queues else { continue }
@@ -286,7 +475,7 @@ struct Holding {
             fields.append(.init(name: name, type: empty.type, start: .value(empty), span: at, storage: .queue))
             scope.declare(field: name.swift, empty.type)
             owned[wire.role]?.queues = queues
-            result.append(Wire(route: wire, field: id, capacity: queues.capacity))
+            result.append(Wire(route: wire, field: id, capacity: queues.inbox == id ? queues.widths.inbox : queues.widths.outbox))
         }
         return result
     }
@@ -312,9 +501,35 @@ struct Holding {
         reservation == .operation && !active.isEmpty
     }
 
+    /// The handler bound includes its nested sends. A queued delivery reserves its own body.
+    func alreadyReserved(_ value: Expr) -> Bool {
+        coveredByResponse || (reservation != .delivery && value.reservation == .covered)
+    }
+
     /// The fields that hold members: changed only through the member's own actions.
     var memberFields: Set<Int> {
         Set(owned.values.flatMap { [$0.field.index] + [$0.queues?.inbox?.index, $0.queues?.outbox?.index].compactMap { $0 } })
+    }
+}
+
+/// A reply local is bound inside the selected action, after its writes and before
+/// the holder resumes. Keep the arms separate until the caller has read the suffix.
+struct ReplyDispatch {
+    let request: Stmt
+    let type: ModelType
+    let arms: [(test: Expr?, body: [Stmt])]
+    let span: SourceSpan
+
+    func followed(by suffix: [Stmt]) -> [Stmt] {
+        var result: [Stmt] = []
+        for arm in arms.reversed() {
+            if let test = arm.test {
+                result = [.branch(test, then: arm.body + suffix, else: result, span)]
+            } else {
+                result = arm.body + suffix
+            }
+        }
+        return [request] + result
     }
 }
 
@@ -339,23 +554,90 @@ extension StmtReader {
         guard held.copies == nil else {
             throw expressions.refuse(call, "Call a copy's action through its id: `\(held.name)[id]?.\(Self.method(of: call))()`.")
         }
+        if access.declName.baseName.text == "step", holding.modelRoles.contains(held.name) {
+            return try dispatch(call, on: held, binding: nil, &scope).followed(by: [])
+        }
         return try invoke(call, access, on: held, &scope).statements
     }
 
     /// `let id = try ledger.admit(arrival)`: an owned member's action that returns a value, carried into the holder's
     /// step, then its value, read in the holder's scope after the member's body. Nil when `value` is not such a call.
-    func memberValue(_ value: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr)? {
+    func memberValue(_ value: ExprSyntax, binding: String, reply: inout ReplyDispatch?,
+                     _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr)? {
         var expression = value
         if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
         guard let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-              let held = held(call, scope), held.copies == nil, held.queues == nil,
-              let (action, _) = held.member.input(named: access.declName.baseName.text) else { return nil }
+              let held = held(call, scope), held.copies == nil, held.queues == nil else { return nil }
+        if access.declName.baseName.text == "step", holding.modelRoles.contains(held.name) {
+            reply = try dispatch(call, on: held, binding: binding, &scope)
+            return nil
+        }
+        guard let (action, _) = held.member.input(named: access.declName.baseName.text) else { return nil }
         guard action.result != nil else {
             throw expressions.refuse(call, "`\(access.declName.baseName.text)` returns nothing: call it as a statement.")
         }
         let made = try invoke(call, access, on: held, &scope)
         guard let result = made.value else { return nil }
         return (made.statements, result)
+    }
+
+    private func checkedRequest(_ call: FunctionCallExprSyntax, expecting expected: ModelType, named name: String,
+                                _ scope: inout Scope) throws(Refusal) -> Expr {
+        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+            throw expressions.refuse(call, "Supply one request to step.")
+        }
+        let input = try expressions.read(argument.expression, &scope, expecting: expected)
+        guard input.type == expected else {
+            throw expressions.refuse(argument, "Expected \(name).")
+        }
+        return input
+    }
+
+    /// Bind one request before branching. Each arm carries exactly one child action,
+    /// then freezes that arm's typed result before subsequent holder writes.
+    private func dispatch(_ call: FunctionCallExprSyntax, on held: Held, binding: String?,
+                          _ scope: inout Scope) throws(Refusal) -> ReplyDispatch {
+        let inputs = held.member.requests, replies = held.member.replies
+        guard !inputs.cases.isEmpty else {
+            throw expressions.refuse(call, "The receiver has no public actions.")
+        }
+        let input = try checkedRequest(call, expecting: .enumeration(inputs), named: inputs.name, &scope)
+        let at = expressions.span(call)
+        let request = scope.block { $0.bind("request", input.type, at: at) }
+        let subject = Expr.local(request, input.type, at: at)
+        let answer: LocalID?
+        if let binding { answer = scope.bind(binding, .enumeration(replies), at: at) } else { answer = nil }
+        var arms: [(test: Expr?, body: [Stmt])] = []
+        for index in inputs.cases.indices {
+            let action = held.member.model.actions[index]
+            var arm: [Stmt] = []
+            var arguments: [LocalID] = []
+            for (position, parameter) in action.parameters.enumerated() {
+                let field = try expressions.malformed(call) { () throws(Expr.Malformed) in
+                    try Expr.caseField(subject, index, position, at: at)
+                }
+                let id = scope.block { $0.bind(parameter.name.swift, parameter.type, at: at) }
+                arm.append(.local(id, field, at))
+                arguments.append(id)
+            }
+            let carried = try carry(action, of: held, arguments: arguments, returning: action.result.map { [$0] } ?? [], &scope)
+            arm += carried.statements
+            let reply = try expressions.malformed(call) { () throws(Expr.Malformed) in
+                try Expr.enumCase(replies, index, values: carried.values, at: at)
+            }
+            if let answer { arm.append(.local(answer, reply, at)) }
+            let matches: Expr?
+            if index == inputs.cases.count - 1 {
+                matches = nil
+            } else {
+                matches = try expressions.malformed(call) { () throws(Expr.Malformed) in
+                    try Expr.isCase(subject, index, at: at)
+                }
+            }
+            arms.append((matches, arm))
+        }
+        return ReplyDispatch(request: .local(request, input, at), type: .enumeration(replies), arms: arms, span: at)
     }
 
     /// The caller evaluates every argument in its own scope. The callee's
@@ -473,7 +755,7 @@ extension StmtReader {
                 // is a refusal at this line. A copy this step inserted above, in this block, starts empty.
                 var wait: [Stmt] = []
                 if let queues = held.queues, let inbox = queues.inbox,
-                   !(key.readFields.isEmpty && Self.roomAfterInsert(call, door: name, key: only.expression, capacity: queues.capacity)) {
+                   !(key.readFields.isEmpty && Self.roomAfterInsert(call, door: name, key: only.expression, capacity: queues.widths.inbox)) {
                     let type = inner.fields[inbox.index].type
                     guard case .dictionary(_, .array(let message)) = type else {
                         throw expressions.refuse(call, "A linked copy's mailbox is a list for each id.")
@@ -482,7 +764,7 @@ extension StmtReader {
                         let box = try Expr.apply(.dictValueOrDefault,
                             [.field(inbox, type, at: at), .local(id, copies.type, at: at), .arrayLiteral([], of: message, at: at)], at: at)
                         let after = try Expr.apply(.intAdd, [try .apply(.arrayCount, [box], at: at), .int(1, at: at)], at: at)
-                        let fits = try Expr.apply(.intLessOrEqual, [after, .int(queues.capacity, at: at)], at: at)
+                        let fits = try Expr.apply(.intLessOrEqual, [after, .int(queues.widths.inbox, at: at)], at: at)
                         return try .apply(.or, [try .apply(.not, [present], at: at), fits], at: at)
                     }
                     inner.roomWaits.insert(at)
@@ -620,9 +902,14 @@ extension StmtReader {
             }
             change = (.dictSetting, [whole, address, fresh])
             // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
-            if !held.member.model.processes.isEmpty {
+            if !held.member.model.processes.isEmpty || held.member.comparesEndpoints {
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
-                switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
+                let before = CopyLifetime.before(infix, target: .init(collection: name, key: only.expression))
+                if held.member.model.processes.isEmpty, before != .free {
+                    throw expressions.refuse(infix, "A transition constraint compares one continuing copy. Make a new copy in a "
+                        + "separate step under a free id: `try #when(\(target) == nil)`.")
+                }
+                switch before {
                 case .free: break
                 case .removed:
                     throw expressions.refuse(infix, "Removing a copy from `\(name)` and making one in the same step could hand the removed "
@@ -691,21 +978,9 @@ extension StmtReader {
     func carry(_ action: Model.Action, of held: Held, arguments: [LocalID]?, returning values: [Expr],
                _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], values: [Expr]) {
         let reads = values.map { Stmt.when($0, $0.span) }
-        // Native delivery asks actionCandidates() before accepting a message.
-        // Move each explicit domain with the same parameter and setting bindings
-        // as the action itself, including references to earlier arguments.
-        var body: [Stmt] = []
-        if held.queues != nil, arguments != nil {
-            for (index, parameter) in action.parameters.enumerated() {
-                guard case .members(let members) = parameter.domain else { continue }
-                let at = parameter.span
-                let input = Expr.parameter(ParameterID(index), parameter.type, at: at)
-                do {
-                    body.append(.when(try .apply(.setContains, [members, input], at: at), at))
-                } catch { throw Refusal(message: error.description, span: at) }
-            }
-        }
-        body += action.body
+        // A carried call has an actual argument for each parameter. @In only
+        // selects the bindings offered to the outside of a model.
+        let body = action.body
         let locals = Held.fresh(Stmt.locals(in: body + reads), of: held.member.model, &scope)
         let types = action.parameters.map(\.type)
         let move = held.move(parameter: { id, span in
@@ -808,7 +1083,7 @@ extension StmtReader {
     /// Keep a required send in source order until the enclosing owner supplies the physical queue.
     private func route(_ message: Expr, door: String, to held: Held?, at: SourceSpan) throws(Refusal) -> Stmt {
         let role = String(door.dropFirst())
-        let covered = holding.coveredByResponse || (holding.reservation != .delivery && message.reservation == .covered)
+        let covered = holding.alreadyReserved(message)
         if let required = holding.requiredLinks[role], message.type == .enumeration(required.inputs) {
             var sent = message
             sent.reservation = covered ? .covered : nil
@@ -900,7 +1175,11 @@ extension StmtReader {
         var said = said
         for (position, statement) in body.enumerated() {
             switch statement {
-            case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
+            case .assertion(let test, let at):
+                // A failed assertion has no successor. The physical action
+                // owns the failure, even if a different alternative is enabled.
+                let check = test.moved(move)
+                result.append(held.readingOffer ? .when(check, at) : .assertion(check, at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
@@ -923,6 +1202,12 @@ extension StmtReader {
                     if case .arrayLiteral(let items) = value.kind, items.isEmpty { continue }
                     guard case .apply(.arrayAppending, let operands) = value.kind, operands.count == 2 else {
                         throw Refusal(message: "The reader met an output it cannot hand on; this is a defect in SwiftTLA.", span: at)
+                    }
+                    if held.readingOffer {
+                        let output = operands[1].moved(move)
+                        let local = scope.bind("offeredOutput", output.type, at: at)
+                        result.append(.local(local, output, at))
+                        continue
                     }
                     if let outbox = held.queues?.outbox {
                         // A linked member's output waits in its outbox for the holder's later step.
@@ -961,7 +1246,7 @@ extension StmtReader {
                 do {
                     let state = held.state(at: at)
                     var stored = try held.storing(try .recordWith(state, property, value.moved(move), at: at), at: at)
-                    if holding.reservation != .delivery, value.reservation == .covered { stored.reservation = .covered }
+                    if holding.alreadyReserved(value) { stored.reservation = .covered }
                     result.append(.assign(held.field, stored, at))
                 } catch {
                     throw Refusal(message: "The reader could not carry a member's assignment: \(error.description).", span: at)
@@ -991,7 +1276,7 @@ extension StmtReader {
                 // Keep the child suffix at its original site. Its record of sent outputs crosses
                 // the join. Keep refusals in the original mutually exclusive arms: turning
                 // them into successive tests could put a sibling's guard after a write.
-                if holding.answers[held.name] == nil, held.queues == nil, held.copies == nil,
+                if test.reservation != .receive, holding.answers[held.name] == nil, held.queues == nil, held.copies == nil,
                    !(then + otherwise).contains(where: { $0.refuses || $0.bindsChoice }) {
                     let joined = try splitOutput(test.moved(move), then: then, else: otherwise, at: at,
                                                  under: nil, of: held, moving: move, &scope)
@@ -1180,7 +1465,7 @@ extension StmtReader {
         var handlersTrap = handlers.contains(where: \.containsAssertion)
         for expression in handlers.flatMap(\.expressions) {
             reads(expression)
-            if !expression.queriedActions.isEmpty { whole = true }
+            if expression.asksEnabledness { whole = true }
             handlersTrap = handlersTrap || expression.canTrapItself
             for called in expression.calledHelpers {
                 guard helpers.indices.contains(called) else { throw refuse() }
@@ -1264,10 +1549,10 @@ extension StmtReader {
                 result = try read(clause.statements, &scope)
             case .case(let label):
                 var tests: [Expr] = []
-                var bindings: [(index: Int, names: [(position: Int, name: String)])] = []
+                var bindings: [(index: Int, names: [(value: Expr, name: String)])] = []
                 for item in label.caseItems {
                     guard item.whereClause == nil else { throw expressions.refuse(item, "A `where` on a case is not in the subset.") }
-                    let (index, names) = try casePattern(item.pattern, family)
+                    let (index, names) = try casePattern(item.pattern, family, of: subject)
                     tests.append(try malformed(item) { () throws(Expr.Malformed) in try .isCase(subject, index, at: at) })
                     bindings.append((index, names))
                 }
@@ -1282,10 +1567,7 @@ extension StmtReader {
                 let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                     var bound: [Stmt] = []
                     if let only = bindings.first, bindings.count == 1 {
-                        for (position, name) in only.names {
-                            let value = try malformed(label) { () throws(Expr.Malformed) in
-                                try Expr.caseField(subject, only.index, position, at: at)
-                            }
+                        for (value, name) in only.names {
                             bound.append(.local(inner.bind(name, value.type, at: at), value, at))
                         }
                     }
@@ -1325,21 +1607,34 @@ extension StmtReader {
         return (index, arguments)
     }
 
-    func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
-        -> (Int, [(position: Int, name: String)]) {
+    /// Swift also permits destructuring a payload with one possible case.
+    /// Keep each projection in its containing arm. A nested choice with
+    /// multiple cases would require another test and separate exhaustiveness.
+    func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration, of subject: Expr) throws(Refusal)
+        -> (Int, [(value: Expr, name: String)]) {
         let form = "Write a case as `.name` or `.name(let value)`."
         let (index, arguments) = try caseHead(pattern, family)
-        var names: [(position: Int, name: String)] = []
+        var bindings: [(value: Expr, name: String)] = []
         for (position, argument) in (arguments ?? []).enumerated() {
             if argument.expression.is(DiscardAssignmentExprSyntax.self) { continue }
-            guard let binding = argument.expression.as(PatternExprSyntax.self)?.pattern.as(ValueBindingPatternSyntax.self),
-                binding.bindingSpecifier.tokenKind == .keyword(.let),
-                let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
+            let at = expressions.span(argument)
+            let field = try malformed(argument) { () throws(Expr.Malformed) in
+                try Expr.caseField(subject, index, position, at: at)
+            }
+            if let binding = argument.expression.as(PatternExprSyntax.self)?.pattern.as(ValueBindingPatternSyntax.self),
+               binding.bindingSpecifier.tokenKind == .keyword(.let),
+               let identifier = binding.pattern.as(IdentifierPatternSyntax.self) {
+                bindings.append((field, identifier.identifier.text))
+                continue
+            }
+            guard case .enumeration(let payload) = field.type, payload.cases.count == 1 else {
                 throw expressions.refuse(argument, form)
             }
-            names.append((position, identifier.identifier.text))
+            let child = ExpressionPatternSyntax(expression: argument.expression)
+            let (_, nested) = try casePattern(PatternSyntax(child), payload, of: field)
+            bindings += nested
         }
-        return (index, names)
+        return (index, bindings)
     }
 
     private func malformed<T>(_ node: some SyntaxProtocol, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {

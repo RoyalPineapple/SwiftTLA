@@ -37,6 +37,9 @@ struct Checker {
         /// The temporal check's questions for the outer edge, and its answer for each claim.
         case fairness(graph: StateGraph)
         case temporalClaim(number: ClaimID)
+        case evaluate(index: Int, on: StateSet, safety: Bool)
+        case trigger(index: Int, on: StateSet)
+        case analysis(result: TemporalResult)
         case temporalVerdict(claim: ClaimID, status: TemporalStatus, trace: Trace)
         /// The verdict. When broken, its trace is the lead's: `Findings.lead` or `Findings.leadStop`.
         case verdict(verdict: Verdict, goals: GoalReport)
@@ -62,16 +65,17 @@ struct Checker {
     @Owned private(set) var explore: Explore
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
+    @Owned private(set) var judge = TemporalJudge()
     /// Zero is idle. A positive claim awaits judgment and a negative one awaits confirmation.
     private(set) var claim = 0
     /// Direct @Always members at the claim root can break on an observed finite arrival.
     /// A fair-only body and every unclassified claim require a closed behavior.
     private(set) var acceptsFinite: [Bool] = []
     /// A stopping check can reserve the last safety answer for unconditional finite failures.
-    private(set) var checksMoves = false
-    /// A positive visit records the first concrete arrival that broke a boundary predicate, before admission.
-    private(set) var boundaryVisit: [Int] = []
-    private(set) var boundarySource: [Int] = []
+    private(set) var decisiveMoves: [Bool] = []
+    /// A positive visit records the first concrete failure of the earliest broken leaf.
+    private(set) var boundaries: [BoundaryReceipt] = []
+    private(set) var earlierFairFailure = false
     private(set) var visits = 0
     /// A projected graph retains these slots for reporting, never as physical prefix or loop moves.
     private(set) var projected: [Int] = []
@@ -108,18 +112,20 @@ struct Checker {
 
     /// The author selects the root kind before the first arrival. Missing scope admits only fair evidence.
     @Action mutating func scopes(@In([GoalSet(members: [false]), GoalSet(members: [true])]) finite: GoalSet,
-                                 @In([false, true]) moves: Bool) throws {
+                                 @In([GoalSet(members: [false]), GoalSet(members: [true])]) moves: GoalSet) throws {
         try #when(explore.phase == .idle && temporalClaims > 0 && acceptsFinite.isEmpty
                   && finite.members.count == temporalClaims)
-        try #when(!moves || (stopOnViolation && invariants > 0 && finite.members.contains(true)))
-        checksMoves = moves
+        try #when(moves.members.count == temporalClaims)
+        try #when((0..<temporalClaims).allSatisfy { claim in
+            !moves.members[claim] || (stopOnViolation && invariants > 0 && finite.members[claim])
+        })
+        decisiveMoves = moves.members
         acceptsFinite = finite.members
-        boundaryVisit = (0..<temporalClaims).map { _ in 0 }
-        boundarySource = boundaryVisit
+        boundaries = (0..<temporalClaims).map { _ in BoundaryReceipt(visit: 0, source: 0, leaf: 0, leading: false) }
     }
 
     @Action mutating func start() throws {
-        try #when(temporalHasGraph)
+        try #when(temporalHasGraph && judge.phase == .idle)
         try explore.start()
     }
     @Action mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
@@ -130,7 +136,7 @@ struct Checker {
     }
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws { try explore.constraint(holds: holds) }
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        if checksMoves && seen > 0 && !moved && !explore.arrival.initial {
+        if decisiveMoves.contains(true) && seen > 0 && !moved && !explore.arrival.initial {
             try explore.reviewMove(seen: seen)
         } else {
             try explore.identity(seen: seen, moved: moved)
@@ -138,22 +144,31 @@ struct Checker {
     }
     @Action mutating func probed() throws {
         try #when(acceptsFinite.isEmpty)
-        try explore.probed()
+        try explore.probed(violation: false)
     }
 
     /// The probe reads the root's safety predicates at the actual endpoint, before projection.
     /// Bind this report to its claim and to the one pending arrival, including excluded starts.
-    @Action mutating func observedBoundary(@In([GoalSet(members: [false]), GoalSet(members: [true])]) failed: GoalSet) throws {
+    @Action mutating func observedBoundary(
+        @In(Set<[Int]>([[0], [1]])) failed: [Int],
+        @In([GoalSet(members: [false]), GoalSet(members: [true])]) leading: GoalSet
+    ) throws {
         try #when(!acceptsFinite.isEmpty && visits > 0
-                  && failed.members.count == temporalClaims
-                  && (0..<temporalClaims).allSatisfy { claim in !failed.members[claim] || acceptsFinite[claim] })
+                  && failed.count == temporalClaims && leading.members.count == temporalClaims
+                  && (0..<temporalClaims).allSatisfy { claim in
+                      failed[claim] >= 0 && (failed[claim] == 0 || acceptsFinite[claim])
+                          && (!leading.members[claim] || failed[claim] > 0)
+                  })
         let source = explore.arrival.initial ? 0 : explore.exploration.head
-        try explore.probed()
-        boundarySource = (0..<temporalClaims).map { claim in
-            failed.members[claim] && boundaryVisit[claim] == 0 ? source : boundarySource[claim]
+        // Excluded starts still need the independent root confirmation.
+        let broken = !explore.arrival.initial && (0..<temporalClaims).contains { claim in
+            leading.members[claim] && decisiveMoves[claim]
         }
-        boundaryVisit = (0..<temporalClaims).map { claim in
-            failed.members[claim] && boundaryVisit[claim] == 0 ? visits : boundaryVisit[claim]
+        try explore.probed(violation: broken)
+        boundaries = (0..<temporalClaims).map { claim in
+            failed[claim] > 0 && (boundaries[claim].visit == 0 || failed[claim] < boundaries[claim].leaf)
+                ? BoundaryReceipt(visit: visits, source: source, leaf: failed[claim], leading: leading.members[claim])
+                : boundaries[claim]
         }
     }
     @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
@@ -173,16 +188,59 @@ struct Checker {
         try explore.expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout)
     }
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
+
+    /// A completed exploration asks its next claim. Standalone graph clients enter
+    /// the identical protocol on an idle checker, with no subject to explore.
+    @Action mutating func analyze(
+        @In([TemporalGraph(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]),
+                           fairness: Fairness(strong: [], takes: [], enabled: []), stateRanks: [1], actionRanks: [1])]) input: TemporalGraph,
+        @In(Set<[TemporalClause]>([[TemporalClause(kind: .eventually, children: 0)]])) formula: [TemporalClause],
+        @In([false, true]) safetyPrefixes: Bool, @In([false, true]) fairnessAvailable: Bool
+    ) throws {
+        try #when(judge.phase == .idle && !formula.isEmpty && !earlierFairFailure)
+        try #when((claim > 0 && searchedAll && input.graph.count == graph.count && input.graph.initial == graph.initial)
+                  || (temporalClaims == 0 && explore.phase == .idle && retainGraph))
+        // A retained claim needs its own declared finite scope. A standalone client
+        // supplies that scope with the graph. Conditional branches still need fair evidence.
+        try #when(formula.allSatisfy { clause in clause.kind != .collected }
+                  || (safetyPrefixes && (claim == 0 || (claim <= acceptsFinite.count && acceptsFinite[claim - 1]))))
+        judge.judge(input: input, formula: formula, safetyPrefixes: safetyPrefixes, fairnessAvailable: fairnessAvailable)
+    }
+
+    @Action mutating func observedLeaf(
+        @In([TemporalNode(kind: .eventually, children: 0, states: [true], moves: [], trigger: [])]) node: TemporalNode
+    ) throws {
+        try judge.evaluated(node)
+    }
+
+    @Action mutating func observedPrefix(@In([Trace(path: [], loop: [], edges: [])]) prefix: Trace) throws {
+        try judge.collected(prefix: prefix)
+    }
+
+    /// The subject supplies typed predicates, and translates the selected trace
+    /// back to the original physical slots before independent confirmation.
+    @Outputs(of: \Self.judge)
+    private mutating func analyzed(_ output: TemporalJudge.Output) {
+        switch output {
+        case .evaluate(let index, let mask, let safety): outputs.evaluate(index: index, on: mask, safety: safety)
+        case .trigger(let index, let mask): outputs.trigger(index: index, on: mask)
+        case .answer(let result):
+            earlierFairFailure = claim > 0 && claim <= boundaries.count && boundaries[claim - 1].visit > 0
+                && !boundaries[claim - 1].leading && result.status == .violated && !result.trace.loop.isEmpty
+            outputs.analysis(result: result)
+        }
+    }
+
     /// A finite safety answer has no loop and no implicit stutter. A boundary receipt
     /// identifies the observed final move, which has no concrete slot in the retained row.
     @Action mutating func checkedPrefix(@In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [], edges: [])]) trace: Trace,
                                         @In(0...3) boundary: Int) throws {
-        try #when(claim > 0 && claim <= acceptsFinite.count)
+        try #when(claim > 0 && claim <= acceptsFinite.count && judge.phase == .idle && !earlierFairFailure)
         try #when(acceptsFinite[claim - 1])
         try #when(trace.loop.isEmpty
-            && ((boundary > 0 && boundary == boundaryVisit[claim - 1]
-                 && ((boundarySource[claim - 1] == 0 && trace.path.isEmpty && trace.edges.isEmpty)
-                     || (!trace.path.isEmpty && boundarySource[claim - 1] == trace.path[trace.path.count - 1])))
+            && ((boundary > 0 && boundary == boundaries[claim - 1].visit
+                 && ((boundaries[claim - 1].source == 0 && trace.path.isEmpty && trace.edges.isEmpty)
+                     || (!trace.path.isEmpty && boundaries[claim - 1].source == trace.path[trace.path.count - 1])))
                 || (boundary == 0 && !trace.path.isEmpty)))
         try #when(trace.path.isEmpty
             || (graph.initial.contains(trace.path[0])
@@ -204,16 +262,20 @@ struct Checker {
     @Action mutating func judged(@In([TemporalStatus.satisfied, TemporalStatus.violated, TemporalStatus.vacuous,
                                       TemporalStatus.unavailable]) status: TemporalStatus,
                                  @In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [1], edges: [0])]) trace: Trace) throws {
-        try #when(claim > 0)
-        try #when(boundaryVisit.isEmpty || boundaryVisit[claim - 1] == 0)
-        try #when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty
-                   && graph.initial.contains(trace.path[0])
-                   && trace.edges.count + 1 == trace.path.count + trace.loop.count
-                   && trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1]
-                   && trace.path.allSatisfy { $0 > 0 && $0 <= graph.count }
-                   && trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count }
-                   && trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) })
-                  || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty))
+        try #when(claim > 0 && judge.phase == .idle)
+        try #when(boundaries.isEmpty || boundaries[claim - 1].visit == 0
+                  || (earlierFairFailure && status == .violated))
+        if status == .violated {
+            try #when(!trace.path.isEmpty && !trace.loop.isEmpty)
+            try #when(graph.initial.contains(trace.path[0]))
+            try #when(trace.edges.count + 1 == trace.path.count + trace.loop.count)
+            try #when(trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1])
+            try #when(trace.path.allSatisfy { $0 > 0 && $0 <= graph.count })
+            try #when(trace.loop.allSatisfy { $0 > 0 && $0 <= graph.count })
+            try #when(trace.edges.allSatisfy { $0 >= 0 && $0 <= graph.targets.count && !projected.contains($0) })
+        } else {
+            try #when(trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty)
+        }
         let number = claim
         if trace.path.isEmpty {
             claim = 0
@@ -251,7 +313,7 @@ struct Checker {
     /// Without an admitted start no graph or fair behavior can be judged. Only an observed
     /// failure of a selected finite predicate can supply a counterexample at a raw start.
     private mutating func askAboutExcludedStarts(after answered: Int) {
-        let failures = (answered..<boundaryVisit.count).filter { claim in boundaryVisit[claim] > 0 }
+        let failures = (answered..<boundaries.count).filter { claim in boundaries[claim].visit > 0 }
         if !failures.isEmpty {
             claim = failures[0] + 1
             outputs.temporalClaim(number: ClaimID(number: claim))
@@ -295,8 +357,8 @@ struct Checker {
                   && (0..<graph.initial.count).allSatisfy { index in graph.initial[index] == index + 1 })
         try #when(graph.offsets[explore.exploration.head] == graph.targets.count)
         try #when((0..<projected.count).allSatisfy { index in
-            projected[index] > 0 && projected[index] <= graph.targets.count
-                && (index == 0 || projected[index - 1] < projected[index])
+            let slot = projected[index]
+            return slot > 0 && slot <= graph.targets.count && (index == 0 || projected[index - 1] < slot)
         })
         self.graph = graph
         self.projected = projected
@@ -380,7 +442,11 @@ struct Checker {
     @Outputs(of: \Self.replay)
     private mutating func replayed(_ output: Replay.Output) {
         switch output {
-        case .confirm(let from, let to, let edge):
+        case .confirm(let position):
+            let trace = replay.trace
+            let from = StateID(number: EngineGraphs.state(at: position - 1, in: trace))
+            let to = StateID(number: EngineGraphs.state(at: position, in: trace))
+            let edge = trace.edges[position - 1]
             if !projected.contains(edge) && EngineGraphs.connects(edge, from: from.number, to: to.number, in: graph) {
                 outputs.confirm(from: from, to: to, edge: edge)
             } else {
@@ -388,7 +454,8 @@ struct Checker {
                 outputs.checkerBug()
             }
         case .diverged: outputs.checkerBug()
-        case .confirmed(let trace):
+        case .confirmed:
+            let trace = replay.trace
             if claim < 0 {
                 let number = -claim
                 claim = 0
@@ -400,6 +467,7 @@ struct Checker {
     }
 
     private mutating func reportTemporal(_ number: Int, status: TemporalStatus, trace: Trace) {
+        earlierFairFailure = false
         noteTemporal(status, trace: trace)
         outputs.temporalVerdict(claim: ClaimID(number: number), status: status, trace: trace)
         if explore.exploration.outcome == .noInitialStates {
@@ -422,18 +490,18 @@ struct Checker {
     }
 
     @Invariant var receiptBoundToAnArrival: Bool {
-        acceptsFinite.isEmpty || (acceptsFinite.count == temporalClaims && boundaryVisit.count == temporalClaims
-            && boundarySource.count == temporalClaims && (0..<temporalClaims).allSatisfy { claim in
-                boundaryVisit[claim] == 0 || (acceptsFinite[claim] && boundaryVisit[claim] <= visits
-                    && boundarySource[claim] >= 0 && boundarySource[claim] <= explore.exploration.discovered)
+        acceptsFinite.isEmpty || (acceptsFinite.count == temporalClaims && boundaries.count == temporalClaims
+            && (0..<temporalClaims).allSatisfy { claim in
+                boundaries[claim].visit == 0 || (acceptsFinite[claim] && boundaries[claim].leaf > 0 && boundaries[claim].visit <= visits
+                    && boundaries[claim].source >= 0 && boundaries[claim].source <= explore.exploration.discovered)
             })
     }
 
     @Invariant var temporalOrder: Bool {
         claim == 0
             || (explore.exploration.outcome == .noInitialStates && graph.count == 0 && graph.initial.isEmpty
-                && claim > 0 && claim <= boundaryVisit.count
-                && boundaryVisit[claim - 1] > 0 && boundarySource[claim - 1] == 0)
+                && claim > 0 && claim <= boundaries.count
+                && boundaries[claim - 1].visit > 0 && boundaries[claim - 1].source == 0)
             || (searchedAll && tracing == 0 && claim >= -temporalClaims && claim <= temporalClaims)
     }
 }

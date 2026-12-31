@@ -11,7 +11,7 @@ import Testing
     var sample: [PileDeli.Output] = []
     for run in 1...100 {
         let log = Mutex([PileDeli.Output]())
-        let deli = try await PileDeli.Machine.Actor(configuration: .init(menu: [.blt, .grilledCheese])) {
+        let deli = try await PileDeli.Actor(configuration: .init(menu: [.blt, .grilledCheese])) {
             output, _, _ in log.withLock { $0.append(output) }
         }
         try await deli.send(.order(item: .blt))

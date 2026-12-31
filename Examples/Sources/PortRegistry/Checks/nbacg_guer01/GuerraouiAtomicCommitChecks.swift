@@ -3,13 +3,13 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum GuerraouiAtomicCommitChecks {
-    package typealias Run = PortCheck<GuerraouiAtomicCommitModel.Machine>
+    package typealias Run = PortCheck<GuerraouiAtomicCommitModel>
 
-    private static func check(_ name: String, processes: Int, properties: Set<GuerraouiAtomicCommitModel.Machine.Property>) -> Run {
+    private static func check(_ name: String, processes: Int, properties: Set<GuerraouiAtomicCommitModel.Property>) -> Run {
         .init(name, configuration: .init(processCount: processes), checking: properties)
     }
 
-    private static let temporal: Set<GuerraouiAtomicCommitModel.Machine.Property> =
+    private static let temporal: Set<GuerraouiAtomicCommitModel.Property> =
         [.TypeOK, .AgrrLtl, .AbortValidityLtl, .CommitValidityLtl, .TerminationLtl]
 
     package static let upstream = check("Upstream", processes: 3, properties: temporal)

@@ -3,7 +3,7 @@ import UpstreamParity
 import UpstreamPorts
 
 package enum QueensChecks {
-    package typealias Run = PortCheck<QueensModel.Machine>
+    package typealias Run = PortCheck<QueensModel>
 
     package static let fourQueens = run("FourQueens", boardSize: 4)
     package static let oneQueen = run("OneQueen", boardSize: 1)

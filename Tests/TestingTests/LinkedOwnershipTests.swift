@@ -34,7 +34,7 @@ struct LinkedOwnershipTests {
         #expect(roles.first?.handler == "dispatch")
         #expect(roles.first?.classes == 2)
         #expect(roles.first?.states == 3)
-        #expect(SharedStock.Machine.capacities == [2, 2])
+        #expect(_CheckedSubject<SharedStock>.capacities == [2, 2])
         #expect(report.replayedLinkedWitnesses == true)
         #expect(report.claims == full.claims)
         #expect(report.claims["oneUnit"] == .held)
@@ -57,7 +57,7 @@ struct LinkedOwnershipTests {
         let full = try await #check(SeparateStock.self, maximumStates: 500)
         #expect(report.linkedRoles?.map(\.name) == ["first", "second"])
         #expect(report.linkedRoles?.map(\.classes) == [2, 2])
-        #expect(SeparateStock.Machine.capacities == [1, 1, 1, 1])
+        #expect(_CheckedSubject<SeparateStock>.capacities == [1, 1, 1, 1])
         #expect(report.claims == full.claims)
         #expect(report.claims["both"] == .reached)
         #expect(report.replayedLinkedWitnesses == true)
@@ -100,5 +100,17 @@ extension LinkedOwnershipTests {
         let keys = try #require(report.exploredKeys)
         let states = try #require(full.distinctStates)
         #expect(keys < states)
+    }
+}
+
+extension LinkedOwnershipTests {
+    @Test("An unseen receiver input can stop the local proof without becoming a failure of the owner")
+    func delayedDiscoveryFault() async throws {
+        let report = try await #check(SafeReaderFamily.self, copies: [\.$readers: 1])
+        let full = try await #check(SafeReaderFamily.self, copies: [\.$readers: 1], maximumStates: 4)
+        #expect(report.recovery?.reason == .discoveryStopped)
+        #expect(report.claims == full.claims)
+        #expect(report.distinctStates == 3)
+        #expect(report.distinctStates == full.distinctStates)
     }
 }

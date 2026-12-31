@@ -1,8 +1,11 @@
 import Foundation
 @testable import SwiftTLA
+import SwiftTLAMacros
 import Testing
 
 struct SharedDiscoveryTests {
+    private enum SetupFailure: Error { case writer, reader }
+
     private func inDirectory(_ body: (URL, URL) throws -> Void) throws {
         let manager = FileManager.default
         let folder = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -13,13 +16,13 @@ struct SharedDiscoveryTests {
 
     private func writer(in directory: URL, capacity: Int) throws -> SharedDiscovery {
         guard let writer = SharedDiscovery(writing: directory, capacity: capacity) else {
-            throw ExplorationError.configurationMismatch
+            throw SetupFailure.writer
         }
         return writer
     }
 
     private func reader(in directory: URL) throws -> SharedDiscovery {
-        guard let reader = SharedDiscovery(reading: directory) else { throw ExplorationError.configurationMismatch }
+        guard let reader = SharedDiscovery(reading: directory) else { throw SetupFailure.reader }
         return reader
     }
 
@@ -72,9 +75,47 @@ struct SharedDiscoveryTests {
                 let reader = try self.reader(in: directory)
                 _ = try reader.finish()
                 Issue.record("A read-only owner published a writable check")
-            } catch ExplorationError.configurationMismatch {}
+            } catch DiscoveryError.readOnly {}
         }
     }
+
+    #if os(macOS) || os(Linux)
+    @Test("Process death exposes only complete incoming slots, even without sealing the writer")
+    func killedDuringExploration() async throws {
+        let child = await #expect(processExitsWith: .signal(SIGKILL), observing: [\.standardOutputContent]) {
+            let id = UUID()
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+            func make(_ name: String) throws -> SharedDiscovery {
+                let part = folder.appendingPathComponent(name)
+                try FileManager.default.createDirectory(at: part, withIntermediateDirectories: true,
+                                                        attributes: [.posixPermissions: 0o700])
+                var writer = try SharedDiscoveryTests().writer(in: part, capacity: 3)
+                try writer.append(id: 0, source: nil, slot: 0, occurrence: 4, receipt: nil)
+                try writer.append(id: 1, source: nil, slot: 0, occurrence: 7, receipt: nil)
+                return writer
+            }
+            let before = try make("before")
+            var after = try make("after")
+            try after.append(id: 2, source: 1, slot: 5, occurrence: 9, receipt: Data([2, 1]))
+            FileHandle.standardOutput.write(Data(id.uuidString.utf8))
+            // The process signal can be pending when kill returns. Never race it to exit(0).
+            if kill(getpid(), SIGKILL) == 0 { _ = pause() }
+            // Keep both writers open through the signal.
+            _ = try before.finish()
+            _ = try after.finish()
+        }
+        let bytes = try #require(child?.standardOutputContent)
+        let id = try #require(UUID(uuidString: String(decoding: bytes, as: UTF8.self)))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let before = try reader(in: folder.appendingPathComponent("before"))
+        let after = try reader(in: folder.appendingPathComponent("after"))
+        #expect(before.count == 2 && before.entry(2) == nil)
+        #expect(after.count == 3 && after.entry(1)?.occurrence == 7)
+        #expect(after.entry(2)?.source == 1 && after.entry(2)?.slot == 5)
+        #expect(after.entry(2)?.occurrence == 9 && after.receipt(2) == Data([2, 1]))
+    }
+    #endif
 
     private struct Recorder: CheckSiteRecorder {
         func startingInitial() {}
@@ -83,7 +124,9 @@ struct SharedDiscoveryTests {
         func beginSearch(retaining: Bool) -> URL? { retaining ? directory : nil }
         func source(_ id: Int) {}
         func site(_ phase: String) {}
+        func invariant(_ name: String, at location: AuthoredBranchLocation?) {}
         func action(_ value: (any Sendable)?, at source: Int) {}
+        func finishedAction(on machine: Any.Type) {}
         func fairness(_ names: [String]) {}
         func temporal(_ property: any Sendable, at id: Int?) {}
     }
@@ -92,14 +135,15 @@ struct SharedDiscoveryTests {
           arguments: [false, true])
     func ownedIndex(mapped: Bool) throws {
         try inDirectory { directory, file in
-            let machine = try ExactExplorationCounter.Machine.makeMachine(.init(value: 0))
+            let machine = try ExactExplorationCounter(validating: .init(value: 0))
             let recorder = mapped ? Recorder(directory: directory) : nil
             let frozen = try CheckBreadcrumbs.$current.withValue(recorder) {
                 var writer = Discovery.Writer(maximumStates: 3, directory: CheckBreadcrumbs.current?.beginSearch(retaining: true))
                 for id in 0...3 {
                     try writer.append(id: id, source: id < 2 ? nil : id - 1, slot: id < 2 ? 0 : id + 2,
-                                      occurrence: id + 5, machine: machine, action: id < 2 ? nil : .advance,
-                                      choice: id < 2 ? nil : RecordedChoice(taken: [], sizes: []))
+                                      occurrence: id + 5, receipt: DiscoveryReceipt.encode(
+                                        machine: machine, action: id < 2 ? nil : .advance, occurrence: id + 5,
+                                        choice: id < 2 ? nil : RecordedChoice(taken: [], sizes: []), target: machine.snapshot))
                 }
                 let trace = try writer.prefix(endingAt: 3, root: { $0 == 1 }, edge: { $1 == $2 + 2 })
                 #expect(trace.path == [2, 3, 4])
@@ -109,7 +153,8 @@ struct SharedDiscoveryTests {
             #expect(frozen.count == 4)
             #expect(FileManager.default.fileExists(atPath: file.path) == mapped)
             if mapped {
-                let receipts = try DiscoveryReceipt.path(in: directory, source: 2)
+                let (receipts, complete) = try DiscoveryReceipt.path(in: directory, source: 2)
+                #expect(complete)
                 #expect(receipts.map(\.occurrence) == [6, 7])
                 #expect(receipts[0].call == nil)
                 #expect(receipts[1].call != nil)
@@ -125,7 +170,7 @@ struct SharedDiscoveryTests {
                 let trace = try index.prefix(endingAt: 3, root: { $0 == 1 }, edge: { $1 == $2 + 2 })
                 #expect(trace.path == [2, 3, 4])
                 #expect(trace.edges == [4, 5])
-                #expect(throws: ExplorationError.configurationMismatch) {
+                #expect(throws: DiscoveryError.invalidPredecessor) {
                     try index.prefix(endingAt: 3, root: { _ in true }, edge: { _, slot, _ in slot != 4 })
                 }
                 #expect(throws: ExplorationError.traceTargetNotReachable) {
@@ -163,7 +208,7 @@ struct SharedDiscoveryTests {
             #expect(reader.entry(3) == nil)
             #expect(reader.entry(-1) == nil)
             #expect(reader.receipt(Int.max) == nil)
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: DiscoveryError.readOnly) {
                 try reader.append(id: 3, source: 2, slot: 9, occurrence: 2, receipt: nil)
             }
         }
@@ -180,11 +225,11 @@ struct SharedDiscoveryTests {
             try writer.append(id: 0, source: nil, slot: 0, occurrence: 1, receipt: nil)
             let invalid = [(0, 0, 1, 1), (2, 0, 1, 1), (1, -1, 1, 1), (1, 1, 1, 1), (1, 0, 0, 1), (1, 0, 1, 0)]
             for (id, source, slot, occurrence) in invalid {
-                #expect(throws: ExplorationError.configurationMismatch) {
+                #expect(throws: DiscoveryError.rejectedEntry) {
                     try writer.append(id: id, source: source, slot: slot, occurrence: occurrence, receipt: nil)
                 }
             }
-            #expect(throws: ExplorationError.configurationMismatch) {
+            #expect(throws: DiscoveryError.rejectedEntry) {
                 try writer.append(id: 1, source: nil, slot: 1, occurrence: 1, receipt: nil)
             }
             #expect(writer.count == 1)
@@ -308,18 +353,20 @@ struct SharedDiscoveryTests {
         }
     }
 
-    @Test("A corrupt occurrence, extent or payload cannot be returned as replay evidence", arguments: [16, 80, 88, 104])
+    @Test("A corrupt occurrence, extent or payload cannot be returned as replay evidence", arguments: [16, 88, 96, 104, 112, 120])
     func corrupt(offset: Int) throws {
         try inDirectory { directory, file in
             var writer = try writer(in: directory, capacity: 2)
             try writer.append(id: 0, source: nil, slot: 0, occurrence: 1, receipt: nil)
             try writer.append(id: 1, source: 0, slot: 1, occurrence: 1, receipt: Data([0, 1]))
-            let corruptReceipt = offset == 24 + 80
+            let corruptReceipt = offset == 24 + 96
             let target = corruptReceipt ? directory.appendingPathComponent("discovery-inputs") : file
             let handle = try FileHandle(forWritingTo: target)
             defer { try? handle.close() }
-            try handle.seek(toOffset: corruptReceipt ? 0 : UInt64(offset))
-            try handle.write(contentsOf: Data([0xff]))
+            let position = corruptReceipt ? 0 : offset
+            let bytes = try Data(contentsOf: target)
+            try handle.seek(toOffset: UInt64(position))
+            try handle.write(contentsOf: Data([bytes[position] ^ 1]))
             if let reader = SharedDiscovery(reading: directory) {
                 #expect(reader.entry(1) == nil)
                 #expect(reader.receipt(1) == nil)
@@ -336,6 +383,162 @@ struct SharedDiscoveryTests {
             if let _ = SharedDiscovery(writing: directory, capacity: 1) { Issue.record("Followed a symlink") }
             if let _ = SharedDiscovery(reading: directory) { Issue.record("Accepted a corrupt discovery file") }
             #expect(try Data(contentsOf: other) == Data([42]))
+        }
+    }
+}
+
+@TLAModel
+private struct DiscoveryCuts {
+    private(set) var value: Int = #anyOf([1, 2])
+
+    @Action mutating func move() throws {
+        if value == 2 {
+            let slot = try #oneOf([7, 8])
+            value += slot - slot + 1
+        } else if value > 2 {
+            value += 1
+        }
+    }
+}
+
+extension SharedDiscoveryTests {
+    private enum Interruption: Error { case requested }
+
+
+    @Test("Encoding a missing incoming choice cannot take a binding from an unrelated active step")
+    func unrelatedBinding() throws {
+        let start = try #require(DiscoveryCuts.initialMachines().first)
+        var bindings: [Int] = []
+        try _forEachAuthoredSuccessor(of: 0, { value, choices, _ in
+            value = try _oneOf([7, 8], choices: choices)
+        }, { picked, choices in
+            bindings.append(picked)
+            let current = try #require(choices.recorded())
+            #expect(current.values == [.int(picked)])
+            let receipt = TurnReceipt(taken: [], inside: nil, outputs: [])
+            #expect(receipt.choice == nil)
+            let missing = DiscoveryReceipt.encode(machine: start, action: .move, occurrence: 1, target: start.snapshot)
+            #expect(missing == nil)
+            let supplied = RecordedChoice(taken: [], sizes: [])
+            let data = try #require(DiscoveryReceipt.encode(machine: start, action: .move, occurrence: 1,
+                choice: supplied, target: start.snapshot))
+            let saved = try PropertyListDecoder().decode(DiscoveryReceipt.self, from: data)
+            #expect(saved.choice == supplied)
+        })
+        #expect(bindings == [7, 8])
+    }
+
+    @Test("The same script must reproduce the archived target, output order and reply")
+    func boundEffects() throws {
+        let states = try DiscoveryCuts.initialMachines()
+        try #require(states.count == 2)
+        let first = TransitionEffectObservation(1, named: "first", fields: [.init("value", 1)])
+        let last = TransitionEffectObservation(2, named: "last", fields: [.init("value", 2)])
+        func report(_ outputs: [TransitionEffectObservation], reply: TransitionEffectObservation) -> TurnReceipt {
+            TurnReceipt(taken: [], inside: nil, outputs: outputs, reply: reply)
+        }
+        let original = report([first, last], reply: last)
+        let encoded = try #require(DiscoveryReceipt.encode(machine: states[0], action: .move, occurrence: 1,
+            choice: .init(taken: [], sizes: []), target: states[0].snapshot, receipt: original))
+        let receipt = try PropertyListDecoder().decode(DiscoveryReceipt.self, from: encoded)
+        #expect(try receipt.matches(states[0], receipt: original))
+        #expect(try !receipt.matches(states[1], receipt: original))
+        #expect(try !receipt.matches(states[0], receipt: report([last, first], reply: last)))
+        #expect(try !receipt.matches(states[0], receipt: report([first, last], reply: first)))
+    }
+
+    private static func collect(to cut: Int, in directory: URL, interrupt: () throws -> Void) throws -> [Int] {
+        var targets: [Int] = []
+        let starts = try DiscoveryCuts.initialMachines()
+        try #require(starts.map(\.value) == [1, 2])
+        do {
+            _ = try CheckBreadcrumbs.$current.withValue(Recorder(directory: directory)) {
+                try CheckerRun.validate(initialMachines: starts, maximumStates: 6,
+                    checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
+                    stopOnReachability: false, fairness: [], retaining: true, identity: { candidate, _ in
+                        let value = candidate.value
+                        // A repeat and a VIEW redirect never announce a new state.
+                        let attempt = targets.count * 3
+                        if cut == 0 || (value >= 3 && (cut == attempt ||
+                            (cut == attempt + 1 && (attempt == 6 || attempt == 12)))) {
+                            try interrupt()
+                        }
+                        return value == 5 ? 3 : value
+                    }, observe: { observation in
+                        switch observation.event {
+                        case .state(let id, _, _, _, _):
+                            if (cut == 1 && id == 0) || (cut == 4 && id == 2) || (cut == 10 && id == 3) {
+                                try interrupt()
+                            }
+                        case .edge(_, _, let target):
+                            targets.append(target + 1)
+                            if cut == targets.count * 3 - 1 { try interrupt() }
+                        default: break
+                        }
+                    })
+            }
+            #expect(cut == 15)
+        } catch Interruption.requested {}
+        return targets
+    }
+
+    #if os(macOS) || os(Linux)
+    private static func killed(at cut: Int) throws {
+        let id = UUID()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        _ = try collect(to: cut, in: folder) {
+            FileHandle.standardOutput.write(Data(id.uuidString.utf8))
+            if kill(getpid(), SIGKILL) == 0 { _ = pause() }
+            throw Interruption.requested
+        }
+    }
+
+    @Test("The checker survives process death between announcing and retaining a successor")
+    func killedAtRetain() async throws {
+        let before = await #expect(processExitsWith: .signal(SIGKILL), observing: [\.standardOutputContent]) {
+            try SharedDiscoveryTests.killed(at: 4)
+        }
+        let after = await #expect(processExitsWith: .signal(SIGKILL), observing: [\.standardOutputContent]) {
+            try SharedDiscoveryTests.killed(at: 5)
+        }
+        for (result, count) in [(before, 2), (after, 3)] {
+            let bytes = try #require(result?.standardOutputContent)
+            let id = try #require(UUID(uuidString: String(decoding: bytes, as: UTF8.self)))
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let rows = try reader(in: directory)
+            #expect(rows.count == count)
+            if count == 2 {
+                #expect(rows.entry(2) == nil)
+            } else {
+                #expect(rows.entry(2)?.source == 1 && rows.entry(2)?.slot == 2)
+                let (path, complete) = try DiscoveryReceipt.path(in: directory, source: 2)
+                #expect(complete && path.last?.choice?.values == [.int(7)])
+            }
+        }
+    }
+    #endif
+
+    // CrashPrefix.tla. Root one has an unrelated slot. Two choices lead to the
+    // same third vertex. The raw fifth value is redirected back to that vertex.
+    @Test("Only retained occurrences become ancestors across all discovery cuts", arguments: 0...15)
+    func discoveryCuts(cut: Int) throws {
+        try inDirectory { directory, _ in
+            let targets = try Self.collect(to: cut, in: directory) { throw Interruption.requested }
+            #expect(targets == Array([1, 3, 3, 4, 3].prefix(min(5, (cut + 1) / 3))))
+            let rows = try reader(in: directory)
+            let count = [1, 2, 5, 11].filter { cut >= $0 }.count
+            try #require(rows.count == count)
+            guard cut >= 2 else { return }
+            let trace = try Discovery.recorded(in: rows, source: count - 1)
+            #expect(trace.path == Array(2...count))
+            #expect(trace.edges == Array([2, 4].prefix(count - 2)))
+            let (path, complete) = try DiscoveryReceipt.path(in: directory, source: count - 1)
+            try #require(complete && path.count == count - 1)
+            #expect(path.first?.occurrence == 2)
+            if cut >= 5 { #expect(path[1].choice?.values == [.int(7)]) }
         }
     }
 }

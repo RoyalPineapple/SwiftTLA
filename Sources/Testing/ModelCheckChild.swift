@@ -7,6 +7,7 @@ import Darwin
 #endif
 import Foundation
 import SwiftTLA
+import SwiftTLACompilerStack
 
 /// How a child process ends when the model did not crash.
 ///
@@ -26,24 +27,32 @@ public func _runCheckInChild<Machine: StateMachine>(
     recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
-    do {
-        let recorder = ChildSite<Machine>()
-        let report = try CheckBreadcrumbs.$current.withValue(recorder) {
-            try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
-                            fairness: fairness, maximumStates: maximumStates, initialMachines)
+    // A Swift Testing worker can have only 512 KiB on Darwin. The composed
+    // checker and its owned searches outgrow that in unoptimized builds.
+    // Enter once, before creating the child recorder or evaluating a start.
+    let storageRoot = ReductionStorage.overrideRoot
+    return CompilerStack.run {
+        do {
+            let recorder = ChildSite<Machine>()
+            let report = try ReductionStorage.$overrideRoot.withValue(storageRoot) {
+                try CheckBreadcrumbs.$current.withValue(recorder) {
+                    try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
+                                    fairness: fairness, maximumStates: maximumStates, initialMachines)
+                }
+            }
+            recorder?.site("encoding the check report")
+            let bytes = try ReportOutput.text(report)
+            recorder?.site("writing the check report")
+            writeUnbuffered(bytes, to: 1)
+            recorder?.site("closing the checker child")
+            finishChild(.reported)
+        } catch let error as ClaimSelectionError {
+            finishChild(.failed, message: error.description)
+        } catch let error as PropertySelectionError {
+            finishChild(.failed, message: error.description)
+        } catch {
+            finishChild(.failed, message: "\(model) could not be checked: \(error)")
         }
-        recorder?.site("encoding the check report")
-        let bytes = try ReportOutput.text(report)
-        recorder?.site("writing the check report")
-        writeUnbuffered(bytes, to: 1)
-        recorder?.site("closing the checker child")
-        finishChild(.reported)
-    } catch let error as ClaimSelectionError {
-        finishChild(.failed, message: error.description)
-    } catch let error as PropertySelectionError {
-        finishChild(.failed, message: error.description)
-    } catch {
-        finishChild(.failed, message: "\(model) could not be checked: \(error)")
     }
 }
 
@@ -91,24 +100,30 @@ package func checkReport<Machine: StateMachine>(
 /// The built-in claim's name, as a report gives it when the check could not decide it.
 let settleClaimName = "every input leads to idle"
 
+private enum SettlementError: Error { case missingRunEvidence }
+
 /// The built-in claim "every input leads to idle", for a model with an input whose claims hold: the running model's
 /// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
 /// A model that takes no input in any state it reaches has no `send` to hang, so a process of it may run for ever.
 private func settling<Running: ActorMachine, Subject: StateMachine>(
     _ report: CheckReport, _: Running.Type, starts: [Subject], evidence: inout RunEvidence<Subject>?,
     maximumStates: Int) throws -> CheckReport {
-    let machines = starts.compactMap { $0 as? Running }
-    guard let first = machines.first else { return report }
-    guard machines.count == starts.count, var captured = evidence.take() as? RunEvidence<Running> else {
-        throw ExplorationError.configurationMismatch
+    guard !starts.isEmpty else { return report }
+    guard let machines = starts as? [Running], let first = machines.first,
+          var captured = evidence.take() as? RunEvidence<Running> else {
+        throw SettlementError.missingRunEvidence
     }
-    defer { evidence = captured as? RunEvidence<Subject> }
-    func trace(_ path: [(action: Running.Action?, machine: Running)], cycleStart: Int? = nil) throws -> CheckReport.Trace {
-        CheckReport.Trace(steps: try path.map { try SearchTraces<Running>.step($0.action, $0.machine.snapshot, describedBy: first) },
-                          cycleStart: cycleStart)
+    func trace(_ path: _SettleVerdict<Running>.Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
+        var receipts: [Int: TurnReceipt] = [:]
+        let steps = path.enumerated().map { index, step in
+            if let receipt = step.receipt { receipts[index] = receipt }
+            return (action: step.action, state: step.machine.snapshot)
+        }
+        return try SearchTraces<Running>.trace(steps, receipts: receipts, cycleStart: cycleStart, describedBy: first)
     }
     var report = report
-    switch try Running._checkSettling(from: machines, maximumStates: maximumStates, evidence: &captured) {
+    let verdict = try Running._checkSettling(from: machines, maximumStates: maximumStates, evidence: &captured)
+    switch verdict {
     case .settles(let longest):
         report.longestRun = longest
     case .takesNoInput:
@@ -137,14 +152,20 @@ private func linkedReport<Machine: StateMachine>(
     guard let first = initial.first else { throw ExplorationError.noInitialStates }
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
     let storage = ReductionStorage.local
-    let plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
+    var plan = try request.linkedSearch(initial: initial, maximumStates: maximumStates, recovery: recovering,
                                         storage: recovering ? nil : storage)
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
     var exhausted = false
-    func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
+    func run(_ initialPlan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         CheckBreadcrumbs.current?.site("starting the search")
-        let search = try TurnReceipt.recording(for: Machine.self) {
-            try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
+        plan = initialPlan
+        let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: initialPlan, capture: recording) { event in
+            switch event {
+            case .began: writeUnbuffered(ReportOutput.discovery, to: 1)
+            case .finished(let resolved):
+                plan = resolved
+                writeUnbuffered(ReportOutput.discovered, to: 1)
+            }
         }
         runs = search.runs
         CheckBreadcrumbs.current?.site("building the check report")
@@ -200,7 +221,7 @@ private func linkedReport<Machine: StateMachine>(
         let turns = trace.steps.compactMap(\.turn)
         guard !turns.isEmpty, turns.count == trace.steps.count else { throw CheckReportUnavailable(model: request.name) }
         do {
-            try request.verifyLinkedWitness(on: first, property: property, turns: turns)
+            try request.verifyLinkedWitness(initial: initial, property: property, turns: turns)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -249,7 +270,7 @@ struct PropertySelectionError: Error, CustomStringConvertible {
     }
 }
 
-/// The claims of a check: the ones `claims:` names, by Swift name, or every claim of the model.
+/// Select both lists by Swift name. An entirely unqualified check covers every claim.
 struct ClaimSelection<Machine: StateMachine> {
     let checked: Set<Machine.Property>
     /// The checked claims `failing:` named: the test expects each to fail.
@@ -286,7 +307,7 @@ struct ClaimSelection<Machine: StateMachine> {
             return claims
         }
         self.failing = try claims(failing)
-        let checked = selection.isEmpty ? Set(all) : try claims(selection).union(self.failing)
+        let checked = selection.isEmpty && failing.isEmpty ? Set(all) : try claims(selection).union(self.failing)
         self.checked = checked
         leftOut = all.filter { !checked.contains($0) }.map(Self.name).sorted()
     }
@@ -306,10 +327,38 @@ struct ClaimSelectionError: Error, CustomStringConvertible {
 }
 
 extension CheckReport {
+    /// Each search contributes its own ranked claims. Only the first search checks stopping.
+    /// A violation ends the plan, so earlier evidence can only be a stop, limit or unknown.
+    static func verdict(
+        _ ordered: [(key: String, value: CheckVerdict.Claim)], deadlock: CheckVerdict.Deadlock,
+        stateLimit: Bool, prior: CheckReport?, trace: (Outcome) throws -> Trace?
+    ) rethrows -> (Outcome, Trace?) {
+        var claims = ordered
+        if case .undetermined(let name)? = prior?.outcome { claims.insert((name, .undetermined), at: 0) }
+        let ranked = claims.map(\.value)
+        let violation = CheckVerdict.firstRank(.violated, in: ranked)
+        let missing = CheckVerdict.firstRank(.undetermined, in: ranked)
+        let decision = CheckVerdict.chooseReport(firstViolation: violation, firstUndetermined: missing,
+            deadlock: prior?.outcome == .stopped ? .present : deadlock, stateLimit: stateLimit || prior?.outcome == .stateLimitReached)
+        let outcome: Outcome = switch decision {
+        case .violated: .violated(claims[violation].key)
+        case .deadlock: .stopped
+        case .stateLimit: .stateLimitReached
+        case .undeterminedClaim: .undetermined(claims[missing].key)
+        case .undeterminedDeadlock: .undetermined("stopping")
+        case .held: .held
+        case .pending: preconditionFailure("Check verdict has not been decided")
+        }
+        if let prior, prior.outcome == outcome { return (outcome, prior.trace) }
+        return (outcome, try trace(outcome))
+    }
+
     /// The report of the checker's search: its outcome, its counts and the checker's own traces.
     /// `machine` is one of the check's machines: each describes the snapshot it is given the same way.
     init<Machine: StateMachine>(model: String, search: SwiftTLA.CheckReport<Machine>, describedBy machine: Machine,
-                                claims selection: ClaimSelection<Machine>) throws {
+                                claims selection: ClaimSelection<Machine>,
+                                swaps: (scope: ValueSymmetryPlan<Machine.Property>.Search, prior: CheckReport?)? = nil) throws {
+        let prior = swaps?.prior
         let name = ClaimSelection<Machine>.name
         let goals = Set(Machine.reachabilityProperties)
         var observations: [String: CheckVerdict.Claim] = [:]
@@ -319,8 +368,9 @@ extension CheckReport {
             observations[name(property)] = CheckVerdict.claim(goal: goals.contains(property), observed: .init(observed))
             named[name(property)] = property
         }
-        let claims: [String: ClaimResult] = observations.mapValues { claim in
-            switch claim {
+        var claims = prior?.claims ?? [:]
+        for (key, claim) in observations {
+            claims[key] = switch claim {
             case .reached: .reached
             case .notReached: .notReached
             case .held: .held
@@ -330,9 +380,6 @@ extension CheckReport {
         }
         let coverage = search.coverage
         let ordered = observations.sorted { $0.key < $1.key }
-        let rankedClaims = ordered.map(\.value)
-        let firstViolation = CheckVerdict.firstRank(.violated, in: rankedClaims)
-        let firstUndetermined = CheckVerdict.firstRank(.undetermined, in: rankedClaims)
         let deadlock: CheckVerdict.Deadlock = switch search.deadlockResult {
         case nil: .notSelected
         case .some(let result): switch result.observed {
@@ -341,37 +388,39 @@ extension CheckReport {
             case nil: .undetermined
             }
         }
-        let outcome: Outcome = switch CheckVerdict.chooseReport(firstViolation: firstViolation,
-            firstUndetermined: firstUndetermined, deadlock: deadlock, stateLimit: coverage.stopReason == .stateLimit) {
-        case .violated: .violated(ordered[firstViolation].key)
-        case .deadlock: .stopped
-        case .stateLimit: .stateLimitReached
-        case .undeterminedClaim: .undetermined(ordered[firstUndetermined].key)
-        case .undeterminedDeadlock: .undetermined("stopping")
-        case .held: .held
-        case .pending: preconditionFailure("Check verdict has not been decided")
-        }
         let traces = SearchTraces(search: search, machine: machine)
-        let trace: Trace? = switch outcome {
-        case .violated(let claim): try named[claim].flatMap(traces.violation)
-        case .stopped: try traces.stop()
-        default: nil
-        }
-        var witnesses: [String: Trace] = [:]
-        for (property, goal) in search.goals {
-            if case .reached(let path, _) = goal {
-                witnesses[name(property)] = try traces.trace(path, receipts: search.goalReceipts[property] ?? [:])
+        let limited = coverage.stopReason == .stateLimit
+        let (outcome, trace) = try Self.verdict(ordered, deadlock: deadlock, stateLimit: limited, prior: prior) { outcome in
+            switch outcome {
+            case .violated(let claim): try named[claim].flatMap(traces.violation)
+            case .stopped: try traces.stop()
+            default: nil
             }
         }
-        let traversal = coverage.context.traversal
+        var witnesses = prior?.witnesses ?? [:]
+        for (property, goal) in search.goals {
+            if case .reached(let path, _) = goal {
+                witnesses[name(property)] = try traces.trace(path, receipts: search.arrivalReceipts[property] ?? [:])
+            }
+        }
+        let traversal = swaps == nil ? coverage.context.traversal : nil
         self.init(model: model, outcome: outcome, claims: claims, claimsLeftOut: selection.leftOut,
                   constraintsApplied: Machine.stateConstraintNames + Machine.actionConstraintNames,
-                  fairnessAssumed: coverage.context.fairnessResolution == .resolved
-                      ? coverage.context.traversalFairness.map(\.reportDescription) : [],
+                  fairnessAssumed: prior?.fairnessAssumed ?? (coverage.context.fairnessResolution == .resolved
+                      ? coverage.context.traversalFairness.map(\.reportDescription) : []),
                   maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
                   depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
-        if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
+        if let swaps {
+            let counts = coverage.context.traversal
+            swappedSearches = prior?.swappedSearches ?? []
+            swappedSearches?.append(.init(claims: ordered.map(\.key), swapped: swaps.scope.swapped.map(\.reportText),
+                fixed: swaps.scope.fixed.map(\.reportText), states: counts?.distinctStates, transitions: counts?.retainedTransitions,
+                depth: counts?.maximumLevel, reachedLimit: limited))
+        }
+        if case .violated(let claim) = outcome, let property = named[claim] {
+            violatedId = search.violatedTemporalIds[property]
+        }
         if coverage.searchIdentity == .view, coverage.stateComparison == .fingerprint64, let states = distinctStates {
             viewFingerprintCollisionOdds = NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: states)
         }
@@ -381,7 +430,7 @@ extension CheckReport {
 /// The traces of the checker's own search: its counterexample, its graph's shortest paths and its fair cycles. The
 /// check does not search again for them.
 struct SearchTraces<Machine: StateMachine> {
-    typealias Path = [(action: Machine.Action?, state: Machine.Snapshot)]
+    typealias Path = [(action: Machine.Action?, state: Machine.Identity)]
 
     let search: SwiftTLA.CheckReport<Machine>
     /// A machine of the check, which describes each snapshot it is given.
@@ -415,16 +464,9 @@ struct SearchTraces<Machine: StateMachine> {
             }
             return try finding(.invariant(property), in: graph)
         case .counterexample, .incomplete:
-            return nil
+            guard let path = search.partialSafety[property] else { return nil }
+            return try trace(path, receipts: search.arrivalReceipts[property] ?? [:])
         }
-    }
-
-    /// For a claim made once for each id, the id whose promise the search found broken.
-    func violatedId(_ property: Machine.Property) throws -> String? {
-        guard case .exhausted(let graph) = search.outcome, let position = graph.temporalResults[property]?.conjunct,
-              let ids = try machine.temporalPropertyIds(checking: [property])[property], ids.indices.contains(position)
-        else { return nil }
-        return ids[position]
     }
 
     /// The steps to a reached state where no step is possible.
@@ -452,23 +494,25 @@ struct SearchTraces<Machine: StateMachine> {
     /// The steps of `path`, each state described by `machine`.
     static func trace(_ path: Path, receipts: [Int: TurnReceipt] = [:], cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil,
                       describedBy machine: Machine) throws -> CheckReport.Trace {
-        var previous: Machine.Snapshot?
+        var previous: Machine.Identity?
         let steps = try path.enumerated().map { index, entry in
             defer { previous = entry.state }
             let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state, receipt: receipts[index])
-            return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn)
+            return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn, receipt: receipts[index])
         }
         return CheckReport.Trace(steps: steps, cycleStart: cycleStart, alwaysPossible: untaken?.alwaysPossible ?? [],
                                  repeatedlyPossible: untaken?.repeatedlyPossible ?? [])
     }
 
-    static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine,
-                     turn: RecordedTurn? = nil) throws
+    static func step(_ action: Machine.Action?, _ state: Machine.Identity, describedBy machine: Machine,
+                     turn: RecordedTurn? = nil, receipt: TurnReceipt? = nil) throws
         -> CheckReport.Step {
         let call = action.map { _reportValue($0) }
         let fields = try machine.describeFieldsForReport(state)
-        return CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
-                                state: Dictionary(fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }), turn: turn)
+        var step = CheckReport.Step(action: call, arguments: call.map(ActionText.arguments) ?? [:],
+                                    state: Dictionary(fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }), turn: turn)
+        if turn == nil { step.leafChoice = receipt?.choice }
+        return step
     }
 }
 

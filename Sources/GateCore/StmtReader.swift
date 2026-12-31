@@ -18,33 +18,63 @@ struct StmtReader {
         try readBody(block, &scope, skipping: skipping, returning: nil).statements
     }
 
+    /// Read each source statement once. A dispatch binds its reply in each arm,
+    /// so the checked suffix (including the process exit) belongs inside each arm.
+    struct Block {
+        var prefix: [Stmt] = []
+        var assigned = false
+        var calls: [(prefix: [Stmt], call: ReplyDispatch)] = []
+
+        func followed(by suffix: [Stmt]) -> [Stmt] {
+            var result = prefix + suffix
+            for (before, call) in calls.reversed() {
+                result = before + call.followed(by: result)
+            }
+            return result
+        }
+    }
+
+    func statements<Items: Sequence>(_ items: Items, _ scope: inout Scope, step: Bool = false) throws(Refusal) -> Block
+    where Items.Element == CodeBlockItemSyntax {
+        var block = Block()
+        var progress = Progress(helpers: helpers)
+        for item in items {
+            var reply: ReplyDispatch?
+            let read = try statement(item, &scope, reply: &reply)
+            if step, let late = Self.lateWhen(read, &progress, choices: false) {
+                if scope.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
+                let at = expressions.span(item)
+                guard late.span.file != at.file || !at.utf8.contains(late.span.utf8.lowerBound) else { throw late }
+                throw Refusal(message: "This call can say no, and the step has already changed the model above it: "
+                    + "Swift makes those changes before the call says no. Call it before the first change, or test "
+                    + "its condition at the top with `try #when`.", span: at)
+            }
+            if let reply {
+                block.calls.append((block.prefix, reply))
+                block.prefix = []
+            } else {
+                block.prefix += read
+            }
+        }
+        block.assigned = progress.assigned
+        return block
+    }
+
     /// `step` is set for the top of an action's body: every refusal there comes before the first write
     /// (`lateWhen`), and a refusal that a call brings in, from a member's action or its holder's `@Outputs(of:)`
     /// method, is reported at the call.
     func readBody(_ block: CodeBlockItemListSyntax, _ scope: inout Scope, step: Bool = false, skipping: Int,
                   returning type: ModelType?) throws(Refusal) -> (statements: [Stmt], result: Expr?) {
         try scope.block { (inner: inout Scope) throws(Refusal) -> ([Stmt], Expr?) in
-            var result: [Stmt] = []
-            var progress = Progress(helpers: helpers)
-            for item in block.dropFirst(skipping).dropLast(type == nil ? 0 : 1) {
-                let read = try statement(item, &inner)
-                if step, let late = Self.lateWhen(read, &progress, choices: false) {
-                    if inner.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
-                    let at = expressions.span(item)
-                    guard late.span.file != at.file || !at.utf8.contains(late.span.utf8.lowerBound) else { throw late }
-                    throw Refusal(message: "This call can say no, and the step has already changed the model above it: "
-                        + "Swift makes those changes before the call says no. Call it before the first change, or test "
-                        + "its condition at the top with `try #when`.", span: at)
-                }
-                result += read
-            }
+            let read = try statements(block.dropFirst(skipping).dropLast(type == nil ? 0 : 1), &inner, step: step)
+            let result = read.followed(by: [])
             guard let type else { return (result, nil) }
             guard let returned = block.last?.item.as(ReturnStmtSyntax.self)?.expression else {
                 throw expressions.refuse(block, "End the action with its typed return value.")
             }
             let value = try expressions.read(returned, &inner, expecting: type)
             guard value.type == type else { throw expressions.refuse(returned, "Return a value of type \(type).") }
-            if step, progress.assigned, progress.asks(value) {
+            if step, read.assigned, Progress(helpers: helpers).asks(value) {
                 throw Refusal(message: Self.enabledAfterAssignment, span: expressions.span(returned), evidence: .writeOrder)
             }
             return (result, value)
@@ -57,30 +87,25 @@ struct StmtReader {
 
     /// An in-place run has no copy to roll back to, cannot fork a choice and cannot ask an assertion first.
     /// Use the same write ordering as carried calls, including inlined helpers.
-    /// `strict` reads a model whose calls on types from other files are placeholders (`ExprReader.opaqueTypeCalls`):
-    /// two different calls can read as the same placeholder, so no test proves a later one, and a `#when` after a write
-    /// is never in place there, even in a target the module gate does not check.
-    static func canRunInPlace(_ body: [Stmt], allowingPicks: Bool = false, strict: Bool = false) -> Bool {
+    static func canRunInPlace(_ body: [Stmt], allowingPicks: Bool = false) -> Bool {
         var progress = Progress()
-        progress.strict = strict
         return lateWhen(body, &progress, inPlace: true, allowingPicks: allowingPicks) == nil
     }
 
-    /// Whether `body` makes a choice (`#oneOf`), in any branch.
-    static func picks(_ body: [Stmt]) -> Bool {
-        body.contains { statement in
-            switch statement {
-            case .pick: return true
-            case .branch(_, let then, let otherwise, _): return picks(then) || picks(otherwise)
-            default: return false
-            }
-        }
-    }
-
     /// Why `body` cannot run in place, if it cannot.
-    static func inPlaceRefusal(_ body: [Stmt]) -> Refusal? {
+    static func inPlaceRefusal(_ body: [Stmt], receiving queue: FieldID? = nil) -> Refusal? {
         var progress = Progress()
-        return lateWhen(body, &progress, inPlace: true)
+        // The driver commits the dequeue only after receiver admission. The
+        // formal step binds the head earlier so the receiver can read it.
+        guard let queue, let index = body.firstIndex(where: { statement in
+            guard case .assign(queue, let value, _) = statement,
+                  case .apply(.arrayRemovingFirst, let inputs) = value.kind,
+                  case .field(queue) = inputs[0].kind else { return false }
+            return true
+        }) else { return lateWhen(body, &progress, inPlace: true) }
+        var receiver = body
+        receiver.remove(at: index)
+        return lateWhen(receiver, &progress, inPlace: true)
     }
 
     /// Where `body` first makes a request answered in place, on any path.
@@ -121,7 +146,7 @@ struct StmtReader {
         }
 
         func asks(_ value: Expr) -> Bool {
-            !value.queriedActions.isEmpty || value.calledHelpers.contains {
+            value.asksEnabledness || value.calledHelpers.contains {
                 helpers.indices.contains($0) && helpers[$0].asksEnabledness
             }
         }
@@ -133,28 +158,50 @@ struct StmtReader {
         /// writes its holder's field as a whole record with one property replaced, and its place is that property.
         var written: Set<[Int]> = []
         var tested: [Expr] = []
-        /// No test proves another (`canRunInPlace(_:strict:)`).
-        var strict = false
         /// The `#when(false)` a process turn's `return .pending` reads as: a wait, not a refusal, so it may follow a write.
         var waits: Set<SourceSpan> = []
 
         func proves(_ test: Expr) -> Bool {
-            !strict && test.calledHelpers.isEmpty && !Self.readsLocal(test)
+            test.calledHelpers.isEmpty && !Self.readsLocal(test)
                 && Self.places(read: test).allSatisfy { read in
                     written.allSatisfy { !$0.starts(with: read) && !read.starts(with: $0) }
                 }
                 && tested.contains { StmtReader.sameTest($0, test) }
         }
 
+        /// One unconditional, non-overlapping change proves that no successful
+        /// service response can stutter. A later write on either branch invalidates it.
+        static func mustMove(_ body: [Stmt]) -> Bool {
+            for (index, statement) in body.enumerated() {
+                guard case .assign(let field, let rhs, _) = statement else { continue }
+                let (path, value) = assignment(field, rhs)
+                guard case .apply(let op, let inputs) = value.kind,
+                      let source = inputs.first, place(of: source) == path else { continue }
+                switch op {
+                case .intAdd, .intSubtract:
+                    guard case .int(let delta) = inputs[1].kind, delta != 0 else { continue }
+                case .arrayRemovingFirst: break
+                default: continue
+                }
+                var other = Progress()
+                for (offset, candidate) in body.enumerated() where offset != index { other.write(candidate) }
+                if !other.written.contains(where: { $0.starts(with: path) || path.starts(with: $0) }) { return true }
+            }
+            return false
+        }
+
+        private static func assignment(_ field: FieldID, _ rhs: Expr) -> ([Int], Expr) {
+            var place = [field.index], value = rhs
+            while case .recordWith(let base, let property, let inner) = value.kind, Self.place(of: base) == place {
+                place.append(property)
+                value = inner
+            }
+            return (place, value)
+        }
+
         mutating func write(_ statement: Stmt) {
             switch statement {
-            case .assign(let field, let value, _):
-                var place = [field.index], value = value
-                while case .recordWith(let base, let property, let inner) = value.kind, Self.place(of: base) == place {
-                    place.append(property)
-                    value = inner
-                }
-                written.insert(place)
+            case .assign(let field, let value, _): written.insert(Self.assignment(field, value).0)
             case .branch(_, let then, let otherwise, _): (then + otherwise).forEach { write($0) }
             case .when, .assertion, .local, .pick, .send, .request: break
             }
@@ -207,7 +254,7 @@ struct StmtReader {
             case .when(let test, let at):
                 // An inlined call binds its arguments before the guard. Those bindings
                 // cannot invalidate the enclosing branch condition. A field write can.
-                if !progress.strict, let knownTrue, sameTest(knownTrue, test), body[..<index].allSatisfy({
+                if let knownTrue, sameTest(knownTrue, test), body[..<index].allSatisfy({
                     if case .local = $0 { return true }
                     return false
                 }) { continue }
@@ -337,6 +384,11 @@ struct StmtReader {
         + "makes the changes above it before it says no. Move the check above them, or test its condition at the top."
 
     func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        var reply: ReplyDispatch?
+        return try statement(item, &scope, reply: &reply)
+    }
+
+    private func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope, reply: inout ReplyDispatch?) throws(Refusal) -> [Stmt] {
         let at = expressions.span(item)
         // A `#oneOf` inside an assignment or a call picks before the statement: the pick is not a write.
         if let expression = item.item.as(ExprSyntax.self), !expression.is(IfExprSyntax.self), !expression.is(SwitchExprSyntax.self),
@@ -351,11 +403,17 @@ struct StmtReader {
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
             if let pick = try choice(value, as: name, expecting: expected, &scope) { return pick.statements }
-            if let made = try memberValue(value, &scope) {
+            if let made = try memberValue(value, binding: name, reply: &reply, &scope) {
                 guard expected == nil || made.value.type == expected else {
                     throw expressions.refuse(value, "This action returns \(made.value.type), not \(expected.map { "\($0)" } ?? "").")
                 }
                 return made.statements + [.local(scope.bind(name, made.value.type, at: at), made.value, at)]
+            }
+            if let reply {
+                guard expected == nil || expected == reply.type else {
+                    throw expressions.refuse(value, "Keep the receiver's own reply type.")
+                }
+                return reply.followed(by: [])
             }
             let read = try expressions.read(value, &scope, expecting: expected)
             return [.local(scope.bind(name, read.type, at: at), read, at)]
@@ -436,6 +494,10 @@ struct StmtReader {
             let target = try place(infix.leftOperand, &scope)
             let compound = infix.operator.as(BinaryOperatorExprSyntax.self).flatMap { Subset.compound[$0.operator.text] }
             if infix.operator.is(AssignmentExprSyntax.self) || compound != nil {
+                if compound == nil, target.path.isEmpty,
+                   let reply = try request(infix.rightOperand, as: "_", expecting: target.type, &scope) {
+                    return reply.statements + [.assign(target.id, reply.value, at)]
+                }
                 let operand = try expressions.read(infix.rightOperand, &scope, expecting: target.type)
                 do {
                     let whole = try target.replacing { (old: Expr) throws(Expr.Malformed) in
@@ -778,6 +840,11 @@ struct TypeReader {
     }
 
     func read(_ node: TypeSyntax) throws(Refusal) -> ModelType {
+        if let path = node.as(MemberTypeSyntax.self), path.genericArgumentClause == nil,
+           let base = path.baseType.as(IdentifierTypeSyntax.self), base.genericArgumentClause == nil,
+           let type = expressions.aliases[Name.unescaped(base.name.text) + "." + Name.unescaped(path.name.text)] {
+            return type
+        }
         if let model = Gate.memberIDArgument(in: node)?.as(IdentifierTypeSyntax.self), model.genericArgumentClause == nil {
             let root = node.is(MemberTypeSyntax.self) ? "SwiftTLA" : "MemberID"
             if expressions.enums[root] == nil, expressions.records[root] == nil, expressions.aliases[root] == nil,
@@ -857,15 +924,23 @@ struct TypeReader {
             case ("Array", .type(let element)?): return .array(try read(element))
             default: break
             }
-            if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] { return .enumeration(found.type) }
-            if named.genericArgumentClause == nil, let found = expressions.records[named.name.text] { return .record(found) }
+            if named.genericArgumentClause == nil, let found = expressions.enums[named.name.text] {
+                expressions.recordType?(named.name.text)
+                return .enumeration(found.type)
+            }
+            if named.genericArgumentClause == nil, let found = expressions.records[named.name.text] {
+                expressions.recordType?(named.name.text)
+                return .record(found)
+            }
             if named.genericArgumentClause == nil, let found = expressions.aliases[Name.unescaped(named.name.text)] { return found }
             if let owners = expressions.ambiguousTypes[named.name.text] {
                 let matches = owners.sorted().map { "\($0).\(named.name.text)" }.joined(separator: ", ")
                 throw expressions.refuse(node, "Ambiguous linked Swift type '\(named.name.text)'. Imported declarations include \(matches).")
             }
         }
-        throw expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+        var failure = expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+        if node.is(IdentifierTypeSyntax.self) { failure.evidence = .targetName }
+        throw failure
     }
 }
 
