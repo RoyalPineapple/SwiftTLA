@@ -62,9 +62,8 @@ package struct LinkedEncoding: Sendable {
               model.refinements.isEmpty, model.symmetries.isEmpty, !rows.isEmpty else { return nil }
         var result: [Int: [(state: TLA, block: Int)]] = [:]
         for (role, entries) in rows {
-            guard let index = model.fields.firstIndex(where: { $0.name.swift == "$" + role }),
+            guard let index = model.fields.firstIndex(where: { $0.isDoor(of: role) }),
                   case .record(let record) = model.fields[index].type, case .value = model.fields[index].start,
-                  model.fields.contains(where: { $0.name.swift == "$" + role + ".inbox" }),
                   Set(entries.map(\.values)).count == entries.count else { return nil }
             let blocks = Set(entries.map(\.block))
             guard !blocks.isEmpty, blocks.count < entries.count, blocks == Set(0..<blocks.count) else { return nil }
