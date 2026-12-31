@@ -50,15 +50,15 @@ Here is a kitchen with a [mistake](Sources/02/PileDeli.swift) in it.
 +        grill = .cooking(slip: rail[rail.count - 1])
 ```
 
-The cook always takes the newest slip on the rail. We [ordered our two sandwiches a hundred times](Sources/02/TryThePile.swift) on the deli’s actor, listened for the buzzers, and picked up my grilled cheese before your BLT. Here is [the tally](Reports/02/trials.txt).
+The cook always takes the newest slip on the rail. We [walked up together and ordered our two sandwiches a hundred times](Sources/02/TryThePile.swift) on the deli’s actor, listened for the buzzers, and picked up my grilled cheese before your BLT. Here is [the tally](Reports/02/trials.txt).
 
 ```text
-Both buzzers before the first call: 74 of 100
+Both buzzers before the first call: 100 of 100
 Called out of order: 0 of 100
 Wrong sandwich at pickup: 0 of 100
 ```
 
-We broke the kitchen, and in a hundred lunches the buzzers never once went off in the wrong order. In [another hundred lunches](Reports/02/trials-repeat.txt) it happened once. Not once did anyone get the wrong sandwich. A bug like this gets into a release because it hides in exactly this way.
+We broke the kitchen, and in a hundred lunches the buzzers never once went off in the wrong order. In [another hundred lunches](Reports/02/trials-repeat.txt) it didn’t happen either. Not once did anyone get the wrong sandwich. A bug like this gets into a release because it hides in exactly this way.
 
 Here is the rule we wanted to test. While the cook is making a sandwich, the slip on the grill must be the oldest slip on the rail.
 
