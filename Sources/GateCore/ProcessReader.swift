@@ -1025,7 +1025,8 @@ struct ProcessReader {
         }
         let locals = shape.locals.enumerated().map { index, local in
             Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.storage, type: local.wrapped,
-                start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
+                start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil,
+                swiftType: local.typeSyntax.trimmedDescription)
         }
         let plan = Model.Process.Plan(entry: shape.entry, canOmitPosition: canOmitPosition(shape, turns: turns),
             locals: locals, turns: turns, waitingStorageName: shape.waitingStorageName)

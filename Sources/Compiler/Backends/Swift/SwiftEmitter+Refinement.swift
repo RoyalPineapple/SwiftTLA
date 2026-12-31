@@ -7,31 +7,15 @@ extension SwiftEmitter {
         if hidden.isEmpty {
             return try nativeDeclarations("public typealias Configuration = SwiftTLA.EmptyModelConfiguration")
         }
-        guard hidden.count == 1, let pc = hidden.first, pc.declaration.origin == .programCounter,
-              case .dictionary(let processType, .controlLocation) = program.variableTypes[pc.id] else {
+        // The machine stores the family's positions as the author's struct does, so the target takes them as given.
+        guard hidden.count == 1, let pc = hidden.first, case .position(let ordinal)? = processFields[pc.id],
+              authoredProcesses[ordinal].family != nil, let type = try processFieldType(pc.id) else {
             throw unsupported("refinement target requires a mapping for every hidden variable")
         }
-        let locations = program.layout.controlLocations.map {
-            "case \(String(reflecting: $0.formalName)): return .location\($0.id.ordinal)"
-        }
-        // A returned Swift process stands at Position.finished. Its PlusCal location
-        // is the generated Done label, which need not have that Swift spelling.
-        let done = model.finishedLocations.first.flatMap { $0 }
-        let finished = done.map { "if $0 == .finished { return _ControlLocation.location\($0.id.ordinal) }" } ?? ""
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
-        private static func _location(_ label: \(nativeStringType)) throws -> _ControlLocation {
-            switch label {
-            \(locations.joined(separator: "\n"))
-            default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: pc.formalName)))
-            }
-        }
-        static func _machineForRefinement(_ state: Self, position: [\(try swiftType(processType)): Position]) throws -> Self {
-            let places = try position.mapValues {
-                \(finished)
-                return try _location($0.rawValue)
-            }
-            return Self._binding(_value: state, \(variable(pc.id)): places)
+        static func _machineForRefinement(_ state: Self, position: \(type)) throws -> Self {
+            Self._binding(_value: state, \(variable(pc.id)): position)
         }
         """)
     }

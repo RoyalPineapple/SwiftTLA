@@ -29,6 +29,8 @@ struct SwiftEmitter {
     let enabledActionIDs: Set<ActionID>
     let propertyCases: [PropertyID: String]
     private let variableNames: [VariableID: String]
+    /// The fields the machine keeps for each process, paired with the gate's process plan.
+    let processFields: [VariableID: ProcessField]
     private var expressionValues: [IRExpr: String] = [:]
     private var stateProjectionScopes: [StateProjectionScope] = []
     private var successorBindings: [BinderID: (value: IRExpr, substitutions: [BinderID: String])] = [:]
@@ -123,11 +125,22 @@ struct SwiftEmitter {
     func sharedFormalVisit(_ type: CompiledValueType, body: () throws -> String) throws -> String {
         if let prior = shared.formalVisits[type] { return "\(writerHome).\(prior)" }
         let content = try body()
+        let name = "_nativeFormalVisit\(shared.declarationCount)"
+        shared.formalVisits[type] = name
+        // Each process has its own `Position`: one visit writes the label of any of them.
+        guard type != .controlLocation else {
+            appendWriter("""
+            private static func \(name)<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+                _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
+                where _Position.RawValue == \(nativeStringType) {
+            \(content)
+            }
+            """)
+            return "\(writerHome).\(name)"
+        }
         let input = try swiftType(type)
         var sink = "__SwiftTLAProjectionSink"
         while input.contains(sink) { sink += "_" }
-        let name = "_nativeFormalVisit\(shared.declarationCount)"
-        shared.formalVisits[type] = name
         appendWriter("""
         private static func \(name)<\(sink): SwiftTLA._NativeProjectionSink>(_ value: \(input), _ out: inout \(sink)) throws {
         \(content)
@@ -190,7 +203,10 @@ struct SwiftEmitter {
         enabledActionIDs = model.nativeEnabledActionIDs
         let types = sharedTypes ?? NativeTypeDeclarations(model: model)
         typeDeclarations = types
-        variableNames = nativeVariableSlots(program.layout)
+        let processes = model.surface.authoredStruct?.processes ?? []
+        processFields = Self.processFields(program: program, processes: processes)
+        variableNames = nativeVariableSlots(program.layout).merging(
+            processFields.mapValues { Self.processFieldName($0, processes: processes) }) { $1 }
         // A stored zero-based sequence is checked for offsets 0..<count when written.
         zeroBasedStateFields = Set(model.api.variables.compactMap { field -> VariableID? in
             guard model.authoredHeader?.state != nil, let type = program.variableTypes[field.id],
@@ -252,7 +268,10 @@ struct SwiftEmitter {
         case .bool: return nativeBoolType
         case .string: return nativeStringValueType
         case .modelValue: return "_ModelValue"
-        case .controlLocation: return "_ControlLocation"
+        // The processes' locations are the author's `Position` cases: one enum when the model has one process.
+        case .controlLocation:
+            guard authoredProcesses.count == 1 else { throw unsupported("a location shared by several processes' positions") }
+            return positionType(of: 0)
         // A nested type of a generic model sees the model's type parameter by name.
         case .parameter(let name): return CompiledValueType.memberIDModel(parameter: name).map { "SwiftTLA.MemberID<\($0)>" } ?? name
         case .named(let name):
@@ -653,7 +672,7 @@ struct SwiftEmitter {
                 throw unsupported("unresolved model value")
             }
             return "_ModelValue.\(caseName)"
-        case (.controlLocation(let id), .controlLocation): return "_ControlLocation.location\(id.ordinal)"
+        case (.controlLocation(let id), .controlLocation): return try positionLiteral(id)
         default: return try aggregateLiteral(value, as: type)
         }
     }
@@ -1325,7 +1344,7 @@ struct SwiftEmitter {
             return try arithmeticExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .value(let value): return try literal(value, as: id.resultType)
         case .stateVariable(let variable): return try stateValue(variable, prefix: state)
-        case .controlLocation(let location): return "_ControlLocation.location\(location.ordinal)"
+        case .controlLocation(let location): return try positionLiteral(location)
         case .and, .or, .not:
             return try booleanExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .ifThenElse:

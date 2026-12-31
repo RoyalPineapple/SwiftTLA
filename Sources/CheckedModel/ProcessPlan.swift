@@ -32,11 +32,14 @@ extension Model.Process {
             package var storedAsArray: Bool { type.isOptional }
             /// The start of a loop, or nil until a step gives this value.
             package let start: Int?
-            package init(field: FieldID, name: String, type: ModelType, start: Int?) {
+            /// The author's spelling of the value's type, from the declaration or the step that gives it.
+            package let swiftType: String?
+            package init(field: FieldID, name: String, type: ModelType, start: Int?, swiftType: String? = nil) {
                 self.field = field
                 self.name = name
                 self.type = type
                 self.start = start
+                self.swiftType = swiftType
             }
         }
 
