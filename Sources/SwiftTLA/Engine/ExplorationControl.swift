@@ -502,7 +502,11 @@ struct ExplorationControl {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "budget")!, value: SwiftTLA._nativeFormalInt(input.`budget`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "budget")!, input.`budget`, { value, out in
+                try out.integer(value)
+            })
+        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -783,55 +787,73 @@ struct ExplorationControl {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.discovered
-            }, ExplorationControl._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.head
-            }, ExplorationControl._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.layerEnd
-            }, ExplorationControl._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.layerStart
-            }, ExplorationControl._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.level
-            }, ExplorationControl._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.outcome
-            }, ExplorationControl._nativeFormalVisit10)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, ExplorationControl._nativeFormalVisit14)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.violationHeld
-            }, ExplorationControl._nativeFormalVisit15)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.visiting
-            }, ExplorationControl._nativeFormalVisit15)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
@@ -1666,27 +1688,6 @@ struct ExplorationControl {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-        case location5 = 5
-        case location6 = 6
-        case location7 = 7
-        case location8 = 8
-        case location9 = 9
-        case location10 = 10
-        case location11 = 11
-        case location12 = 12
-        case location13 = 13
-        case location14 = 14
-        case location15 = 15
-        case location16 = 16
-    }
-
     public typealias SystemModel = ExplorationControl
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1790,64 +1791,6 @@ struct ExplorationControl {
                 return SwiftTLA._nativeFormalString("violation")
             }
         }()
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("evaluationFailure"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("exhausted"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noInitialStates"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reachability"))
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stateLimit"))
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violation"))
-
-    private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: ExplorationOutcome, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`evaluationFailure`:
-            try out.literal(ExplorationControl._nativeFormalLiteral3)
-        case .`exhausted`:
-            try out.literal(ExplorationControl._nativeFormalLiteral4)
-        case .`noInitialStates`:
-            try out.literal(ExplorationControl._nativeFormalLiteral5)
-        case .`reachability`:
-            try out.literal(ExplorationControl._nativeFormalLiteral6)
-        case .`running`:
-            try out.literal(ExplorationControl._nativeFormalLiteral7)
-        case .`stateLimit`:
-            try out.literal(ExplorationControl._nativeFormalLiteral8)
-        case .`violation`:
-            try out.literal(ExplorationControl._nativeFormalLiteral9)
-        }
-    }
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitting"))
-
-    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-
-    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("expanding"))
-
-    private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`admitting`:
-            try out.literal(ExplorationControl._nativeFormalLiteral11)
-        case .`done`:
-            try out.literal(ExplorationControl._nativeFormalLiteral12)
-        case .`expanding`:
-            try out.literal(ExplorationControl._nativeFormalLiteral13)
-        }
-    }
-
-    private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
     }
 
     @_documentation(visibility: internal)
@@ -2368,6 +2311,21 @@ struct ExplorationControl {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = try Configuration(budget: _sampled.budget)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.budget == _sampled.budget else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), phase: _mapped.phase, outcome: _mapped.outcome, discovered: _mapped.discovered, head: _mapped.head, layerStart: _mapped.layerStart, layerEnd: _mapped.layerEnd, level: _mapped.level, visiting: _mapped.visiting, violationHeld: _mapped.violationHeld, configuration: _configuration)
+        }
+    }
+
     private func _swiftTLADomain_arrivalViolation_0() -> [Bool] {
         SwiftTLA._authoredDomain([false, true])
     }
@@ -2384,7 +2342,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("1377cb5017e8c1344241bbe7bb6d9012f3b0acb7f7948ae64fdb25fd595773cc", _build, [])
+        return ("209ab012f4e1243e85ee453ec387cb25ad432c6854a7227f358a9d0ac38c534c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -304,9 +304,9 @@ package struct InsideRun {
         SwiftTLA._unavailableProcessCall()
     }
 
-    enum Position: Hashable, Sendable, CaseIterable {
-        case advance
-        case finished
+    enum Position: SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
+        case advance = "advance"
+        case finished = "Done"
     }
 
     var _swiftTLAPosition: Position = .advance
@@ -378,12 +378,32 @@ package struct InsideRun {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "count")!, value: SwiftTLA._nativeFormalInt(input.`count`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try InsideRun._nativeFormalValue0(input.`offsets`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try InsideRun._nativeFormalValue0(input.`targets`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "keeping")!, value: try InsideRun._nativeFormalValue1(input.`keeping`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, value: SwiftTLA._nativeFormalInt(input.`limit`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "leavesScope")!, value: SwiftTLA.TLAValue.bool(input.`leavesScope`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, input.`offsets`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, input.`targets`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "keeping")!, input.`keeping`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, input.`limit`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "leavesScope")!, input.`leavesScope`, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -450,15 +470,15 @@ package struct InsideRun {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, value: try InsideRun._nativeFormalValue2(state.decision)),
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, value: try InsideRun._nativeFormalValue0(state.decision)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "steps")!, value: SwiftTLA._nativeFormalInt(state.steps)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "origin")!, value: SwiftTLA._nativeFormalInt(state.origin)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try InsideRun._nativeFormalValue0(state.cursor)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try InsideRun._nativeFormalValue0(state.parent)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: try InsideRun._nativeFormalValue1(state.finished)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "length")!, value: try InsideRun._nativeFormalValue0(state.length))])
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try InsideRun._nativeFormalValue1(state.cursor)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try InsideRun._nativeFormalValue1(state.parent)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: try InsideRun._nativeFormalValue2(state.finished)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "length")!, value: try InsideRun._nativeFormalValue1(state.length))])
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -477,28 +497,20 @@ package struct InsideRun {
         true
     }
 
-    var _value_pc_9: _ControlLocation {
-        Self._authoredLocation(self._swiftTLAPosition)
+    var _position: InsideRun.Position {
+        self._swiftTLAPosition
     }
 
     typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch value {
-        case .location0:
-            return "advance"
-        case .location1:
-            return "Done"
-        }
-        }
-        return (identity: (), stored_pc: label(_value_pc_9))
+        (identity: (), stored_pc: _position.rawValue)
     }
 
-    private static func _binding(_value: Self, _value_pc_9: _ControlLocation) -> Self {
+    private static func _binding(_value: Self, _position: InsideRun.Position) -> Self {
         var _subject = _value
 
-        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_9)
+        _subject._swiftTLAPosition = _position
         return _subject
     }
 
@@ -531,7 +543,7 @@ package struct InsideRun {
         guard lhs.length == rhs.length else {
             return false
         }
-        guard (lhs.`_value_pc_9` == rhs.`_value_pc_9`) else {
+        guard (lhs.`_position` == rhs.`_position`) else {
             return false
         }
         return true
@@ -548,21 +560,16 @@ package struct InsideRun {
         hasher.combine(self.parent)
         hasher.combine(self.finished)
         hasher.combine(self.length)
-        hasher.combine(self.`_value_pc_9`)
+        hasher.combine(self.`_position`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried, configuration: Configuration) throws -> Self {
-        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-        switch label {
-        case "advance":
-            return .location0
-        case "Done":
-            return .location1
-        default:
+        return Self._binding(_value: state, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> InsideRun.Position in
+        guard let _position = InsideRun.Position(rawValue: _label) else {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
-        }
-        return Self._binding(_value: state, _value_pc_9: try location(carried.stored_pc))
+        return _position
+                })(carried.stored_pc))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -662,61 +669,87 @@ package struct InsideRun {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.current
-            }, InsideRun._nativeFormalVisit3)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.cursor
-            }, InsideRun._nativeFormalVisit4)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.decision
-            }, InsideRun._nativeFormalVisit10)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.finished
-            }, InsideRun._nativeFormalVisit12)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.length
-            }, InsideRun._nativeFormalVisit4)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.origin
-            }, InsideRun._nativeFormalVisit3)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.parent
-            }, InsideRun._nativeFormalVisit4)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
-                model._value_pc_9
-            }, InsideRun._nativeFormalVisit15)
+                model._position
+            }, InsideRun._nativeFormalVisit3)
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.root
-            }, InsideRun._nativeFormalVisit3)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.steps
-            }, InsideRun._nativeFormalVisit3)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -768,12 +801,12 @@ package struct InsideRun {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value_pc_9: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 9, projectingBefore: {
+            let _position: InsideRun.Position = try SwiftTLA._checkedInitialValue(at: 9, projectingBefore: {
                     try SwiftTLA._nativeFormalProjection([])
                 }) {
-                _ControlLocation.location0
+                InsideRun.Position.`advance`
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value_pc_9: _value_pc_9))
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
         return result
@@ -857,7 +890,7 @@ package struct InsideRun {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_9, _ControlLocation.location0) else {
+        guard SwiftTLA._nativeEqual(state._position, InsideRun.Position.`advance`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -866,13 +899,13 @@ package struct InsideRun {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`advance`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: InsideRun.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location0
+            _to = InsideRun.Position.`advance`
         } else {
-            _to = _ControlLocation.location1
+            _to = InsideRun.Position.`finished`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_9: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -887,28 +920,8 @@ package struct InsideRun {
             try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
             }) { _next, _choices in
 
-            let candidate = Self._binding(_value: _next, _value_pc_9: state._value_pc_9)
+            let candidate = Self._binding(_value: _next, _position: state._position)
             try visit(candidate, nil, _choices)
-        }
-    }
-
-    private static func _authoredPosition(_ location: _ControlLocation) -> InsideRun.Position {
-        switch location {
-        case .location0:
-            return .`advance`
-        case .location1:
-            return .finished
-        }
-    }
-
-    private static func _authoredLocation(_ position: InsideRun.Position)
-        -> _ControlLocation {
-        switch position {
-        case .`advance`:
-            return .location0
-        case .finished:
-            return .location1
-
         }
     }
 
@@ -1084,32 +1097,32 @@ package struct InsideRun {
     @discardableResult
     public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
         var _model = self
-        var _at = self._value_pc_9
+        var _at = self._position
         self.cursor = []
         self.parent = []
         self.finished = []
         self.length = []
         defer {
-            self = Self._binding(_value: _model, _value_pc_9: _at)
+            self = Self._binding(_value: _model, _position: _at)
         }
         var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
         while true {
             switch _at {
-            case .location0:
+            case .`advance`:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "advance")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "advance") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`advance`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-        let _to: _ControlLocation
+        let _to: InsideRun.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location0
+            _to = InsideRun.Position.`advance`
         } else {
-            _to = _ControlLocation.location1
+            _to = InsideRun.Position.`finished`
         }
         _at = _to
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location1:
+        _model._swiftTLAPosition = _at
+            case .`finished`:
                 return steps
             }
             steps += 1
@@ -1150,7 +1163,7 @@ package struct InsideRun {
 
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-        self._value_pc_9 != _ControlLocation.location1
+        self._position != InsideRun.Position.`finished`
     }
 
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1262,12 +1275,6 @@ package struct InsideRun {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-    }
-
     public typealias SystemModel = InsideRun
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1307,7 +1314,7 @@ package struct InsideRun {
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .advance, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_9, _ControlLocation.location0), visit)
+            return try _visitSystemTurn(of: .advance, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, InsideRun.Position.`advance`), visit)
         default:
             return
         }
@@ -1336,7 +1343,7 @@ package struct InsideRun {
     public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _turn.turn {
         case 1:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+            return self._swiftTLAPosition == InsideRun.Position.`advance`
         default:
             return false
         }
@@ -1355,21 +1362,21 @@ package struct InsideRun {
         do {
         switch _turn {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+        guard _model._swiftTLAPosition == InsideRun.Position.`advance` else {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`advance`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: InsideRun.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location0
+            _to = InsideRun.Position.`advance`
         } else {
-            _to = _ControlLocation.location1
+            _to = InsideRun.Position.`finished`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+        if !_includeStutters, _to == InsideRun.Position.`advance`, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
             return false
         }
         return true
@@ -1388,19 +1395,7 @@ package struct InsideRun {
         return false
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue2(_ value: Decision) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue0(_ value: Decision) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`cycle`:
@@ -1417,58 +1412,22 @@ package struct InsideRun {
         }()
     }
 
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
+    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
     }
 
-    private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, InsideRun._nativeFormalVisit3)
+    private static func _nativeFormalValue2(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA.TLAValue.bool(element)
+            })
     }
 
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("cycle"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("longest"))
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noBound"))
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("pastGuard"))
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("working"))
-
-    private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Decision, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`cycle`:
-            try out.literal(InsideRun._nativeFormalLiteral5)
-        case .`longest`:
-            try out.literal(InsideRun._nativeFormalLiteral6)
-        case .`noBound`:
-            try out.literal(InsideRun._nativeFormalLiteral7)
-        case .`pastGuard`:
-            try out.literal(InsideRun._nativeFormalLiteral8)
-        case .`working`:
-            try out.literal(InsideRun._nativeFormalLiteral9)
-        }
-    }
-
-    private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, InsideRun._nativeFormalVisit11)
-    }
-
-    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("advance"))
-
-    private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-
-    private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .location0:
-            try out.literal(InsideRun._nativeFormalLiteral13)
-        case .location1:
-            try out.literal(InsideRun._nativeFormalLiteral14)
-        }
+    private static func _nativeFormalVisit3<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
+        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
+        try out.string(value.rawValue)
     }
 
     @_documentation(visibility: internal)
@@ -1720,6 +1679,21 @@ package struct InsideRun {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = try Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, keeping: _sampled.keeping, limit: _sampled.limit, leavesScope: _sampled.leavesScope)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.count == _sampled.count && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets && _mapped.keeping == _sampled.keeping && _mapped.limit == _sampled.limit && _mapped.leavesScope == _sampled.leavesScope else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return try Self._machineForRefinement(Self(_swiftTLAFields: (), decision: _mapped.decision, steps: _mapped.steps, origin: _mapped.origin, root: _mapped.root, current: _mapped.current, cursor: _mapped.cursor, parent: _mapped.parent, finished: _mapped.finished, length: _mapped.length, configuration: _configuration), carrying: _carry(_snapshot), configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1728,7 +1702,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("034292966505e6f6f5ce03279c7b70309857ccc1c59291b6031bbbf53c5167a8", _build, [])
+        return ("d3b288f3a61da40f79375f622b2aa0aba96589a759b4dcd46c15aed336cdc4b4", _build, [])
     }
 
     @_documentation(visibility: internal)

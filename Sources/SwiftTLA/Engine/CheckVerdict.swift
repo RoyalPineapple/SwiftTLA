@@ -645,10 +645,22 @@ package struct CheckVerdict {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "maximumRequirements")!, value: SwiftTLA._nativeFormalInt(input.`maximumRequirements`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "claims")!, value: try CheckVerdict._nativeFormalValue1(input.`claims`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "deadlock")!, value: try CheckVerdict._nativeFormalValue2(input.`deadlock`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stateLimit")!, value: SwiftTLA.TLAValue.bool(input.`stateLimit`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "maximumRequirements")!, input.`maximumRequirements`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "claims")!, input.`claims`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.projected(value1.tlaValue)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "deadlock")!, input.`deadlock`, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "stateLimit")!, input.`stateLimit`, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -742,17 +754,17 @@ package struct CheckVerdict {
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
         try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "recorded")!, value: SwiftTLA._nativeFormalInt(state.recorded)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "selectedRequirements")!, value: SwiftTLA._nativeFormalInt(state.selectedRequirements)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastObservation")!, value: try CheckVerdict._nativeFormalValue3(state.lastObservation)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastExplicit")!, value: try CheckVerdict._nativeFormalValue3(state.lastExplicit)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastObservation")!, value: try CheckVerdict._nativeFormalValue0(state.lastObservation)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastExplicit")!, value: try CheckVerdict._nativeFormalValue0(state.lastExplicit)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastWasGoal")!, value: SwiftTLA.TLAValue.bool(state.lastWasGoal)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastExpectation")!, value: try CheckVerdict._nativeFormalValue3(state.lastExpectation)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastClaim")!, value: try CheckVerdict._nativeFormalValue0(state.lastClaim)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastExpectation")!, value: try CheckVerdict._nativeFormalValue0(state.lastExpectation)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lastClaim")!, value: try CheckVerdict._nativeFormalValue1(state.lastClaim)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "firstViolation")!, value: SwiftTLA._nativeFormalInt(state.firstViolation)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "firstUndetermined")!, value: SwiftTLA._nativeFormalInt(state.firstUndetermined)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "mismatches")!, value: SwiftTLA._nativeFormalInt(state.mismatches)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "unknown")!, value: SwiftTLA._nativeFormalInt(state.unknown)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "summary")!, value: try CheckVerdict._nativeFormalValue4(state.summary)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "report")!, value: try CheckVerdict._nativeFormalValue5(state.report))])
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "summary")!, value: try CheckVerdict._nativeFormalValue2(state.summary)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "report")!, value: try CheckVerdict._nativeFormalValue3(state.report))])
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -949,79 +961,105 @@ package struct CheckVerdict {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.firstUndetermined
-            }, CheckVerdict._nativeFormalVisit6)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.firstViolation
-            }, CheckVerdict._nativeFormalVisit6)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.lastClaim
-            }, CheckVerdict._nativeFormalVisit12)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.lastExpectation
-            }, CheckVerdict._nativeFormalVisit14)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.lastExplicit
-            }, CheckVerdict._nativeFormalVisit14)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.lastObservation
-            }, CheckVerdict._nativeFormalVisit14)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.lastWasGoal
-            }, CheckVerdict._nativeFormalVisit15)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.mismatches
-            }, CheckVerdict._nativeFormalVisit6)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.recorded
-            }, CheckVerdict._nativeFormalVisit6)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model.report
-            }, CheckVerdict._nativeFormalVisit21)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.selectedRequirements
-            }, CheckVerdict._nativeFormalVisit6)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.summary
-            }, CheckVerdict._nativeFormalVisit25)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.unknown
-            }, CheckVerdict._nativeFormalVisit6)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -1217,7 +1255,7 @@ package struct CheckVerdict {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
-            return FormalActionCall(name: "record", arguments: [try CheckVerdict._nativeFormalValue3(_observed_4), try CheckVerdict._nativeFormalValue3(_explicit_5), SwiftTLA.TLAValue.bool(_goal_6)])
+            return FormalActionCall(name: "record", arguments: [try CheckVerdict._nativeFormalValue0(_observed_4), try CheckVerdict._nativeFormalValue0(_explicit_5), SwiftTLA.TLAValue.bool(_goal_6)])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
         case .Terminating:
@@ -1522,13 +1560,6 @@ package struct CheckVerdict {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-    }
-
     public typealias SystemModel = CheckVerdict
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1600,7 +1631,20 @@ package struct CheckVerdict {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: Claim) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue0(_ value: Observation) throws -> SwiftTLA.TLAValue {
+        return try { () throws -> SwiftTLA.TLAValue in
+            switch value {
+            case .`satisfied`:
+                return SwiftTLA._nativeFormalString("satisfied")
+            case .`undetermined`:
+                return SwiftTLA._nativeFormalString("undetermined")
+            case .`violated`:
+                return SwiftTLA._nativeFormalString("violated")
+            }
+        }()
+    }
+
+    private static func _nativeFormalValue1(_ value: Claim) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`held`:
@@ -1617,41 +1661,7 @@ package struct CheckVerdict {
         }()
     }
 
-    private static func _nativeFormalValue1(_ value: [Claim]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                try CheckVerdict._nativeFormalValue0(element)
-            })
-    }
-
-    private static func _nativeFormalValue2(_ value: Deadlock) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`absent`:
-                return SwiftTLA._nativeFormalString("absent")
-            case .`notSelected`:
-                return SwiftTLA._nativeFormalString("notSelected")
-            case .`present`:
-                return SwiftTLA._nativeFormalString("present")
-            case .`undetermined`:
-                return SwiftTLA._nativeFormalString("undetermined")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue3(_ value: Observation) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`satisfied`:
-                return SwiftTLA._nativeFormalString("satisfied")
-            case .`undetermined`:
-                return SwiftTLA._nativeFormalString("undetermined")
-            case .`violated`:
-                return SwiftTLA._nativeFormalString("violated")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue4(_ value: Summary) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue2(_ value: Summary) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`failed`:
@@ -1666,7 +1676,7 @@ package struct CheckVerdict {
         }()
     }
 
-    private static func _nativeFormalValue5(_ value: Report) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue3(_ value: Report) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`deadlock`:
@@ -1685,100 +1695,6 @@ package struct CheckVerdict {
                 return SwiftTLA._nativeFormalString("violated")
             }
         }()
-    }
-
-    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("held"))
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("notReached"))
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reached"))
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("undetermined"))
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violated"))
-
-    private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Claim, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`held`:
-            try out.literal(CheckVerdict._nativeFormalLiteral7)
-        case .`notReached`:
-            try out.literal(CheckVerdict._nativeFormalLiteral8)
-        case .`reached`:
-            try out.literal(CheckVerdict._nativeFormalLiteral9)
-        case .`undetermined`:
-            try out.literal(CheckVerdict._nativeFormalLiteral10)
-        case .`violated`:
-            try out.literal(CheckVerdict._nativeFormalLiteral11)
-        }
-    }
-
-    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("satisfied"))
-
-    private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Observation, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`satisfied`:
-            try out.literal(CheckVerdict._nativeFormalLiteral13)
-        case .`undetermined`:
-            try out.literal(CheckVerdict._nativeFormalLiteral10)
-        case .`violated`:
-            try out.literal(CheckVerdict._nativeFormalLiteral11)
-        }
-    }
-
-    private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadlock"))
-
-    private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("pending"))
-
-    private static let _nativeFormalLiteral18: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stateLimit"))
-
-    private static let _nativeFormalLiteral19: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("undeterminedClaim"))
-
-    private static let _nativeFormalLiteral20: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("undeterminedDeadlock"))
-
-    private static func _nativeFormalVisit21<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Report, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`deadlock`:
-            try out.literal(CheckVerdict._nativeFormalLiteral16)
-        case .`held`:
-            try out.literal(CheckVerdict._nativeFormalLiteral7)
-        case .`pending`:
-            try out.literal(CheckVerdict._nativeFormalLiteral17)
-        case .`stateLimit`:
-            try out.literal(CheckVerdict._nativeFormalLiteral18)
-        case .`undeterminedClaim`:
-            try out.literal(CheckVerdict._nativeFormalLiteral19)
-        case .`undeterminedDeadlock`:
-            try out.literal(CheckVerdict._nativeFormalLiteral20)
-        case .`violated`:
-            try out.literal(CheckVerdict._nativeFormalLiteral11)
-        }
-    }
-
-    private static let _nativeFormalLiteral22: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("failed"))
-
-    private static let _nativeFormalLiteral23: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("metWithinScope"))
-
-    private static let _nativeFormalLiteral24: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noRequirements"))
-
-    private static func _nativeFormalVisit25<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Summary, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`failed`:
-            try out.literal(CheckVerdict._nativeFormalLiteral22)
-        case .`metWithinScope`:
-            try out.literal(CheckVerdict._nativeFormalLiteral23)
-        case .`noRequirements`:
-            try out.literal(CheckVerdict._nativeFormalLiteral24)
-        case .`undetermined`:
-            try out.literal(CheckVerdict._nativeFormalLiteral10)
-        }
     }
 
     @_documentation(visibility: internal)
@@ -2202,6 +2118,21 @@ package struct CheckVerdict {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = try Configuration(maximumRequirements: _sampled.maximumRequirements, claims: _sampled.claims, deadlock: _sampled.deadlock, stateLimit: _sampled.stateLimit)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.maximumRequirements == _sampled.maximumRequirements && _mapped.claims == _sampled.claims && _mapped.deadlock == _sampled.deadlock && _mapped.stateLimit == _sampled.stateLimit else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), recorded: _mapped.recorded, selectedRequirements: _mapped.selectedRequirements, lastObservation: _mapped.lastObservation, lastExplicit: _mapped.lastExplicit, lastWasGoal: _mapped.lastWasGoal, lastExpectation: _mapped.lastExpectation, lastClaim: _mapped.lastClaim, firstViolation: _mapped.firstViolation, firstUndetermined: _mapped.firstUndetermined, mismatches: _mapped.mismatches, unknown: _mapped.unknown, summary: _mapped.summary, report: _mapped.report, configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -2210,7 +2141,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8a3b146b100c9b116ae9e4529e5f302ebe9565dfc3f2b2b4055bb09e59d84ec5", _build, [])
+        return ("eaefcc51cc04eb4c5e26ed772fea4ce947d101d424127e33161076a1b13bf177", _build, [])
     }
 
     @_documentation(visibility: internal)

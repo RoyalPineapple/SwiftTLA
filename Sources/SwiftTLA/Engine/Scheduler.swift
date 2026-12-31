@@ -182,7 +182,11 @@ package struct Scheduler {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.order
-            }, Scheduler._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -523,12 +527,6 @@ package struct Scheduler {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-    }
-
     public typealias SystemModel = Scheduler
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -605,14 +603,6 @@ package struct Scheduler {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             })
-    }
-
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, Scheduler._nativeFormalVisit1)
     }
 
     @_documentation(visibility: internal)
@@ -820,6 +810,19 @@ package struct Scheduler {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+
+        return try check(Self.initialMachines()) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+
+            return Self(_swiftTLAFields: (), order: _mapped.order)
+        }
+    }
+
     private func _swiftTLADomain_reconcile_0() -> [[Int]] {
         SwiftTLA._authoredDomain([[1, 2], [2]])
     }
@@ -852,7 +855,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("4af11ab55dd315a57298e3cf3e32a4472440b6a7a9e5fc6d7cf3382b1476c840", _build, [])
+        return ("b245fd789080096a753bedfc748b0c1d8d2cecbaf9b427480409d1fb7891dd47", _build, [])
     }
 
     @_documentation(visibility: internal)

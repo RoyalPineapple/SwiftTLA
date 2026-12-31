@@ -294,20 +294,50 @@ package struct ExactExplorationVerdict {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "projected")!, value: SwiftTLA.TLAValue.bool(input.`projected`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fingerprints")!, value: SwiftTLA.TLAValue.bool(input.`fingerprints`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "exhaustiveStarts")!, value: SwiftTLA.TLAValue.bool(input.`exhaustiveStarts`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "configuredStarts")!, value: SwiftTLA.TLAValue.bool(input.`configuredStarts`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "startsMatch")!, value: SwiftTLA.TLAValue.bool(input.`startsMatch`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "exhausted")!, value: SwiftTLA.TLAValue.bool(input.`exhausted`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "excluded")!, value: SwiftTLA.TLAValue.bool(input.`excluded`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traversalDependent")!, value: SwiftTLA.TLAValue.bool(input.`traversalDependent`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traversalAvailable")!, value: SwiftTLA.TLAValue.bool(input.`traversalAvailable`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "missingProperties")!, value: SwiftTLA.TLAValue.bool(input.`missingProperties`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "unknownProperties")!, value: SwiftTLA.TLAValue.bool(input.`unknownProperties`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "needsDeadlock")!, value: SwiftTLA.TLAValue.bool(input.`needsDeadlock`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "deadlockSelected")!, value: SwiftTLA.TLAValue.bool(input.`deadlockSelected`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "deadlockDefinite")!, value: SwiftTLA.TLAValue.bool(input.`deadlockDefinite`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "projected")!, input.`projected`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "fingerprints")!, input.`fingerprints`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "exhaustiveStarts")!, input.`exhaustiveStarts`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "configuredStarts")!, input.`configuredStarts`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "startsMatch")!, input.`startsMatch`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "exhausted")!, input.`exhausted`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "excluded")!, input.`excluded`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "traversalDependent")!, input.`traversalDependent`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "traversalAvailable")!, input.`traversalAvailable`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "missingProperties")!, input.`missingProperties`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "unknownProperties")!, input.`unknownProperties`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "needsDeadlock")!, input.`needsDeadlock`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "deadlockSelected")!, input.`deadlockSelected`, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "deadlockDefinite")!, input.`deadlockDefinite`, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -473,19 +503,25 @@ package struct ExactExplorationVerdict {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.applies
-            }, ExactExplorationVerdict._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.finished
-            }, ExactExplorationVerdict._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.limit
-            }, ExactExplorationVerdict._nativeFormalVisit13)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
@@ -938,12 +974,6 @@ package struct ExactExplorationVerdict {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-    }
-
     public typealias SystemModel = ExactExplorationVerdict
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1042,59 +1072,6 @@ package struct ExactExplorationVerdict {
                 return SwiftTLA._nativeFormalString("unavailable")
             }
         }()
-    }
-
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral2: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadlockNotSelected"))
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadlockUndetermined"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("excluded"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("fingerprints"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("projected"))
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("propertiesNotSelected"))
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("propertiesUndetermined"))
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("starts"))
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stopped"))
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("traversalDependent"))
-
-    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unavailable"))
-
-    private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Limit, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`deadlockNotSelected`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral2)
-        case .`deadlockUndetermined`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral3)
-        case .`excluded`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral4)
-        case .`fingerprints`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral5)
-        case .`projected`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral6)
-        case .`propertiesNotSelected`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral7)
-        case .`propertiesUndetermined`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral8)
-        case .`starts`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral9)
-        case .`stopped`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral10)
-        case .`traversalDependent`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral11)
-        case .`unavailable`:
-            try out.literal(ExactExplorationVerdict._nativeFormalLiteral12)
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1376,6 +1353,21 @@ package struct ExactExplorationVerdict {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = try Configuration(projected: _sampled.projected, fingerprints: _sampled.fingerprints, exhaustiveStarts: _sampled.exhaustiveStarts, configuredStarts: _sampled.configuredStarts, startsMatch: _sampled.startsMatch, exhausted: _sampled.exhausted, excluded: _sampled.excluded, traversalDependent: _sampled.traversalDependent, traversalAvailable: _sampled.traversalAvailable, missingProperties: _sampled.missingProperties, unknownProperties: _sampled.unknownProperties, needsDeadlock: _sampled.needsDeadlock, deadlockSelected: _sampled.deadlockSelected, deadlockDefinite: _sampled.deadlockDefinite)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.projected == _sampled.projected && _mapped.fingerprints == _sampled.fingerprints && _mapped.exhaustiveStarts == _sampled.exhaustiveStarts && _mapped.configuredStarts == _sampled.configuredStarts && _mapped.startsMatch == _sampled.startsMatch && _mapped.exhausted == _sampled.exhausted && _mapped.excluded == _sampled.excluded && _mapped.traversalDependent == _sampled.traversalDependent && _mapped.traversalAvailable == _sampled.traversalAvailable && _mapped.missingProperties == _sampled.missingProperties && _mapped.unknownProperties == _sampled.unknownProperties && _mapped.needsDeadlock == _sampled.needsDeadlock && _mapped.deadlockSelected == _sampled.deadlockSelected && _mapped.deadlockDefinite == _sampled.deadlockDefinite else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), limit: _mapped.limit, applies: _mapped.applies, finished: _mapped.finished, configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1384,7 +1376,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f99605676cfde6203713cfb751b137f719ea81bd24bcbf018c4f35e7fbb01517", _build, [])
+        return ("acee9e255bb43a2630448a298bb189e5380d7982e3b9f7d559c30c63db8eb228", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -332,8 +332,7 @@ struct Replay {
     typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
 
     var _swiftTLACarried: _Carried {
-
-        return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_4)
+        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_4)
     }
 
     private static func _binding(_value: Self, _value__swiftTLA_effects_4: [SwiftTLA.TransitionEffectObservation]) -> Self {
@@ -373,7 +372,6 @@ struct Replay {
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-
         return Self._binding(_value: state, _value__swiftTLA_effects_4: carried.stored__swiftTLA_effects)
     }
 
@@ -449,13 +447,17 @@ struct Replay {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.count
-            }, Replay._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.replaying
-            }, Replay._nativeFormalVisit3)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
@@ -472,13 +474,34 @@ struct Replay {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.step
-            }, Replay._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.trace
-            }, Replay._nativeFormalVisit6)
+            }, { value, out in
+                try out.record(Replay._nativeFormalRecord2) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`path`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 1:
+                        try out1.sequence(value.`loop`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`edges`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -907,14 +930,6 @@ struct Replay {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-    }
-
     enum NativeUnion0: Hashable, Sendable {
         case alternative1(Record_confirmed)
         case alternative2(Record_diverged)
@@ -1091,34 +1106,7 @@ struct Replay {
         return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Replay._nativeFormalValue0(value.`path`)), .init("loop", try Replay._nativeFormalValue0(value.`loop`)), .init("edges", try Replay._nativeFormalValue0(value.`edges`))]))
     }
 
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
-
-    private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, Replay._nativeFormalVisit2)
-    }
-
-    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Trace, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(Replay._nativeFormalRecord4) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try Replay._nativeFormalVisit5(value.`path`, &child)
-            case 1:
-                try Replay._nativeFormalVisit5(value.`loop`, &child)
-            case 2:
-                try Replay._nativeFormalVisit5(value.`edges`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
+    private static let _nativeFormalRecord2: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
 
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
@@ -1409,6 +1397,19 @@ struct Replay {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+
+        return try check(Self.initialMachines()) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+
+            return try Self._machineForRefinement(Self(_swiftTLAFields: (), trace: _mapped.trace, count: _mapped.count, step: _mapped.step, replaying: _mapped.replaying), carrying: _carry(_snapshot))
+        }
+    }
+
     private func _swiftTLADomain_recorded_0() -> [Int] {
         SwiftTLA._authoredDomain([0, 1, 3])
     }
@@ -1451,7 +1452,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("13b8d544098f3ffd8c1fc7e7fb21fa0290af96430260557272e04736ff014b2b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2a08e805fc281108e8ae67e70b1b01ec29fd193ee5a827b85392dedf4aed481d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

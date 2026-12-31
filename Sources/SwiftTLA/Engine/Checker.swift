@@ -1617,49 +1617,122 @@ struct Checker {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.acceptsFinite
-            }, Checker._nativeFormalVisit1)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.boundaries
-            }, Checker._nativeFormalVisit5)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.record(Checker._nativeFormalRecord0) { ordinal1, out2 in
+                            switch ordinal1 {
+                            case 0:
+                                try out2.integer(value1.`visit`)
+                            case 1:
+                                try out2.integer(value1.`source`)
+                            case 2:
+                                try out2.integer(value1.`leaf`)
+                            case 3:
+                                try out2.boolean(value1.`leading`)
+                            default:
+                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                            }
+                        }
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.claim
-            }, Checker._nativeFormalVisit3)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.decisiveMoves
-            }, Checker._nativeFormalVisit1)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.earlierFairFailure
-            }, Checker._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.graph
-            }, Checker._nativeFormalVisit8)
+            }, { value, out in
+                try out.record(Checker._nativeFormalRecord1) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.integer(value.`count`)
+                    case 1:
+                        try out1.sequence(value.`offsets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`targets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 3:
+                        try out1.sequence(value.`initial`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.leadTrace
-            }, Checker._nativeFormalVisit10)
+            }, { value, out in
+                try out.record(Checker._nativeFormalRecord2) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`path`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 1:
+                        try out1.sequence(value.`loop`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`edges`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.projected
-            }, Checker._nativeFormalVisit7)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
@@ -1675,25 +1748,50 @@ struct Checker {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.temporalStatus
-            }, Checker._nativeFormalVisit15)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.temporalTrace
-            }, Checker._nativeFormalVisit10)
+            }, { value, out in
+                try out.record(Checker._nativeFormalRecord2) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`path`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 1:
+                        try out1.sequence(value.`loop`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`edges`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.tracing
-            }, Checker._nativeFormalVisit3)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Checker.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.visits
-            }, Checker._nativeFormalVisit3)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -2141,11 +2239,11 @@ struct Checker {
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .scopes(finite: let _finite_11, moves: let _moves_13):
-            return FormalActionCall(name: "scopes", arguments: [try Checker._nativeFormalValue17(_finite_11), try Checker._nativeFormalValue17(_moves_13)])
+            return FormalActionCall(name: "scopes", arguments: [try Checker._nativeFormalValue4(_finite_11), try Checker._nativeFormalValue4(_moves_13)])
         case .start:
             return FormalActionCall(name: "start", arguments: [])
         case .arrive(changed: let _changed_15, containsGoal: let _containsGoal_17, permitted: let _permitted_19):
-            return FormalActionCall(name: "arrive", arguments: [try Checker._nativeFormalValue18(_changed_15), try Checker._nativeFormalValue18(_containsGoal_17), SwiftTLA.TLAValue.bool(_permitted_19)])
+            return FormalActionCall(name: "arrive", arguments: [try Checker._nativeFormalValue5(_changed_15), try Checker._nativeFormalValue5(_containsGoal_17), SwiftTLA.TLAValue.bool(_permitted_19)])
         case .constraint(holds: let _holds_21):
             return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_21)])
         case .identity(seen: let _seen_22, moved: let _moved_24):
@@ -2153,11 +2251,11 @@ struct Checker {
         case .probed:
             return FormalActionCall(name: "probed", arguments: [])
         case .observedBoundary(failed: let _failed_25, leading: let _leading_27):
-            return FormalActionCall(name: "observedBoundary", arguments: [try Checker._nativeFormalValue19(_failed_25), try Checker._nativeFormalValue17(_leading_27)])
+            return FormalActionCall(name: "observedBoundary", arguments: [try Checker._nativeFormalValue6(_failed_25), try Checker._nativeFormalValue4(_leading_27)])
         case .observedGoals(found: let _found_29):
-            return FormalActionCall(name: "observedGoals", arguments: [try Checker._nativeFormalValue17(_found_29)])
+            return FormalActionCall(name: "observedGoals", arguments: [try Checker._nativeFormalValue4(_found_29)])
         case .safety(broken: let _broken_31):
-            return FormalActionCall(name: "safety", arguments: [try Checker._nativeFormalValue20(_broken_31)])
+            return FormalActionCall(name: "safety", arguments: [try Checker._nativeFormalValue7(_broken_31)])
         case .evaluationFailed:
             return FormalActionCall(name: "evaluationFailed", arguments: [])
         case .checkedStop(stopped: let _stopped_33):
@@ -2169,17 +2267,17 @@ struct Checker {
         case .stepped(taken: let _taken_39):
             return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_39)])
         case .analyze(input: let _input_41, formula: let _formula_42, safetyPrefixes: let _safetyPrefixes_44, fairnessAvailable: let _fairnessAvailable_46):
-            return FormalActionCall(name: "analyze", arguments: [try Checker._nativeFormalValue23(_input_41), try Checker._nativeFormalValue26(_formula_42), SwiftTLA.TLAValue.bool(_safetyPrefixes_44), SwiftTLA.TLAValue.bool(_fairnessAvailable_46)])
+            return FormalActionCall(name: "analyze", arguments: [try Checker._nativeFormalValue10(_input_41), try Checker._nativeFormalValue13(_formula_42), SwiftTLA.TLAValue.bool(_safetyPrefixes_44), SwiftTLA.TLAValue.bool(_fairnessAvailable_46)])
         case .observedLeaf(node: let _node_48):
-            return FormalActionCall(name: "observedLeaf", arguments: [try Checker._nativeFormalValue27(_node_48)])
+            return FormalActionCall(name: "observedLeaf", arguments: [try Checker._nativeFormalValue14(_node_48)])
         case .observedPrefix(prefix: let _prefix_50):
-            return FormalActionCall(name: "observedPrefix", arguments: [try Checker._nativeFormalValue28(_prefix_50)])
+            return FormalActionCall(name: "observedPrefix", arguments: [try Checker._nativeFormalValue15(_prefix_50)])
         case .checkedPrefix(trace: let _trace_52, boundary: let _boundary_53):
-            return FormalActionCall(name: "checkedPrefix", arguments: [try Checker._nativeFormalValue28(_trace_52), SwiftTLA._nativeFormalInt(_boundary_53)])
+            return FormalActionCall(name: "checkedPrefix", arguments: [try Checker._nativeFormalValue15(_trace_52), SwiftTLA._nativeFormalInt(_boundary_53)])
         case .judged(status: let _status_55, trace: let _trace_57):
-            return FormalActionCall(name: "judged", arguments: [try Checker._nativeFormalValue29(_status_55), try Checker._nativeFormalValue28(_trace_57)])
+            return FormalActionCall(name: "judged", arguments: [try Checker._nativeFormalValue16(_status_55), try Checker._nativeFormalValue15(_trace_57)])
         case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_59, projected: let ___binder_4_1_56_0_4_0_1_1_s0_60):
-            return FormalActionCall(name: "sealed", arguments: [try Checker._nativeFormalValue21(___binder_4_1_56_0_4_0_1_0_s0_59), try Checker._nativeFormalValue19(___binder_4_1_56_0_4_0_1_1_s0_60)])
+            return FormalActionCall(name: "sealed", arguments: [try Checker._nativeFormalValue8(___binder_4_1_56_0_4_0_1_0_s0_59), try Checker._nativeFormalValue6(___binder_4_1_56_0_4_0_1_1_s0_60)])
         }
     }
 
@@ -2342,30 +2440,6 @@ struct Checker {
         return result
     }
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-        case location5 = 5
-        case location6 = 6
-        case location7 = 7
-        case location8 = 8
-        case location9 = 9
-        case location10 = 10
-        case location11 = 11
-        case location12 = 12
-        case location13 = 13
-        case location14 = 14
-        case location15 = 15
-        case location16 = 16
-        case location17 = 17
-        case location18 = 18
-        case location19 = 19
-    }
-
     struct Tuple0: Hashable, Sendable {
 
         init() {
@@ -2376,139 +2450,49 @@ struct Checker {
     public mutating func _swiftTLAStartCopy() {
     }
 
-    private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
+    private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["visit", "source", "leaf", "leading"])
 
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, Checker._nativeFormalVisit0)
-    }
+    private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
-    private static let _nativeFormalRecord2: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["visit", "source", "leaf", "leading"])
+    private static let _nativeFormalRecord2: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
 
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: BoundaryReceipt, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(Checker._nativeFormalRecord2) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try Checker._nativeFormalVisit3(value.`visit`, &child)
-            case 1:
-                try Checker._nativeFormalVisit3(value.`source`, &child)
-            case 2:
-                try Checker._nativeFormalVisit3(value.`leaf`, &child)
-            case 3:
-                try Checker._nativeFormalVisit0(value.`leading`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [BoundaryReceipt], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, Checker._nativeFormalVisit4)
-    }
-
-    private static let _nativeFormalRecord6: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-
-    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, Checker._nativeFormalVisit3)
-    }
-
-    private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(Checker._nativeFormalRecord6) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try Checker._nativeFormalVisit3(value.`count`, &child)
-            case 1:
-                try Checker._nativeFormalVisit7(value.`offsets`, &child)
-            case 2:
-                try Checker._nativeFormalVisit7(value.`targets`, &child)
-            case 3:
-                try Checker._nativeFormalVisit7(value.`initial`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static let _nativeFormalRecord9: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
-
-    private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Trace, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(Checker._nativeFormalRecord9) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try Checker._nativeFormalVisit7(value.`path`, &child)
-            case 1:
-                try Checker._nativeFormalVisit7(value.`loop`, &child)
-            case 2:
-                try Checker._nativeFormalVisit7(value.`edges`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("satisfied"))
-
-    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unavailable"))
-
-    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("vacuous"))
-
-    private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violated"))
-
-    private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalStatus, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`satisfied`:
-            try out.literal(Checker._nativeFormalLiteral11)
-        case .`unavailable`:
-            try out.literal(Checker._nativeFormalLiteral12)
-        case .`vacuous`:
-            try out.literal(Checker._nativeFormalLiteral13)
-        case .`violated`:
-            try out.literal(Checker._nativeFormalLiteral14)
-        }
-    }
-
-    private static func _nativeFormalValue16(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue3(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA.TLAValue.bool(element)
             })
     }
 
-    private static func _nativeFormalValue17(_ value: GoalSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue16(value.`members`))]))
+    private static func _nativeFormalValue4(_ value: GoalSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue3(value.`members`))]))
     }
 
-    private static func _nativeFormalValue18(_ value: FieldSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue16(value.`members`))]))
+    private static func _nativeFormalValue5(_ value: FieldSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue3(value.`members`))]))
     }
 
-    private static func _nativeFormalValue19(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue6(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             })
     }
 
-    private static func _nativeFormalValue20(_ value: InvariantSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue16(value.`members`))]))
+    private static func _nativeFormalValue7(_ value: InvariantSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Checker._nativeFormalValue3(value.`members`))]))
     }
 
-    private static func _nativeFormalValue21(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try Checker._nativeFormalValue19(value.`offsets`)), .init("targets", try Checker._nativeFormalValue19(value.`targets`)), .init("initial", try Checker._nativeFormalValue19(value.`initial`))]))
+    private static func _nativeFormalValue8(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try Checker._nativeFormalValue6(value.`offsets`)), .init("targets", try Checker._nativeFormalValue6(value.`targets`)), .init("initial", try Checker._nativeFormalValue6(value.`initial`))]))
     }
 
-    private static func _nativeFormalValue22(_ value: Fairness) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try Checker._nativeFormalValue16(value.`strong`)), .init("takes", try Checker._nativeFormalValue16(value.`takes`)), .init("enabled", try Checker._nativeFormalValue16(value.`enabled`))]))
+    private static func _nativeFormalValue9(_ value: Fairness) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try Checker._nativeFormalValue3(value.`strong`)), .init("takes", try Checker._nativeFormalValue3(value.`takes`)), .init("enabled", try Checker._nativeFormalValue3(value.`enabled`))]))
     }
 
-    private static func _nativeFormalValue23(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try Checker._nativeFormalValue21(value.`graph`)), .init("fairness", try Checker._nativeFormalValue22(value.`fairness`)), .init("stateRanks", try Checker._nativeFormalValue19(value.`stateRanks`)), .init("actionRanks", try Checker._nativeFormalValue19(value.`actionRanks`))]))
+    private static func _nativeFormalValue10(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try Checker._nativeFormalValue8(value.`graph`)), .init("fairness", try Checker._nativeFormalValue9(value.`fairness`)), .init("stateRanks", try Checker._nativeFormalValue6(value.`stateRanks`)), .init("actionRanks", try Checker._nativeFormalValue6(value.`actionRanks`))]))
     }
 
-    private static func _nativeFormalValue24(_ value: TemporalKind) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue11(_ value: TemporalKind) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`all`:
@@ -2539,25 +2523,25 @@ struct Checker {
         }()
     }
 
-    private static func _nativeFormalValue25(_ value: TemporalClause) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try Checker._nativeFormalValue24(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`))]))
+    private static func _nativeFormalValue12(_ value: TemporalClause) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try Checker._nativeFormalValue11(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`))]))
     }
 
-    private static func _nativeFormalValue26(_ value: [TemporalClause]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue13(_ value: [TemporalClause]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                try Checker._nativeFormalValue25(element)
+                try Checker._nativeFormalValue12(element)
             })
     }
 
-    private static func _nativeFormalValue27(_ value: TemporalNode) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try Checker._nativeFormalValue24(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`)), .init("states", try Checker._nativeFormalValue16(value.`states`)), .init("moves", try Checker._nativeFormalValue16(value.`moves`)), .init("trigger", try Checker._nativeFormalValue16(value.`trigger`))]))
+    private static func _nativeFormalValue14(_ value: TemporalNode) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try Checker._nativeFormalValue11(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`)), .init("states", try Checker._nativeFormalValue3(value.`states`)), .init("moves", try Checker._nativeFormalValue3(value.`moves`)), .init("trigger", try Checker._nativeFormalValue3(value.`trigger`))]))
     }
 
-    private static func _nativeFormalValue28(_ value: Trace) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Checker._nativeFormalValue19(value.`path`)), .init("loop", try Checker._nativeFormalValue19(value.`loop`)), .init("edges", try Checker._nativeFormalValue19(value.`edges`))]))
+    private static func _nativeFormalValue15(_ value: Trace) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Checker._nativeFormalValue6(value.`path`)), .init("loop", try Checker._nativeFormalValue6(value.`loop`)), .init("edges", try Checker._nativeFormalValue6(value.`edges`))]))
     }
 
-    private static func _nativeFormalValue29(_ value: TemporalStatus) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue16(_ value: TemporalStatus) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`satisfied`:
@@ -3037,7 +3021,7 @@ struct Checker {
 
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            [(name: "acceptsFinite", value: SwiftTLA._reportValue(_model.acceptsFinite)), (name: "boundaries", value: SwiftTLA._reportValue(_model.boundaries)), (name: "claim", value: SwiftTLA._reportValue(_model.claim)), (name: "decisiveMoves", value: SwiftTLA._reportValue(_model.decisiveMoves)), (name: "earlierFairFailure", value: SwiftTLA._reportValue(_model.earlierFairFailure)), (name: "graph", value: SwiftTLA._reportValue(_model.graph)), (name: "leadTrace", value: SwiftTLA._reportValue(_model.leadTrace)), (name: "projected", value: SwiftTLA._reportValue(_model.projected)), (name: "temporalStatus", value: SwiftTLA._reportValue(_model.temporalStatus)), (name: "temporalTrace", value: SwiftTLA._reportValue(_model.temporalTrace)), (name: "tracing", value: SwiftTLA._reportValue(_model.tracing)), (name: "visits", value: SwiftTLA._reportValue(_model.visits))]
+            [(name: "acceptsFinite", value: SwiftTLA._reportValue(_model.`acceptsFinite`)), (name: "boundaries", value: SwiftTLA._reportValue(_model.`boundaries`)), (name: "claim", value: SwiftTLA._reportValue(_model.`claim`)), (name: "decisiveMoves", value: SwiftTLA._reportValue(_model.`decisiveMoves`)), (name: "earlierFairFailure", value: SwiftTLA._reportValue(_model.`earlierFairFailure`)), (name: "graph", value: SwiftTLA._reportValue(_model.`graph`)), (name: "leadTrace", value: SwiftTLA._reportValue(_model.`leadTrace`)), (name: "projected", value: SwiftTLA._reportValue(_model.`projected`)), (name: "temporalStatus", value: SwiftTLA._reportValue(_model.`temporalStatus`)), (name: "temporalTrace", value: SwiftTLA._reportValue(_model.`temporalTrace`)), (name: "tracing", value: SwiftTLA._reportValue(_model.`tracing`)), (name: "visits", value: SwiftTLA._reportValue(_model.`visits`))]
         }
         public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -3065,19 +3049,19 @@ struct Checker {
         public static var start: Self {
             ._input(.start)
         }
-        public static func arrive(changed _a0: FieldSet, containsGoal _a1: FieldSet, permitted _a2: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func arrive(changed _a0: FieldSet, containsGoal _a1: FieldSet, permitted _a2: Bool) -> Self {
             ._input(.arrive(changed: _a0, containsGoal: _a1, permitted: _a2))
         }
-        public static func constraint(holds _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func constraint(holds _a0: Bool) -> Self {
             ._input(.constraint(holds: _a0))
         }
-        public static func identity(seen _a0: SwiftTLA.TLAValue.IntegerLiteralType, moved _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func identity(seen _a0: Int, moved _a1: Bool) -> Self {
             ._input(.identity(seen: _a0, moved: _a1))
         }
         public static var probed: Self {
             ._input(.probed)
         }
-        public static func observedBoundary(failed _a0: [SwiftTLA.TLAValue.IntegerLiteralType], leading _a1: GoalSet) -> Self {
+        public static func observedBoundary(failed _a0: [Int], leading _a1: GoalSet) -> Self {
             ._input(.observedBoundary(failed: _a0, leading: _a1))
         }
         public static func observedGoals(found _a0: GoalSet) -> Self {
@@ -3089,19 +3073,19 @@ struct Checker {
         public static var evaluationFailed: Self {
             ._input(.evaluationFailed)
         }
-        public static func checkedStop(stopped _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func checkedStop(stopped _a0: Bool) -> Self {
             ._input(.checkedStop(stopped: _a0))
         }
         public static var initialsDone: Self {
             ._input(.initialsDone)
         }
-        public static func expanded(stoppedWithMoves _a0: SwiftTLA.TLAValue.BooleanLiteralType, stoppedWithout _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func expanded(stoppedWithMoves _a0: Bool, stoppedWithout _a1: Bool) -> Self {
             ._input(.expanded(stoppedWithMoves: _a0, stoppedWithout: _a1))
         }
-        public static func stepped(taken _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func stepped(taken _a0: Bool) -> Self {
             ._input(.stepped(taken: _a0))
         }
-        public static func analyze(input _a0: TemporalGraph, formula _a1: [TemporalClause], safetyPrefixes _a2: SwiftTLA.TLAValue.BooleanLiteralType, fairnessAvailable _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func analyze(input _a0: TemporalGraph, formula _a1: [TemporalClause], safetyPrefixes _a2: Bool, fairnessAvailable _a3: Bool) -> Self {
             ._input(.analyze(input: _a0, formula: _a1, safetyPrefixes: _a2, fairnessAvailable: _a3))
         }
         public static func observedLeaf(node _a0: TemporalNode) -> Self {
@@ -3110,13 +3094,13 @@ struct Checker {
         public static func observedPrefix(prefix _a0: Trace) -> Self {
             ._input(.observedPrefix(prefix: _a0))
         }
-        public static func checkedPrefix(trace _a0: Trace, boundary _a1: SwiftTLA.TLAValue.IntegerLiteralType) -> Self {
+        public static func checkedPrefix(trace _a0: Trace, boundary _a1: Int) -> Self {
             ._input(.checkedPrefix(trace: _a0, boundary: _a1))
         }
         public static func judged(status _a0: TemporalStatus, trace _a1: Trace) -> Self {
             ._input(.judged(status: _a0, trace: _a1))
         }
-        public static func sealed(graph _a0: StateGraph, projected _a1: [SwiftTLA.TLAValue.IntegerLiteralType]) -> Self {
+        public static func sealed(graph _a0: StateGraph, projected _a1: [Int]) -> Self {
             ._input(.sealed(graph: _a0, projected: _a1))
         }
 
@@ -4061,7 +4045,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("c73a3c6eeb1a86ba4c6cb8141ec7f6e333bb2c6fb9fd44c16a9df97c316c9736", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("f5466eb44b3735056f232c7325ea97848dc206faa44da73a7d857d963e8959d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

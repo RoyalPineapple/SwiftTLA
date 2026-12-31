@@ -872,9 +872,9 @@ struct TemporalJudge {
         SwiftTLA._unavailableProcessCall()
     }
 
-    enum Position: Hashable, Sendable, CaseIterable {
-        case advance
-        case finished
+    enum Position: SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
+        case advance = "advance"
+        case finished = "Done"
     }
 
     var _swiftTLAPosition: Position = .advance
@@ -1299,103 +1299,255 @@ struct TemporalJudge {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.asking
-            }, TemporalJudge._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.available
-            }, TemporalJudge._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 27), { model in
                 model.best
-            }, TemporalJudge._nativeFormalVisit4)
+            }, { value, out in
+                try out.record(TemporalJudge._nativeFormalRecord0) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`path`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 1:
+                        try out1.sequence(value.`loop`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`edges`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.current
-            }, TemporalJudge._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.cursor
-            }, TemporalJudge._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.cycleRegion
-            }, TemporalJudge._nativeFormalVisit5)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 24), { model in
                 model.edge
-            }, TemporalJudge._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 18), { model in
                 model.fair
-            }, TemporalJudge._nativeFormalVisit7)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.members(value1, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.formula
-            }, TemporalJudge._nativeFormalVisit23)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.record(TemporalJudge._nativeFormalRecord1) { ordinal1, out2 in
+                            switch ordinal1 {
+                            case 0:
+                                try out2.projected(value1.`kind`.tlaValue)
+                            case 1:
+                                try out2.integer(value1.`children`)
+                            default:
+                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                            }
+                        }
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 17), { model in
                 model.inhabited
-            }, TemporalJudge._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.input
-            }, TemporalJudge._nativeFormalVisit29)
+            }, { value, out in
+                try out.record(TemporalJudge._nativeFormalRecord2) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.record(TemporalJudge._nativeFormalRecord3) { ordinal1, out2 in
+                            switch ordinal1 {
+                            case 0:
+                                try out2.integer(value.`graph`.`count`)
+                            case 1:
+                                try out2.sequence(value.`graph`.`offsets`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            case 2:
+                                try out2.sequence(value.`graph`.`targets`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            case 3:
+                                try out2.sequence(value.`graph`.`initial`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            default:
+                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                            }
+                        }
+                    case 1:
+                        try out1.record(TemporalJudge._nativeFormalRecord4) { ordinal1, out2 in
+                            switch ordinal1 {
+                            case 0:
+                                try out2.sequence(value.`fairness`.`strong`, { value3, out3 in
+                                        try out3.boolean(value3)
+                                    })
+                            case 1:
+                                try out2.sequence(value.`fairness`.`takes`, { value3, out3 in
+                                        try out3.boolean(value3)
+                                    })
+                            case 2:
+                                try out2.sequence(value.`fairness`.`enabled`, { value3, out3 in
+                                        try out3.boolean(value3)
+                                    })
+                            default:
+                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                            }
+                        }
+                    case 2:
+                        try out1.sequence(value.`stateRanks`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 3:
+                        try out1.sequence(value.`actionRanks`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 15), { model in
                 model.negative
-            }, TemporalJudge._nativeFormalVisit5)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 14), { model in
                 model.node
-            }, TemporalJudge._nativeFormalVisit31)
+            }, { value, out in
+                try out.record(TemporalJudge._nativeFormalRecord5) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.projected(value.`kind`.tlaValue)
+                    case 1:
+                        try out1.integer(value.`children`)
+                    case 2:
+                        try out1.sequence(value.`states`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    case 3:
+                        try out1.sequence(value.`moves`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    case 4:
+                        try out1.sequence(value.`trigger`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 20), { model in
                 model.offsets
-            }, TemporalJudge._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, TemporalJudge._nativeFormalVisit49)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 13), { model in
                 model.reachable
-            }, TemporalJudge._nativeFormalVisit5)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 19), { model in
                 model.rejected
-            }, TemporalJudge._nativeFormalVisit7)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.members(value1, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    })
+            })
         if visitor.finished {
             return
         }
@@ -1411,73 +1563,231 @@ struct TemporalJudge {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 28), { model in
                 model.result
-            }, TemporalJudge._nativeFormalVisit56)
+            }, { value, out in
+                try out.record(TemporalJudge._nativeFormalRecord6) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.projected(value.`status`.tlaValue)
+                    case 1:
+                        try out1.record(TemporalJudge._nativeFormalRecord0) { ordinal1, out2 in
+                            switch ordinal1 {
+                            case 0:
+                                try out2.sequence(value.`trace`.`path`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            case 1:
+                                try out2.sequence(value.`trace`.`loop`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            case 2:
+                                try out2.sequence(value.`trace`.`edges`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            default:
+                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                            }
+                        }
+                    case 2:
+                        try out1.integer(value.`conjunct`)
+                    case 3:
+                        try out1.sequence(value.`fair`, { value2, out2 in
+                                try out2.members(value2, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            })
+                    case 4:
+                        try out1.sequence(value.`rejected`, { value2, out2 in
+                                try out2.members(value2, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            })
+                    case 5:
+                        try out1.boolean(value.`reportsFairness`)
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.returning
-            }, TemporalJudge._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model.roots
-            }, TemporalJudge._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.safety
-            }, TemporalJudge._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.skipping
-            }, TemporalJudge._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 23), { model in
                 model.source
-            }, TemporalJudge._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.stack
-            }, TemporalJudge._nativeFormalVisit59)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.record(TemporalJudge._nativeFormalRecord7) { ordinal1, out2 in
+                            switch ordinal1 {
+                            case 0:
+                                try out2.integer(value1.`node`)
+                            case 1:
+                                try out2.integer(value1.`completed`)
+                            case 2:
+                                try out2.sequence(value1.`roots`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            case 3:
+                                try out2.sequence(value1.`alternate`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            case 4:
+                                try out2.record(TemporalJudge._nativeFormalRecord6) { ordinal2, out3 in
+                                    switch ordinal2 {
+                                    case 0:
+                                        try out3.projected(value1.`pending`.`status`.tlaValue)
+                                    case 1:
+                                        try out3.record(TemporalJudge._nativeFormalRecord0) { ordinal3, out4 in
+                                            switch ordinal3 {
+                                            case 0:
+                                                try out4.sequence(value1.`pending`.`trace`.`path`, { value5, out5 in
+                                                        try out5.integer(value5)
+                                                    })
+                                            case 1:
+                                                try out4.sequence(value1.`pending`.`trace`.`loop`, { value5, out5 in
+                                                        try out5.integer(value5)
+                                                    })
+                                            case 2:
+                                                try out4.sequence(value1.`pending`.`trace`.`edges`, { value5, out5 in
+                                                        try out5.integer(value5)
+                                                    })
+                                            default:
+                                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                            }
+                                        }
+                                    case 2:
+                                        try out3.integer(value1.`pending`.`conjunct`)
+                                    case 3:
+                                        try out3.sequence(value1.`pending`.`fair`, { value4, out4 in
+                                                try out4.members(value4, { value5, out5 in
+                                                        try out5.integer(value5)
+                                                    })
+                                            })
+                                    case 4:
+                                        try out3.sequence(value1.`pending`.`rejected`, { value4, out4 in
+                                                try out4.members(value4, { value5, out5 in
+                                                        try out5.integer(value5)
+                                                    })
+                                            })
+                                    case 5:
+                                        try out3.boolean(value1.`pending`.`reportsFairness`)
+                                    default:
+                                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                    }
+                                }
+                            case 5:
+                                try out2.boolean(value1.`selected`)
+                            case 6:
+                                try out2.boolean(value1.`safety`)
+                            default:
+                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                            }
+                        }
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 25), { model in
                 model.start
-            }, TemporalJudge._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 26), { model in
                 model.suffix
-            }, TemporalJudge._nativeFormalVisit4)
+            }, { value, out in
+                try out.record(TemporalJudge._nativeFormalRecord0) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`path`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 1:
+                        try out1.sequence(value.`loop`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`edges`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 22), { model in
                 model.takes
-            }, TemporalJudge._nativeFormalVisit5)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 21), { model in
                 model.targets
-            }, TemporalJudge._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(TemporalJudge.__swifttlaFormalProjectionTokens, at: 16), { model in
                 model.triggers
-            }, TemporalJudge._nativeFormalVisit5)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
@@ -1565,11 +1875,11 @@ struct TemporalJudge {
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .judge(input: let ___binder_4_1_38_0_4_0_1_0_s0_0, formula: let ___binder_4_1_38_0_4_0_1_1_s0_1, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
-            return FormalActionCall(name: "judge", arguments: [try TemporalJudge._nativeFormalValue64(___binder_4_1_38_0_4_0_1_0_s0_0), try TemporalJudge._nativeFormalValue67(___binder_4_1_38_0_4_0_1_1_s0_1), SwiftTLA.TLAValue.bool(_safetyPrefixes_2), SwiftTLA.TLAValue.bool(_fairnessAvailable_3)])
+            return FormalActionCall(name: "judge", arguments: [try TemporalJudge._nativeFormalValue12(___binder_4_1_38_0_4_0_1_0_s0_0), try TemporalJudge._nativeFormalValue15(___binder_4_1_38_0_4_0_1_1_s0_1), SwiftTLA.TLAValue.bool(_safetyPrefixes_2), SwiftTLA.TLAValue.bool(_fairnessAvailable_3)])
         case .collected(prefix: let _prefix_4):
-            return FormalActionCall(name: "collected", arguments: [try TemporalJudge._nativeFormalValue68(_prefix_4)])
+            return FormalActionCall(name: "collected", arguments: [try TemporalJudge._nativeFormalValue16(_prefix_4)])
         case .evaluated(node: let ___binder_4_1_47_0_4_0_1_0_s0_5):
-            return FormalActionCall(name: "evaluated", arguments: [try TemporalJudge._nativeFormalValue69(___binder_4_1_47_0_4_0_1_0_s0_5)])
+            return FormalActionCall(name: "evaluated", arguments: [try TemporalJudge._nativeFormalValue17(___binder_4_1_47_0_4_0_1_0_s0_5)])
         case .advance:
             return FormalActionCall(name: "advance", arguments: [])
         }
@@ -1687,40 +1997,9 @@ struct TemporalJudge {
         return result
     }
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-    }
-
     struct Tuple0: Hashable, Sendable {
 
         init() {
-        }
-    }
-
-    private static func _authoredPosition(_ location: _ControlLocation) -> TemporalJudge.Position {
-        switch location {
-        case .location0:
-            return .`advance`
-        case .location1:
-            return .finished
-        default:
-            Swift.preconditionFailure("The process stands at a location that is no step of its function.")
-        }
-    }
-
-    private static func _authoredLocation(_ position: TemporalJudge.Position)
-        -> _ControlLocation {
-        switch position {
-        case .`advance`:
-            return .location0
-        case .finished:
-            return .location1
-
         }
     }
 
@@ -1732,7 +2011,7 @@ struct TemporalJudge {
     public func _currentOwnTurn(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _turn.turn {
         case 1:
-            return self._swiftTLAPosition == TemporalJudge._authoredPosition(_ControlLocation.location0)
+            return self._swiftTLAPosition == TemporalJudge.Position.`advance`
         default:
             return false
         }
@@ -1751,18 +2030,18 @@ struct TemporalJudge {
         do {
         switch _turn {
         case 1:
-        guard _model._swiftTLAPosition == TemporalJudge._authoredPosition(_ControlLocation.location0) else {
+        guard _model._swiftTLAPosition == TemporalJudge.Position.`advance` else {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<TemporalJudge>(_model)
         let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
         try SwiftTLA._authoredStep(_model.`advance`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
-        let _to: _ControlLocation
-        _to = _ControlLocation.location0
-        _model._swiftTLAPosition = TemporalJudge._authoredPosition(_to)
+        let _to: TemporalJudge.Position
+        _to = TemporalJudge.Position.`advance`
+        _model._swiftTLAPosition = _to
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
+        if !_includeStutters, _to == TemporalJudge.Position.`advance`, let _before, _before == SwiftTLA._HeldKey<TemporalJudge>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
             return false
         }
         return true
@@ -1799,366 +2078,47 @@ struct TemporalJudge {
 
     static let _domain_judge_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
 
-    private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
+    private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
 
-    private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
+    private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["kind", "children"])
 
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
+    private static let _nativeFormalRecord2: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["graph", "fairness", "stateRanks", "actionRanks"])
 
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, TemporalJudge._nativeFormalVisit2)
-    }
+    private static let _nativeFormalRecord3: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
-    private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Trace, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord1) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit3(value.`path`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit3(value.`loop`, &child)
-            case 2:
-                try TemporalJudge._nativeFormalVisit3(value.`edges`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
+    private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
 
-    private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, TemporalJudge._nativeFormalVisit0)
-    }
+    private static let _nativeFormalRecord5: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["kind", "children", "states", "moves", "trigger"])
 
-    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.members(value, TemporalJudge._nativeFormalVisit2)
-    }
+    private static let _nativeFormalRecord6: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["status", "trace", "conjunct", "fair", "rejected", "reportsFairness"])
 
-    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, TemporalJudge._nativeFormalVisit6)
-    }
+    private static let _nativeFormalRecord7: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["node", "completed", "roots", "alternate", "pending", "selected", "safety"])
 
-    private static let _nativeFormalRecord8: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["kind", "children"])
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("all"))
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("always"))
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("alwaysEventually"))
-
-    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("collected"))
-
-    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("conditional"))
-
-    private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("eventually"))
-
-    private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("eventuallyAlways"))
-
-    private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("eventuallyIfEver"))
-
-    private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("fairBehavior"))
-
-    private static let _nativeFormalLiteral18: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("leadsTo"))
-
-    private static let _nativeFormalLiteral19: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("strongPromise"))
-
-    private static let _nativeFormalLiteral20: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("weakPromise"))
-
-    private static func _nativeFormalVisit21<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalKind, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`all`:
-            try out.literal(TemporalJudge._nativeFormalLiteral9)
-        case .`always`:
-            try out.literal(TemporalJudge._nativeFormalLiteral10)
-        case .`alwaysEventually`:
-            try out.literal(TemporalJudge._nativeFormalLiteral11)
-        case .`collected`:
-            try out.literal(TemporalJudge._nativeFormalLiteral12)
-        case .`conditional`:
-            try out.literal(TemporalJudge._nativeFormalLiteral13)
-        case .`eventually`:
-            try out.literal(TemporalJudge._nativeFormalLiteral14)
-        case .`eventuallyAlways`:
-            try out.literal(TemporalJudge._nativeFormalLiteral15)
-        case .`eventuallyIfEver`:
-            try out.literal(TemporalJudge._nativeFormalLiteral16)
-        case .`fairBehavior`:
-            try out.literal(TemporalJudge._nativeFormalLiteral17)
-        case .`leadsTo`:
-            try out.literal(TemporalJudge._nativeFormalLiteral18)
-        case .`strongPromise`:
-            try out.literal(TemporalJudge._nativeFormalLiteral19)
-        case .`weakPromise`:
-            try out.literal(TemporalJudge._nativeFormalLiteral20)
-        }
-    }
-
-    private static func _nativeFormalVisit22<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalClause, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord8) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit21(value.`kind`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit2(value.`children`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static func _nativeFormalVisit23<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [TemporalClause], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, TemporalJudge._nativeFormalVisit22)
-    }
-
-    private static let _nativeFormalRecord24: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["graph", "fairness", "stateRanks", "actionRanks"])
-
-    private static let _nativeFormalRecord25: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-
-    private static func _nativeFormalVisit26<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord25) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit2(value.`count`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit3(value.`offsets`, &child)
-            case 2:
-                try TemporalJudge._nativeFormalVisit3(value.`targets`, &child)
-            case 3:
-                try TemporalJudge._nativeFormalVisit3(value.`initial`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static let _nativeFormalRecord27: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
-
-    private static func _nativeFormalVisit28<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Fairness, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord27) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit5(value.`strong`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit5(value.`takes`, &child)
-            case 2:
-                try TemporalJudge._nativeFormalVisit5(value.`enabled`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static func _nativeFormalVisit29<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalGraph, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord24) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit26(value.`graph`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit28(value.`fairness`, &child)
-            case 2:
-                try TemporalJudge._nativeFormalVisit3(value.`stateRanks`, &child)
-            case 3:
-                try TemporalJudge._nativeFormalVisit3(value.`actionRanks`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static let _nativeFormalRecord30: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["kind", "children", "states", "moves", "trigger"])
-
-    private static func _nativeFormalVisit31<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalNode, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord30) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit21(value.`kind`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit2(value.`children`, &child)
-            case 2:
-                try TemporalJudge._nativeFormalVisit5(value.`states`, &child)
-            case 3:
-                try TemporalJudge._nativeFormalVisit5(value.`moves`, &child)
-            case 4:
-                try TemporalJudge._nativeFormalVisit5(value.`trigger`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static let _nativeFormalLiteral32: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("afterTrigger"))
-
-    private static let _nativeFormalLiteral33: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("enter"))
-
-    private static let _nativeFormalLiteral34: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("filtering"))
-
-    private static let _nativeFormalLiteral35: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
-
-    private static let _nativeFormalLiteral36: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextMove"))
-
-    private static let _nativeFormalLiteral37: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("path"))
-
-    private static let _nativeFormalLiteral38: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("population"))
-
-    private static let _nativeFormalLiteral39: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reachable"))
-
-    private static let _nativeFormalLiteral40: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("readTrigger"))
-
-    private static let _nativeFormalLiteral41: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reading"))
-
-    private static let _nativeFormalLiteral42: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("restricted"))
-
-    private static let _nativeFormalLiteral43: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("returning"))
-
-    private static let _nativeFormalLiteral44: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("safetyLayer"))
-
-    private static let _nativeFormalLiteral45: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("searching"))
-
-    private static let _nativeFormalLiteral46: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("skipping"))
-
-    private static let _nativeFormalLiteral47: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("suffix"))
-
-    private static let _nativeFormalLiteral48: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("triggerRegion"))
-
-    private static func _nativeFormalVisit49<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`afterTrigger`:
-            try out.literal(TemporalJudge._nativeFormalLiteral32)
-        case .`enter`:
-            try out.literal(TemporalJudge._nativeFormalLiteral33)
-        case .`filtering`:
-            try out.literal(TemporalJudge._nativeFormalLiteral34)
-        case .`idle`:
-            try out.literal(TemporalJudge._nativeFormalLiteral35)
-        case .`nextMove`:
-            try out.literal(TemporalJudge._nativeFormalLiteral36)
-        case .`path`:
-            try out.literal(TemporalJudge._nativeFormalLiteral37)
-        case .`population`:
-            try out.literal(TemporalJudge._nativeFormalLiteral38)
-        case .`reachable`:
-            try out.literal(TemporalJudge._nativeFormalLiteral39)
-        case .`readTrigger`:
-            try out.literal(TemporalJudge._nativeFormalLiteral40)
-        case .`reading`:
-            try out.literal(TemporalJudge._nativeFormalLiteral41)
-        case .`restricted`:
-            try out.literal(TemporalJudge._nativeFormalLiteral42)
-        case .`returning`:
-            try out.literal(TemporalJudge._nativeFormalLiteral43)
-        case .`safetyLayer`:
-            try out.literal(TemporalJudge._nativeFormalLiteral44)
-        case .`searching`:
-            try out.literal(TemporalJudge._nativeFormalLiteral45)
-        case .`skipping`:
-            try out.literal(TemporalJudge._nativeFormalLiteral46)
-        case .`suffix`:
-            try out.literal(TemporalJudge._nativeFormalLiteral47)
-        case .`triggerRegion`:
-            try out.literal(TemporalJudge._nativeFormalLiteral48)
-        }
-    }
-
-    private static let _nativeFormalRecord50: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["status", "trace", "conjunct", "fair", "rejected", "reportsFairness"])
-
-    private static let _nativeFormalLiteral51: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("satisfied"))
-
-    private static let _nativeFormalLiteral52: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unavailable"))
-
-    private static let _nativeFormalLiteral53: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("vacuous"))
-
-    private static let _nativeFormalLiteral54: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violated"))
-
-    private static func _nativeFormalVisit55<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalStatus, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`satisfied`:
-            try out.literal(TemporalJudge._nativeFormalLiteral51)
-        case .`unavailable`:
-            try out.literal(TemporalJudge._nativeFormalLiteral52)
-        case .`vacuous`:
-            try out.literal(TemporalJudge._nativeFormalLiteral53)
-        case .`violated`:
-            try out.literal(TemporalJudge._nativeFormalLiteral54)
-        }
-    }
-
-    private static func _nativeFormalVisit56<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalResult, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord50) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit55(value.`status`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit4(value.`trace`, &child)
-            case 2:
-                try TemporalJudge._nativeFormalVisit2(value.`conjunct`, &child)
-            case 3:
-                try TemporalJudge._nativeFormalVisit7(value.`fair`, &child)
-            case 4:
-                try TemporalJudge._nativeFormalVisit7(value.`rejected`, &child)
-            case 5:
-                try TemporalJudge._nativeFormalVisit0(value.`reportsFairness`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static let _nativeFormalRecord57: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["node", "completed", "roots", "alternate", "pending", "selected", "safety"])
-
-    private static func _nativeFormalVisit58<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TemporalFrame, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(TemporalJudge._nativeFormalRecord57) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try TemporalJudge._nativeFormalVisit2(value.`node`, &child)
-            case 1:
-                try TemporalJudge._nativeFormalVisit2(value.`completed`, &child)
-            case 2:
-                try TemporalJudge._nativeFormalVisit3(value.`roots`, &child)
-            case 3:
-                try TemporalJudge._nativeFormalVisit3(value.`alternate`, &child)
-            case 4:
-                try TemporalJudge._nativeFormalVisit56(value.`pending`, &child)
-            case 5:
-                try TemporalJudge._nativeFormalVisit0(value.`selected`, &child)
-            case 6:
-                try TemporalJudge._nativeFormalVisit0(value.`safety`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static func _nativeFormalVisit59<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [TemporalFrame], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, TemporalJudge._nativeFormalVisit58)
-    }
-
-    private static func _nativeFormalValue60(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue8(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             })
     }
 
-    private static func _nativeFormalValue61(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try TemporalJudge._nativeFormalValue60(value.`offsets`)), .init("targets", try TemporalJudge._nativeFormalValue60(value.`targets`)), .init("initial", try TemporalJudge._nativeFormalValue60(value.`initial`))]))
+    private static func _nativeFormalValue9(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try TemporalJudge._nativeFormalValue8(value.`offsets`)), .init("targets", try TemporalJudge._nativeFormalValue8(value.`targets`)), .init("initial", try TemporalJudge._nativeFormalValue8(value.`initial`))]))
     }
 
-    private static func _nativeFormalValue62(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue10(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA.TLAValue.bool(element)
             })
     }
 
-    private static func _nativeFormalValue63(_ value: Fairness) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try TemporalJudge._nativeFormalValue62(value.`strong`)), .init("takes", try TemporalJudge._nativeFormalValue62(value.`takes`)), .init("enabled", try TemporalJudge._nativeFormalValue62(value.`enabled`))]))
+    private static func _nativeFormalValue11(_ value: Fairness) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try TemporalJudge._nativeFormalValue10(value.`strong`)), .init("takes", try TemporalJudge._nativeFormalValue10(value.`takes`)), .init("enabled", try TemporalJudge._nativeFormalValue10(value.`enabled`))]))
     }
 
-    private static func _nativeFormalValue64(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try TemporalJudge._nativeFormalValue61(value.`graph`)), .init("fairness", try TemporalJudge._nativeFormalValue63(value.`fairness`)), .init("stateRanks", try TemporalJudge._nativeFormalValue60(value.`stateRanks`)), .init("actionRanks", try TemporalJudge._nativeFormalValue60(value.`actionRanks`))]))
+    private static func _nativeFormalValue12(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try TemporalJudge._nativeFormalValue9(value.`graph`)), .init("fairness", try TemporalJudge._nativeFormalValue11(value.`fairness`)), .init("stateRanks", try TemporalJudge._nativeFormalValue8(value.`stateRanks`)), .init("actionRanks", try TemporalJudge._nativeFormalValue8(value.`actionRanks`))]))
     }
 
-    private static func _nativeFormalValue65(_ value: TemporalKind) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue13(_ value: TemporalKind) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`all`:
@@ -2189,22 +2149,22 @@ struct TemporalJudge {
         }()
     }
 
-    private static func _nativeFormalValue66(_ value: TemporalClause) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try TemporalJudge._nativeFormalValue65(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`))]))
+    private static func _nativeFormalValue14(_ value: TemporalClause) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try TemporalJudge._nativeFormalValue13(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`))]))
     }
 
-    private static func _nativeFormalValue67(_ value: [TemporalClause]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue15(_ value: [TemporalClause]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                try TemporalJudge._nativeFormalValue66(element)
+                try TemporalJudge._nativeFormalValue14(element)
             })
     }
 
-    private static func _nativeFormalValue68(_ value: Trace) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try TemporalJudge._nativeFormalValue60(value.`path`)), .init("loop", try TemporalJudge._nativeFormalValue60(value.`loop`)), .init("edges", try TemporalJudge._nativeFormalValue60(value.`edges`))]))
+    private static func _nativeFormalValue16(_ value: Trace) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try TemporalJudge._nativeFormalValue8(value.`path`)), .init("loop", try TemporalJudge._nativeFormalValue8(value.`loop`)), .init("edges", try TemporalJudge._nativeFormalValue8(value.`edges`))]))
     }
 
-    private static func _nativeFormalValue69(_ value: TemporalNode) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try TemporalJudge._nativeFormalValue65(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`)), .init("states", try TemporalJudge._nativeFormalValue62(value.`states`)), .init("moves", try TemporalJudge._nativeFormalValue62(value.`moves`)), .init("trigger", try TemporalJudge._nativeFormalValue62(value.`trigger`))]))
+    private static func _nativeFormalValue17(_ value: TemporalNode) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("kind", try TemporalJudge._nativeFormalValue13(value.`kind`)), .init("children", SwiftTLA._nativeFormalInt(value.`children`)), .init("states", try TemporalJudge._nativeFormalValue10(value.`states`)), .init("moves", try TemporalJudge._nativeFormalValue10(value.`moves`)), .init("trigger", try TemporalJudge._nativeFormalValue10(value.`trigger`))]))
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -2644,7 +2604,7 @@ struct TemporalJudge {
         }
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            [(name: "asking", value: SwiftTLA._reportValue(_model.asking)), (name: "available", value: SwiftTLA._reportValue(_model.available)), (name: "best", value: SwiftTLA._reportValue(_model.best)), (name: "current", value: SwiftTLA._reportValue(_model.current)), (name: "cursor", value: SwiftTLA._reportValue(_model.cursor)), (name: "cycleRegion", value: SwiftTLA._reportValue(_model.cycleRegion)), (name: "edge", value: SwiftTLA._reportValue(_model.edge)), (name: "fair", value: SwiftTLA._reportValue(_model.fair)), (name: "formula", value: SwiftTLA._reportValue(_model.formula)), (name: "inhabited", value: SwiftTLA._reportValue(_model.inhabited)), (name: "input", value: SwiftTLA._reportValue(_model.input)), (name: "negative", value: SwiftTLA._reportValue(_model.negative)), (name: "node", value: SwiftTLA._reportValue(_model.node)), (name: "offsets", value: SwiftTLA._reportValue(_model.offsets)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "reachable", value: SwiftTLA._reportValue(_model.reachable)), (name: "rejected", value: SwiftTLA._reportValue(_model.rejected)), (name: "result", value: SwiftTLA._reportValue(_model.result)), (name: "returning", value: SwiftTLA._reportValue(_model.returning)), (name: "roots", value: SwiftTLA._reportValue(_model.roots)), (name: "safety", value: SwiftTLA._reportValue(_model.safety)), (name: "skipping", value: SwiftTLA._reportValue(_model.skipping)), (name: "source", value: SwiftTLA._reportValue(_model.source)), (name: "stack", value: SwiftTLA._reportValue(_model.stack)), (name: "start", value: SwiftTLA._reportValue(_model.start)), (name: "suffix", value: SwiftTLA._reportValue(_model.suffix)), (name: "takes", value: SwiftTLA._reportValue(_model.takes)), (name: "targets", value: SwiftTLA._reportValue(_model.targets)), (name: "triggers", value: SwiftTLA._reportValue(_model.triggers))]
+            [(name: "asking", value: SwiftTLA._reportValue(_model.`asking`)), (name: "available", value: SwiftTLA._reportValue(_model.`available`)), (name: "best", value: SwiftTLA._reportValue(_model.`best`)), (name: "current", value: SwiftTLA._reportValue(_model.`current`)), (name: "cursor", value: SwiftTLA._reportValue(_model.`cursor`)), (name: "cycleRegion", value: SwiftTLA._reportValue(_model.`cycleRegion`)), (name: "edge", value: SwiftTLA._reportValue(_model.`edge`)), (name: "fair", value: SwiftTLA._reportValue(_model.`fair`)), (name: "formula", value: SwiftTLA._reportValue(_model.`formula`)), (name: "inhabited", value: SwiftTLA._reportValue(_model.`inhabited`)), (name: "input", value: SwiftTLA._reportValue(_model.`input`)), (name: "negative", value: SwiftTLA._reportValue(_model.`negative`)), (name: "node", value: SwiftTLA._reportValue(_model.`node`)), (name: "offsets", value: SwiftTLA._reportValue(_model.`offsets`)), (name: "phase", value: SwiftTLA._reportValue(_model.`phase`)), (name: "reachable", value: SwiftTLA._reportValue(_model.`reachable`)), (name: "rejected", value: SwiftTLA._reportValue(_model.`rejected`)), (name: "result", value: SwiftTLA._reportValue(_model.`result`)), (name: "returning", value: SwiftTLA._reportValue(_model.`returning`)), (name: "roots", value: SwiftTLA._reportValue(_model.`roots`)), (name: "safety", value: SwiftTLA._reportValue(_model.`safety`)), (name: "skipping", value: SwiftTLA._reportValue(_model.`skipping`)), (name: "source", value: SwiftTLA._reportValue(_model.`source`)), (name: "stack", value: SwiftTLA._reportValue(_model.`stack`)), (name: "start", value: SwiftTLA._reportValue(_model.`start`)), (name: "suffix", value: SwiftTLA._reportValue(_model.`suffix`)), (name: "takes", value: SwiftTLA._reportValue(_model.`takes`)), (name: "targets", value: SwiftTLA._reportValue(_model.`targets`)), (name: "triggers", value: SwiftTLA._reportValue(_model.`triggers`))]
         }
         public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -2665,7 +2625,7 @@ struct TemporalJudge {
         case `_inside_loops`(SwiftTLA._CheckedSubject<FairLoopSearch>.Action)
         case `_inside_lassos`(SwiftTLA._CheckedSubject<LassoSearch>.Action)
         case _input(Model.StepInput)
-        public static func judge(input _a0: TemporalGraph, formula _a1: [TemporalClause], safetyPrefixes _a2: SwiftTLA.TLAValue.BooleanLiteralType, fairnessAvailable _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func judge(input _a0: TemporalGraph, formula _a1: [TemporalClause], safetyPrefixes _a2: Bool, fairnessAvailable _a3: Bool) -> Self {
             ._input(.judge(input: _a0, formula: _a1, safetyPrefixes: _a2, fairnessAvailable: _a3))
         }
         public static func collected(prefix _a0: Trace) -> Self {
@@ -3445,7 +3405,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("31bd95e9204385bc375922f7eada2a7fab3bb2a4a7abe0940ec9acf83b79414b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("2d3a07851aa940a433a0866e65ca9236817fc23434333375066573c3f6ada7da", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

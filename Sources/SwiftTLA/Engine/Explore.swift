@@ -1228,61 +1228,94 @@ struct Explore {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.firstBreaks
-            }, Explore._nativeFormalVisit1)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.firstHits
-            }, Explore._nativeFormalVisit1)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 15), { model in
                 model.full
-            }, Explore._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.limited
-            }, Explore._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.moved
-            }, Explore._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.occurrences
-            }, Explore._nativeFormalVisit0)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 16), { model in
                 model.overBudget
-            }, Explore._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, Explore._nativeFormalVisit7)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.reached
-            }, Explore._nativeFormalVisit10)
+            }, { value, out in
+                try out.record(Explore._nativeFormalRecord0) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`members`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.redirects
-            }, Explore._nativeFormalVisit0)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -1298,43 +1331,59 @@ struct Explore {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.roots
-            }, Explore._nativeFormalVisit0)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 13), { model in
                 model.shorterStop
-            }, Explore._nativeFormalVisit0)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.sources
-            }, Explore._nativeFormalVisit1)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.stop
-            }, Explore._nativeFormalVisit0)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model.stopLeads
-            }, Explore._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.unfrozenMove
-            }, Explore._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Explore.__swifttlaFormalProjectionTokens, at: 14), { model in
                 model.window
-            }, Explore._nativeFormalVisit0)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -1607,7 +1656,7 @@ struct Explore {
         case .start:
             return FormalActionCall(name: "start", arguments: [])
         case .arrive(changed: let _changed_10, containsGoal: let _containsGoal_12, permitted: let _permitted_14):
-            return FormalActionCall(name: "arrive", arguments: [try Explore._nativeFormalValue12(_changed_10), try Explore._nativeFormalValue12(_containsGoal_12), SwiftTLA.TLAValue.bool(_permitted_14)])
+            return FormalActionCall(name: "arrive", arguments: [try Explore._nativeFormalValue2(_changed_10), try Explore._nativeFormalValue2(_containsGoal_12), SwiftTLA.TLAValue.bool(_permitted_14)])
         case .constraint(holds: let _holds_16):
             return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_16)])
         case .identity(seen: let _seen_17, moved: let ___binder_4_1_35_0_4_0_1_1_s0_19):
@@ -1617,9 +1666,9 @@ struct Explore {
         case .probed(violation: let _violation_22):
             return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_22)])
         case .observedGoals(found: let _found_24):
-            return FormalActionCall(name: "observedGoals", arguments: [try Explore._nativeFormalValue13(_found_24)])
+            return FormalActionCall(name: "observedGoals", arguments: [try Explore._nativeFormalValue3(_found_24)])
         case .safety(broken: let _broken_26):
-            return FormalActionCall(name: "safety", arguments: [try Explore._nativeFormalValue14(_broken_26)])
+            return FormalActionCall(name: "safety", arguments: [try Explore._nativeFormalValue4(_broken_26)])
         case .checkedStop(stopped: let _stopped_28):
             return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_28)])
         case .evaluationFailed:
@@ -1744,22 +1793,6 @@ struct Explore {
         return result
     }
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-        case location5 = 5
-        case location6 = 6
-        case location7 = 7
-        case location8 = 8
-        case location9 = 9
-        case location10 = 10
-        case location11 = 11
-    }
-
     struct Tuple0: Hashable, Sendable {
 
         init() {
@@ -1770,72 +1803,24 @@ struct Explore {
     public mutating func _swiftTLAStartCopy() {
     }
 
-    private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
+    private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["members"])
 
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, Explore._nativeFormalVisit0)
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitting"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("expanding"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
-
-    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`admitting`:
-            try out.literal(Explore._nativeFormalLiteral3)
-        case .`done`:
-            try out.literal(Explore._nativeFormalLiteral4)
-        case .`expanding`:
-            try out.literal(Explore._nativeFormalLiteral5)
-        case .`idle`:
-            try out.literal(Explore._nativeFormalLiteral6)
-        }
-    }
-
-    private static let _nativeFormalRecord8: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["members"])
-
-    private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, Explore._nativeFormalVisit2)
-    }
-
-    private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: GoalSet, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.record(Explore._nativeFormalRecord8) { ordinal, child in
-            switch ordinal {
-            case 0:
-                try Explore._nativeFormalVisit9(value.`members`, &child)
-            default:
-                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
-            }
-        }
-    }
-
-    private static func _nativeFormalValue11(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA.TLAValue.bool(element)
             })
     }
 
-    private static func _nativeFormalValue12(_ value: FieldSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue11(value.`members`))]))
+    private static func _nativeFormalValue2(_ value: FieldSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue1(value.`members`))]))
     }
 
-    private static func _nativeFormalValue13(_ value: GoalSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue11(value.`members`))]))
+    private static func _nativeFormalValue3(_ value: GoalSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue1(value.`members`))]))
     }
 
-    private static func _nativeFormalValue14(_ value: InvariantSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue11(value.`members`))]))
+    private static func _nativeFormalValue4(_ value: InvariantSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue1(value.`members`))]))
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -2120,7 +2105,7 @@ struct Explore {
 
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            [(name: "firstBreaks", value: SwiftTLA._reportValue(_model.firstBreaks)), (name: "firstHits", value: SwiftTLA._reportValue(_model.firstHits)), (name: "full", value: SwiftTLA._reportValue(_model.full)), (name: "limited", value: SwiftTLA._reportValue(_model.limited)), (name: "moved", value: SwiftTLA._reportValue(_model.moved)), (name: "occurrences", value: SwiftTLA._reportValue(_model.occurrences)), (name: "overBudget", value: SwiftTLA._reportValue(_model.overBudget)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "reached", value: SwiftTLA._reportValue(_model.reached)), (name: "redirects", value: SwiftTLA._reportValue(_model.redirects)), (name: "roots", value: SwiftTLA._reportValue(_model.roots)), (name: "shorterStop", value: SwiftTLA._reportValue(_model.shorterStop)), (name: "sources", value: SwiftTLA._reportValue(_model.sources)), (name: "stop", value: SwiftTLA._reportValue(_model.stop)), (name: "stopLeads", value: SwiftTLA._reportValue(_model.stopLeads)), (name: "unfrozenMove", value: SwiftTLA._reportValue(_model.unfrozenMove)), (name: "window", value: SwiftTLA._reportValue(_model.window))]
+            [(name: "firstBreaks", value: SwiftTLA._reportValue(_model.`firstBreaks`)), (name: "firstHits", value: SwiftTLA._reportValue(_model.`firstHits`)), (name: "full", value: SwiftTLA._reportValue(_model.`full`)), (name: "limited", value: SwiftTLA._reportValue(_model.`limited`)), (name: "moved", value: SwiftTLA._reportValue(_model.`moved`)), (name: "occurrences", value: SwiftTLA._reportValue(_model.`occurrences`)), (name: "overBudget", value: SwiftTLA._reportValue(_model.`overBudget`)), (name: "phase", value: SwiftTLA._reportValue(_model.`phase`)), (name: "reached", value: SwiftTLA._reportValue(_model.`reached`)), (name: "redirects", value: SwiftTLA._reportValue(_model.`redirects`)), (name: "roots", value: SwiftTLA._reportValue(_model.`roots`)), (name: "shorterStop", value: SwiftTLA._reportValue(_model.`shorterStop`)), (name: "sources", value: SwiftTLA._reportValue(_model.`sources`)), (name: "stop", value: SwiftTLA._reportValue(_model.`stop`)), (name: "stopLeads", value: SwiftTLA._reportValue(_model.`stopLeads`)), (name: "unfrozenMove", value: SwiftTLA._reportValue(_model.`unfrozenMove`)), (name: "window", value: SwiftTLA._reportValue(_model.`window`))]
         }
         public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -2143,19 +2128,19 @@ struct Explore {
         public static var start: Self {
             ._input(.start)
         }
-        public static func arrive(changed _a0: FieldSet, containsGoal _a1: FieldSet, permitted _a2: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func arrive(changed _a0: FieldSet, containsGoal _a1: FieldSet, permitted _a2: Bool) -> Self {
             ._input(.arrive(changed: _a0, containsGoal: _a1, permitted: _a2))
         }
-        public static func constraint(holds _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func constraint(holds _a0: Bool) -> Self {
             ._input(.constraint(holds: _a0))
         }
-        public static func identity(seen _a0: SwiftTLA.TLAValue.IntegerLiteralType, moved _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func identity(seen _a0: Int, moved _a1: Bool) -> Self {
             ._input(.identity(seen: _a0, moved: _a1))
         }
-        public static func reviewMove(seen _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Self {
+        public static func reviewMove(seen _a0: Int) -> Self {
             ._input(.reviewMove(seen: _a0))
         }
-        public static func probed(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func probed(violation _a0: Bool) -> Self {
             ._input(.probed(violation: _a0))
         }
         public static func observedGoals(found _a0: GoalSet) -> Self {
@@ -2164,7 +2149,7 @@ struct Explore {
         public static func safety(broken _a0: InvariantSet) -> Self {
             ._input(.safety(broken: _a0))
         }
-        public static func checkedStop(stopped _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func checkedStop(stopped _a0: Bool) -> Self {
             ._input(.checkedStop(stopped: _a0))
         }
         public static var evaluationFailed: Self {
@@ -2173,7 +2158,7 @@ struct Explore {
         public static var initialsDone: Self {
             ._input(.initialsDone)
         }
-        public static func expanded(stoppedWithMoves _a0: SwiftTLA.TLAValue.BooleanLiteralType, stoppedWithout _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func expanded(stoppedWithMoves _a0: Bool, stoppedWithout _a1: Bool) -> Self {
             ._input(.expanded(stoppedWithMoves: _a0, stoppedWithout: _a1))
         }
 
@@ -2839,7 +2824,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("683308ccc8e9beb41802b821df66709cf1142c645c4da6750a8b106218858e4e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("bb55e732ec16fdd77d704d5a7df5698b967a558167d77f9f6f95018fa0387f91", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

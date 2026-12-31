@@ -386,8 +386,7 @@ struct ClaimInspection {
     typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
 
     var _swiftTLACarried: _Carried {
-
-        return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_5)
+        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_5)
     }
 
     private static func _binding(_value: Self, _value__swiftTLA_effects_5: [SwiftTLA.TransitionEffectObservation]) -> Self {
@@ -431,7 +430,6 @@ struct ClaimInspection {
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-
         return Self._binding(_value: state, _value__swiftTLA_effects_5: carried.stored__swiftTLA_effects)
     }
 
@@ -512,31 +510,41 @@ struct ClaimInspection {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.failed
-            }, ClaimInspection._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, ClaimInspection._nativeFormalVisit6)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.probe
-            }, ClaimInspection._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.probeRan
-            }, ClaimInspection._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.reached
-            }, ClaimInspection._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
@@ -993,14 +1001,6 @@ struct ClaimInspection {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-    }
-
     enum NativeUnion0: Hashable, Sendable {
         case alternative1(Record_reachability)
         case alternative2(Record_invariants)
@@ -1196,31 +1196,6 @@ struct ClaimInspection {
                 return SwiftTLA._nativeFormalString("temporal")
             }
         }()
-    }
-
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral2: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("invariant"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reachability"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("temporal"))
-
-    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`idle`:
-            try out.literal(ClaimInspection._nativeFormalLiteral2)
-        case .`invariant`:
-            try out.literal(ClaimInspection._nativeFormalLiteral3)
-        case .`reachability`:
-            try out.literal(ClaimInspection._nativeFormalLiteral4)
-        case .`temporal`:
-            try out.literal(ClaimInspection._nativeFormalLiteral5)
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1555,6 +1530,19 @@ struct ClaimInspection {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+
+        return try check(Self.initialMachines()) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+
+            return try Self._machineForRefinement(Self(_swiftTLAFields: (), phase: _mapped.phase, probe: _mapped.probe, reached: _mapped.reached, failed: _mapped.failed, probeRan: _mapped.probeRan), carrying: _carry(_snapshot))
+        }
+    }
+
     private func _swiftTLADomain_begin_0() -> [Bool] {
         SwiftTLA._authoredDomain([false, true])
     }
@@ -1603,7 +1591,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("98eee8ee201cc2ade0814ff0f6b944adfe49ae97ab6cf011125f9d3376d655ef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a92871ae46e8d023f849c9b34f0ebaf2d0503906253baaf4bcb52e8cbcfb31c3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

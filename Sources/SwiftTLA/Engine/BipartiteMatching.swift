@@ -393,12 +393,12 @@ struct BipartiteMatching {
         SwiftTLA._unavailableProcessCall()
     }
 
-    enum Position: Hashable, Sendable, CaseIterable {
-        case nextLeft
-        case scan
-        case foundPath
-        case augment
-        case finished
+    enum Position: SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
+        case nextLeft = "nextLeft"
+        case scan = "scan"
+        case foundPath = "foundPath"
+        case augment = "augment"
+        case finished = "Done"
     }
 
     var _swiftTLAPosition: Position = .nextLeft
@@ -487,10 +487,24 @@ struct BipartiteMatching {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "leftCount")!, value: SwiftTLA._nativeFormalInt(input.`leftCount`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rightCount")!, value: SwiftTLA._nativeFormalInt(input.`rightCount`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try BipartiteMatching._nativeFormalValue0(input.`offsets`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try BipartiteMatching._nativeFormalValue0(input.`targets`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "leftCount")!, input.`leftCount`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "rightCount")!, input.`rightCount`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, input.`offsets`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, input.`targets`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -607,34 +621,20 @@ struct BipartiteMatching {
         true
     }
 
-    var _value_pc_12: _ControlLocation {
-        Self._authoredLocation(self._swiftTLAPosition)
+    var _position: BipartiteMatching.Position {
+        self._swiftTLAPosition
     }
 
     typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch value {
-        case .location0:
-            return "nextLeft"
-        case .location1:
-            return "scan"
-        case .location2:
-            return "foundPath"
-        case .location3:
-            return "augment"
-        case .location4:
-            return "Done"
-        }
-        }
-        return (identity: (), stored_pc: label(_value_pc_12))
+        (identity: (), stored_pc: _position.rawValue)
     }
 
-    private static func _binding(_value: Self, _value_pc_12: _ControlLocation) -> Self {
+    private static func _binding(_value: Self, _position: BipartiteMatching.Position) -> Self {
         var _subject = _value
 
-        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_12)
+        _subject._swiftTLAPosition = _position
         return _subject
     }
 
@@ -676,7 +676,7 @@ struct BipartiteMatching {
         guard lhs.failed == rhs.failed else {
             return false
         }
-        guard (lhs.`_value_pc_12` == rhs.`_value_pc_12`) else {
+        guard (lhs.`_position` == rhs.`_position`) else {
             return false
         }
         return true
@@ -696,27 +696,16 @@ struct BipartiteMatching {
         hasher.combine(self.walker)
         hasher.combine(self.gift)
         hasher.combine(self.failed)
-        hasher.combine(self.`_value_pc_12`)
+        hasher.combine(self.`_position`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried, configuration: Configuration) throws -> Self {
-        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-        switch label {
-        case "nextLeft":
-            return .location0
-        case "scan":
-            return .location1
-        case "foundPath":
-            return .location2
-        case "augment":
-            return .location3
-        case "Done":
-            return .location4
-        default:
+        return Self._binding(_value: state, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> BipartiteMatching.Position in
+        guard let _position = BipartiteMatching.Position(rawValue: _label) else {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
-        }
-        return Self._binding(_value: state, _value_pc_12: try location(carried.stored_pc))
+        return _position
+                })(carried.stored_pc))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -831,79 +820,115 @@ struct BipartiteMatching {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.candidate
-            }, BipartiteMatching._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.current
-            }, BipartiteMatching._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.cursor
-            }, BipartiteMatching._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.failed
-            }, BipartiteMatching._nativeFormalVisit3)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.from
-            }, BipartiteMatching._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.gift
-            }, BipartiteMatching._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.owner
-            }, BipartiteMatching._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.partner
-            }, BipartiteMatching._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
-                model._value_pc_12
-            }, BipartiteMatching._nativeFormalVisit9)
+                model._position
+            }, BipartiteMatching._nativeFormalVisit1)
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.root
-            }, BipartiteMatching._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.seen
-            }, BipartiteMatching._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.via
-            }, BipartiteMatching._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.walker
-            }, BipartiteMatching._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -946,12 +971,12 @@ struct BipartiteMatching {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value_pc_12: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
+            let _position: BipartiteMatching.Position = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
                     try SwiftTLA._nativeFormalProjection([])
                 }) {
-                _ControlLocation.location0
+                BipartiteMatching.Position.`nextLeft`
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value_pc_12: _value_pc_12))
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
         return result
@@ -1044,7 +1069,7 @@ struct BipartiteMatching {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
+        guard SwiftTLA._nativeEqual(state._position, BipartiteMatching.Position.`nextLeft`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -1053,13 +1078,13 @@ struct BipartiteMatching {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`nextLeft`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location1
+            _to = BipartiteMatching.Position.`scan`
         } else {
-            _to = _ControlLocation.location4
+            _to = BipartiteMatching.Position.`finished`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -1068,7 +1093,7 @@ struct BipartiteMatching {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
+        guard SwiftTLA._nativeEqual(state._position, BipartiteMatching.Position.`scan`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -1077,13 +1102,13 @@ struct BipartiteMatching {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location1
+            _to = BipartiteMatching.Position.`scan`
         } else {
-            _to = _ControlLocation.location2
+            _to = BipartiteMatching.Position.`foundPath`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -1092,7 +1117,7 @@ struct BipartiteMatching {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
+        guard SwiftTLA._nativeEqual(state._position, BipartiteMatching.Position.`foundPath`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -1101,13 +1126,13 @@ struct BipartiteMatching {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`foundPath`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location3
+            _to = BipartiteMatching.Position.`augment`
         } else {
-            _to = _ControlLocation.location4
+            _to = BipartiteMatching.Position.`finished`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -1116,7 +1141,7 @@ struct BipartiteMatching {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
+        guard SwiftTLA._nativeEqual(state._position, BipartiteMatching.Position.`augment`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -1125,13 +1150,13 @@ struct BipartiteMatching {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`augment`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location3
+            _to = BipartiteMatching.Position.`augment`
         } else {
-            _to = _ControlLocation.location0
+            _to = BipartiteMatching.Position.`nextLeft`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_12: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -1146,40 +1171,8 @@ struct BipartiteMatching {
             try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
             }) { _next, _choices in
 
-            let candidate = Self._binding(_value: _next, _value_pc_12: state._value_pc_12)
+            let candidate = Self._binding(_value: _next, _position: state._position)
             try visit(candidate, nil, _choices)
-        }
-    }
-
-    private static func _authoredPosition(_ location: _ControlLocation) -> BipartiteMatching.Position {
-        switch location {
-        case .location0:
-            return .`nextLeft`
-        case .location1:
-            return .`scan`
-        case .location2:
-            return .`foundPath`
-        case .location3:
-            return .`augment`
-        case .location4:
-            return .finished
-        }
-    }
-
-    private static func _authoredLocation(_ position: BipartiteMatching.Position)
-        -> _ControlLocation {
-        switch position {
-        case .`nextLeft`:
-            return .location0
-        case .`scan`:
-            return .location1
-        case .`foundPath`:
-            return .location2
-        case .`augment`:
-            return .location3
-        case .finished:
-            return .location4
-
         }
     }
 
@@ -1379,7 +1372,7 @@ struct BipartiteMatching {
     @discardableResult
     public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
         var _model = self
-        var _at = self._value_pc_12
+        var _at = self._position
         self.partner = []
         self.owner = []
         self.seen = []
@@ -1387,68 +1380,68 @@ struct BipartiteMatching {
         self.via = []
         self.cursor = []
         defer {
-            self = Self._binding(_value: _model, _value_pc_12: _at)
+            self = Self._binding(_value: _model, _position: _at)
         }
         var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
         while true {
             switch _at {
-            case .location0:
+            case .`nextLeft`:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "nextLeft")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "nextLeft") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`nextLeft`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-        let _to: _ControlLocation
+        let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location1
+            _to = BipartiteMatching.Position.`scan`
         } else {
-            _to = _ControlLocation.location4
+            _to = BipartiteMatching.Position.`finished`
         }
         _at = _to
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location1:
+        _model._swiftTLAPosition = _at
+            case .`scan`:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "scan") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-                let _to: _ControlLocation
+                let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location1
+            _to = BipartiteMatching.Position.`scan`
         } else {
-            _to = _ControlLocation.location2
+            _to = BipartiteMatching.Position.`foundPath`
         }
                 _at = _to
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location2:
+                _model._swiftTLAPosition = _at
+            case .`foundPath`:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "foundPath")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "foundPath") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`foundPath`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-                let _to: _ControlLocation
+                let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location3
+            _to = BipartiteMatching.Position.`augment`
         } else {
-            _to = _ControlLocation.location4
+            _to = BipartiteMatching.Position.`finished`
         }
                 _at = _to
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location3:
+                _model._swiftTLAPosition = _at
+            case .`augment`:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "augment")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "augment") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`augment`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-                let _to: _ControlLocation
+                let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location3
+            _to = BipartiteMatching.Position.`augment`
         } else {
-            _to = _ControlLocation.location0
+            _to = BipartiteMatching.Position.`nextLeft`
         }
                 _at = _to
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location4:
+                _model._swiftTLAPosition = _at
+            case .`finished`:
                 return steps
             }
             steps += 1
@@ -1489,7 +1482,7 @@ struct BipartiteMatching {
 
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-        self._value_pc_12 != _ControlLocation.location4
+        self._position != BipartiteMatching.Position.`finished`
     }
 
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1630,15 +1623,6 @@ struct BipartiteMatching {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-    }
-
     public typealias SystemModel = BipartiteMatching
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1678,13 +1662,13 @@ struct BipartiteMatching {
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .nextLeft, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location0), visit)
+            return try _visitSystemTurn(of: .nextLeft, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, BipartiteMatching.Position.`nextLeft`), visit)
         case 2:
-            return try _visitSystemTurn(of: .scan, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location1), visit)
+            return try _visitSystemTurn(of: .scan, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, BipartiteMatching.Position.`scan`), visit)
         case 3:
-            return try _visitSystemTurn(of: .foundPath, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location2), visit)
+            return try _visitSystemTurn(of: .foundPath, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, BipartiteMatching.Position.`foundPath`), visit)
         case 4:
-            return try _visitSystemTurn(of: .augment, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_12, _ControlLocation.location3), visit)
+            return try _visitSystemTurn(of: .augment, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, BipartiteMatching.Position.`augment`), visit)
         default:
             return
         }
@@ -1715,13 +1699,13 @@ struct BipartiteMatching {
     public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _turn.turn {
         case 1:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+            return self._swiftTLAPosition == BipartiteMatching.Position.`nextLeft`
         case 2:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+            return self._swiftTLAPosition == BipartiteMatching.Position.`scan`
         case 3:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+            return self._swiftTLAPosition == BipartiteMatching.Position.`foundPath`
         case 4:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3)
+            return self._swiftTLAPosition == BipartiteMatching.Position.`augment`
         default:
             return false
         }
@@ -1740,72 +1724,72 @@ struct BipartiteMatching {
         do {
         switch _turn {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+        guard _model._swiftTLAPosition == BipartiteMatching.Position.`nextLeft` else {
             return false
         }
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`nextLeft`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location1
+            _to = BipartiteMatching.Position.`scan`
         } else {
-            _to = _ControlLocation.location4
+            _to = BipartiteMatching.Position.`finished`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
 
         return true
         case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            guard _model._swiftTLAPosition == BipartiteMatching.Position.`scan` else {
             return false
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`scan`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location1
+            _to = BipartiteMatching.Position.`scan`
         } else {
-            _to = _ControlLocation.location2
+            _to = BipartiteMatching.Position.`foundPath`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
-        if !_includeStutters, _to == _ControlLocation.location1, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+        if !_includeStutters, _to == BipartiteMatching.Position.`scan`, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
             return false
         }
         return true
         case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
+            guard _model._swiftTLAPosition == BipartiteMatching.Position.`foundPath` else {
             return false
         }
             var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`foundPath`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location3
+            _to = BipartiteMatching.Position.`augment`
         } else {
-            _to = _ControlLocation.location4
+            _to = BipartiteMatching.Position.`finished`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
 
         return true
         case 4:
-            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location3) else {
+            guard _model._swiftTLAPosition == BipartiteMatching.Position.`augment` else {
             return false
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`augment`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: BipartiteMatching.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location3
+            _to = BipartiteMatching.Position.`augment`
         } else {
-            _to = _ControlLocation.location0
+            _to = BipartiteMatching.Position.`nextLeft`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
-        if !_includeStutters, _to == _ControlLocation.location3, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+        if !_includeStutters, _to == BipartiteMatching.Position.`augment`, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
             return false
         }
         return true
@@ -1830,41 +1814,10 @@ struct BipartiteMatching {
             })
     }
 
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, BipartiteMatching._nativeFormalVisit1)
-    }
-
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("nextLeft"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("foundPath"))
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("augment"))
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-
-    private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .location0:
-            try out.literal(BipartiteMatching._nativeFormalLiteral4)
-        case .location1:
-            try out.literal(BipartiteMatching._nativeFormalLiteral5)
-        case .location2:
-            try out.literal(BipartiteMatching._nativeFormalLiteral6)
-        case .location3:
-            try out.literal(BipartiteMatching._nativeFormalLiteral7)
-        case .location4:
-            try out.literal(BipartiteMatching._nativeFormalLiteral8)
-        }
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
+        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
+        try out.string(value.rawValue)
     }
 
     @_documentation(visibility: internal)
@@ -2169,6 +2122,21 @@ struct BipartiteMatching {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = try Configuration(leftCount: _sampled.leftCount, rightCount: _sampled.rightCount, offsets: _sampled.offsets, targets: _sampled.targets)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.leftCount == _sampled.leftCount && _mapped.rightCount == _sampled.rightCount && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return try Self._machineForRefinement(Self(_swiftTLAFields: (), partner: _mapped.partner, owner: _mapped.owner, seen: _mapped.seen, from: _mapped.from, via: _mapped.via, cursor: _mapped.cursor, root: _mapped.root, current: _mapped.current, candidate: _mapped.candidate, walker: _mapped.walker, gift: _mapped.gift, failed: _mapped.failed, configuration: _configuration), carrying: _carry(_snapshot), configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -2177,7 +2145,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("cf2f9d88ab6be0e2faaf0d11493e6dc015de92c6e677279082bc44c949604440", _build, [])
+        return ("5ce1d2d287cbf4dcf5b0383b427ac5c7590e5a85d2e5030c758330957f536b82", _build, [])
     }
 
     @_documentation(visibility: internal)
