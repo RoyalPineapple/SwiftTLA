@@ -176,40 +176,66 @@ jobs:
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
 
-  # SwiftPM runs the Deli test products in sequence. Give each chapter its own
-  # runner and run its complete product serially, even if another chapter fails.
+  # Share the Debug build across chapters. Each product still runs alone, serially.
   infinite-deli:
-    name: The Infinite Deli · ${{ matrix.chapter }}
+    name: The Infinite Deli · ${{ matrix.chapters }}
     needs: changes
     if: ${{ !cancelled() && !inputs.upstream_examples && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Chapter 1 can take 34 minutes to build cold and 12 minutes to run.
+    timeout-minutes: ${{ matrix.configuration == 'release' && 60 || 45 }}
     strategy:
       fail-fast: false
       matrix:
-        chapter: [Chapter01, Chapter02, Chapter03, Chapter04]
+        include:
+          - configuration: release
+            chapters: Chapter01
+          - configuration: debug
+            chapters: Chapter02 Chapter03 Chapter04
+    env:
+      CONFIGURATION: ${{ matrix.configuration }}
+      SWIFTTLA_DELI_CHAPTERS: ${{ matrix.chapters }}
+    defaults:
+      run:
+        working-directory: Documentation/TheInfiniteDeli
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Build and run the chapter tests
-        working-directory: Documentation/TheInfiniteDeli
+      - name: Identify the Swift toolchain
+        id: swift
         run: |
           set -euo pipefail
-          swift --version
-          # SwiftPM 6.4 on Linux can build a selected product without its test runner.
-          export SWIFTTLA_DELI_CHAPTER="${{ matrix.chapter }}"
-          # Chapter 1 visits one million states. Optimize the run and keep runtime assertions enabled.
-          configuration=debug
+          swift --version | tee "$RUNNER_TEMP/toolchain.txt"
+          echo "id=$(sha256sum "$RUNNER_TEMP/toolchain.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse the Deli dependency build
+        uses: actions/cache@v4
+        with:
+          path: Documentation/TheInfiniteDeli/.build
+          key: deli-${{ runner.arch }}-${{ steps.swift.outputs.id }}-${{ matrix.configuration }}-${{ hashFiles('Documentation/TheInfiniteDeli/Package.resolved') }}
+      - name: Build chapter tests and launchers together
+        timeout-minutes: ${{ matrix.configuration == 'release' && 40 || 15 }}
+        run: |
+          set -euo pipefail
           build=(-j 3)
-          if [[ "$SWIFTTLA_DELI_CHAPTER" == Chapter01 ]]; then
-            configuration=release
-            # Match the optimized Linux suites. Keep source locations without emitting full debug info.
+          if [[ "$CONFIGURATION" == release ]]; then
             build=(-j 4 -Xswiftc -gline-tables-only)
           fi
-          swift build --build-tests "${build[@]}" -c "$configuration" -Xswiftc -assert-config -Xswiftc Debug
-          stdbuf -oL -eL swift test -c "$configuration" --skip-build --no-parallel 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
-          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
+          swift build --build-tests "${build[@]}" -c "$CONFIGURATION" -Xswiftc -assert-config -Xswiftc Debug
+      - name: Run each chapter serially
+        timeout-minutes: ${{ matrix.configuration == 'release' && 20 || 30 }}
+        run: |
+          set -euo pipefail
+          result=0
+          for chapter in $SWIFTTLA_DELI_CHAPTERS; do
+            echo "::group::$chapter"
+            log="$RUNNER_TEMP/$chapter.log"
+            stdbuf -oL -eL swift test -c "$CONFIGURATION" --skip-build --no-parallel --test-product "$chapter" \
+              2>&1 | tee "$log" || result=1
+            grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log" || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
 
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
   # build and pass their tests here. Only Demo/MacApps needs a Mac.
@@ -459,14 +485,21 @@ jobs:
       # On Linux SwiftPM can build a selected product without its launcher. Build the aggregate
       # for the products assigned to this job, then reuse it for every filter and serial rerun.
       - name: Build test bundles and launchers
-        if: matrix.suite == 'ordinary' || matrix.suite == 'ordinary-testing' || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
+        if: startsWith(matrix.suite, 'ordinary') || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         timeout-minutes: 115
         run: |
           set -euo pipefail
           mkdir -p .build/test-diagnostics
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
-          swift build --build-tests --configuration debug -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
+          build=(swift build --build-tests --configuration debug)
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
+            build=(swift build --build-tests --configuration release -Xswiftc -enable-testing)
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              build=(bash scripts/run-with-swift-resource-monitor.sh "${build[@]}" -Xswiftc -gline-tables-only)
+            fi
+          fi
+          "${build[@]}" -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
             -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors \
             -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
             2>&1 | tee .build/test-diagnostics/ordinary-build.log
@@ -556,7 +589,7 @@ jobs:
           # its time limit measures the queue. The manual upstream lanes keep running one test at a time.
           order=(--experimental-maximum-parallelization-width 8)
           [[ '${{ matrix.suite }}' == ordinary* || '${{ matrix.suite }}' == tlc-backed ]] || order=(--no-parallel)
-          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then flags+=(-Xswiftc -enable-testing); fi
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then flags+=(--skip-build); fi
           if [[ "$configuration" == debug ]]; then
             read -ra products <<< "${SWIFTTLA_TEST_PRODUCTS:?missing product assignment}"
             : > .build/test-diagnostics/swift-test.log

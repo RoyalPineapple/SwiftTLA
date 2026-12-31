@@ -134,13 +134,19 @@ Each product runs in exactly one group and must pass at least one test.
 - `ordinary-temporal` runs both bounded temporal graph sweeps.
 
 Each job sets `SWIFTTLA_TEST_PRODUCTS` to its space-separated list of test targets.
-The Debug jobs build those targets and their Linux launchers together with
+The manifest keeps those tests, the published libraries and tools, and their
+dependencies. This prevents SwiftPM from building unrelated fixtures in each job.
+All three jobs build their tests and launchers together with
 `swift build --build-tests`. Each parallel or serial invocation runs with
 `--skip-build` and records its own Swift Testing events. Leave the variable
 unset for a full local run.
 
-A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
-machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
+The Infinite Deli builds Chapter 1 in Release and shares one Debug build across
+Chapters 2–4. Each chapter runs serially in its own test process. A failure in
+one Debug chapter still lets the other chapters run and fails the job.
+
+Draft pull requests run documentation, SwiftLint, `portable-spec`, the engine
+machines and the Deli chapters. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
 ready (or when `ci.yml` is dispatched by hand on its branch). `swift-tests` fails while any of them is
 skipped, so a draft can never pass the required checks.
 
