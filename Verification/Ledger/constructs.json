@@ -381,11 +381,19 @@
     {
       "id": "I5v",
       "title": "Allocate legal TLA declaration names for accepted fairness-token prefixes and letterless identifiers.",
-      "state": "open",
-      "tests": [],
-      "layers": [],
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
+          "suite": "TypedFiniteConstantTests",
+          "test": "exportsAClosedFiniteSetSettingUnderALegalName"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "Operator, module, constant/model-value, record-payload and explicit external-contract namespaces remain separate owned boundaries; general name correspondence remains open.",
-      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
+      "note": "Through @TLAModel and the gate: a setting named WF_/SF_-prefixed, letterless (`_`, `_1`) or after a standard name exports under a legal name distinct from its sibling, in the declaration, the configuration and every use."
     },
     {
       "id": "I5w",
@@ -434,38 +442,75 @@
     {
       "id": "I5y",
       "title": "Reserve predefined TLA names during physical declaration and binder allocation.",
-      "state": "open",
-      "tests": [],
-      "layers": [],
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
+          "suite": "TypedFiniteConstantTests",
+          "test": "exportsAClosedFiniteSetSettingUnderALegalName"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "Constants/model values and explicit module contracts retain separate encoding obligations.",
-      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
+      "note": "Through @TLAModel and the gate: settings named TRUE, FALSE, BOOLEAN, STRING, Len, Int, Nat, Init, Next, Spec, vars, Cardinality or IsFiniteSet export under a name that is not the predefined one."
     },
     {
       "id": "I5z",
       "title": "Allocate physical formal-instance namespaces while retaining source handles and IDs.",
       "state": "open",
-      "tests": [],
-      "layers": [],
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/Backends/TLA/ExportedNameTests.swift",
+          "suite": "ExportedNameTests",
+          "test": "libraryNamespace"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open.",
-      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
+      "note": "Through @TLAModel and the gate: a library namespace named Init, Next, Spec, vars, Len, TRUE, FALSE, BOOLEAN, STRING, WF_/SF_-prefixed or `_1` exports its functions under legal, parseable names. OPEN: a library function whose emitted name equals a model declaration's name is not yet covered."
     },
     {
       "id": "I5aa",
       "title": "Allocate module-file names consistently across headers, references and export metadata.",
-      "state": "open",
-      "tests": [],
-      "layers": [],
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/Backends/TLA/ExportedNameTests.swift",
+          "suite": "ExportedNameTests",
+          "test": "importedLibraryModuleName"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open.",
-      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
+      "note": "Through @TLAModel and the gate: a library imported under a module name that is prefixed, letterless or a standard module's name closes into the consumer's root module (file name, MODULE header, no EXTENDS/INSTANCE of it, closure valid); the export parses as TLA+, and the import is refused without the library."
     },
     {
       "id": "I5ab",
       "title": "Preserve record keys through legal TLA construction, access and configured-value transport.",
-      "state": "open",
-      "tests": [],
-      "layers": [],
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/Values/RecordFieldNameTests.swift",
+          "suite": "RecordFieldNameTests",
+          "test": "recordFieldNames"
+        },
+        {
+          "file": "Tests/SwiftTLATests/Values/RecordFieldNameTests.swift",
+          "suite": "RecordFieldNameTests",
+          "test": "emptyRecordIsRefused"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open.",
-      "note": "Discriminates bare from encoded field tokens, checks field values and access, and covers the empty record and eager evaluation of a failing unread field. The checked syntax assertions are not a TLC execution. Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
+      "note": "Through @TLAModel and the gate: bare TLA+ field names stay bare and others become string keys, in construction, access, EXCEPT update, enumerated domains and TypeOK; a failing unread field is still evaluated. TLA+ has no empty record, so a fieldless struct is refused at its declaration. The checked syntax assertions are not a TLC execution."
     },
     {
       "id": "I5ac",
@@ -479,11 +524,19 @@
     {
       "id": "I5ad",
       "title": "Preserve closed-constant source names and values through legal output symbols.",
-      "state": "open",
-      "tests": [],
-      "layers": [],
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
+          "suite": "TypedFiniteConstantTests",
+          "test": "exportsAClosedFiniteSetSettingUnderALegalName"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations.",
-      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
+      "note": "Through @TLAModel and the gate: a closed finite-set setting keeps its value {1, 2} and its sibling's {3} in the configuration, and its emitted name in Init and the assumption."
     },
     {
       "id": "I5ae",

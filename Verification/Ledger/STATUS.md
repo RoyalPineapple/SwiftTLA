@@ -10,8 +10,8 @@ Test references are checked against Swift source declarations.
 
 ## Summary
 
-- Rows: 121 (28 closed, 61 open, 32 retired)
-- Rows naming at least one test: 32
+- Rows: 121 (33 closed, 56 open, 32 retired)
+- Rows naming at least one test: 38
 - Closed rows naming no guarding test: 0
 - Problems found by this run: 0
 
@@ -89,15 +89,15 @@ These IDs are retained for historical reference.
 | `I5s` | Emit checked Int initialization failure-event sets across supported nondeterministic prefixes. | closed | 2/2 | ledger-tests | Order, multiplicity, other failure kinds and generic correspondence remain open. |
 | `I5t` | Keep runtime parameter constants distinct from generated declarations and project their actual formal names into generated configuration metadata. | closed | 1/1 | ledger-tests | General namespace and source/backend correspondence remain open. |
 | `I5u` | Check complete unprojected fairness clauses for Next, unbound actions and unbound action groups. | retired | 0/0 |  | Generic fairness meaning, source/metadata correspondence and checker soundness remain open. |
-| `I5v` | Allocate legal TLA declaration names for accepted fairness-token prefixes and letterless identifiers. | open | 0/0 |  | Operator, module, constant/model-value, record-payload and explicit external-contract namespaces remain separate owned boundaries; general name correspondence remains open. |
+| `I5v` | Allocate legal TLA declaration names for accepted fairness-token prefixes and letterless identifiers. | closed | 1/1 | ledger-tests | Operator, module, constant/model-value, record-payload and explicit external-contract namespaces remain separate owned boundaries; general name correspondence remains open. |
 | `I5w` | Allocate physical operator names without changing source lookup or operator identity. | closed | 3/3 | ledger-tests | Explicit contracts and general namespace/source/backend correspondence remain open. |
 | `I5x` | Preserve accepted model-parameter keyword names while allocating legal formal constants. | closed | 1/1 | ledger-tests | Arbitrary value encoding, explicit contracts and general name correspondence remain open. |
-| `I5y` | Reserve predefined TLA names during physical declaration and binder allocation. | open | 0/0 |  | Constants/model values and explicit module contracts retain separate encoding obligations. |
-| `I5z` | Allocate physical formal-instance namespaces while retaining source handles and IDs. | open | 0/0 |  | Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open. |
-| `I5aa` | Allocate module-file names consistently across headers, references and export metadata. | open | 0/0 |  | General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open. |
-| `I5ab` | Preserve record keys through legal TLA construction, access and configured-value transport. | open | 0/0 |  | Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open. |
+| `I5y` | Reserve predefined TLA names during physical declaration and binder allocation. | closed | 1/1 | ledger-tests | Constants/model values and explicit module contracts retain separate encoding obligations. |
+| `I5z` | Allocate physical formal-instance namespaces while retaining source handles and IDs. | open | 1/1 | ledger-tests | Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open. |
+| `I5aa` | Allocate module-file names consistently across headers, references and export metadata. | closed | 1/1 | ledger-tests | General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open. |
+| `I5ab` | Preserve record keys through legal TLA construction, access and configured-value transport. | closed | 2/2 | ledger-tests | Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open. |
 | `I5ac` | Preserve literal constructors in source keys and compilation fingerprints. | retired | 0/0 |  | General source-key injectivity, source/ID/backend interpretation and all complete six-link proof rows remain open. |
-| `I5ad` | Preserve closed-constant source names and values through legal output symbols. | open | 0/0 |  | Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations. |
+| `I5ad` | Preserve closed-constant source names and values through legal output symbols. | closed | 1/1 | ledger-tests | Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations. |
 | `I5ae` | Keep operational action errors out of completed model-failure observations. | closed | 2/2 | ledger-tests | Full error/source correspondence, complete event sites and prefixes, TLA observations and checker/kernel soundness remain open. |
 | `I5af` | Omit bounded loop bodies for literal or lexically known false Boolean filters. | retired | 0/0 |  | Generic filtering/effects, binding/type interpretation, full assembly and Swift/TLA correspondence remain open. |
 | `I5ag` | Preserve known per-index primitive predicates during bounded builder-loop assembly. | retired | 0/0 |  | Unhandled scalar spellings, contextual types, operator binding, effects, traps and full source/IR/backend correspondence remain open. |
