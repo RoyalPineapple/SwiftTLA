@@ -1832,7 +1832,7 @@
         "entryDisposition": "supported",
         "entryRule": "Membership for a supplied finite array and bulk enumeration are distinct. Bulk native enumeration of an infinite set fails explicitly.",
         "sources": [
-          "Sources/SwiftTLA/DSL/ActionStatements.swift#UnboundedDomain",
+          "Sources/SwiftTLA/Runtime/ActionStatements.swift#UnboundedDomain",
           "Sources/Compiler/Frontend/ModelParser.swift#collectionDomain"
         ],
         "relatedConstructs": [
