@@ -1,11 +1,4 @@
 @_documentation(visibility: internal)
-@inlinable public func _nativeSet<Values: Sequence, Result: SetAlgebra>(
-    _ values: Values, as _: Result.Type
-) -> Result where Values.Element == Result.Element {
-    Result(values)
-}
-
-@_documentation(visibility: internal)
 @inlinable public func _nativeSetContains<Members: SetAlgebra>(_ members: Members, _ member: Members.Element) -> Bool {
     members.contains(member)
 }
@@ -15,20 +8,6 @@
     _ values: Values, _ transform: (Values.Element) throws -> Result
 ) rethrows -> [Result] {
     try values.map(transform)
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeSorted<Values: Sequence>(
-    _ values: Values, by order: (Values.Element, Values.Element) -> Bool
-) -> [Values.Element] {
-    values.sorted(by: order)
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeLexicographicallyPrecedes<Left: Sequence, Right: Sequence>(
-    _ left: Left, _ right: Right, by order: (Left.Element, Left.Element) -> Bool
-) -> Bool where Left.Element == Right.Element {
-    left.lexicographicallyPrecedes(right, by: order)
 }
 
 @_documentation(visibility: internal)
@@ -91,18 +70,4 @@
     _ entries: Entries, as _: ZeroBasedSequence<Value>.Type
 ) -> ZeroBasedSequence<Value> where Entries.Element == (Int, Value) {
     ZeroBasedSequence(uniqueKeysWithValues: entries)
-}
-
-@inlinable
-package func nativeDomainMatches<Function: _NativeFunctionStorage, Keys: Collection>(
-    _ function: Function, count: Int, expected keys: Keys
-) -> Bool where Function.Key == Keys.Element {
-    count == keys.count && keys.allSatisfy { function[$0] != nil }
-}
-
-@inlinable
-package func nativeIntegerDomainMatches<Keys: Collection>(_ keys: Keys, lower: Int, upper: Int) -> Bool where Keys.Element == Int {
-    guard !keys.isEmpty else { return lower > upper }
-    let last = lower.addingReportingOverflow(keys.count - 1)
-    return !last.overflow && last.partialValue == upper && keys.allSatisfy { lower <= $0 && $0 <= upper }
 }

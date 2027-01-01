@@ -19,10 +19,10 @@ let nativeStateProjectionPrefix = "_projected"
 struct SwiftEmitter {
     var branchLocations: [Int: String] { model.branchLocations }
     let model: MacroCompilation
+    /// The author's stored properties whose zero-based sequence must keep its keys `0..<count`.
+    let zeroBasedStateFields: Set<FieldID>
     /// The Swift name of each of the author's stored properties, by checked field.
     let stateMemberNames: [FieldID: String]
-    /// The author's stored properties whose zero-based sequence is checked for offsets `0..<count` when written.
-    let zeroBasedStateFields: Set<FieldID>
 
     let ownerQueries: Bool
     /// The steps whose enabledness the generated machine answers.
@@ -76,7 +76,7 @@ struct SwiftEmitter {
             if model.checked.fields[index].storage == .effects { return (id, Self.outputs) }
             return (id, "_value_" + model.checked.fields[index].name.unescapedSwift)
         })
-        // A stored zero-based sequence is checked for offsets 0..<count when written.
+        // A stored zero-based sequence must keep its keys 0..<count.
         zeroBasedStateFields = Set(model.api.variables.compactMap { field -> FieldID? in
             guard model.authoredHeader?.state != nil,
                   model.surface.zeroBasedSequenceFields.contains(field.argumentLabel) else { return nil }
@@ -116,12 +116,6 @@ struct SwiftEmitter {
 
     /// The name of the field the machine keeps for checked field `id`.
     func variable(_ id: FieldID) -> String { variableNames[id]! }
-
-    /// The author's stored property `id`, as the machine writes it back: a zero-based sequence is checked for offsets
-    /// `0..<count`.
-    func authoredStateValue(_ id: FieldID, from value: String) -> String {
-        zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
-    }
 
     /// Owned conditions read the holder's authored fields and continuation directly.
     var readsOwnedValue: Bool { model.directOwner }

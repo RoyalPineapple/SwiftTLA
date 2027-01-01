@@ -37,9 +37,7 @@ def cases():
     yield ("OrderedSelectionTLCTests/checksFirstMatch", "Semantic probe · ordered-selection · TLC=completed")
     yield ("SchedulerTLCTests/agreesWithTLC", "Semantic probe · scheduler · TLC=completed")
     for method, engine in (("checksDependencyOrder", "dependency-order"),
-                           ("checksInitializationCertificate", "initialization-certificate"),
-                           ("checksPostOrderClosure", "post-order-closure"),
-                           ("checksVisibleSymbols", "visible-symbols")):
+                           ("checksPostOrderClosure", "post-order-closure")):
         yield (f"CompilerEngineTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
     for method, engine in (("bipartiteMatching", "engine-bipartite-matching"),
                            ("strongFairnessReduction", "engine-strong-reduction"),

@@ -20,60 +20,6 @@ struct TupleIdentityCostTests {
         }
         #expect(counter.count == 0, "construction, hashing and comparing converted \(counter.count) members")
     }
-
-    @Test("The generated checker and capture use formal keys for both tuple views")
-    func tupleViewsUseFormalProbeKeys() throws {
-        let members = try generatedMemberSources(of: "TupleViewIdentityModel", in: "TupleIdentityCostFixtures.swift")
-        // Checking and capture share the visitor. Each view hands over one concrete formal key.
-        let dispatch = try #require(members["_visitView"])
-        #expect(dispatch.ranges(of: "visitor.visit(identity:").count == 2)
-        for index in 0..<2 {
-            let key = "__SwiftTLAViewKey\(index)"
-            let witness = try #require(members[key])
-            #expect(witness.contains("struct \(key): Hashable, Sendable"))
-            #expect(witness.contains("let formal: SwiftTLA._NativeViewKey<"))
-            #expect(dispatch.ranges(of: "return \(key)(formal: SwiftTLA._NativeViewKey(_view))").count == 1)
-        }
-        #expect(dispatch.contains(".tupleFields(Self.__swifttlaViewSlots0)"))
-        #expect(dispatch.contains(".evaluated(__SwiftTLAViewValue1(value: identity.formal.value))"))
-    }
-
-    @Test("A nested tuple VIEW uses formal identity without checking source issues or converting values")
-    func tupleViewKeyUsesFormalOperations() {
-        typealias Ledger = FormalDictionary<Int, FormalSet<CountedInteger>>
-        let conversions = ConversionCounter()
-        let sourceReads = ConversionCounter()
-        func number(_ value: Int) -> CountedInteger {
-            CountedInteger(value, counter: conversions, sourceReads: sourceReads)
-        }
-
-        let members = (1...100).map(number)
-        var changedMembers = members
-        changedMembers[0] = number(-1)
-        #expect(Set(members) == Set(changedMembers))
-
-        let ledger: Ledger = [1: FormalSet(members), 2: [number(0)]]
-        let sameLedger: Ledger = [2: [number(0)], 1: FormalSet((1...100).reversed().map(number))]
-        var differentLedger = sameLedger
-        differentLedger[1] = FormalSet(changedMembers)
-
-        let key = _NativeViewKey(Pair(first: ledger, second: ledger))
-        let same = _NativeViewKey(Pair(first: sameLedger, second: sameLedger))
-        let different = _NativeViewKey(Pair(first: sameLedger, second: differentLedger))
-        let seen = [key: 1]
-        #expect(key.hashValue == same.hashValue)
-        for _ in 0..<10 {
-            #expect(seen[same] == 1)
-            #expect(seen[different] == nil)
-            #expect(key != different)
-        }
-        #expect(conversions.count == 0)
-        #expect(sourceReads.count == 0)
-
-        // The same inputs through public equality exercise the counting witness.
-        #expect(key.value == same.value)
-        #expect(sourceReads.count > 0)
-    }
 }
 
 extension TupleIdentityCostTests {

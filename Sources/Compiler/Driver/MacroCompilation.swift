@@ -33,7 +33,7 @@ package struct GeneratedSurface: Sendable {
     }
     package var actionCases: [String: ActionCase] = [:]
     package var constrainedConfigurationFields: Set<String> = []
-    /// The stored properties the author declares as a `ZeroBasedSequence`, by name: a write checks offsets `0..<count`.
+    /// The stored properties the author declares as a `ZeroBasedSequence`, by name: their keys must stay `0..<count`.
     package var zeroBasedSequenceFields: Set<String> = []
     /// The stored properties the author declares as a `FormalString`, which keeps its exact spelling: the start leaves
     /// them as written, where it puts a Swift `String` in its canonical form.
