@@ -24,7 +24,7 @@ extension SwiftEmitter {
     mutating func refinementDeclarations() throws -> [DeclSyntax] {
         var checks: [String] = []
         for refinement in program.generatedRefinements {
-            let property = propertyCases[refinement.id]!
+            let property = try propertyCase(named: refinement.name)
             guard let getter = model.surface.refinementGetters[refinement.name] else {
                 throw unsupported("refinement '\(refinement.name)' without its getter")
             }
@@ -47,7 +47,7 @@ extension SwiftEmitter {
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         return try nativeDeclarations("""
         public static var refinementProperties: [Property] {
-            [\(try program.generatedRefinements.map { ".\(try propertyCase($0.id))" }.joined(separator: ", "))]
+            \(propertyCases { $0.kind == .refinement })
         }
         public func _visitRefinements(\(checking), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
             \(body)

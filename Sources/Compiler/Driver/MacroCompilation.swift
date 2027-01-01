@@ -59,6 +59,8 @@ package struct GeneratedSurface: Sendable {
     package var actionLocations: [String: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.
     package var invariantLocations: [String: String] = [:]
+    /// The `@TLAName(label:)` of each claim and refinement that has one, by the name the author declared.
+    package var claimDisplayLabels: [String: String] = [:]
     /// The author's property behind each refinement, by the refinement's formal name. The generated check calls it.
     package var refinementGetters: [String: String] = [:]
     package var effectsType: String?
