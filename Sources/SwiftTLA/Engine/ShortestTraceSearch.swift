@@ -622,6 +622,8 @@ package struct ShortestTraceSearch {
             return walker != 0
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "28f305c2d6ba7c508c31952c285fd03e10a77dd98db74eced4d8d990b1df0b3e"
     }

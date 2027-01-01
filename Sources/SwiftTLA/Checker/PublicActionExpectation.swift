@@ -13,9 +13,14 @@ public struct PublicActionCheckFailure: Error, Sendable, CustomStringConvertible
 
 /// The generated model supplies its own State and Action as the generic arguments.
 public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendable {
+    /// How a public send fails without a fault: the model refuses it, and `reason` says why.
+    public enum Rejection: Equatable, Sendable {
+        case noMatchingSuccessor(reason: String)
+    }
+
     private enum Outcome: Sendable {
         case state(State)
-        case rejection(GeneratedMachineError)
+        case rejection(Rejection)
         case evaluation(NativeMachineEvaluationError)
     }
 
@@ -31,12 +36,13 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
         self.expected = expected
     }
 
+    /// Passes when `state` is one of the states that sending `action` from `start` can produce.
     public init(_ name: String = "", sending action: Action, from start: State, toProduce state: State) {
         self.init(name, action, start, .state(state))
     }
 
-    public init(_ name: String = "", sending action: Action, from start: State, toFailWith error: GeneratedMachineError) {
-        self.init(name, action, start, .rejection(error))
+    public init(_ name: String = "", sending action: Action, from start: State, toFailWith rejection: Rejection) {
+        self.init(name, action, start, .rejection(rejection))
     }
 
     public init(_ name: String = "", sending action: Action, from start: State, toFailWith error: NativeMachineEvaluationError) {
@@ -53,7 +59,7 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
     public static func _checkAll(_ expectations: [Self], make: (State) throws -> State) -> [PublicActionResult]
     where State: _PublicActionChecking, State.Action == Action {
         expectations.map {
-            $0._check(make: make, send: { try $0._step($1) }, state: { $0 }, same: State._sameFields)
+            $0._check(make: make, send: { try $0._sendOutcomes($1) }, state: { $0 }, same: State._sameFields)
         }
     }
 
@@ -66,7 +72,6 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
         switch expected {
         case .state(let wanted): target = try state(wanted)
         case .rejection(.noMatchingSuccessor): target = nil
-        case .rejection(let error): throw FormalPublicActionContract.unsupported(reference.name, "\(error)")
         case .evaluation(.integerOverflow(let operation, let operands)):
             target = nil
             overflow = (operation, operands)
@@ -76,76 +81,89 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
             target: target, overflow: overflow)
     }
 
+    /// `send` gives every distinct state one public send of the action reaches, in the model's order, and throws when
+    /// the send is refused or faults. It never changes the machine.
     @_documentation(visibility: internal)
-    public func _check<M: StateMachine>(make: (State) throws -> M, send: (inout M, Action) throws -> Void,
+    public func _check<M: StateMachine>(make: (State) throws -> M, send: (M, Action) throws -> [M],
                                         state: (M) -> State, same: (State, State) -> Bool = (==)) -> PublicActionResult
     where State: Equatable & GeneratedModelFields {
         func describe(_ value: State) -> String {
             "\(State.self)(\(value._nativeReportFields))"
         }
         func kind(_ error: any Error) -> PublicActionVerdict.Kind {
-            switch error as? GeneratedMachineError {
-            case .noMatchingSuccessor: return .noSuccessor
-            case .ambiguousAction: return .ambiguous
-            default:
-                return (error as? NativeMachineEvaluationError)?.isModelEvaluationFailure == true
-                    ? .evaluationFailure : .unsupported
-            }
+            if case .noMatchingSuccessor = error as? GeneratedMachineError { return .noSuccessor }
+            return (error as? NativeMachineEvaluationError)?.isModelEvaluationFailure == true
+                ? .evaluationFailure : .unsupported
         }
-        func verdict(expected: PublicActionVerdict.Kind, observed: PublicActionVerdict.Kind, matches: Bool,
-                     unchanged: Bool) -> PublicActionResult.Verdict {
-            switch PublicActionVerdict.decide(expected: expected, observed: observed, matches: matches, unchanged: unchanged) {
+        func verdict(expected: PublicActionVerdict.Kind, observed: PublicActionVerdict.Kind,
+                     matches: Bool) -> PublicActionResult.Verdict {
+            switch PublicActionVerdict.decide(expected: expected, observed: observed, matches: matches) {
             case .passed: .passed
             case .failed: .failed
             case .invalidStart: .invalidStart
             case .pending: preconditionFailure("Public action verdict has not been decided")
             }
         }
-        var machine: M
+        let machine: M
         do { machine = try make(start) } catch {
-            return .init(name: reference.name,
-                verdict: verdict(expected: .unsupported, observed: .invalidStart, matches: false, unchanged: true),
+            return .init(name: reference.name, verdict: verdict(expected: .unsupported, observed: .invalidStart, matches: false),
                 detail: "Could not initialize \(describe(start)): \(error)")
         }
-        let before = machine.snapshot
         let expectedKind: PublicActionVerdict.Kind
         let expectedText: String
         switch expected {
         case .state(let value):
             expectedKind = .state
-            expectedText = describe(value)
-        case .rejection(let error):
-            expectedKind = kind(error)
-            expectedText = String(describing: error)
+            expectedText = "one of the successors to be " + describe(value)
+        case .rejection(.noMatchingSuccessor(let reason)):
+            expectedKind = .noSuccessor
+            expectedText = String(describing: GeneratedMachineError.noMatchingSuccessor(reason: reason))
         case .evaluation(let error):
             expectedKind = kind(error)
             expectedText = error.description
         }
-        func result(_ observed: String, kind: PublicActionVerdict.Kind, matches: Bool, unchanged: Bool) -> PublicActionResult {
-            .init(name: reference.name, verdict: verdict(expected: expectedKind, observed: kind, matches: matches, unchanged: unchanged),
+        func result(_ observed: String, kind: PublicActionVerdict.Kind, matches: Bool) -> PublicActionResult {
+            .init(name: reference.name, verdict: verdict(expected: expectedKind, observed: kind, matches: matches),
                   detail: "One native send .\(action) from \(describe(start)); expected \(expectedText), observed \(observed)")
         }
         do {
-            try send(&machine, action)
-            let after = state(machine)
-            let matches: Bool = if case .state(let wanted) = expected { same(after, wanted) } else { false }
-            let description = expectedKind == .state ? describe(after) : "success with \(describe(after))"
-            return result(description, kind: .state, matches: matches, unchanged: false)
+            let successors = try send(machine, action).map(state)
+            let matches: Bool = if case .state(let wanted) = expected { successors.contains { same($0, wanted) } } else { false }
+            let listed = successors.map(describe).joined(separator: ", ")
+            let description = successors.count == 1 ? "the successor " + listed : "the successors " + listed
+            return result(description, kind: .state, matches: matches)
         } catch {
             let matches: Bool
             switch expected {
-            case .rejection(let wanted): matches = error as? GeneratedMachineError == wanted
+            case .rejection(.noMatchingSuccessor(let reason)):
+                matches = error as? GeneratedMachineError == .noMatchingSuccessor(reason: reason)
             case .evaluation(let wanted): matches = error as? NativeMachineEvaluationError == wanted
             case .state: matches = false
             }
-            let unchanged = machine.snapshot == before
-            return result("\(error) (\(unchanged ? "snapshot preserved" : "snapshot changed"))", kind: kind(error),
-                matches: matches, unchanged: unchanged)
+            return result(String(describing: error), kind: kind(error), matches: matches)
         }
     }
 }
 
-/// A request for exactly one public dispatch, with a successful target or a failure expectation.
+extension StateMachine {
+    /// Every distinct state that one public send of `action` reaches, in the order the model gives them: the outcomes a
+    /// checked step chooses among, without choosing. Throws `noMatchingSuccessor`, with the model's reasons, when the
+    /// send is refused, and the evaluation error when it faults. The machine does not change.
+    @_documentation(visibility: internal)
+    public func _sendOutcomes(_ action: Action) throws -> [Self] {
+        let refusals = RefusalReasons()
+        var seen = Set<Identity>()
+        var outcomes: [Self] = []
+        _ = try visitOccurrences(for: action, resuming: _AuthoredCursor(resuming: nil, refusals: refusals)) { step in
+            if seen.insert(step.successor.snapshot).inserted { outcomes.append(step.successor) }
+            return true
+        }
+        guard !outcomes.isEmpty else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusals.reason) }
+        return outcomes
+    }
+}
+
+/// A request for one public dispatch, with a state it can reach or a failure expectation.
 @_documentation(visibility: internal)
 public struct FormalPublicActionContract: Sendable {
     package let name: String

@@ -507,6 +507,8 @@ struct TarjanSplitter {
             outputs.split(into: groups)
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     public enum Property: Hashable, CaseIterable, Sendable {
         case stackHoldsOpenStates
         case groupsAreComponents

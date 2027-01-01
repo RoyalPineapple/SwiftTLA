@@ -276,6 +276,8 @@ public struct Driver<M: Model> {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     public init(receiver: M, inbox: Mailbox<Request>, outbox: Mailbox<Publication>, offers: [M.Input], tickets: [Int?]) {

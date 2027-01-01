@@ -633,6 +633,8 @@ package struct CheckVerdict {
             try SwiftTLA._when(report != .pending, "report != .pending does not hold")
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "cc27292cadb714b0e8453955478d4b1b29c8df842c5d3e4f9af8fb903ab4f66e"
     }

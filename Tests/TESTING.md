@@ -278,6 +278,9 @@ to find the broken result and refused message in the mutated services.
   - Public dispatch: run `PublicActionExpectationTests` with pinned tools.
     Its overflow and fold tests also exercise native assertions without the
     tools. Only a pinned run covers their formal comparisons.
+    `SeveralSuccessorExpectationTests` runs the exported probe of a send with
+    several successors in pinned TLC: it reaches each expected toss and rejects
+    the impossible one.
   - `EnablednessPartitionTLCTests` checks both initial branches of conditional step
     claims with pinned TLC. Finish becomes disabled and the owned pulse stays enabled.
   - Run `NativeEnablednessTests` and `ConjunctionFailureSelectionTests` with

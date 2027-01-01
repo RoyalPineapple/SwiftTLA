@@ -1046,6 +1046,8 @@ struct Explore {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     var _swiftTLATransport: SwiftTLA._InstalledTransport?

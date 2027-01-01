@@ -184,8 +184,7 @@ extension SwiftEmitter {
                 continue
             }
             let admit = "try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: \(label))"
-            let name = String(reflecting: action.swiftIdentifier.filter { $0 != "`" })
-            cases.append("\(pattern)\n\(admit)\ntry _runStep(.\(action.swiftIdentifier), named: \(name), at: \(label))")
+            cases.append("\(pattern)\n\(admit)\ntry _runStep(.\(action.swiftIdentifier), at: \(label))")
         }
         let source = """
         \(runToCompletionDocumentation)
@@ -223,13 +222,11 @@ extension SwiftEmitter {
     /// The step a run sends: the step `step(_:)` takes, on a copy of the state, with its errors as the run reports them.
     private var runStepDeclaration: String {
         """
-        private mutating func _runStep(_ action: Action, named name: \(nativeStringType), at location: \(nativeStringType)) throws {
+        private mutating func _runStep(_ action: Action, at location: \(nativeStringType)) throws {
             do {
                 try step(action)
             } catch SwiftTLA.GeneratedMachineError.noMatchingSuccessor {
                 throw SwiftTLA.RunToCompletionError.deadlock(location: location)
-            } catch SwiftTLA.GeneratedMachineError.ambiguousAction {
-                throw SwiftTLA.RunToCompletionError.ambiguousStep(location: location, enabledActions: [name])
             }
         }
         """
@@ -303,8 +300,7 @@ extension SwiftEmitter {
             let admit = "try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: \(label))"
             guard let step = inPlaceTurn(action, plan: plan) else {
                 usesSend = true
-                let name = String(reflecting: action.swiftIdentifier.filter { $0 != "`" })
-                let lines = [admit, store, "try _runStep(.\(action.swiftIdentifier), named: \(name), at: \(label))", load,
+                let lines = [admit, store, "try _runStep(.\(action.swiftIdentifier), at: \(label))", load,
                     hidden ? "_at = \(position)" : "", release]
                 cases.append(([pattern] + lines.filter { !$0.isEmpty }).joined(separator: "\n"))
                 continue

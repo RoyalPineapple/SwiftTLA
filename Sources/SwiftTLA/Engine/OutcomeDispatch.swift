@@ -314,6 +314,8 @@ package struct OutcomeDispatch {
         try SwiftTLA._when(phase != .visiting, "phase != .visiting does not hold")
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "6067b8e47bee1228de2551975e4c12220dc1387159e5f22e9aec5c400b4bcf32"
     }

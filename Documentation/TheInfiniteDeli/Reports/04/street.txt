@@ -1,7 +1,7 @@
 Street held, bounded: 2 customers at once. Every checked claim holds within the bound.
 
 Checked
-  Claims: customers.gotWhatTheyAskedFor held, customers.leftHungry reached, deli.NoQueueOverfill held, deli.NoUnacceptedMessage held, deli.everyBuzzerComesBack held, deli.kitchen.NoQueueOverfill held, deli.kitchen.NoUnacceptedMessage held, deli.kitchen.everySlipIsCalled held, deli.kitchen.firstInFirstOut held, deli.kitchen.neverOversold held, deli.noBuzzerTwice held, deli.rightSandwich held
+  Claims: customers.gotWhatTheyAskedFor held, customers.leftHungry reached, deli.NoQueueOverfill held, deli.NoStuckMailbox held, deli.NoUnacceptedMessage held, deli.everyBuzzerComesBack held, deli.kitchen.NoQueueOverfill held, deli.kitchen.NoStuckMailbox held, deli.kitchen.NoUnacceptedMessage held, deli.kitchen.everySlipIsCalled held, deli.kitchen.firstInFirstOut held, deli.kitchen.neverOversold held, deli.noBuzzerTwice held, deli.rightSandwich held
   Left out: none
   Constraints: none
   Fairness: strong self.handOver, weak self.nextPlease, weak deli.deliver_kitchen_outputs, weak deli.deliver_self__send_kitchen, weak deli.kitchen.deliver_van_outputs, weak deli.kitchen.deliver_self__send_van, weak deli.kitchen.self.prepare or call, weak deli.kitchen.van.arrive, weak deli.kitchen.van.serveAnother, weak customers[Customer1].collect or leave, weak customers[Customer1].lookUp, weak customers[Customer2].collect or leave, weak customers[Customer2].lookUp

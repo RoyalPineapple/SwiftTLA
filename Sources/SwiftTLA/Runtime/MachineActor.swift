@@ -95,7 +95,7 @@ public actor MachineActor<Machine: ActorMachine> {
 
     private var machine: Machine
     private let picker: ChoicePicker
-    private var schedule = _TurnOrder()
+    private var schedule: _TurnOrder
     private let services: ServiceCalls?
     private let observer: (@Sendable (CommittedStep<Machine>) -> Void)?
     private var stopReason: MachineActorError.StopReason?
@@ -127,6 +127,7 @@ public actor MachineActor<Machine: ActorMachine> {
          observer: (@Sendable (CommittedStep<Machine>) -> Void)? = nil, handler: Handler?) async throws {
         var generator = generator
         self.machine = machine
+        schedule = _TurnOrder(resuming: machine._swiftTLATurns)
         picker = ChoicePicker(using: &generator)
         services = gateway.map { ServiceCalls(gateway: $0) }
         self.observer = observer

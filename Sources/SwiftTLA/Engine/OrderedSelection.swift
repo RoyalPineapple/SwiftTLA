@@ -187,6 +187,8 @@ package struct OrderedSelection {
         try SwiftTLA._when(finished, "finished does not hold")
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "bc2e1446802ac9b156934b38b40f343ab461e4c9c59160ba44e0a43bdce216e0"
     }

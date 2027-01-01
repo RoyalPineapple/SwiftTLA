@@ -536,6 +536,7 @@ extension AliasedSites {
     static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
+    static var stuckMailbox: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output {
         throw ModelCompositionError.missingBinding(Model.self, "output")
     }

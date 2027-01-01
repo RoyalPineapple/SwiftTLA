@@ -118,6 +118,8 @@ public struct SystemSnapshot<Spec: SystemSpecification>: StateMachine, Hashable 
     public var snapshot: Self { self }
     private(set) var owner: NetworkOwner
     private(set) var transport: WireStorage
+    @_documentation(visibility: internal)
+    public var _swiftTLATurns = _TurnMemory()
 
     /// Expose the stored value without probing idleness or stepping any receiver.
     var applicationValue: Spec.Model {
@@ -940,7 +942,9 @@ extension SystemMemberModel {
         isolation: isolated any Actor = #isolation
     ) throws -> MachineSession<SystemSnapshot<S>>
         where _SwiftTLACheckerSubject == SystemSnapshot<S> {
-        try SystemSnapshot<S>._ownedProjection(self, binding: .root).connect(receive, isolation: isolation)
+        var subject = try SystemSnapshot<S>._ownedProjection(self, binding: .root)
+        subject._swiftTLATurns = _swiftTLATurns
+        return subject.connect(receive, isolation: isolation)
     }
 
     @discardableResult
@@ -954,7 +958,11 @@ extension SystemMemberModel {
     public mutating func send<S: SystemSpecification>(_ input: S.Action, using generator: inout some RandomNumberGenerator) throws -> [S.Output]
         where _SwiftTLACheckerSubject == SystemSnapshot<S> {
         var subject = try SystemSnapshot<S>._ownedProjection(self, binding: .root)
-        defer { self = subject.applicationValue }
+        subject._swiftTLATurns = _swiftTLATurns
+        defer {
+            self = subject.applicationValue
+            _swiftTLATurns = subject._swiftTLATurns
+        }
         return try subject.send(input, using: &generator)
     }
 }

@@ -14,6 +14,7 @@ private struct InterruptedCountdown: ActorMachine {
     typealias Output = BudgetCountdown.Output
 
     var countdown: BudgetCountdown
+    var _swiftTLATurns = _TurnMemory()
     let reads: Locked<[Int]>
     var snapshot: Int { countdown.remaining }
     var _liveState: Int {
