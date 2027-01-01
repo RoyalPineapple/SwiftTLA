@@ -379,6 +379,12 @@ package struct InsideRun {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
                 try out.integer(value)
             })
@@ -403,7 +409,6 @@ package struct InsideRun {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "leavesScope")!, input.`leavesScope`, { value, out in
                 try out.boolean(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1689,7 +1694,7 @@ package struct InsideRun {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, keeping: _sampled.keeping, limit: _sampled.limit, leavesScope: _sampled.leavesScope)
+        let _configuration = Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, keeping: _sampled.keeping, limit: _sampled.limit, leavesScope: _sampled.leavesScope)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.count == _sampled.count && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets && _mapped.keeping == _sampled.keeping && _mapped.limit == _sampled.limit && _mapped.leavesScope == _sampled.leavesScope else {
@@ -1707,7 +1712,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("4ad1faa461a931b34987779ef0f9ffff9d2f72fd9e1ae19b3c5acee9331903d7", _build, [])
+        return ("e806818e0c1063e91308b1c7d4a47121b12a4fdc81b57ddf2851ec71de1bd56a", _build, [])
     }
 
     @_documentation(visibility: internal)

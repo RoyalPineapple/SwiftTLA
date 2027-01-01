@@ -324,10 +324,15 @@ package struct OutcomeDispatch {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "alternatives")!, input.`alternatives`, { value, out in
                 try out.integer(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1382,7 +1387,7 @@ package struct OutcomeDispatch {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(alternatives: _sampled.alternatives)
+        let _configuration = Configuration(alternatives: _sampled.alternatives)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.alternatives == _sampled.alternatives else {
@@ -1408,7 +1413,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("2a5da02f0a0a133729330f619d5a1c2c37229d52c4ea9feba0cfebdddb71749c", _build, [])
+        return ("4e299ca34eb1a167101c679a57ecad16f26738ab362ee5a4e668414dc1989a33", _build, [])
     }
 
     @_documentation(visibility: internal)

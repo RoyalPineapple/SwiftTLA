@@ -260,6 +260,12 @@ package struct LinkedPartition {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "observations")!, input.`observations`, { value, out in
                 try out.sequence(value, { value1, out1 in
                         try out1.integer(value1)
@@ -280,7 +286,6 @@ package struct LinkedPartition {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1331,7 +1336,7 @@ package struct LinkedPartition {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(observations: _sampled.observations, offsets: _sampled.offsets, labels: _sampled.labels, targets: _sampled.targets)
+        let _configuration = Configuration(observations: _sampled.observations, offsets: _sampled.offsets, labels: _sampled.labels, targets: _sampled.targets)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.observations == _sampled.observations && _mapped.offsets == _sampled.offsets && _mapped.labels == _sampled.labels && _mapped.targets == _sampled.targets else {
@@ -1349,7 +1354,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("804281aa14a2e965a284492b9b67538b2a7ac8974e94f242f6901c8fc51da83f", _build, [])
+        return ("5761c38ece5b74d2681ffb572efa666838b3df9ad25d6355922382a432146bf9", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -679,6 +679,12 @@ package struct ProjectionReview {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "initialAllowed")!, input.`initialAllowed`, { value, out in
                 try out.sequence(value, { value1, out1 in
                         try out1.boolean(value1)
@@ -713,7 +719,6 @@ package struct ProjectionReview {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "fairnessUnavailable")!, input.`fairnessUnavailable`, { value, out in
                 try out.boolean(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2473,7 +2478,7 @@ package struct ProjectionReview {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(initialAllowed: _sampled.initialAllowed, offsets: _sampled.offsets, targets: _sampled.targets, redirects: _sampled.redirects, projections: _sampled.projections, fairnessCount: _sampled.fairnessCount, scope: _sampled.scope, fairnessUnavailable: _sampled.fairnessUnavailable)
+        let _configuration = Configuration(initialAllowed: _sampled.initialAllowed, offsets: _sampled.offsets, targets: _sampled.targets, redirects: _sampled.redirects, projections: _sampled.projections, fairnessCount: _sampled.fairnessCount, scope: _sampled.scope, fairnessUnavailable: _sampled.fairnessUnavailable)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.initialAllowed == _sampled.initialAllowed && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets && _mapped.redirects == _sampled.redirects && _mapped.projections == _sampled.projections && _mapped.fairnessCount == _sampled.fairnessCount && _mapped.scope == _sampled.scope && _mapped.fairnessUnavailable == _sampled.fairnessUnavailable else {
@@ -2491,7 +2496,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("e7e03373f9a8fc3e95d0bf6f6e60f66e7983146f7f052e90cf864a5c15cafe8a", _build, [])
+        return ("2793f8c79d0fcaa0d2ca5d2a9b78885b9921f4700689bd47ec97e189e1939348", _build, [])
     }
 
     @_documentation(visibility: internal)

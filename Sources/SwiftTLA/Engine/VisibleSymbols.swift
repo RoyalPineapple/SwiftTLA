@@ -614,6 +614,12 @@ package struct VisibleSymbols {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "atomCount")!, input.`atomCount`, { value, out in
                 try out.integer(value)
             })
@@ -655,7 +661,6 @@ package struct VisibleSymbols {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2354,7 +2359,7 @@ package struct VisibleSymbols {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(atomCount: _sampled.atomCount, chainOffsets: _sampled.chainOffsets, chainAtoms: _sampled.chainAtoms, moduleCount: _sampled.moduleCount, localOffsets: _sampled.localOffsets, locals: _sampled.locals, edgeOffsets: _sampled.edgeOffsets, edgeTargets: _sampled.edgeTargets, edgeChains: _sampled.edgeChains)
+        let _configuration = Configuration(atomCount: _sampled.atomCount, chainOffsets: _sampled.chainOffsets, chainAtoms: _sampled.chainAtoms, moduleCount: _sampled.moduleCount, localOffsets: _sampled.localOffsets, locals: _sampled.locals, edgeOffsets: _sampled.edgeOffsets, edgeTargets: _sampled.edgeTargets, edgeChains: _sampled.edgeChains)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.atomCount == _sampled.atomCount && _mapped.chainOffsets == _sampled.chainOffsets && _mapped.chainAtoms == _sampled.chainAtoms && _mapped.moduleCount == _sampled.moduleCount && _mapped.localOffsets == _sampled.localOffsets && _mapped.locals == _sampled.locals && _mapped.edgeOffsets == _sampled.edgeOffsets && _mapped.edgeTargets == _sampled.edgeTargets && _mapped.edgeChains == _sampled.edgeChains else {
@@ -2372,7 +2377,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("6e7e9f41ea9939db827a94dbd4c547248b87670788cd25222ca8aa8134d16b92", _build, [])
+        return ("4565adfa12427f64cc54a044f43ef137b7fa0a704710f4bf5f1c67c5f9d14168", _build, [])
     }
 
     @_documentation(visibility: internal)

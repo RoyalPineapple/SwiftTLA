@@ -410,6 +410,12 @@ public struct LeasePool {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "endpoint")!, input.`endpoint`, { value, out in
                 try out.integer(value)
             })
@@ -440,7 +446,6 @@ public struct LeasePool {
                         }
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1499,7 +1504,7 @@ public struct LeasePool {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(endpoint: _sampled.endpoint, tickets: _sampled.tickets, callers: _sampled.callers)
+        let _configuration = Configuration(endpoint: _sampled.endpoint, tickets: _sampled.tickets, callers: _sampled.callers)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.endpoint == _sampled.endpoint && _mapped.tickets == _sampled.tickets && _mapped.callers == _sampled.callers else {
@@ -1592,7 +1597,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("e8f6b6209452004e89560374ff0ddfe7aa7dfbd655ede0a725e715e33c8f2244", _build, [])
+        return ("5b5071363577fe5c28a781a7d117b0d43db5df673d696f9b8150658118f72e21", _build, [])
     }
 
     @_documentation(visibility: internal)

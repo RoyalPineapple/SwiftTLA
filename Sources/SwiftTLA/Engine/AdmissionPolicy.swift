@@ -590,6 +590,12 @@ package struct AdmissionPolicy {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "usesView")!, input.`usesView`, { value, out in
                 try out.boolean(value)
             })
@@ -626,7 +632,6 @@ package struct AdmissionPolicy {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "requestedExact")!, input.`requestedExact`, { value, out in
                 try out.boolean(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1946,7 +1951,7 @@ package struct AdmissionPolicy {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(usesView: _sampled.usesView, actionPermitted: _sampled.actionPermitted, stateAdmitted: _sampled.stateAdmitted, knownIdentity: _sampled.knownIdentity, redirected: _sampled.redirected, failed: _sampled.failed, reached: _sampled.reached, stopOnViolation: _sampled.stopOnViolation, stopOnReachability: _sampled.stopOnReachability, generated: _sampled.generated, word64: _sampled.word64, requestedExact: _sampled.requestedExact)
+        let _configuration = Configuration(usesView: _sampled.usesView, actionPermitted: _sampled.actionPermitted, stateAdmitted: _sampled.stateAdmitted, knownIdentity: _sampled.knownIdentity, redirected: _sampled.redirected, failed: _sampled.failed, reached: _sampled.reached, stopOnViolation: _sampled.stopOnViolation, stopOnReachability: _sampled.stopOnReachability, generated: _sampled.generated, word64: _sampled.word64, requestedExact: _sampled.requestedExact)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.usesView == _sampled.usesView && _mapped.actionPermitted == _sampled.actionPermitted && _mapped.stateAdmitted == _sampled.stateAdmitted && _mapped.knownIdentity == _sampled.knownIdentity && _mapped.redirected == _sampled.redirected && _mapped.failed == _sampled.failed && _mapped.reached == _sampled.reached && _mapped.stopOnViolation == _sampled.stopOnViolation && _mapped.stopOnReachability == _sampled.stopOnReachability && _mapped.generated == _sampled.generated && _mapped.word64 == _sampled.word64 && _mapped.requestedExact == _sampled.requestedExact else {
@@ -1964,7 +1969,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("ee495d97c391e0846ddab5cb58375b6deeff14d0d948d9062015891044801514", _build, [])
+        return ("e0c96016590fd657b77d68a8597dedfe297e35071f472e2fc97d44e7a5998dcc", _build, [])
     }
 
     @_documentation(visibility: internal)

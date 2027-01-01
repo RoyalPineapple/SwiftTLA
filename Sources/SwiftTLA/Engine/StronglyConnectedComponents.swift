@@ -513,6 +513,12 @@ package struct StronglyConnectedComponents {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
                 try out.integer(value)
             })
@@ -526,7 +532,6 @@ package struct StronglyConnectedComponents {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2095,7 +2100,7 @@ package struct StronglyConnectedComponents {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets)
+        let _configuration = Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.count == _sampled.count && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets else {
@@ -2113,7 +2118,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("b885986dfa3057cb0e7410022b99bb729b8eae8989889d85727f2552748ec2c1", _build, [])
+        return ("39482da04278500e83e0bc85bb3a27b8e50f4022c9c537b72bf0967ec97972e4", _build, [])
     }
 
     @_documentation(visibility: internal)

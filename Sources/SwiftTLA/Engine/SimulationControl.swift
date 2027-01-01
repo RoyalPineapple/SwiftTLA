@@ -840,13 +840,18 @@ struct SimulationControl {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "traceCount")!, input.`traceCount`, { value, out in
                 try out.integer(value)
             })
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "maximumDepth")!, input.`maximumDepth`, { value, out in
                 try out.integer(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -3006,7 +3011,7 @@ struct SimulationControl {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(traceCount: _sampled.traceCount, maximumDepth: _sampled.maximumDepth)
+        let _configuration = Configuration(traceCount: _sampled.traceCount, maximumDepth: _sampled.maximumDepth)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.traceCount == _sampled.traceCount && _mapped.maximumDepth == _sampled.maximumDepth else {
@@ -3024,7 +3029,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("14f47a1bb0b06b6bced6f02c8ea866f677089256e44cccbd4d189bc7abec1327", _build, [])
+        return ("aa8c1e41e7fd63cf4f22195c00d1250456b7b5e6cab93ab7be688fdbe3f6bb66", _build, [])
     }
 
     @_documentation(visibility: internal)

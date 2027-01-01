@@ -428,6 +428,12 @@ package struct CandidateIndex {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "hashes")!, input.`hashes`, { value, out in
                 try out.sequence(value, { value1, out1 in
                         try out1.integer(value1)
@@ -441,7 +447,6 @@ package struct CandidateIndex {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "linearLimit")!, input.`linearLimit`, { value, out in
                 try out.integer(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1726,7 +1731,7 @@ package struct CandidateIndex {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(hashes: _sampled.hashes, identities: _sampled.identities, linearLimit: _sampled.linearLimit)
+        let _configuration = Configuration(hashes: _sampled.hashes, identities: _sampled.identities, linearLimit: _sampled.linearLimit)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.hashes == _sampled.hashes && _mapped.identities == _sampled.identities && _mapped.linearLimit == _sampled.linearLimit else {
@@ -1744,7 +1749,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("3577ecad039842dec9feb28a1d7871ceb5748b51340cfb123f470967520db065", _build, [])
+        return ("8d3431959564b9f216c66e92f7f29a7436029c2bfce2ebe1bec62fde7af43806", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -447,6 +447,12 @@ package struct InitializationCertificate {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
                 try out.integer(value)
             })
@@ -478,7 +484,6 @@ package struct InitializationCertificate {
                         try out1.boolean(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1938,7 +1943,7 @@ package struct InitializationCertificate {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(count: _sampled.count, declared: _sampled.declared, entries: _sampled.entries, offsets: _sampled.offsets, reads: _sampled.reads, complete: _sampled.complete, independent: _sampled.independent)
+        let _configuration = Configuration(count: _sampled.count, declared: _sampled.declared, entries: _sampled.entries, offsets: _sampled.offsets, reads: _sampled.reads, complete: _sampled.complete, independent: _sampled.independent)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.count == _sampled.count && _mapped.declared == _sampled.declared && _mapped.entries == _sampled.entries && _mapped.offsets == _sampled.offsets && _mapped.reads == _sampled.reads && _mapped.complete == _sampled.complete && _mapped.independent == _sampled.independent else {
@@ -1956,7 +1961,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("905389b9bae5f3936e9f863ef36eb454f546effb6967c68d921ca50c524319e4", _build, [])
+        return ("708a97685827104d6f3e39e197bf4384b61b181adf6e93d5c804cb29885010ef", _build, [])
     }
 
     @_documentation(visibility: internal)

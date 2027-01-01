@@ -874,6 +874,12 @@ struct SystemScheduling {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "boxes")!, input.`boxes`, { value, out in
                 try out.integer(value)
             })
@@ -898,7 +904,6 @@ struct SystemScheduling {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "oldestFirst")!, input.`oldestFirst`, { value, out in
                 try out.boolean(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2800,7 +2805,7 @@ struct SystemScheduling {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(boxes: _sampled.boxes, senders: _sampled.senders, receivers: _sampled.receivers, processes: _sampled.processes, capacities: _sampled.capacities, oldestFirst: _sampled.oldestFirst)
+        let _configuration = Configuration(boxes: _sampled.boxes, senders: _sampled.senders, receivers: _sampled.receivers, processes: _sampled.processes, capacities: _sampled.capacities, oldestFirst: _sampled.oldestFirst)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.boxes == _sampled.boxes && _mapped.senders == _sampled.senders && _mapped.receivers == _sampled.receivers && _mapped.processes == _sampled.processes && _mapped.capacities == _sampled.capacities && _mapped.oldestFirst == _sampled.oldestFirst else {
@@ -2906,7 +2911,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("e4ea4da56fb54ae6f852c73189872047726a977eb4a90ab8ba4102987d25fd36", _build, [])
+        return ("595dba0662efcfa2acde4afd959da78111d89a71ea79afe2b03d080976dc307a", _build, [])
     }
 
     @_documentation(visibility: internal)

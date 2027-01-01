@@ -461,6 +461,12 @@ package struct DependencyOrder {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
                 try out.integer(value)
             })
@@ -474,7 +480,6 @@ package struct DependencyOrder {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2047,7 +2052,7 @@ package struct DependencyOrder {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets)
+        let _configuration = Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.count == _sampled.count && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets else {
@@ -2065,7 +2070,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("2a7a4cf0a320a54d8e6d38dcdf48736fbd949d237e82086701e968c36db1dc58", _build, [])
+        return ("8d45f776dd509ea27846442734eddd46f26ba1c08c13c6597dbf523deb5e2677", _build, [])
     }
 
     @_documentation(visibility: internal)

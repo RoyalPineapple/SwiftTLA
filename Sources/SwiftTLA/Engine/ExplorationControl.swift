@@ -503,10 +503,15 @@ struct ExplorationControl {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "budget")!, input.`budget`, { value, out in
                 try out.integer(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2321,7 +2326,7 @@ struct ExplorationControl {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(budget: _sampled.budget)
+        let _configuration = Configuration(budget: _sampled.budget)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.budget == _sampled.budget else {
@@ -2347,7 +2352,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("4b6d71e1a7dab4b36fc73b09524db59ff0795981a8a0d663128cd74b4919a530", _build, [])
+        return ("7328a007fd161ac82d6af07f77e1ca1152a358816c51942cf1797a5adba62169", _build, [])
     }
 
     @_documentation(visibility: internal)

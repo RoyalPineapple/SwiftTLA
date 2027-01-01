@@ -197,12 +197,17 @@ package struct OrderedSelection {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "matches")!, input.`matches`, { value, out in
                 try out.sequence(value, { value1, out1 in
                         try out1.boolean(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1076,7 +1081,7 @@ package struct OrderedSelection {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(matches: _sampled.matches)
+        let _configuration = Configuration(matches: _sampled.matches)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.matches == _sampled.matches else {
@@ -1094,7 +1099,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("1b02634d64a95e962c8562c7788e9d8910b9fa61d6ea587c135464233070ec66", _build, [])
+        return ("0d87628479cce4b732a98a51efa385ec4137ec718b3af02b41c1fcb91657290d", _build, [])
     }
 
     @_documentation(visibility: internal)

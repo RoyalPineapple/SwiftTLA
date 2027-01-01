@@ -521,6 +521,12 @@ package struct PostOrderClosure {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
                 try out.integer(value)
             })
@@ -539,7 +545,6 @@ package struct PostOrderClosure {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2153,7 +2158,7 @@ package struct PostOrderClosure {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, roots: _sampled.roots)
+        let _configuration = Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, roots: _sampled.roots)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.count == _sampled.count && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets && _mapped.roots == _sampled.roots else {
@@ -2171,7 +2176,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("a5754c4a533388a5b63f370ad5057e89a828bfe93db3ebc7baaca9ad8eb12f81", _build, [])
+        return ("83aae2e74a8c28a5fd79b26fa692062af9b336fd183e8b597ab7240ee9950ac2", _build, [])
     }
 
     @_documentation(visibility: internal)

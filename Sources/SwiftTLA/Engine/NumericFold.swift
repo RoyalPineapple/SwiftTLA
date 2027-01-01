@@ -302,6 +302,12 @@ package struct NumericFold {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "operands")!, input.`operands`, { value, out in
                 try out.sequence(value, { value1, out1 in
                         try out1.integer(value1)
@@ -313,7 +319,6 @@ package struct NumericFold {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "maximum")!, input.`maximum`, { value, out in
                 try out.integer(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1561,7 +1566,7 @@ package struct NumericFold {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(operands: _sampled.operands, minimum: _sampled.minimum, maximum: _sampled.maximum)
+        let _configuration = Configuration(operands: _sampled.operands, minimum: _sampled.minimum, maximum: _sampled.maximum)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.operands == _sampled.operands && _mapped.minimum == _sampled.minimum && _mapped.maximum == _sampled.maximum else {
@@ -1579,7 +1584,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("83f96573b9c8de82f414d806d0515e394e87759fe540fc08af864fcf6d208c4b", _build, [])
+        return ("9ba752475a9d61ac95e83478bc09db96f8aa275ee386f477321dcb0982a3aae5", _build, [])
     }
 
     @_documentation(visibility: internal)
