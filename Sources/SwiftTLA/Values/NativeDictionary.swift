@@ -8,15 +8,24 @@ extension _NativeDictionary: FormalDictionaryValue where Key: TLAValueType & Has
 public protocol _NativeFunctionStorage {
     associatedtype Key
     associatedtype Value
-    subscript(key: Key) -> Value? { get set }
+    subscript(key: Key) -> Value? { get }
+    /// Generated code's write, which may add or remove a key: a `ZeroBasedSequence` offers no such write to authors.
+    subscript(_storage key: Key) -> Value? { get set }
     init()
     @discardableResult
-    mutating func updateValue(_ value: Value, forKey key: Key) -> Value?
+    mutating func _updateValue(_ value: Value, forKey key: Key) -> Value?
     /// Replaces the value of a key the function already maps, in place; an absent key leaves it unchanged.
     mutating func replaceValue(_ value: Value, forKey key: Key)
 }
 
 extension Dictionary: _NativeFunctionStorage {
+    @inlinable public subscript(_storage key: Key) -> Value? {
+        get { self[key] }
+        set { self[key] = newValue }
+    }
+    @inlinable @discardableResult public mutating func _updateValue(_ value: Value, forKey key: Key) -> Value? {
+        updateValue(value, forKey: key)
+    }
     @inlinable public mutating func replaceValue(_ value: Value, forKey key: Key) {
         if let index = index(forKey: key) { values[index] = value }
     }
@@ -36,6 +45,13 @@ extension Dictionary: _NativeFiniteFunction where Value: Hashable {
 @_documentation(visibility: internal)
 public struct _NativeDictionary<KeyIdentity: _NativeSetIdentity, ValueIdentity: _NativeSetIdentity>:
     Hashable, Sendable, Sequence, ExpressibleByDictionaryLiteral, _NativeFiniteFunction {
+    @inlinable public subscript(_storage key: Key) -> Value? {
+        get { self[key] }
+        set { self[key] = newValue }
+    }
+    @inlinable @discardableResult public mutating func _updateValue(_ value: Value, forKey key: Key) -> Value? {
+        updateValue(value, forKey: key)
+    }
     public typealias Key = KeyIdentity.IdentifiedValue
     public typealias Value = ValueIdentity.IdentifiedValue
     public typealias KeySet = _NativeSet<KeyIdentity>

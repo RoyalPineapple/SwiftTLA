@@ -14,7 +14,7 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     _ function: Source, key: (SourceKey) throws -> Target.Key, value: (SourceValue) throws -> Target.Value
 ) rethrows -> Target where Source.Element == (key: SourceKey, value: SourceValue) {
     var result = Target()
-    for entry in function { result[try key(entry.key)] = try value(entry.value) }
+    for entry in function { result[_storage: try key(entry.key)] = try value(entry.value) }
     return result
 }
 
@@ -628,7 +628,7 @@ public enum _NativeMachineOperations: Sendable {
         var seen = Result()
         return (keys, range.filter { value in
             var function = Result.Element()
-            function.updateValue(value, forKey: key)
+            function._updateValue(value, forKey: key)
             return seen.insert(function).inserted
         })
     }
@@ -646,7 +646,7 @@ public enum _NativeMachineOperations: Sendable {
         // The last key changes fastest, the order the nested Cartesian product originally had.
         ChoiceEnumeration.forEachCombination(sizes: Array(repeating: values.count, count: keys.count), cardinality: cardinality) { script in
             var function = Result.Element()
-            for (key, digit) in zip(keys, script) { function.updateValue(values[digit], forKey: key) }
+            for (key, digit) in zip(keys, script) { function._updateValue(values[digit], forKey: key) }
             functions.append(function)
         }
         return Result(functions)
@@ -727,7 +727,7 @@ public enum _NativeMachineOperations: Sendable {
         while FiniteDomainOperations.needsSample(requested: count, picked: chosen.count) {
             try Task<Never, Never>.checkCancellation()
             var function = Result.Element()
-            for key in keys { function.updateValue(values.randomElement()!, forKey: key) }
+            for key in keys { function._updateValue(values.randomElement()!, forKey: key) }
             chosen.insert(function)
         }
         return chosen
@@ -922,7 +922,7 @@ public enum _NativeMachineOperations: Sendable {
     ) -> Function {
         guard function[key] != nil else { return function }
         var updated = function
-        updated[key] = value
+        updated[_storage: key] = value
         return updated
     }
 
@@ -940,7 +940,7 @@ public enum _NativeMachineOperations: Sendable {
         _ function: Function, key: Function.Key, value: Function.Value
     ) -> Function {
         var updated = function
-        updated.updateValue(value, forKey: key)
+        updated._updateValue(value, forKey: key)
         return updated
     }
 
@@ -951,7 +951,7 @@ public enum _NativeMachineOperations: Sendable {
     ) -> Function {
         guard function[key] != nil else { return function }
         var updated = function
-        updated[key] = nil
+        updated[_storage: key] = nil
         return updated
     }
 

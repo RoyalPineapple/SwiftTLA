@@ -901,36 +901,53 @@ public struct ZeroBasedSequence<Value: TLAValueType>: TLAValueType, Hashable, Se
 }
 
 // The function storage generated code computes with when the model stores this type.
-extension ZeroBasedSequence: Sequence, ExpressibleByDictionaryLiteral, _NativeFunctionStorage, _NativeFiniteFunction where Value: Hashable {
+//
+// A model can only make a sequence whose keys are `0..<count`: it starts empty or is built with `init(count:_:)`,
+// and it changes only the value at an offset it already has. There is no dictionary literal, subscript setter,
+// `updateValue` or `removeValue`, because each of those can leave a gap that TLA+'s `ZSequences` has no value for.
+extension ZeroBasedSequence: Sequence, _NativeFunctionStorage, _NativeFiniteFunction where Value: Hashable {
   public typealias Key = Int
   public typealias KeySet = Set<Int>
   public typealias Element = (key: Int, value: Value)
   public typealias Iterator = Dictionary<Int, Value>.Iterator
 
   @inlinable public func makeIterator() -> Iterator { _indexedValues.makeIterator() }
-  public init(dictionaryLiteral elements: (Int, Value)...) {
-    self.init(_function: Dictionary(uniqueKeysWithValues: elements))
+
+  /// The sequence of `elements`, the first at offset 0.
+  public init(_ elements: [Value]) {
+    self.init(_function: Dictionary(uniqueKeysWithValues: elements.enumerated().map { ($0.offset, $0.element) }))
   }
-  public init<S: Sequence>(uniqueKeysWithValues entries: S) where S.Element == (Int, Value) {
+
+  /// The sequence of `count` elements whose element at offset `i` is `element(i)`.
+  public init(count: Int, _ element: (Int) throws -> Value) rethrows {
+    var values: [Int: Value] = [:]
+    for offset in 0..<count { values[offset] = try element(offset) }
+    self.init(_function: values)
+  }
+
+  /// Generated code's constructor, which may compute a function with any keys; a stored one is checked.
+  @_documentation(visibility: internal)
+  public init<S: Sequence>(_uniqueKeysWithValues entries: S) where S.Element == (Int, Value) {
     self.init(_function: Dictionary(uniqueKeysWithValues: entries))
   }
   public var isEmpty: Bool { _indexedValues.isEmpty }
   public var keys: Dictionary<Int, Value>.Keys { _indexedValues.keys }
   public var values: Dictionary<Int, Value>.Values { _indexedValues.values }
-  public subscript(key: Int) -> Value? {
+  public subscript(key: Int) -> Value? { _indexedValues[key] }
+  /// Replaces the element at `offset`; an offset the sequence does not have leaves it unchanged.
+  public mutating func replaceValue(_ value: Value, forKey offset: Int) {
+    if let index = _indexedValues.index(forKey: offset) { _indexedValues.values[index] = value }
+  }
+
+  @_documentation(visibility: internal)
+  public subscript(_storage key: Int) -> Value? {
     get { _indexedValues[key] }
     set { _indexedValues[key] = newValue }
   }
+  @_documentation(visibility: internal)
   @discardableResult
-  public mutating func updateValue(_ value: Value, forKey key: Int) -> Value? {
+  public mutating func _updateValue(_ value: Value, forKey key: Int) -> Value? {
     _indexedValues.updateValue(value, forKey: key)
-  }
-  public mutating func replaceValue(_ value: Value, forKey key: Int) {
-    if let index = _indexedValues.index(forKey: key) { _indexedValues.values[index] = value }
-  }
-  @discardableResult
-  public mutating func removeValue(forKey key: Int) -> Value? {
-    _indexedValues.removeValue(forKey: key)
   }
 }
 

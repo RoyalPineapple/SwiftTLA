@@ -297,7 +297,7 @@ where Values.Element: Equatable {
 @inlinable public func _nativeDictionary<Entries: Sequence, Value: TLAValueType & Hashable>(
     _ entries: Entries, as _: ZeroBasedSequence<Value>.Type
 ) -> ZeroBasedSequence<Value> where Entries.Element == (Int, Value) {
-    ZeroBasedSequence(uniqueKeysWithValues: entries)
+    ZeroBasedSequence(_uniqueKeysWithValues: entries)
 }
 
 @_documentation(visibility: internal)

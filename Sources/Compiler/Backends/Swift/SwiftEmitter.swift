@@ -350,6 +350,11 @@ struct SwiftEmitter {
         return inferred ? name : "\(name)<\(try swiftType(key)), \(try swiftType(value))>"
     }
 
+    /// The constructor label that builds `type` from unique keys: a `ZeroBasedSequence` offers it only to generated code.
+    func uniqueKeysLabel(_ type: CompiledValueType) -> String {
+        typeDeclarations.zeroBasedCollections.contains(type) ? "_uniqueKeysWithValues" : "uniqueKeysWithValues"
+    }
+
     func variable(_ id: VariableID) -> String { variableNames[id]! }
 
     private enum AuthoredStateProjection {
@@ -740,7 +745,7 @@ struct SwiftEmitter {
            case .dictionary(let targetKey, let targetValue) = destination {
             let key = try projected("entry.key", from: sourceKey, to: targetKey)
             let item = try projected("entry.value", from: sourceValue, to: targetValue)
-            return "\(try dictionaryConstructor(destination))(uniqueKeysWithValues: (\(value)).map { entry in (\(key), \(item)) })"
+            return "\(try dictionaryConstructor(destination))(\(uniqueKeysLabel(destination)): (\(value)).map { entry in (\(key), \(item)) })"
         }
         if case .set(let input) = source, case .set(let output) = destination {
             return "\(try swiftType(destination))((\(value)).map { element in \(try projected("element", from: input, to: output)) })"

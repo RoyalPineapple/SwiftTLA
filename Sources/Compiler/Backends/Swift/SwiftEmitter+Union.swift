@@ -84,7 +84,7 @@ extension SwiftEmitter {
         case (.dictionary(let sourceKey, let sourceValue), .dictionary(let targetKey, let targetValue)):
             let key = try checkedView("entry.key", from: sourceKey, to: targetKey)
             let item = try checkedView("entry.value", from: sourceValue, to: targetValue)
-            return "\(try dictionaryConstructor(target))(uniqueKeysWithValues: try (\(value)).map { entry in (\(key), \(item)) })"
+            return "\(try dictionaryConstructor(target))(\(uniqueKeysLabel(target)): try (\(value)).map { entry in (\(key), \(item)) })"
         case (.tuple(let inputs), .array(let element)):
             let elements = try inputs.indices.map { index in
                 try checkedView(fieldRead("value", type: source, index: index), from: inputs[index], to: element)

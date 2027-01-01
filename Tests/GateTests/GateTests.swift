@@ -345,6 +345,10 @@ import Testing
         ("private(set) var items = []", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
         ("struct Node: Hashable { var value: Int; var children: [Node] }\n    private(set) var root: Node = Node(value: 0, children: [])",
             "The type `Node` is not in the subset.", "Node"),
+        ("private(set) var seq = ZeroBasedSequence<Int>(uniqueKeysWithValues: [(1, 5)])",
+            "Make a `ZeroBasedSequence` from an array, `ZeroBasedSequence<Int>([a, b])`, or with "
+                + "`ZeroBasedSequence<Int>(count: n) { offset in value }`, so its keys are `0..<n`.",
+            "ZeroBasedSequence<Int>(uniqueKeysWithValues: [(1, 5)])"),
         ("private(set) var count: Int = 0\n    static var initial: Self { .init(count: 1, count: 2) }", "Name each initial State field once.", "count: 2"),
         ("enum Phase: Int, CaseIterable { case waiting = true }\n    private(set) var count = 0",
             "An integer enum is `Int, CaseIterable` with decimal case values.", "Phase"),
