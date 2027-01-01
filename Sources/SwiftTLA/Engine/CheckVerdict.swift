@@ -634,7 +634,7 @@ package struct CheckVerdict {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "cc27292cadb714b0e8453955478d4b1b29c8df842c5d3e4f9af8fb903ab4f66e"
+        "75a35bc8306bfe011100eb1e65ef68e509a0298a72a6522d5307988406143c48"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -742,7 +742,7 @@ package struct CheckVerdict {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "cc27292cadb714b0e8453955478d4b1b29c8df842c5d3e4f9af8fb903ab4f66e"
+        "75a35bc8306bfe011100eb1e65ef68e509a0298a72a6522d5307988406143c48"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2141,7 +2141,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("eaefcc51cc04eb4c5e26ed772fea4ce947d101d424127e33161076a1b13bf177", _build, [])
+        return ("1f6f357577f4588b2220a9207f966099d20b8c3d2c054371547c1f77e6bb2bc0", _build, [])
     }
 
     @_documentation(visibility: internal)

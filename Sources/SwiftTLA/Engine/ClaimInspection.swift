@@ -346,7 +346,7 @@ struct ClaimInspection {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "b291595822e6db0799eee521de286c949c22a4e06e02352a66dd7ed30bf05d34"
+        "34a7943e22bb40446a7242a9c48b8a360117e97689c46094cd44b2b39bad253d"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1591,7 +1591,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("a92871ae46e8d023f849c9b34f0ebaf2d0503906253baaf4bcb52e8cbcfb31c3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ec7c1a492fd4710b40767ae4f2ff3938addda0ef6d54d5810f3fc1c6a5d59299", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

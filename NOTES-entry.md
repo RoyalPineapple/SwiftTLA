@@ -48,13 +48,14 @@ Frontend's source type resolver. No field reads `IRProgram` or `TLASpec`.
 | `swiftCollections`, `formalCollections`, `zeroBasedCollections`, `rejectCustomEquality`, `rejectFormalCollisions`, `containsSourceNominal` | `program.variableTypes`/`bindingTypes`/`enums` + surface type maps | emitter type spellings | **types** |
 | `requireAuthoredSteps` | `program.layout.variables` vs `authoredStruct` | validation only | **types**; the gate already refuses what it guards (a field not stored on the struct) |
 | `nativeEnabledActionIDs` | `program.behavior` lowered queries, temporal predicates, refinements, fairness | emitter `_enabled` tables | **exprs** (lowered `enabledActions`). Gate form: `Gate.EnabledReads` / `authoredStruct.reads` + `constraintInputs`/`transitionInputs` |
-| `requiresOldestFirst` | `program.behavior.fairness.isStrong` | emitter scheduling | **gate**: `checked.actions` fairness `.strong`/`.strongEach` or a strong `fairnessGroups` entry; left for the exprs slice, which owns the fairness emission it guards |
+| `requiresOldestFirst` | `program.behavior.fairness.isStrong` | system scheduling (`_requiresOldestFirst`) | **done**: an action, process, `@Fairness` group or the model's own fairness is `.strong`/`.strongEach` in `checked` |
 | `carriedFields`, `carriesStorage`, `projectsState` | `program.layout.variables` (non-`.source` origin) | `authoringMembers` (`modelInitializers`), emitter refinement storage | **types** (D5). Not equivalent to the gate today: the lowering stores no `pc` for a control-free loop (`AlgorithmLowering.needsProgramCounter`), the gate always has a `position` field. Changes with D5's author `Position` storage |
 | `hasMachine` | `program.layout.variables`, `program.behavior.actions`, `effectsType` | `emitMembers`, `authoringMembers`, `singleLinkedMembers` | **done**: `checked.fields`/`checked.actions` (`Gate.NativeStorage.hasMachine`'s rule); effects keep an `.effects` field |
-| `isSystemMember` | `program.layout.variables` vs `api` | `singleLinkedMembers`, emitter | **types** (`api`). Gate form: every checked field is `.state`/`.effects`, or the model has a process |
+| `isSystemMember` | `program.layout.variables` vs `api` | `singleLinkedMembers`, emitter | **done**: `namespace`. The old test (every lowered variable is a State field, the outputs or a process slot) holds for every checked field kind; a first gate form that refused member storage broke the own part of `ArrivalReview` |
 | `authoredStateIdentityFields`, `authoredConfigurationIdentityFields`, `authoredActionIdentityPayloads` | `program.enums.hasAliasedCases` over IR types | `generatedAttribute` (`@_TLAActionPayloads`, `@_TLAConfiguration`), State macro | **types**. Gate form: a `ModelType.enumeration` whose cases alias |
 | `formalName(of:)` (`MacroCompilation+FormalNames.swift`) | `program.layout` matched to `checked` + `FormalNames` | emitter | **types** |
 | `checked`, `formalNames` | gate, `FormalNames(checked)` | emitter | already gate |
+| `identity` (new; was `program.identity`, the digest of the canonical `TLASpec` encoding) | SHA-256 of the checked `Model`'s sorted-key JSON, the encoding the plugin's comparison artifact already digests | `_compilationIdentity`, `_configurationIdentity`, `CompiledModel.validatedIdentity` | **done**. Every consumer compares it with the generated value of the same build, so the value itself may change |
 
 ## Inside `verifiedModel`
 
@@ -87,5 +88,18 @@ Now:
 ## Still from the old parse after this slice
 
 Only `MacroCompilation.program` and what is derived from it above (all **exprs** or **types**), and
-`CompiledModel.parsedSpecification` / `specification` (test-only API). Once those slices land, `parseForExpansion`
+nothing else: `CompiledModel.parsedSpecification` and `specification` had no users and are deleted. Once those slices land, `parseForExpansion`
 can drop `parsed`, `ModelParser.ParseInput`, `effectBinding`, `armLocation` and the `Pipeline` calls.
+
+## What still needs the old parse after round 3, and which slice removes it
+
+- **types**: `api` (`GeneratedMachineAPI` from `program.layout`), `methods`/`inputActions`/`processTurnActions`/
+  `terminalActionName` (keyed by IR `ActionID`), `formalName(of:)`, the collection spellings and the equality checks,
+  the aliased-identity fields, `carriesStorage`/`projectsState` (with D5's `Position` storage), the surface's
+  `authoredRecords`/`customEqualityTypes`/`authoredConfigurationTypes`/`sourceSetIdentities` (Frontend type resolver).
+- **exprs**: `nativeEnabledActionIDs`, `program.behavior.fairnessProfiles`/`fairness`, invariants, temporal
+  properties, refinements, views, starts.
+- **Then the entry** (one commit once both merge): `MacroCompilation(program:surface:)` loses `program`;
+  `verifiedModel` stops calling `ModelParser.parse`, `Pipeline.lower`, `Pipeline.typedIR`; `ParsedModel.parsed`,
+  `ParseInput`, `effectBinding`, `armLocation`, `DeclarationLocations.offset(for:)` and `CompiledModel.program` go.
+  Lowering's `CompilationDiagnostic`s go with them: any model they refuse that the gate accepts is a gate gap.

@@ -291,7 +291,7 @@ package struct NumericFold {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
+        "488d57ed6d639e3785a1c432d3cba60fd24c78e90c09d6a37c7cc2f619f25fb9"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -385,7 +385,7 @@ package struct NumericFold {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
+        "488d57ed6d639e3785a1c432d3cba60fd24c78e90c09d6a37c7cc2f619f25fb9"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1574,7 +1574,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("5598bd259dbd291b6d45af1c3bbfdc567f17fdcc042fa52869442d2d88e1434b", _build, [])
+        return ("3674087ae927b8c32410920689100b3fbdefc9f69e5f1eff4e40b17d3e95ba6d", _build, [])
     }
 
     @_documentation(visibility: internal)

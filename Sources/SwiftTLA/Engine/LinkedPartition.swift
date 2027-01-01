@@ -248,7 +248,7 @@ package struct LinkedPartition {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
+        "80f5cb978ec43be805b1226101d6011bf5cadbeac89cf7e8f660b47a43307dbf"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -332,7 +332,7 @@ package struct LinkedPartition {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
+        "80f5cb978ec43be805b1226101d6011bf5cadbeac89cf7e8f660b47a43307dbf"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1344,7 +1344,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("f3b099986b3b135aa0bcdbcb35bbf1d0627d60932ef500e6eb190ebc96695d9b", _build, [])
+        return ("dc9988a90256b893f0157e272379dc8feda4009b7f84f84ef0ebdca23074500e", _build, [])
     }
 
     @_documentation(visibility: internal)

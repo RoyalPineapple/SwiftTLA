@@ -432,7 +432,7 @@ package struct InitializationCertificate {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "6778d73c6195e605cde316e7553a4baa3a23464f75ea6819d166cbc7bd90d7f3"
+        "f882554e8a600ef5686712c8a9ba8076366c972b450fc22db26cc6128d469f5b"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -545,7 +545,7 @@ package struct InitializationCertificate {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "6778d73c6195e605cde316e7553a4baa3a23464f75ea6819d166cbc7bd90d7f3"
+        "f882554e8a600ef5686712c8a9ba8076366c972b450fc22db26cc6128d469f5b"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1951,7 +1951,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("0a5d077fd6682c75c3c29226de36e358f735bb3b48622f90f8d3839db1dce592", _build, [])
+        return ("742a4f3150645cd112a3ccdd244098a6d13ce0d6bee92af62c24c3184a4597ff", _build, [])
     }
 
     @_documentation(visibility: internal)

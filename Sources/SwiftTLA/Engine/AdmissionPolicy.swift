@@ -570,7 +570,7 @@ package struct AdmissionPolicy {
         }
 
     fileprivate static var _configurationIdentity: String {
-        "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
+        "ba4807045e07a5c303c92278a7d30b6bc7eb15d0f3118af1d06b8af2402109f7"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -708,7 +708,7 @@ package struct AdmissionPolicy {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
+        "ba4807045e07a5c303c92278a7d30b6bc7eb15d0f3118af1d06b8af2402109f7"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1959,7 +1959,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("813dd2f8538906ab4b825e334276efe7d513a8a8278aee563c551e0c5f0a74b5", _build, [])
+        return ("42c843edaad3112addf36ed38d5e43c6d41d356002b097fd9a539cd8ddb37c68", _build, [])
     }
 
     @_documentation(visibility: internal)

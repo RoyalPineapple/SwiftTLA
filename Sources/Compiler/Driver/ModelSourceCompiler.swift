@@ -162,7 +162,7 @@ package enum ModelSourceCompiler {
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
         own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
-    ) throws -> (model: MacroCompilation, source: ParsedModel, specification: LoweredModule) {
+    ) throws -> (model: MacroCompilation, source: ParsedModel) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
@@ -224,7 +224,7 @@ package enum ModelSourceCompiler {
                 generated.memberSteps = own.memberSteps
                 generated.memberActions = own.memberActions
             }
-            return (try MacroCompilation(program: program, surface: generated), read, compilation)
+            return (try MacroCompilation(program: program, surface: generated), read)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -419,11 +419,6 @@ public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
     private let sourceMachinePath: String
 
-    /// The specification the syntax parser read from this model's source.
-    package let parsedSpecification: TLASpec
-    /// The compilation of `parsedSpecification` that `program` was resolved from.
-    package let specification: LoweredModule
-
     package var program: IRProgram { compilation.program }
 
     /// How the generated machine runs each action, with the argument checks that build a whole domain.
@@ -456,8 +451,6 @@ public struct CompiledModel: Sendable {
             armLocation: { location(from: $0, through: $1) },
             invariantLocation: { location(from: $0, through: $0) })
         compilation = verified.model
-        parsedSpecification = verified.source.specification
-        specification = verified.specification
         let sourceHost = Self.typePath(containing: Syntax(original))
         sourceMachinePath = sourceHost
     }
@@ -539,13 +532,13 @@ public struct CompiledModel: Sendable {
 
     /// Tie a native run to the same source declaration before choosing its formal checks.
     package func validatedIdentity<Scenario: ModelValidationScenario>(for scenario: Scenario) throws -> CompilationIdentity {
-        guard scenario.compilationIdentity == compilation.program.identity.value,
+        guard scenario.compilationIdentity == compilation.identity.value,
               emitsMachine(Scenario.Machine.self) else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
                 expected: compilation.typeName, actual: String(describing: Scenario.Machine.self),
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
-        return compilation.program.identity
+        return compilation.identity
     }
 }
 

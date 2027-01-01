@@ -178,7 +178,7 @@ extension SwiftEmitter {
         let fairnessNames = profiles.map { model.surface.authoredStruct?.fairnessGroups[$0.name] ?? $0.name }
         var hooks: [String] = ["""
         public static var _modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
-        public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
+        public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: model.identity.value)) }
         public static func _starts(configuration: \(configurationType), sampled: \(nativeBoolType))
             throws -> [Self] {
             \(hasRandomSubsetInitializer

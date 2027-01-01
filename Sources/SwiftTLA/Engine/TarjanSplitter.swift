@@ -554,7 +554,7 @@ struct TarjanSplitter {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "691eef2ef24752ba4368e4a6d15a1834d8559f93eb8c2f784d9a19dc770325fd"
+        "3be5f46f0afb6eb636a908495205ef5402b655382b76dab6fbf86c66c6c3c07f"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2285,7 +2285,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("10599b580c3996f270a2dc1247e1214418c66c03cca3e6f456c1feb0a3d7f512", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("66f101c8a611c2910841d4da72b18b087d086419309bd209fb0c1a4cc0cc4bce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -315,7 +315,7 @@ package struct OutcomeDispatch {
     }
 
     fileprivate static var _configurationIdentity: String {
-        "6067b8e47bee1228de2551975e4c12220dc1387159e5f22e9aec5c400b4bcf32"
+        "581478ccf8760415a62049ac7ef8fefe0e8ea36028a2f6fbb236621c6613461c"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -394,7 +394,7 @@ package struct OutcomeDispatch {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "6067b8e47bee1228de2551975e4c12220dc1387159e5f22e9aec5c400b4bcf32"
+        "581478ccf8760415a62049ac7ef8fefe0e8ea36028a2f6fbb236621c6613461c"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1403,7 +1403,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("b10125f9ff7da82d552d8de80e62674cb28b03d88bbc5491c81ce7afa5aa7c01", _build, [])
+        return ("ba556b49a23707515237c1aebe16fbfe54260dd81a07bae4cffbcb6c3792ca1a", _build, [])
     }
 
     @_documentation(visibility: internal)

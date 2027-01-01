@@ -417,7 +417,7 @@ package struct CandidateIndex {
     }
 
     fileprivate static var _configurationIdentity: String {
-        "269a886ed79e728d48e34910a3df67269d870b791f08e86287c37a5dc935a6d5"
+        "e46a8806dd52ef93b9e3b23a75b6d3d18ca80759685dced35edd38996f1b6d08"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -518,7 +518,7 @@ package struct CandidateIndex {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "269a886ed79e728d48e34910a3df67269d870b791f08e86287c37a5dc935a6d5"
+        "e46a8806dd52ef93b9e3b23a75b6d3d18ca80759685dced35edd38996f1b6d08"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1739,7 +1739,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("8014a4bab0d9bcb1e7c113b671acacb0c051e218e0012fc2cf6ef7ff1e281cca", _build, [])
+        return ("7a6e039d851bce7e4fb6469659aa42f69ab3e0071054816db999a6a4b9834669", _build, [])
     }
 
     @_documentation(visibility: internal)
