@@ -221,13 +221,21 @@ struct SwiftEmitter {
         typeDeclarations = types
         let processes = model.surface.authoredStruct?.processes ?? []
         processFields = Self.processFields(processes)
-        var names: [FieldID: String] = [:], unkept: [VariableID: String] = [:], lowered: [FieldID: VariableID] = [:]
+        var unkept: [VariableID: String] = [:], lowered: [FieldID: VariableID] = [:]
         for (id, name) in nativeVariableSlots(program.layout) {
-            guard let field = model.field(of: id) else { unkept[id] = name; continue }
-            names[field] = name
+            guard let field = model.field(of: id) else {
+                unkept[id] = program.layout.variables[id.ordinal].declaration.name == TransitionEffectCall.root ? Self.outputs : name
+                continue
+            }
             lowered[field] = id
         }
-        variableNames = names.merging(processFields.mapValues { Self.processFieldName($0, processes: processes) }) { $1 }
+        let kept = processFields
+        variableNames = Dictionary(uniqueKeysWithValues: model.checked.fields.indices.map { index in
+            let id = FieldID(index)
+            if let field = kept[id] { return (id, Self.processFieldName(field, processes: processes)) }
+            if model.checked.fields[index].storage == .effects { return (id, Self.outputs) }
+            return (id, "_value_" + model.checked.fields[index].name.unescapedSwift)
+        })
         unkeptSlots = unkept
         loweredVariables = lowered
         // A stored zero-based sequence is checked for offsets 0..<count when written.
@@ -451,8 +459,8 @@ struct SwiftEmitter {
         guard !prefix.isEmpty else { return variable(id) }
         guard let field = stateMemberNames[id] else {
             if readsOwnedValue {
-                guard let variable = loweredVariables[id],
-                      let value = heldControl(program.layout.variables[variable.ordinal], on: String(prefix.dropLast())) else {
+                let hidden: HiddenField = checked.fields[id.index].storage == .effects ? .outputs : .process(id)
+                guard let value = heldControl(hidden, on: String(prefix.dropLast())) else {
                     throw unsupported("a projected holder variable without authored storage")
                 }
                 return value

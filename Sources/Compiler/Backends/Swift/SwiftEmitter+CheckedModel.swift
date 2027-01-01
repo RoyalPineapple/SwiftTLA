@@ -26,6 +26,12 @@ extension SwiftEmitter {
         EmitterType(try checkedStateField(named: name).type, authored: model.surface.authoredStruct?.stateTypes[name])
     }
 
+    /// The type of the author's stored property `id`: its structure from the gate, its spelling as written.
+    func stateFieldType(_ id: FieldID) -> EmitterType {
+        let field = checked.fields[id.index]
+        return EmitterType(field.type, authored: model.surface.authoredStruct?.stateTypes[field.name.unescapedSwift])
+    }
+
     /// A state where no step can be taken is a deadlock, unless the model has no steps at all: a model with state and no
     /// steps is checked on its starting states.
     var checksDeadlock: Bool { !checked.actions.isEmpty }

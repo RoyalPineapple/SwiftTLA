@@ -38,7 +38,8 @@ extension SwiftEmitter {
                 values.append("\(label): \(stack.value)")
                 assignments[field.id] = stack.assignment
             } else {
-                let spelling = try hiddenFieldType(field)
+                guard let hidden = hiddenField(of: field) else { throw unsupported("a carried field the machine does not keep") }
+                let spelling = try self.type(of: hidden)
                 types.append("\(label): \(spelling)")
                 values.append("\(label): \(name)")
                 assignments[field.id] = storage
