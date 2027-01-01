@@ -793,8 +793,34 @@ jobs:
           test "$CLIENTS" = "$expected"
           test "$APPLE" = "$expected"
 
-  apple-platform-examples:
+  # Branch protection requires a check named apple-platform-examples. GitHub never evaluates a skipped job's
+  # `name:`, so when the macOS job is skipped (prose-only changes) the required name would never report and the
+  # pull request could not merge. This small job always runs and reports that name for it.
+  apple-platform-examples-status:
     name: ${{ github.event.pull_request.draft && 'Draft · apple-platform-examples' || (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · apple-platform-examples' || 'apple-platform-examples' }}
+    needs: [changes, apple-platform-examples]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the macOS apps to pass, or to be skipped for a draft, prose-only or supplement run
+        env:
+          RESULT: ${{ needs.apple-platform-examples.result }}
+          CHANGES: ${{ needs.changes.result }}
+          PROSE_ONLY: ${{ needs.changes.outputs.prose_only }}
+          TLC_ONLY: ${{ needs.changes.outputs.tlc_only }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
+        run: |
+          set -euo pipefail
+          echo "macOS apps: $RESULT"
+          [ "$RESULT" = success ] && exit 0
+          test "$CHANGES" = success
+          test "$RESULT" = skipped
+          [ "$PROSE_ONLY" = true ] || [ "$DRAFT" = true ] || [ "$TLC_ONLY" = true ]
+
+  apple-platform-examples:
+    # The required check name comes from apple-platform-examples-status, which also reports when this job is skipped.
+    name: macOS apps
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: changes
