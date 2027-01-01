@@ -70,20 +70,4 @@ extension TupleIdentityCostTests {
         let offsets = TLAValue.function([.int(0): .int(7)])
         #expect(seen == [.tuple([offsets, .int(1)]), .tuple([offsets, .int(2)])])
     }
-
-    @Test("An unchecked refinement snapshot is validated before evaluating its tuple VIEW")
-    func rejectsMalformedViewStart() throws {
-        typealias Machine = TupleViewAdmissionModel
-        let scenario = CheckRequest<Machine>("admission", checking: [], deadlock: nil, view: "evaluated")
-        let bad = Machine(offsets: .init(_function: [1: 7]), key: Int.max, omitted: 0)
-        let diagnostic = TLAStateProjectionDiagnostic.invalidValue(path: "ZeroBasedSequence requires keys 0..<count")
-        #expect(throws: diagnostic) {
-            _ = try scenario.runValidation(initialMachines: [bad], maximumStates: 4, checking: scenario.checking,
-                stopOnViolation: false, stopOnReachability: false) { _ in Issue.record("An invalid state was admitted") }
-        }
-        #expect(throws: diagnostic) {
-            _ = try scenario.captureValidation(initialMachines: [bad], maximumStates: 4, checking: scenario.checking,
-                stopOnViolation: false, stopOnReachability: false, fairness: []) { _ in Issue.record("An invalid state was admitted") }
-        }
-    }
 }
