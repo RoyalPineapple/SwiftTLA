@@ -306,7 +306,7 @@ extension LinkedStorageExpansionTests {
                     paired += 1
                 }
             }
-            """)
+            """, with: ["@TLAModel struct Lamp { private(set) var on = false; @Action mutating func flip() { on = !on } }"])
         try expectMember("lamps", type: "[MemberID<Lamp>:Lamp]", in: owner)
     }
 

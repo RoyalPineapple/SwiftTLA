@@ -99,7 +99,9 @@ struct PrimitiveChoiceProcessBindingTests {
                 }
             }
             """
-        try requiresRejection(source, model: "ProgressAliasBindingModel", token: written, reason: "'Progress' is declared in this scope.")
+        // The gate refuses a generic enum of the model's own, so a user's `Progress` never stands in for the library's.
+        try requiresRejection(source, model: "ProgressAliasBindingModel", token: "Progress",
+                              reason: "A generic enum is not in the subset.")
     }
 
     @Test("The original merge comparison advances on true, false and absent without changing the array frame")

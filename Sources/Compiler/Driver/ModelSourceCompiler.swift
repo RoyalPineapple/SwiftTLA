@@ -507,8 +507,14 @@ public struct CompiledModel: Sendable {
                 .needsTargetNames,
               case let target = Gate.checkedDeclaration(named: name, in: file, file: fileName) else { return nil }
         if let first = target.diagnostics.first,
-           let node = file.token(at: AbsolutePosition(utf8Offset: first.span.utf8.lowerBound)) {
-            return .refused(SourceParseDiagnostic(message: first.message, source: Syntax(node)))
+           let token = file.token(at: AbsolutePosition(utf8Offset: first.span.utf8.lowerBound)) {
+            // The refusal names a span; report the widest node that starts there and fits in it.
+            var node = Syntax(token)
+            while let parent = node.parent, parent.positionAfterSkippingLeadingTrivia == node.positionAfterSkippingLeadingTrivia,
+                  parent.endPositionBeforeTrailingTrivia.utf8Offset <= first.span.utf8.upperBound {
+                node = parent
+            }
+            return .refused(SourceParseDiagnostic(message: first.message, source: node))
         }
         return target.declaration.map(TargetRead.read)
     }
