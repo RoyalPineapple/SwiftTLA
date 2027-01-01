@@ -1205,7 +1205,10 @@ extension SwiftEmitter {
     func fairnessDomain(_ binding: GeneratedMachineAPI.Binding, of action: GeneratedMachineAPI.Action, onState: Bool) throws -> String {
         let domain = try authoredDomain(binding, of: action, loaded: "self")
         guard !onState, let function = domain.function else { return domain.values }
-        let settings = checkedSettings.map { "`\($0.name.unescapedSwift)`: configuration.`\($0.name.unescapedSwift)`" }
+        let settings = try checkedSettings.map { setting in
+            let name = try nativeSourceIdentifier(setting.name.unescapedSwift)
+            return "\(name): configuration.\(name)"
+        }
         return "\(admissionOwner).\(StructModelSyntax.fixedDomainFunctionName(function))(\(settings.joined(separator: ", ")))"
     }
 
