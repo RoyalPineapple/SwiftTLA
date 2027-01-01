@@ -213,9 +213,8 @@ extension SwiftTLACheckedModel.Model.Process {
     var turns: [Plan.Turn] { plan?.turns ?? [] }
 }
 
-/// The emitter's one input: the compiled program and the surface the parse read from the Swift source.
+/// The emitter's one input: the gate's checked model and the surface read from the Swift source.
 package final class MacroCompilation: Sendable {
-    package let program: IRProgram
     package let surface: GeneratedSurface
     /// A turn of a process: the process, by its place among the model's processes, and the turn's place in its plan.
     struct ProcessTurn: Hashable {
@@ -253,7 +252,7 @@ package final class MacroCompilation: Sendable {
     /// What a validation scenario was generated from (`_compilationIdentity`): a digest of the gate's checked model.
     package let identity: CompilationIdentity
 
-    package init(program: IRProgram, surface: GeneratedSurface) throws {
+    package init(surface: GeneratedSurface) throws {
         guard let checked = surface.checked else {
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                 path: "model.\(surface.typeName)", expected: "the gate's checked model of the declaration",
@@ -273,7 +272,6 @@ package final class MacroCompilation: Sendable {
         encoder.outputFormatting = [.sortedKeys]
         let digest = SHA256.hash(data: (try? encoder.encode(checked)) ?? Data())
         identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
-        self.program = program
         self.surface = surface
         let authored = surface.authoredStruct
         let processes = authored?.processes ?? []
