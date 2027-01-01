@@ -262,7 +262,7 @@ extension Refusal {
             case .wireObservationThroughHelper(let action):
                 "The action '\(action)' reads pendingDeliveries or isIdle through a helper. Only a claim can inspect them."
             case .wireObservation:
-                "Read `isIdle`, `pendingDeliveries.count` or `pendingDeliveries.isEmpty` only in a claim of a model with its own wires."
+                "Read `pendingDeliveries.count`, `pendingDeliveries.isEmpty` or `isIdle` only in a claim of a model with its own wires."
             case .enabledAfterWrite:
                 "`isEnabled` here comes after the step has changed the model, so it would ask about a half-made state. Ask it above the "
                     + "first change, `let open = isEnabled(.action(.step))`, and use the `let` below."
