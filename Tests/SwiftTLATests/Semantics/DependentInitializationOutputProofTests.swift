@@ -127,23 +127,10 @@ struct DependentInitializationOutputProofTests {
         let mathematicalSource = authoredSource.replacingOccurrences(of: "seed = #anyOf(0...1)",
             with: "seed = #anyOf(Int.all)")
         try #require(mathematicalSource != authoredSource)
-        let mathematicalDeclaration = try #require(Parser.parse(source: mathematicalSource)
-            .statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "DependentInitializationOutputProofModel" })
-        let mathematical = try ModelSourceCompiler.parseForExpansion(mathematicalDeclaration).model
+        // `Int` has no finite set of values: the gate refuses the choice instead of exporting `seed \in Int`.
         let unbounded = Gate.check(source: mathematicalSource, file: fixture.path)
-        try #require(unbounded.diagnostics.isEmpty, "\(unbounded.diagnostics)")
-        let mathematicalSeed = try #require(unbounded.models.first?.fields.first { $0.name.swift == "seed" })
-        guard case .anyOf(let mathematicalDomain) = mathematicalSeed.start else {
-            Issue.record("The mathematical Int initializer must retain its membership domain")
-            return
-        }
-        #expect(mathematicalDomain.type == .set(.int))
-        let mathematicalExport = try #require(unbounded.models.first).exported()
-        #expect(mathematicalExport.tla.contains("seed \\in Int"))
-        #expect(mathematicalExport.configuration.contains("unbounded"))
-        var mathematicalEmitter = SwiftEmitter(model: mathematical)
-        _ = try mathematicalEmitter.machineMembers()
+        #expect(unbounded.models.isEmpty)
+        #expect(unbounded.diagnostics.first?.message.hasPrefix("`Int` has no finite set of values") == true)
 
         let assumptionOnlySource = """
         @TLAModel

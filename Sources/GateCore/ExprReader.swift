@@ -617,7 +617,7 @@ struct ExprReader {
         if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text],
             scope.reference(owner.baseName.text, at: span(owner)) == nil {
             recordType?(owner.baseName.text)
-            if name == "all", found.isFiniteDomain { return .allCases(found.type, at: span(access)) }
+            if name == "all", found.isFiniteDomain { throw refuse(access, "Write `\(owner.baseName.text).allCases`.") }
             if name == "allCases" {
                 guard found.isCaseIterable else { throw refuse(access, "`\(found.type.name)` is not `CaseIterable`.") }
                 return .allCases(found.type, at: span(access))

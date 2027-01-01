@@ -77,18 +77,15 @@ struct DomainGateTests {
         }
     }
 
-    @Test func mathematicalIntegersCanBeWrittenButNotEnumerated() throws {
-        let model = try checked("""
+    @Test func integersAreNotAFiniteChoice() throws {
+        let result = Gate.check(source: """
             @TLAModel struct Mathematical {
                 private(set) var value: Int = #anyOf(Int.all)
             }
-            """)
-        let exported = try model.exported()
-        #expect(exported.tla.contains("value \\in Int"))
-        #expect(exported.configuration.contains("unbounded"))
-        #expect(throws: ExportedConfiguration.SelectionError.unboundedInitialDomain) {
-            _ = try exported.checks.selecting([], checkDeadlock: false)
-        }
+            """, file: "M.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.first?.message
+            == "`Int` has no finite set of values to choose from. Choose from a range, such as `#anyOf(0...3)`.")
     }
 
     @Test func nestedMapChoicesPreserveFixedKeysAndTheDeclaredElementType() throws {
