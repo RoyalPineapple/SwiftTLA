@@ -16,9 +16,9 @@ extension ModelExpansion {
               !model.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .poundIf }) else { return members }
         var inputs = dependencies
         if system != nil {
-            // Handlers and member-using actions are absent from the lowered own
-            // view. Account for the target's Swift helper environment here. A
-            // linked machine is never a helper or a shared value declaration.
+            // A system's members can call the target's Swift helpers and linked
+            // libraries, so the hash covers them too. A linked machine is never
+            // a helper or a shared value declaration.
             let current = links.target?.byName ?? [:]
             for (name, declaration) in current {
                 switch declaration {

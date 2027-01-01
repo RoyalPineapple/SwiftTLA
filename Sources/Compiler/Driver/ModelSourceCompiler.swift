@@ -97,8 +97,8 @@ package enum ModelSourceCompiler {
         }
     }
 
-    /// Reads an authored struct's members and supplies the generated State, Configuration and Action
-    /// declarations to the shared source type resolver.
+    /// Reads an authored struct's members, adds the generated State, Configuration and Action declarations,
+    /// and collects the source type metadata and the shared declarations the model names.
     private static func parsedStructModel(
         _ model: StructModelSyntax, typeParameters: [String], linked: LinkedDeclarations, boundValues: Set<String>,
         targetBinding: Bool
@@ -303,7 +303,7 @@ package enum ModelSourceCompiler {
     }
 
     /// The facts the generated Swift takes from the model's source: the author's syntax (`StructModelSyntax`) and the gate's
-    /// checked result. Nothing here reads the old parser's output.
+    /// checked result.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax,
         checked: Gate.DeclarationResult, locate: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?,
@@ -314,7 +314,7 @@ package enum ModelSourceCompiler {
         surface.checked = checked.model
         // The library helpers the gate reached, transitively: the generated Swift calls them.
         surface.implementationDependencies = checked.libraryBodies
-        // The resolver already followed these type references transitively.
+        // `sharedDeclarations(namedIn:)` already followed these type references transitively.
         for shared in read.sharedDeclarations {
             if let name = shared.asProtocol(NamedDeclSyntax.self)?.name.text {
                 surface.implementationDependencies?["type:" + name] = shared.trimmedDescription
@@ -507,7 +507,7 @@ public struct CompiledModel: Sendable {
                       fileName: file.path, fileID: fileID, linked: linked)
     }
 
-    /// The same member declarations the attached macro emits from this resolved program.
+    /// The same member declarations the attached macro emits for this model.
     public func nativeMembers() throws -> [DeclSyntax] {
         try SwiftBackend.members(for: compilation)
     }

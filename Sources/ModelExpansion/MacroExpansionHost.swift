@@ -267,8 +267,8 @@ extension MacroExpansionHost {
             """
         }
 
-        /// All declaration files precede their clients. Keep the existing compiler as the
-        /// resolver of reached operations, including cycle and missing-helper diagnostics.
+        /// Expands each engine file: a model file from its checked declaration, any other file through its
+        /// declaration macros. All declaration files precede their clients.
         package func expand(
             only requested: String? = nil
         ) throws -> [(name: String, source: String)] {
@@ -432,8 +432,8 @@ extension MacroExpansionHost {
             BasicMacroExpansionContext(sharingWith: context, lexicalContext: node.allMacroLexicalContexts())
         }
         // A file accepted above has exactly one model. SwiftSyntax needs the surface
-        // before expanding nested macros and the machine after that expansion. Split
-        // one lowering into those two immutable projections with the original context.
+        // before expanding nested macros and the machine after that expansion. Check the
+        // model once and build both from that one result, with the original context.
         let memberContext = contextFor(Syntax(original))
         let detached = memberContext.detach(DeclSyntax(fromProtocol: original))
         guard let declaration = detached.asProtocol(DeclGroupSyntax.self) else { throw EngineExpansionError.unsupportedLayout }

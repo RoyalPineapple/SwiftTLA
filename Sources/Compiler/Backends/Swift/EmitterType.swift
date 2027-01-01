@@ -2,7 +2,7 @@ import SwiftTLA
 import enum SwiftTLACheckedModel.ModelType
 
 /// A type the generated machine holds, as the emitter writes it: its structure from the gate's checked `ModelType`,
-/// its Swift spelling from the author's own syntax. It replaces `CompiledValueType` in the emitter (NOTES-types.md).
+/// its Swift spelling from the author's own syntax.
 ///
 /// Generated code holds the author's values and calls the author's code, so the Swift type of every value is the one
 /// the author wrote: a stored property's annotation, a setting's, an action parameter's. Every generated declaration is

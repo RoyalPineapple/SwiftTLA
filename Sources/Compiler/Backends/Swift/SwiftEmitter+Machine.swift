@@ -41,9 +41,9 @@ extension SwiftEmitter {
         declarations += try propertyIdentityDeclarations()
         declarations += try validationDeclarations()
         let storage = try refinementStorage(parameters: appendedParameters, arguments: appendedArguments)
-        // Every public field and every uniquely represented control slot already
-        // belongs to the authored value. Only a distinct lowered control location
-        // with no corresponding Swift representation needs a separate slot.
+        // Every public field and every control slot with its own Swift property
+        // already belongs to the authored value. Only a checked control location
+        // with no Swift property needs a separate slot.
         var controls = "", fields = "", assignments = ""
         for field in hiddenFields {
             let name = slot(of: field)
@@ -313,7 +313,7 @@ extension SwiftEmitter {
         """
     }
 
-    /// The checked lowering stores a range counter directly, and a suspended
+    /// A process plan stores a range counter directly, and a suspended
     /// return as a zero-or-one sequence (including an optional return).
     static func embeddedLocals(_ process: Model.Process?) -> String? {
         guard let plan = process?.plan, !plan.locals.isEmpty else { return nil }
@@ -341,8 +341,8 @@ extension SwiftEmitter {
         }
     }
 
-    /// The Swift type the author wrote for each parameter of the `@Action` method `name` (D2: the author's spelling, not
-    /// a lowered type). Every generated declaration that names one is a member of the model, in the author's scope.
+    /// The Swift type the author wrote for each parameter of the `@Action` method `name`, spelled as written. Every
+    /// generated declaration that names one is a member of the model, in the author's scope.
     func authoredParameterTypes(_ name: String, count: Int) throws -> [String] {
         guard let types = model.surface.authoredStruct?.actions[name]?.parameterTypes, types.count == count else {
             throw unsupported("a parameter of '\(name)' without the Swift type its author wrote")

@@ -34,25 +34,21 @@ Package targets use the `SwiftTLA` prefix. `SwiftTLAGateCore` is the model reade
 
 ## Native generation and compiler tests
 
-The native path still constructs `TLASpec` and lowers it to `IRProgram`. It uses the checked declaration data alongside Swift syntax for type information, physical storage, calls and the lowering of ordinary action and helper bodies. It lowers initial values, refinement expressions and fairness conditions to the native program, using the header's validated assignments, mappings and selections. Some domain and expression checks still run in native lowering, especially when the declaration check has unresolved sibling types.
+The macro runs the gate on the declaration. If the gate reads no checked model, the macro reports the gate's first refusal and writes no machine. Otherwise the emitter writes the machine from two inputs: the checked model, and the Swift facts that only the author's syntax has, such as spellings, labels, written types and source locations. The frontend (`StructModelSyntax` and `WiredSystemSyntax`) reads those facts, and `ModelSourceCompiler` merges them with the checked model into a `MacroCompilation`.
 
 Each generated action has one descriptor that associates its formal identity with the Swift case spelling and payload labels. Authored Swift spellings, including Unicode and escaped keywords, are kept. Generation reserves those names before allocating synthesized procedure and terminal cases. Process control comes from the checked plan.
 
-For a machine, a resolved `@Invariant`, `@Reachable`, `@Assumption`, `@Constraint` or `@ActionConstraint` has a native entry with its Swift and formal names and a getter identity. Its lowered expression is absent. The canonical compilation identity includes a digest of the getter's Swift syntax, including token boundaries and parse shape, and excluding comments, whitespace trivia and source coordinates. Assumption and constraint clauses keep their source offsets and declaration order, and their evaluation short-circuits. The generated machine calls the authored properties or action constraint methods, and generation verifies that checked getter names and clause order match their bindings. Export uses the resolved predicates in `CheckedModel`.
+For a machine, each `@Invariant`, `@Reachable`, `@Assumption`, `@Constraint` or `@ActionConstraint` has a native entry with its Swift and formal names and a getter identity. The compilation identity (`_compilationIdentity`) is a digest of the checked model. Assumption and constraint clauses keep their source offsets and declaration order, and their evaluation short-circuits. The generated machine calls the authored properties or action constraint methods, and generation verifies that checked getter names and clause order match their bindings. Export uses the resolved predicates in `CheckedModel`.
 
 The checked model's claim dependencies supply the inputs whose enabledness a predicate reads, including through helpers. An action constraint receives the source and successor model values. Its enabledness queries refer to the source state. An invariant's state and configuration requirements determine which queries a value, snapshot or machine can answer.
 
-If the declaration check cannot resolve a claim, for example because a sibling type is unavailable, the native parser still lowers its expression to determine dependencies. The machine continues to call the authored predicate. Unresolved invariant queries use machine context. An assumption-only module binds its `@Assumption` getters like a machine: `evaluateAssumptions` loads the author's struct from the configuration and runs them in order until one is false.
+An assumption-only module binds its `@Assumption` getters like a machine: `evaluateAssumptions` loads the author's struct from the configuration and runs them in order until one is false.
 
 A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. An `assert` in a process turn is checked before the turn runs, because Swift stops the program where it fails. The machine still calls a generated copy of the author's step for this, in which each assertion reports its site, once for each combination of choices, so its reads follow the same writes as the turn. The author's method cannot report a false assertion without stopping, and a macro cannot change its body. When an assertion is false, the turn has no successor from that state, and the assertion's invariant reports it. A turn may assert directly or in a private helper with no result or attributes that it calls on its own line. Any other assertion it can reach is refused. A false assertion is reported even when only a full outbox keeps the turn from completing. A step body is ordinary Swift, so the Swift compiler checks its record field writes and constructors on the author's line. The attached macro leaves a body it cannot fully resolve to Swift and to the build plugin's module check. A bare name that is no property, parameter or `let` of the model, such as a global `var`, is refused by the attached macro in a step as in an action. A step that reads another type's `static var` is refused by the build plugin's module check, not by the attached macro, because the macro cannot tell that type from a sibling it cannot see. `#check` requires the concrete reduction that the gate supplies for that model. A standalone model that the macro fully checks can run as an application without the plugin. An unresolved holder needs the plugin even to compile.
 
-Assertions in an `@Action` still use lowered expressions describing the point inside the step where the assertion runs. Lowering may read a named helper against the entry state. Compilation rejects a declaration when a path to such an assertion contains a helper read of a field already written on that path, including reads through another helper, a binding or a condition. Pass the current field as an explicit helper argument in that case.
+A composed system uses the bound role and queue layout for execution and exports through the module gate. The native compiler has no TLA+ parser or syntax dependency.
 
-The source driver returns one native program. A composed system uses the bound role and queue layout for execution and exports through the module gate.
-
-The macro and the source driver use the same normalized methods and lowering result. The driver keeps the parsed specification and lowered module for inspection. The native compiler has no direct TLA+ parser or syntax dependency.
-
-The export tool, scenario comparisons and compiler tests use `Sources/TLAExport`. Tests that mutate native IR examine its bindings or run the machine. Tests of the formal result parse a checked export or run it with pinned TLC. A test can also supply an independent TLA+ module to check TLC behavior directly.
+The export tool, scenario comparisons and compiler tests use `Sources/TLAExport`. Tests of the generated Swift run the machine. Tests of the formal result parse a checked export or run it with pinned TLC. A test can also supply an independent TLA+ module to check TLC behavior directly.
 
 See [Compiler invariants](../Sources/Compiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
 
@@ -60,52 +56,24 @@ See [Compiler invariants](../Sources/Compiler/README.md) for validation responsi
 
 ```mermaid
 flowchart TD
-    SRC["Swift struct model (@TLAModel)"] --> G["Gate"]
-    G --> CM["CheckedModel"]
+    SRC["Swift struct model (@TLAModel)"] --> G["Gate (Sources/GateCore)"]
+    G --> CM["Checked model (Sources/CheckedModel)"]
     CM --> TE["TLAExport"] --> TLA[".tla and .cfg"]
-    G --> PLAN["Declaration header, checked facts and process plan"]
-    PLAN --> P["ModelParser"]
-    SRC --> P
-    PLAN --> SURF
-    P --> AST["AST: TLASpec, StateExpr, ActionExpr"]
-    AST --> DS["Desugar<br/>a process to actions, AST to AST"]
-    DS --> LNK["Link<br/>ModuleLinker"]
-    LNK --> LOW["Lower<br/>DeclTable, Lowerer (binds names)"]
-    LOW --> UIR["Untyped IR: LoweredModule"]
-    SRC --> STR["Swift type facts<br/>SourceTypeResolver"]
-    UIR --> TC["TypeCheck<br/>TypeChecker, on the IR"]
-    STR --> TC
-    TC --> CK["CheckedIR"] --> SP["Specialize<br/>Specializer"]
-    SP --> ST["IRProgram.Storage"] --> V["Validate and seal"]
-    V --> IR["IRProgram"]
-    IR --> SL["SwiftLowering"] --> SE["SwiftEmitter"] --> SWIFT["generated Swift"]
-    SRC --> SURF["GeneratedSurface<br/>names, locations and authored operations"]
-    SURF --> SE
+    SRC --> FE["Frontend: StructModelSyntax, WiredSystemSyntax"]
+    CM --> MC["MacroCompilation"]
+    FE --> MC
+    MC --> SE["SwiftEmitter"] --> SWIFT["generated Swift"]
 ```
 
 | # | Phase | Input | Output | Where |
 |---|---|---|---|---|
-| 1 | Parse | Swift syntax and checked declaration data | `TLASpec` (the AST) | `Compiler/Frontend` |
-| 2 | Desugar | `TLASpec` | `TLASpec` with the process expanded to actions | `Compiler/Desugar` |
-| 3 | Link | root `TLASpec` and its imports | `ModuleLinker` (module closure) | `Compiler/Link` |
-| 4 | Lower | linked AST | `LoweredModule` (untyped IR, names bound to IDs, `DeclTable`) | `Compiler/Lower` |
-| 5 | TypeCheck | `LoweredModule` + Swift type facts | `CheckedIR` with result types filled in | `Compiler/TypeCheck` |
-| 6 | Specialize and seal | `CheckedIR` | `IRProgram.Storage` with specialized functions and explicit captures, validated before publication as `IRProgram` | `Compiler/Specialize` |
-| 7 | Emit | `IRProgram` | Generated Swift | `Compiler/Backends/Swift` |
+| 1 | Check | The model's Swift declaration and the linked declarations | The checked model, or refusals | `Sources/GateCore` |
+| 2 | Read syntax | The author's Swift declaration | Spellings, labels, written types and locations | `Sources/Compiler/Frontend` |
+| 3 | Merge | The checked model and the syntax facts | `MacroCompilation` | `Sources/Compiler/Driver` |
+| 4 | Emit | `MacroCompilation` | Generated Swift | `Sources/Compiler/Backends/Swift` |
+| 5 | Export | The checked model | TLA+ modules and configurations | `Sources/TLAExport` |
 
-`Driver/Pipeline.swift` runs these steps in this order. Start reading there.
-
-Within these passes, `IRExpr` carries expressions from lowering through type checking to emission. Checking fills in the types in place. The Swift backend adds one lower level of its own, `SwiftLowering`, which fixes evaluation order before `SwiftEmitter` writes text.
-
-`IREvaluator` interprets IR expressions. Lowering uses it to evaluate closed expressions. The generated machine supplies the transitions explored by the native checker.
-
-## Retiring the native parser
-
-The target is one semantic authority with two outputs. Gate reads the SwiftTLA language and `CheckedModel` holds its meaning. The generated Swift machine runs the authored code for apps and `#check`, and TLAExport writes TLA+ from the same checked decisions. Process turns and authored claim getters already work this way.
-
-Choice branch source locations, assertion evaluation points in an `@Action` and output payload layouts still come from the native parser. They move into checked facts. The remaining action bodies, domains, helpers, initializers, unresolved sibling dependencies and refinement and temporal decisions move off the `ModelParser` and `TLASpec` path. The fallback code in `ModelParser+CheckedProcess.swift` and `ModelParser+Process.swift` is deleted as its consumers move. A declaration check and a module check that resolves siblings stay distinct.
-
-When the old compiler target is free, `Sources/GateCore` becomes Compiler and native generation becomes SwiftGeneration. Folders, package targets, imports, tests, the generator, scripts and documentation change together. The build plugin keeps its public name.
+`ModelSourceCompiler` in `Sources/Compiler/Driver` runs steps 1 to 3. Start reading there.
 
 ## Routing member outputs
 

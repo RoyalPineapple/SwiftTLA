@@ -1,14 +1,14 @@
 # SwiftTLA compiler invariants
 
-These passes support native generation. The [checked model](../CheckedModel) supplies resolved semantics to the [formal exporter](../TLAExport) and to native generation as each decision moves to the shared reader. The [pipeline overview](../../Documentation/Compiler.md) describes the passes. This document identifies the facts each pass must preserve, the failures that motivate specific checks and the conditions for removing those checks.
+This target writes the generated Swift machine. The gate ([`Sources/GateCore`](../GateCore)) reads a model and produces a [checked model](../CheckedModel). The [driver](Driver/ModelSourceCompiler.swift) merges the checked model with the Swift facts the [frontend](Frontend) reads from the author's syntax, and the [Swift emitter](Backends/Swift) writes the machine from the result. The [formal exporter](../TLAExport) writes TLA+ from the same checked model. The [pipeline overview](../../Documentation/Compiler.md#compiler-passes) shows the steps. This document names the facts each step must preserve, the failures that motivate specific checks and the conditions for removing those checks.
 
 ## Validation policy
 
 **When two pieces of information must always agree, store their relationship in one place.** Give the relationship one owner. Derive lookup tables and output views from it. Keep independent evidence independent.
 
-**Never discard a semantic decision a later pass will need to make again.** Preserve the selected declaration, operation, conversion or failure payload in the resolved program. A consumer chooses how to emit it. When an independent check recomputes an expected result, keep its inputs independent of the decision under test.
+**Never discard a semantic decision a later pass will need to make again.** Preserve the selected declaration, operation, conversion or failure payload in the checked model. A consumer chooses how to emit it. When an independent check recomputes an expected result, keep its inputs independent of the decision under test.
 
-For every proposed check, ask whether a different representation could make the invalid combination impossible. Prefer required fields, scoped references and restricted constructors when all producers can use them. Validate external input where it enters the compiler. Check properties that depend on the complete program after specialization and properties that depend on live state at execution.
+For every proposed check, ask whether a different representation could make the invalid combination impossible. Prefer required fields, scoped references and restricted constructors when all producers can use them. Validate external input where it enters the compiler. Check properties that depend on the whole model after the gate reads it, and properties that depend on live state at execution.
 
 When changing a representation, migrate every consumer and remove redundant decisions in the same change. Preserve diagnostics for malformed source. Keep an independent check when it can detect a mistake shared by the producers. Record the valid case and the smallest change that must be rejected. The tests linked below are starting points for that review. The examples describe required behavior, including cases where coverage varies by model form.
 
@@ -29,14 +29,6 @@ A dictionary keyed by destination loses the first write. To detect a stale read 
 
 [Ordered write tests](../../Tests/SwiftTLATests/Semantics/OrderedWriteOutcomeTests.swift)
 
-## Program publication
-
-Type checking can finish before the concrete instances of a generic function are known. The [pipeline](Driver/Pipeline.swift) separates checked input, specialized storage and the sealed program accepted by emitters. Final validation covers references, declarations, binder scopes, initialization and domains.
-
-An in-range slot establishes that a declaration exists. Establishing ownership also requires its originating scope or a validated import mapping. Exercise the same ordinal in two scopes, a missing declaration, a foreign control destination and a valid polymorphic call. A lookup can be removed once every construction and rewrite path preserves the stronger reference.
-
-[Program boundary tests](../../Tests/SwiftTLATests/Specialize/SpecializedProgramBoundaryTests.swift)
-
 ## Ordered selection
 
 Keep each CASE condition paired with its result, require a first arm and store OTHER separately. A structural traversal visits every operand. Execution evaluates tests in order and selects only the first matching result. A single TLA+ CASE with overlapping guards can allow a different result, so preserve priority in formal emission.
@@ -49,7 +41,7 @@ With two true guards returning 7 and 19 followed by division by zero, the result
 
 A function can read state through a helper or domain guard. It can also ignore an argument that refers to state. Propagate state reads and parameter demand through recursive groups until the result is stable. Preserve both cases when replacing an analysis. Constant versus state dependency alone does not determine whether an action or temporal expression is valid in a given context.
 
-For authored invariant and reachability getters resolved by Gate, use the checked model's claim dependencies, including their transitive enabled input dependencies. An unresolved getter still has a native expression for dependency analysis. An assertion in an `@Action` requires an executable lowered expression. One in a process turn calls the generated asserting copy of the author's step.
+For authored invariant and reachability getters, use the checked model's claim dependencies, including their transitive enabled input dependencies. An assertion in a process turn calls the generated asserting copy of the author's step.
 
 [Operator dependency tests](../../Tests/SwiftTLATests/Backends/TLA/OperatorStateDependencyExportTests.swift)
 

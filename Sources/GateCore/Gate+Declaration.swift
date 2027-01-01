@@ -289,7 +289,7 @@ extension Gate {
         if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
-        // A step body is not lowered, so nothing after the macro reads its names. A field whose type a sibling declares
+        // Nothing after the macro reads a step body's names. A field whose type a sibling declares
         // may be out of scope here, so a name the model declares stays unresolved.
         let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
             switch refusal.evidence {
