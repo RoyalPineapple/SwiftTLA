@@ -29,13 +29,16 @@ extension SwiftEmitter {
         if let domains, domains.count != property.bindings.count {
             throw unsupported("a temporal claim whose parameters are not its domains")
         }
+        // Each bound parameter's checked type.
+        let parameters = checked.temporals.first { $0.name.unescapedSwift == Name.unescaped(name) }?.parameters ?? []
+        guard parameters.count == property.bindings.count else {
+            throw unsupported("a temporal claim whose parameters are not its bindings")
+        }
         var values: [String] = []
         for index in property.bindings.indices {
             if let function = domains?[index] {
                 values.append("self.\(function)()")
-            } else if let parameters = checked.temporals.first(where: { $0.name.unescapedSwift == Name.unescaped(name) })?.parameters,
-                      parameters.indices.contains(index),
-                      let finite = everyValue(of: EmitterType(parameters[index].type, authored: nil)) {
+            } else if let finite = everyValue(of: EmitterType(parameters[index].type, authored: nil)) {
                 // A Bool or enum parameter written without `@In` ranges over every value of its type.
                 values.append(finite)
             } else {
@@ -56,13 +59,12 @@ extension SwiftEmitter {
                 return authored.reads.expression(getter, on: "_model", query: "query") + ", "
             } ?? ""
             if mark.perId {
-                guard property.bindings.count == 1, let binding = property.bindings.first,
-                      let key = program.bindingTypes[binding.binder] else {
+                guard let key = parameters.first, parameters.count == 1 else {
                     throw unsupported("a per-id temporal mark without one bound domain")
                 }
                 // Both forms compute all IDs at once. Only the fixed map
                 // has a declared word. A changing domain also reports presence.
-                let keyType = try swiftType(key)
+                let keyType = EmitterType.spelling(of: key.type)
                 let resultType: String, word: String
                 if case .eventuallyIfEver = property.expression {
                     resultType = "[\(keyType): \(nativeBoolType)]"
@@ -118,8 +120,8 @@ extension SwiftEmitter {
         } else {
             observation = body
         }
-        let boundParameters = try property.bindings.map {
-            ", \(binder($0.binder)): \(try swiftType(program.bindingTypes[$0.binder]!))"
+        let boundParameters = zip(property.bindings, parameters).map { binding, parameter in
+            ", \(binder(binding.binder)): \(EmitterType.spelling(of: parameter.type))"
         }.joined()
         let boundArguments = bound.map { ", \($0): \($0)" }.joined()
         let receiver = moves ? "nextState" : "state"
