@@ -2211,8 +2211,9 @@ struct ModelReader {
                 if case .each = group.target { return group.actions }
                 return []
             }).union(actions.indices.filter { [.weakEach, .strongEach].contains(actions[$0].fairness) })
-            // A promise binds the entire call, including payloads after the participant.
-            for index in actions.indices where eligible.contains(index) {
+            // A promise binds the entire call, including payloads after the participant. A fair action's promise is
+            // made for a fixed set of calls too, so its values cannot read the state either.
+            for index in actions.indices where eligible.contains(index) || actions[index].fairness != .none {
                 for parameter in actions[index].parameters {
                     if case .members(let values) = parameter.domain, !readsOnlyValues(values) {
                         throw Refusal(message: Gate.fixedFairnessDomain(parameter.name.unescapedSwift), span: parameter.span)

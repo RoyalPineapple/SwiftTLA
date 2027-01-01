@@ -10,8 +10,8 @@ struct FixedDomainGateTests {
         return (diagnostic.message, String(decoding: Array(source.utf8)[diagnostic.span.utf8], as: UTF8.self), diagnostic.line)
     }
 
-    @Test(arguments: ["@Fair(.each)", "@Fair(.strong, .each)"])
-    func fairnessForEachParticipantRefusesAPopulationThatReadsState(_ mark: String) throws {
+    @Test(arguments: ["@Fair", "@Fair(.strong)", "@Fair(.each)", "@Fair(.strong, .each)"])
+    func aFairActionRefusesValuesThatReadState(_ mark: String) throws {
         let (message, text, line) = try Self.refusal("""
             @TLAModel struct MutableFairness {
                 private(set) var value = 1
@@ -21,6 +21,19 @@ struct FixedDomainGateTests {
         #expect(message == Gate.fixedFairnessDomain("member"))
         #expect(text.hasPrefix("@In(1...value) member"))
         #expect(line == 3)
+    }
+
+    @Test func aFairActionRefusesValuesThatReadStateThroughAProperty() throws {
+        let (message, text, line) = try Self.refusal("""
+            @TLAModel struct DrainingFairness {
+                private(set) var left = 2
+                var upTo: ClosedRange<Int> { 1...max(left, 1) }
+                @Fair @Action mutating func take(@In(\\Self.upTo) k: Int) throws { try #when(left > 0 && k <= left); left -= k }
+            }
+            """, model: "DrainingFairness")
+        #expect(message == Gate.fixedFairnessDomain("k"))
+        #expect(text.hasPrefix("@In(\\Self.upTo) k"))
+        #expect(line == 4)
     }
 
     @Test func aFairnessGroupRefusesAPopulationThatReadsState() throws {
