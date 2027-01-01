@@ -123,7 +123,7 @@ struct StepAssertionTests {
         let result = Gate.check(source: source, file: "RecursiveAssertion.swift")
         #expect(result.models.isEmpty)
         #expect(result.diagnostics.contains {
-            $0.message == "The helper `check` calls itself, directly or through another helper." && $0.span.utf8.lowerBound == offset
+            $0.message == "`check` calls itself, directly or through another helper; that is not in the subset yet." && $0.span.utf8.lowerBound == offset
         }, "\(result.diagnostics)")
     }
 

@@ -425,7 +425,8 @@ struct OneStepBodyTests {
         let stale = BasicMacroExpansionContext()
         _ = try? expand(early, claim: "EngineGraphs.firstEdge(of: 1, in: graph) == 1", in: stale)
         // The target's library has no `firstEdge`, so the gate refuses the claim at the call.
-        #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["EngineGraphs"])
+        #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["firstEdge"])
+        #expect(stale.diagnostics.map(\.message) == ["`EngineGraphs` has no function `firstEdge`."])
     }
 
     @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
@@ -487,7 +488,7 @@ struct OneStepBodyTests {
         #expect(depths[2] == depths[1])
     }
 
-    @Test("Turns with choices, assertions, outputs or an unresolved sibling bind to the author's method", arguments: [
+    @Test("Turns with choices, assertions, outputs or a sibling library bind to the author's method", arguments: [
         ("let picked = #oneOf([1, 2]); if picked == 1 { value = picked } else { value = 3 }", 0, 2),
         ("value = 1; assert(value == 1)", 1, 0),
         ("outputs.written(value: value); value = 1", 0, 0),
@@ -503,6 +504,12 @@ struct OneStepBodyTests {
                 @TLAName("counter") @Process private static func run() async throws { try await advance() }
 
                 @Step private mutating func advance() { \(body) }
+            }
+
+            // The target declares what the turn calls; the plugin reads it with the model.
+            @TLALibrary
+            enum Sibling {
+                static func next(_ value: Int) -> Int { value == 0 ? 1 : 0 }
             }
             """
         let model = try CompiledModel(source: source, declarationNamed: "Counter")
