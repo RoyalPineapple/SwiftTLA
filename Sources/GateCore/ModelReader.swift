@@ -414,7 +414,11 @@ struct ModelReader {
                     switch Gate.Storage(variable, binding) {
                     case nil:
                         throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
-                    case .state: break
+                    case .state:
+                        // A property wrapper stores something other than the value the model reads and writes.
+                        if let mark = variable.attributes.unknown(besides: [Vocabulary.rename, Vocabulary.domain]).first {
+                            throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` is not in the subset on a state property.")
+                        }
                     case .constant(let value):
                         let read = try expressions.read(value, &scope, expecting: declared)
                         constants.append(.init(name: label, value: read, span: at))
