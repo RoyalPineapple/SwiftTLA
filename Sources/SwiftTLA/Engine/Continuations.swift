@@ -259,7 +259,7 @@ extension Continuations.Frame: SwiftTLA._GeneratedRecordValue {
     }
 }
 
-extension Continuations.Completion: SwiftTLA._GeneratedRecordValue, SwiftTLA.FormalRecordValue, SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, SwiftTLA.TypedExpression, SwiftTLA.StateExprConvertible, Swift.Hashable, Swift.Equatable where Value: Swift.Hashable & SwiftTLA.TLAValueType {
+extension Continuations.Completion: SwiftTLA._GeneratedRecordValue, SwiftTLA.FormalRecordValue, SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, Swift.Hashable, Swift.Equatable where Value: Swift.Hashable & SwiftTLA.TLAValueType {
     public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`request`, rhs.`request`) && SwiftTLA._formalValuesEqual(lhs.`value`, rhs.`value`)
     }

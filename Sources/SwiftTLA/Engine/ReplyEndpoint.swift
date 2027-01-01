@@ -338,7 +338,7 @@ struct ReplyEndpoint<Route: Sendable, Answer: Sendable> {
     }
 }
 
-extension ReplyEndpoint.Poll: SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, SwiftTLA.TypedExpression, SwiftTLA.StateExprConvertible, Swift.Hashable, Swift.Equatable where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
+extension ReplyEndpoint.Poll: SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, Swift.Hashable, Swift.Equatable where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
     static var defaultValue: Self {
     func make<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self {
         make(P0.defaultValue)
@@ -430,7 +430,7 @@ extension ReplyEndpoint.Poll: SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertibl
     }
 }
 
-extension ReplyEndpoint.Receipt: SwiftTLA._GeneratedRecordValue, SwiftTLA.FormalRecordValue, SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, SwiftTLA.TypedExpression, SwiftTLA.StateExprConvertible, Swift.Hashable, Swift.Equatable where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
+extension ReplyEndpoint.Receipt: SwiftTLA._GeneratedRecordValue, SwiftTLA.FormalRecordValue, SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, Swift.Hashable, Swift.Equatable where Answer: Swift.Hashable & SwiftTLA.TLAValueType {
     static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`value`, rhs.`value`) && SwiftTLA._formalValuesEqual(lhs.`disposition`, rhs.`disposition`)
     }
