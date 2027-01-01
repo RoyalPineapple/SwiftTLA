@@ -593,13 +593,6 @@ extension SwiftEmitter {
         return "Self(\(arguments.joined(separator: ", ")))"
     }
 
-    func executionPublicState(values: (VariableID) throws -> String) rethrows -> String {
-        let fields = try model.api.variables.map {
-            "\($0.argumentLabel): \(authoredStateValue($0.id, from: try values(loweredVariable(of: $0.id)!)))"
-        }.joined(separator: ", ")
-        return restoredFields(fields)
-    }
-
     private func branchLocationDeclarations() throws -> [DeclSyntax] {
         guard !branchLocations.isEmpty else { return [] }
         let locations = branchLocations.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",\n")

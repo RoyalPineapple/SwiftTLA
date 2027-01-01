@@ -345,6 +345,11 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.stillSteps = checked.stillSteps.intersection(names)
         surface.authoredStruct?.refusingSteps = checked.refusingSteps.intersection(names)
         surface.authoredStruct?.writtenFields = checked.writtenFields
+        for field in authored.state {
+            if let syntax = field.binding.typeAnnotation?.type, let authored = try? resolver.authoredSwiftType(for: syntax) {
+                surface.authoredStateTypes[field.identifier.sourceIdentifierName] = authored
+            }
+        }
         for field in authored.settings {
             let name = field.identifier.sourceIdentifierName
             if field.variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "In" }) {
@@ -407,11 +412,6 @@ package enum AuthoredBranchLocationSpelling {
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
     private let sourceMachinePath: String
-
-    package var program: IRProgram { compilation.program }
-
-    /// How the generated machine runs each action, with the argument checks that build a whole domain.
-    package var executionReport: MachineExecutionReport { SwiftBackend.executionReport(for: compilation) }
 
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(
         declaration original: D, fileName: String = "<source>",
