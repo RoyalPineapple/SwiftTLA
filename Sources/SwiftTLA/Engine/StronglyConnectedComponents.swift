@@ -504,7 +504,7 @@ package struct StronglyConnectedComponents {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "e8b9696e4c79761ddfcbda7d729bffdbaf6579cb36b969ae30977d392ac5e40f"
+        "85c0526b74c8cc0167b4276477fa6cd1954f4d1bdcb603e2f2d19507acac310b"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -640,7 +640,7 @@ package struct StronglyConnectedComponents {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "e8b9696e4c79761ddfcbda7d729bffdbaf6579cb36b969ae30977d392ac5e40f"
+        "85c0526b74c8cc0167b4276477fa6cd1954f4d1bdcb603e2f2d19507acac310b"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2130,7 +2130,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("e7497821a14d018bafd560274ac711adf0ed413ffb321b523fc1be88420817bc", _build, [])
+        return ("1111830925322a2ea56eb4590f3c492c1e8dd79e6864b56c80ee9ac82a3223f5", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -35,7 +35,7 @@ extension SwiftEmitter {
                 values.append("self.\(function)()")
             } else if let parameters = checked.temporals.first(where: { $0.name.unescapedSwift == Name.unescaped(name) })?.parameters,
                       parameters.indices.contains(index),
-                      let finite = finiteDomain(EmitterType(parameters[index].type, authored: nil)) {
+                      let finite = everyValue(of: EmitterType(parameters[index].type, authored: nil)) {
                 // A Bool or enum parameter written without `@In` ranges over every value of its type.
                 values.append(finite)
             } else {

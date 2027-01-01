@@ -597,12 +597,10 @@ package final class MacroCompilation: Sendable {
         return false
     }
 
-    // The State and Configuration macros apply formal equality only where Swift enum tags can alias.
+    /// The stored properties the State macro compares by formal value: those of an enum with aliased cases
+    /// (`ModelType.hasAliasedCases`). Everything else compares by Swift equality.
     package var authoredStateIdentityFields: [String] {
-        program.layout.variables.filter(\.exposesPublicState).compactMap { variable in
-            guard let type = program.variableTypes[variable.id], program.enums.hasAliasedCases(type) else { return nil }
-            return api.variables.first { $0.id == field(of: variable.id) }?.argumentLabel
-        }
+        checked.fields.filter { $0.storage == .state && $0.type.hasAliasedCases }.map(\.name.unescapedSwift)
     }
 
     /// The TLA+ name the export gives each State field whose name differs from its Swift name, such as `Init__2` for
@@ -614,13 +612,13 @@ package final class MacroCompilation: Sendable {
         }
     }
 
+    /// The settings the Configuration macro compares by formal value: those of an enum with aliased cases.
     package var authoredConfigurationIdentityFields: [String] {
-        program.layout.parameters.compactMap { parameter in
-            guard let type = program.bindingTypes[parameter.binder], program.enums.hasAliasedCases(type) else { return nil }
-            return parameter.reference.name
-        }
+        checked.settings.filter(\.type.hasAliasedCases).map(\.name.unescapedSwift)
     }
 
+    /// For each action with a parameter of an enum with aliased cases, the positions of those parameters in its
+    /// `Action` case: the generated `Action` compares them by formal value.
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
         api.actions.compactMap { action in
             let parameters = action.checkedIndex.map { checked.actions[$0].parameters } ?? []

@@ -47,7 +47,7 @@ extension SwiftEmitter {
     /// Swaps are justified by the bound declaration, including types and extensions in other files.
     private func valueSymmetryDeclarations() throws -> [DeclSyntax] {
         guard model.surface.authoredStruct != nil else { return [] }
-        let settings = program.layout.parameters.isEmpty ? "nil" : "try configuration.formalParameters()"
+        let settings = hasSettings ? "try configuration.formalParameters()" : "nil"
         return try nativeDeclarations("""
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
             guard let proof = Self._swiftTLAValueSymmetry else { return .unknown }
@@ -164,8 +164,9 @@ extension SwiftEmitter {
         if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
         let configurationType = hasConfiguration ? "Configuration" : "SwiftTLA.EmptyModelConfiguration"
         let configurationArgument = hasConfiguration ? "configuration: configuration" : ""
-        let profiles = program.behavior.fairnessProfiles
-        let fairnessNames = profiles.map { model.surface.authoredStruct?.fairnessGroups[$0.name] ?? $0.name }
+        let profiles = checked.fairnessProfiles
+        let fairnessNames = profiles.map(\.name.unescapedSwift)
+        let formalFairnessNames = profiles.map { $0.name.tla ?? $0.name.unescapedSwift }
         var hooks: [String] = ["""
         public static var _modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
         public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: model.identity.value)) }
@@ -177,7 +178,7 @@ extension SwiftEmitter {
         if !profiles.isEmpty {
             hooks.append("""
             public static var _fairnessGroupNames: [\(nativeStringType)] { \(fairnessNames) }
-            public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(profiles.map(\.name)) }
+            public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(formalFairnessNames) }
             public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Self, Action>] {
                 switch group {
                 \(profiles.indices.map { "case \($0): return try _fairnessProfile\($0)Conditions()" }.joined(separator: "\n"))

@@ -123,3 +123,19 @@ extension GroupFairnessTests {
         #expect(result.diagnostics.contains { $0.message == diagnostic }, "\(result.diagnostics)")
     }
 }
+
+extension GroupFairnessTests {
+    /// Only a participant of a Bool or plain enum gets a projected promise for each value (gap G36 of the old reader).
+    @Test func aProjectedPromiseForEachParticipantRefusesAnIntegerParticipant() throws {
+        let (message, text, line) = try FixedDomainGateTests.refusal("""
+            @TLAModel struct Counter {
+                private(set) var x = 0
+                @Action mutating func inc() throws { try #when(x < 2); x += 1 }
+                @Fairness func each(@In(1...2) k: Int) -> FairnessRule<Action> { .weak(.inc, on: x + k) }
+            }
+            """, model: "Counter")
+        #expect(message == "A projection parameter ranges over a plain enum or Bool.")
+        #expect(text.hasPrefix("@In(1...2) k"))
+        #expect(line == 4)
+    }
+}

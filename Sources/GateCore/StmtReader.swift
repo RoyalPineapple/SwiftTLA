@@ -1059,7 +1059,8 @@ struct EnumReader {
         if stringNil, encoded.contains(where: { $0.encoding == .string && $0.text == "none" }) {
             throw expressions.refuse(declaration.name, "The formal string \"none\" is reserved for nil.")
         }
-        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag, usesStringNil: stringNil)
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag, usesStringNil: stringNil,
+            hasAliasedCases: hasAliases)
         if type.tagged && iterable && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }

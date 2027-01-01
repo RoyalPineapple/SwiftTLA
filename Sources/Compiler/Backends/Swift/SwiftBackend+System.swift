@@ -80,7 +80,7 @@ extension SwiftBackend {
     /// Match only the holder's own inputs and turns. Unprojected movement
     /// stays nil so the checker tests the entire composed transition.
     private static func ownerFairnessSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation?) -> String {
-        guard let compiled, !compiled.program.behavior.fairness.isEmpty else { return "" }
+        guard let compiled, compiled.promisesFairness else { return "" }
         return """
             @_documentation(visibility: internal)
             public static func _ownerFairness(_ configuration: Configuration) throws
