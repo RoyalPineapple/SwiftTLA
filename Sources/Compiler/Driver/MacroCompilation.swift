@@ -370,65 +370,9 @@ package final class MacroCompilation: Sendable {
         inputActions = inputs
         terminalActionName = terminal
         processTurnActions = ordered.map { $0.compactMap { $0 } }
-        try Self.requireAuthoredSteps(program: program, surface: surface)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)
-    }
-
-    /// The machine steps by calling the author's own methods: the model must be a struct whose whole state is its
-    /// stored properties, where the process stands, the procedure calls the machine follows and the requests of a step.
-    private static func requireAuthoredSteps(program: IRProgram, surface: GeneratedSurface) throws {
-        guard let authored = surface.authoredStruct else {
-            // A model with no state and no actions has no step.
-            guard program.layout.variables.isEmpty && program.behavior.actions.isEmpty else {
-                throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
-                    path: "model.\(surface.typeName)", expected: "a @TLAModel struct whose @Action methods the machine calls",
-                    actual: "\(surface.typeName) is not a @TLAModel struct with stored state and @Action methods",
-                    nextSafeAction: "Write \(surface.typeName) as a @TLAModel struct: its stored properties are the state, "
-                        + "its @Action methods the steps.")
-            }
-            return
-        }
-        for variable in program.layout.variables {
-            let declaration = variable.declaration
-            if declaration.origin == .source || declaration.name == TransitionEffectCall.root
-                || (declaration.origin == .programCounter && !authored.processes.isEmpty)
-                || (declaration.origin == .compiler && authored.processes.contains { process in
-                    process.plan?.locals.contains { $0.storageName == declaration.name } == true
-                        || declaration.name == process.plan?.waitingStorageName
-                })
-                || authored.processes.contains(where: {
-                    isProcedureVariable(variable, program: program, slots: $0.procedureSlots)
-                }) { continue }
-            throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
-                path: "variables.\(declaration.name)", expected: "state the author's struct stores or the machine follows",
-                actual: "state variable '\(declaration.name)' is no stored property of \(surface.typeName), and the machine "
-                    + "cannot follow it while it calls the author's methods",
-                nextSafeAction: "Store '\(declaration.name)' as a stored property of \(surface.typeName), "
-                    + "or write the process without the construct that declares it.")
-        }
-    }
-
-    /// Whether `variable` is the procedure stack or a parameter slot that the authored step sets from the turn it reaches.
-    /// The step builds the frames as records, so the stack must hold a sequence of records, one for each process or alone.
-    private static func isProcedureVariable(
-        _ variable: CompiledVariableLayout, program: IRProgram, slots: [String: Int]?
-    ) -> Bool {
-        guard let slots else { return false }
-        switch variable.declaration.origin {
-        case .procedureStack:
-            var type = program.variableTypes[variable.id]
-            if case .dictionary(_, let value)? = type { type = value }
-            guard case .array(let frame)? = type, let fields = frame.recordFields else { return false }
-            let names = fields.map(\.name)
-            return Set(names) == Set([CompilerControlSymbol.procedure.rawValue, CompilerControlSymbol.programCounter.rawValue])
-                .union(slots.keys) && names.count == Set(names).count
-        case .compiler:
-            return slots[variable.declaration.name] != nil
-        default:
-            return false
-        }
     }
 
     /// The machine computes with Swift `Set` and `Dictionary`, so every member of a set and every key and value
