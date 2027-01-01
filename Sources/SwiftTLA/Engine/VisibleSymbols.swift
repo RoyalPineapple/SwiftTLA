@@ -996,7 +996,7 @@ package struct VisibleSymbols {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "members")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairAtoms")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairSymbols")!, SwiftTLA._nativeFormalProjectionToken(validating: "module")!, SwiftTLA._nativeFormalProjectionToken(validating: "local")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "member")!, SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "high")!, SwiftTLA._nativeFormalProjectionToken(validating: "low")!, SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "members")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairAtoms")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairSymbols")!, SwiftTLA._nativeFormalProjectionToken(validating: "module")!, SwiftTLA._nativeFormalProjectionToken(validating: "local")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "member")!, SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "high")!, SwiftTLA._nativeFormalProjectionToken(validating: "low")!, SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -2387,7 +2387,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("2b1c5963a67188aa11a2d4d8320ecd8c8643bf7931886205a3e722972dcc0daf", _build, [])
+        return ("3f1472ba2a98a424f6218fc4f8c586dd10818de15c3b7c2f8ec2d4b99457df9f", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -842,7 +842,7 @@ struct BipartiteMatching {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "via")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "via")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -2167,7 +2167,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("fa7c00bd5a8ef16e37ae73f95deecb78c8dcba30d80212285b49225ce220e397", _build, [])
+        return ("f24677b4c7830cd12877a5c3e2f7ded599ddc8445cf38494b7fd88331ce8ff73", _build, [])
     }
 
     @_documentation(visibility: internal)

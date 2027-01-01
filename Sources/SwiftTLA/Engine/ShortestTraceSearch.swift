@@ -1047,7 +1047,7 @@ package struct ShortestTraceSearch {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "level")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "found")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, SwiftTLA._nativeFormalProjectionToken(validating: "traceEdges")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "level")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "found")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "trace")!, SwiftTLA._nativeFormalProjectionToken(validating: "traceEdges")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -2588,7 +2588,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("fd299aba4e78ee2054bd0d43347137df1d42c4794ec6f3647240348acae1255f", _build, [])
+        return ("91b620adf021d6b31676379ca5cece60b60c44ff4beece65a5fbf5c369986204", _build, [])
     }
 
     @_documentation(visibility: internal)

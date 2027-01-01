@@ -554,7 +554,7 @@ package struct NumericFold {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, SwiftTLA._nativeFormalProjectionToken(validating: "total")!, SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, SwiftTLA._nativeFormalProjectionToken(validating: "total")!, SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -1574,7 +1574,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("710933365bdb1a89906322745fe0105cc785b80c81aac82f6ba1aafec556bc40", _build, [])
+        return ("8da30505fa4e015ad7173454365d4ccb6ef825e4e320333fc0125055d5ccc00f", _build, [])
     }
 
     @_documentation(visibility: internal)
