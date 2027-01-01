@@ -4,6 +4,7 @@ import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import typealias SwiftTLACheckedModel.FieldID
 import struct SwiftTLACheckedModel.Model
 import enum SwiftTLACheckedModel.ModelType
 import struct SwiftTLACheckedModel.Name
@@ -290,7 +291,7 @@ package final class MacroCompilation: Sendable {
         self.surface = surface
         let authored = surface.authoredStruct
         let processes = authored?.processes ?? []
-        api = try GeneratedMachineAPI(layout: program.layout, checked: checked, methods: Set((authored?.actions ?? [:]).keys),
+        api = try GeneratedMachineAPI(checked: checked, methods: Set((authored?.actions ?? [:]).keys),
             processes: processes, actionCases: surface.actionCases)
         var places: [Int: ProcessTurn] = [:]
         for (ordinal, process) in processes.enumerated() {
@@ -534,6 +535,33 @@ package final class MacroCompilation: Sendable {
             || checked.fairnessGroups.contains(where: \.strong)
     }
     var directOwner: Bool { surface.isOwnPart }
+    /// The checked field the lowered program lays out as `variable`: an authored stored property by its name, the outputs
+    /// by their storage, a process's counter as that process's position, and a kept value or waiting flag by the name
+    /// the plan stores it under. `nil` for the outputs slot of a model that holds a member, which the gate does not keep.
+    /// Only call sites that still hold a lowered `VariableID` use it; it goes with the lowered program.
+    package func field(of variable: VariableID) -> FieldID? {
+        let declaration = program.layout.variables[variable.ordinal].declaration
+        let fields = checked.fields
+        let index: Int?
+        switch declaration.origin {
+        case .source:
+            index = fields.firstIndex { $0.storage == .state && $0.name.unescapedSwift == declaration.name }
+        case .programCounter:
+            let processes = surface.authoredStruct?.processes ?? []
+            let process = processes.count > 1
+                ? processes.first { AlgorithmLowerer.counterName(ofProcess: $0.formalName) == declaration.name }
+                : processes.first
+            index = process?.position.index
+        default:
+            if declaration.name == TransitionEffectCall.root {
+                index = fields.firstIndex { $0.storage == .effects }
+            } else {
+                index = fields.firstIndex { ($0.name.tla ?? $0.name.swift) == declaration.name }
+            }
+        }
+        return index.map(FieldID.init)
+    }
+
     /// Only actual snapshot storage travels through a refinement. A single
     /// unconditional loop can have a process without a stored program counter.
     var carriedFields: [CompiledVariableLayout] {
@@ -569,9 +597,9 @@ package final class MacroCompilation: Sendable {
 
     // The State and Configuration macros apply formal equality only where Swift enum tags can alias.
     package var authoredStateIdentityFields: [String] {
-        api.variables.compactMap { field in
-            guard let type = program.variableTypes[field.id], program.enums.hasAliasedCases(type) else { return nil }
-            return field.argumentLabel
+        program.layout.variables.filter(\.exposesPublicState).compactMap { variable in
+            guard let type = program.variableTypes[variable.id], program.enums.hasAliasedCases(type) else { return nil }
+            return api.variables.first { $0.id == field(of: variable.id) }?.argumentLabel
         }
     }
 
