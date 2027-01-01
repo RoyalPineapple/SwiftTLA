@@ -17,13 +17,6 @@ struct CompileTimeAlgorithmTLCTests {
         ([[2], [3, 3], [1], [1]], [4, 4]),
         ([[], [1], [2]], [])
     ]
-    /// Initialization plans over three variables, two of them declared: one certified, one that breaks
-    /// the tie-break, and one that reads a variable before it is initialized.
-    static let certificates: [[(variable: Int, reads: [Int], complete: Bool, independent: Bool)]] = [
-        [(2, [], false, false), (1, [2], false, true)],
-        [(2, [], false, true), (1, [], false, true)],
-        [(1, [2], false, true), (2, [], false, true)]
-    ]
 
     @Test("TLC and generated dependency ordering agree on the complete labeled graph and selected outcomes",
           .enabled(if: pinnedTLCIsInstalled), arguments: orderings.indices)
@@ -73,19 +66,6 @@ struct CompileTimeAlgorithmTLCTests {
         #expect(graph.safetyViolations.isEmpty)
         let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/PostOrderClosure.swift")
         let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "post-order-closure-\(index)")
-        #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
-    }
-
-    @Test("TLC checks the exported certificate model and finds the same number of states",
-          .enabled(if: pinnedTLCIsInstalled), arguments: certificates.indices)
-    func tlcFindsTheCertificateStates(index: Int) throws {
-        let scenario = CheckRequest<InitializationCertificate>(
-            "Certificate\(index)", configuration: .init(count: 3, declared: 2, entries: Self.certificates[index]),
-            checking: Set(InitializationCertificate.Property.allCases))
-        let graph = try scenario.explore(maximumStates: 100_000)
-        #expect(graph.safetyViolations.isEmpty)
-        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/InitializationCertificate.swift")
-        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "initialization-certificate-\(index)")
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
 }

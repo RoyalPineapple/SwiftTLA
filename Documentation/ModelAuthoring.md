@@ -733,16 +733,16 @@ The model retains its Swift fields, including collections written through
 type aliases. Computation can use a
 different representation where formal identity requires it.
 
-The compiler diagnoses violations of these two rules at compile time.
+The build refuses a model that breaks either rule.
 
-**One spelling of each collection type** (`mixedCollectionSpelling`). A model
+**One spelling of each collection type.** A model
 writes each collection type the same way everywhere in its stored fields,
 `Configuration` and records. Models write Swift's `Set`, `Dictionary` and
 `String`; SwiftTLA's formal collection types are internal to the package. Use
 `ZeroBasedSequence` for contiguous offsets starting at zero and `Dictionary`
 for sparse keys.
 
-**No hand-written equality in model state** (`customEqualityInModelState`).
+**No hand-written equality in model state.**
 Model state compares every value by its formal identity: two values are equal
 exactly when TLA+ says they are. A struct or enum that writes its own `==` or
 `hash(into:)` says something else, so it cannot be stored in model state,
@@ -755,11 +755,8 @@ custom equality.
 With custom equality ruled out, Swift equality agrees with formal identity for
 every model value, so Swift sets and dictionaries hold model values directly.
 
-An authored `[String: Int]` field keeps its type. Its Swift keys enter the model
-in Unicode NFC. A transition that tries to store a decomposed formal string as
-a Swift key fails even when the dictionary has no equivalent key. The generated
-machine also rejects any conversion that would merge keys and preserves its
-snapshot when a send fails.
+An authored `[String: Int]` field keeps its type. A string's formal value is
+its Unicode NFC form, so two keys Swift treats as equal are one key in TLA+ too.
 
 ### Refinement mappings
 

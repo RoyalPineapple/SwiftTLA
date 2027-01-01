@@ -93,7 +93,7 @@ These are the main engine models and their jobs.
 | Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `GroupJudge`, `FairLoopSearch`, `FairCycleSearch`, `LassoSearch`, `PathSearch`, `BipartiteMatching` |
 | Check temporal and refinement claims | `TemporalJudge`, `TemporalObservations`, `RetainedClaims`, `ProjectionReview`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |
 | Run applications and wired models | `SystemScheduling`, `LiveExecution`, `OutcomeDispatch` |
-| Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure`, `InitializationCertificate`, `VisibleSymbols` |
+| Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure` |
 
 ### Judging a temporal claim
 
@@ -127,12 +127,8 @@ A pass numbers its inputs, runs the machine to completion with `Model.run(_:)`
 `DependencyOrder` (first ready in declaration order).
 It orders actions by their ENABLED reads with `DependencyOrder` and closes
 those reads with `ShortestTraceSearch` run with no goal from each action's
-reads. `InitializationCertificate` certifies the resolved initialization plan;
-it shares nothing with `DependencyOrder`, whose order it checks.
-The module linker finds the module closure and checks a bundle's closure with
-`PostOrderClosure` (depth-first post-order from roots, or the first cycle),
-takes each entry's sub-closure with `ShortestTraceSearch`, and folds the
-visible symbols with `VisibleSymbols`. Every "is this function recursive"
+reads. The TLC comparison bundles a module with its imports in the order
+`PostOrderClosure` gives (depth-first post-order from roots, or the first cycle). Every "is this function recursive"
 question is one run of `StronglyConnectedComponents` through `CallCycles`: a
 node is recursive when its component has more than one node or it calls
 itself. The lowerer asks it for LET operators, the resolver for definitions

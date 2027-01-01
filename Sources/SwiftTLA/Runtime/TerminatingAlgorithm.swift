@@ -29,8 +29,6 @@ extension BipartiteMatching: TerminatingAlgorithm {}
 extension BipartiteMatching.Configuration: StepBoundedConfiguration {}
 extension DependencyOrder: TerminatingAlgorithm {}
 extension DependencyOrder.Configuration: StepBoundedConfiguration {}
-extension InitializationCertificate: TerminatingAlgorithm {}
-extension InitializationCertificate.Configuration: StepBoundedConfiguration {}
 extension LinkedPartition: TerminatingAlgorithm {}
 extension LinkedPartition.Configuration: StepBoundedConfiguration {}
 extension PostOrderClosure: TerminatingAlgorithm {}
@@ -39,8 +37,6 @@ extension ShortestTraceSearch: TerminatingAlgorithm {}
 extension ShortestTraceSearch.Configuration: StepBoundedConfiguration {}
 extension StronglyConnectedComponents: TerminatingAlgorithm {}
 extension StronglyConnectedComponents.Configuration: StepBoundedConfiguration {}
-extension VisibleSymbols: TerminatingAlgorithm {}
-extension VisibleSymbols.Configuration: StepBoundedConfiguration {}
 
 extension ShortestTraceSearch.Configuration {
     /// The search with no goal: it visits every state reachable from `initial`, so a state is reachable

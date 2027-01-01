@@ -147,10 +147,6 @@ public func _nativeIntAdd(_ lhs: Int, _ rhs: Int) throws -> Int {
     try _NativeMachineOperations.add(lhs, rhs)
 }
 
-/// Bind the minimum integer literal away from caller member declarations.
-@_documentation(visibility: internal)
-public func _nativeIntMinimum() -> Int { Int.min }
-
 /// Keep generated collection mutation in library scope, away from caller overloads.
 @_documentation(visibility: internal)
 @inlinable
@@ -201,22 +197,10 @@ extension StateMachine {
     }
 }
 
-/// Bind formal integer construction in library scope, away from caller extensions.
-@_documentation(visibility: internal)
-public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
-
-/// Bind raw formal string construction in library scope without normalization.
-@_documentation(visibility: internal)
-public func _nativeFormalString(_ value: String) -> TLAValue { .string(value) }
-
 /// A formal string read into a generated machine, in Unicode NFC so Swift equality on it is formal equality.
 public func _nativeSwiftString(_ value: String) -> String {
     value.utf8.allSatisfy { $0 < 0x80 } ? value : value.precomposedStringWithCanonicalMapping
 }
-
-/// Bind Swift's canonical String equality in library scope, away from caller overloads.
-@_documentation(visibility: internal)
-@inlinable public func _nativeAuthoredStringsEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
 
 /// Validate generated projections in library scope, away from caller initializers.
 @_documentation(visibility: internal)
@@ -312,12 +296,6 @@ public enum _NativeMachineOperations: Sendable {
         }
     }
 
-    /// Checks the authored value before a caller-provided snapshot enters a tuple VIEW.
-    @_documentation(visibility: internal)
-    public static func _validateViewInitialValue<Value: TLAValueType>(_ value: Value, path: String) throws {
-        guard value.sourceIssue == nil else { throw TLAStateProjectionDiagnostic.invalidValue(path: path) }
-    }
-
     /// Converts a value between two Swift representations of one formal type.
     ///
     /// A value of the target's own Swift type is returned as it is. Any other
@@ -378,66 +356,6 @@ public enum _NativeMachineOperations: Sendable {
         return target
     }
 
-    /// The author's `Swift.String` for a formal string a record field stores as `String`.
-    ///
-    /// A Swift string reads back in canonical composition, so a formal string that is not composed
-    /// that way has no `String` that keeps it, and is rejected.
-    public static func authoredString(_ value: _NativeString) throws -> String {
-        let text = value.formalString
-        guard text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")
-        }
-        return text
-    }
-
-    /// Convert just the keys of a dictionary whose values already have the computed storage type.
-    @_documentation(visibility: internal)
-    public static func formalStringKeyedDictionary<Value>(_ source: [String: Value]) throws -> [_NativeString: Value] {
-        try projectingDictionaryKeys(source) { _NativeString(sourceString: $0) }
-    }
-
-    /// Keep a formal dictionary's keys only when the authored String keys preserve them.
-    @_documentation(visibility: internal)
-    public static func authoredStringKeyedDictionary<Value>(_ source: [_NativeString: Value]) throws -> [String: Value] {
-        try projectingDictionaryKeys(source) { try? authoredString($0) }
-    }
-
-    private static func projectingDictionaryKeys<SourceKey: Hashable, TargetKey: Hashable, Value>(
-        _ source: [SourceKey: Value], key: (SourceKey) -> TargetKey?
-    ) throws -> [TargetKey: Value] {
-        var target = [TargetKey: Value](minimumCapacity: source.count)
-        for (original, value) in source {
-            guard let converted = key(original), target.updateValue(value, forKey: converted) == nil else {
-                throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: [TargetKey: Value].self))
-            }
-        }
-        return target
-    }
-
-    /// The author's Swift `Set` for a set computed with formal identity, which a record field stores as `Set`.
-    ///
-    /// Two members the formal identity keeps apart and Swift equality merges are rejected.
-    public static func authoredSet<Identity: _NativeSetIdentity>(_ value: _NativeSet<Identity>) throws -> Set<Identity.IdentifiedValue>
-    where Identity.IdentifiedValue: Hashable {
-        let members = Set(value)
-        guard members.count == value.count else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Set<Identity.IdentifiedValue>.self))
-        }
-        return members
-    }
-
-    public static func stringSet<Element: Hashable>() throws -> Set<Element> {
-        throw NativeMachineEvaluationError.nonEnumerableStringDomain
-    }
-
-    public static func typeParameterValues<Key: TLAKey>(of type: Key.Type) throws -> Set<Key> {
-        throw NativeMachineEvaluationError.nonEnumerableKeyDomain
-    }
-
-    public static func integerSet() throws -> Set<Int> {
-        throw NativeMachineEvaluationError.nonEnumerableIntegerDomain
-    }
-
     @inlinable
     public static func add(_ lhs: Int, _ rhs: Int) throws -> Int {
         try checked(lhs.addingReportingOverflow(rhs), operation: .addition, operands: [lhs, rhs])
@@ -457,13 +375,6 @@ public enum _NativeMachineOperations: Sendable {
         guard divisor != 0 else { throw NativeMachineEvaluationError.divisionByZero }
         return try checked(
             dividend.dividedReportingOverflow(by: divisor), operation: .division, operands: [dividend, divisor]
-        )
-    }
-
-    public static func swiftRemainder(_ dividend: Int, _ divisor: Int) throws -> Int {
-        guard divisor != 0 else { throw NativeMachineEvaluationError.divisionByZero }
-        return try checked(
-            dividend.remainderReportingOverflow(dividingBy: divisor), operation: .remainder, operands: [dividend, divisor]
         )
     }
 
@@ -592,13 +503,6 @@ public enum _NativeMachineOperations: Sendable {
         return Result(functions)
     }
 
-    public static func randomSubset<Values: Collection & SetAlgebra & Sendable>(
-        upTo count: Int, from values: Values
-    ) throws -> Values {
-        try validateRandomSubsetCount(count)
-        return Values(values.shuffled().prefix(FiniteDomainOperations.subsetCount(requested: count, available: values.count)))
-    }
-
     public static func randomFunctionInitialSupport<Key: Hashable & Sendable, Value: Hashable & Sendable>(
         upTo count: Int, from domain: Set<Key>, to range: Set<Value>
     ) throws -> Set<[Key: Value]> {
@@ -719,88 +623,6 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     @inlinable
-    public static func sequenceAppend<Element: Sendable>(_ sequence: [Element], _ element: Element) -> [Element] {
-        var result = sequence
-        result.append(element)
-        return result
-    }
-
-    @inlinable
-    public static func sequenceConcatenate<Element: Sendable>(_ left: [Element], _ right: [Element]) -> [Element] {
-        var result = left
-        result.append(contentsOf: right)
-        return result
-    }
-
-    @inlinable
-    public static func sequenceRemoving<Element: Sendable>(_ sequence: [Element], at index: Int) throws -> [Element] {
-        guard index >= 1, index <= sequence.count else {
-            throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: sequence.count)
-        }
-        var result = sequence
-        result.remove(at: index - 1)
-        return result
-    }
-
-    /// A one-based index a sequence of `count` elements can read or write. Any other index is an error.
-    @inlinable
-    public static func checkSequenceIndex(_ index: Int, count: Int) throws {
-        guard index >= 1, index <= count else {
-            throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: count)
-        }
-    }
-
-    /// Puts a value in at a one-based index, before the element there. The index one past the end puts the value last.
-    @inlinable
-    public static func sequenceInserting<Element: Sendable>(
-        _ sequence: [Element], at index: Int, value: Element
-    ) throws -> [Element] {
-        try checkSequenceIndex(index, count: sequence.count + 1)
-        var result = sequence
-        result.insert(value, at: index - 1)
-        return result
-    }
-
-    /// Replaces the element at a one-based index. An index outside the sequence is an error, as it is for a read.
-    @inlinable
-    public static func sequenceReplacing<Element: Sendable>(
-        _ sequence: [Element], at index: Int, with value: Element
-    ) throws -> [Element] {
-        try checkSequenceIndex(index, count: sequence.count)
-        var result = sequence
-        result[index - 1] = value
-        return result
-    }
-
-    /// Exchanges the elements at two one-based indices. The first index is checked before the second.
-    @inlinable
-    public static func sequenceSwapping<Element: Sendable>(
-        _ sequence: [Element], at first: Int, and second: Int
-    ) throws -> [Element] {
-        try checkSequenceIndex(first, count: sequence.count)
-        try checkSequenceIndex(second, count: sequence.count)
-        var result = sequence
-        result.swapAt(first - 1, second - 1)
-        return result
-    }
-
-    @inlinable
-    public static func sequencePrefix<Element: Sendable>(_ sequence: [Element], length: Int) throws -> [Element] {
-        guard length <= sequence.count else {
-            throw NativeMachineEvaluationError.indexOutOfBounds(index: length, count: sequence.count)
-        }
-        return Array(sequence.prefix(Swift.max(0, length)))
-    }
-
-    @inlinable
-    public static func sequenceFunctionValue<Element: Sendable>(at index: Int, in sequence: [Element]) throws -> Element {
-        do { return try sequenceElement(sequence, at: index) }
-        catch NativeMachineEvaluationError.indexOutOfBounds {
-            throw NativeMachineEvaluationError.tupleIndexOutsideDomain(index)
-        }
-    }
-
-    @inlinable
     public static func sequenceHead<Element: Sendable>(_ sequence: [Element]) throws -> Element {
         guard !sequence.isEmpty else { throw NativeMachineEvaluationError.emptySequence }
         return sequence[sequence.startIndex]
@@ -810,19 +632,6 @@ public enum _NativeMachineOperations: Sendable {
     public static func sequenceTail<Element: Sendable>(_ sequence: [Element]) throws -> [Element] {
         guard !sequence.isEmpty else { throw NativeMachineEvaluationError.emptySequence }
         return Array(sequence.dropFirst())
-    }
-
-    @inlinable
-    public static func sequenceDomain<Element: Sendable>(_ sequence: [Element]) -> Set<Int> {
-        Set(sequence.indices.map { $0 + 1 })
-    }
-
-    @inlinable
-    public static func sequenceUpdated<Element: Sendable>(_ sequence: [Element], at index: Int, to value: Element) -> [Element] {
-        guard index >= 1, index <= sequence.count else { return sequence }
-        var updated = sequence
-        updated[index - 1] = value
-        return updated
     }
 
     @inlinable
