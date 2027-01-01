@@ -25,8 +25,10 @@ extension SwiftEmitter {
         for refinement in model.surface.refinements {
             let property = try propertyCase(named: refinement.name)
             // The author's getter builds the target: call it on each state instead of compiling its body again. A family
-            // target built with `position:` takes the positions the getter wrote; any other carries this model's storage.
-            let storage = refinement.givesPositions ? ""
+            // target built with `position:` (the gate's `mapsPosition`) takes the positions the getter wrote; any other
+            // carries this model's storage.
+            let mapsPosition = checked.refinements.first { ($0.name.tla ?? $0.name.unescapedSwift) == refinement.name }?.mapsPosition
+            let storage = mapsPosition == true ? ""
                 : model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }, " : "{ (_: Self) in () }, "
             checks.append("""
             if checking.contains(.\(property)) {

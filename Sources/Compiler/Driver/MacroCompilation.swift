@@ -68,8 +68,6 @@ package struct GeneratedSurface: Sendable {
         /// The target model's Swift type.
         package let target: String
         package let behavior: SwiftTLACheckedModel.Model.Refinement.Behavior
-        /// The getter gives the target's process positions itself (`position:`).
-        package let givesPositions: Bool
     }
     /// The refinements, in the order the author declared them.
     package var refinements: [Refinement] = []

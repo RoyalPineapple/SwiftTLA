@@ -381,8 +381,7 @@ package enum ModelSourceCompiler {
             guard let property = refinement.variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else { continue }
             let declaration = refinement.declaration
             surface.refinements.append(.init(name: declaration.formalName, getter: property.identifier.text,
-                target: declaration.target, behavior: declaration.behavior,
-                givesPositions: declaration.fields.contains { $0.label == "position" }))
+                target: declaration.target, behavior: declaration.behavior))
         }
         surface.effectsType = read.effects
         surface.authoredHeader = read.header

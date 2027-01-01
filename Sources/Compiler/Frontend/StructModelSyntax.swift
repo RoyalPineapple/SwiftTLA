@@ -874,7 +874,7 @@ package struct StructModelSyntax {
         }
         for process in processes {
             source += process.declarations(actions.filter(\.isProcessTurn), procedures: procedures,
-                throwing: throwingMethods, mapsPosition: refinementPositionType != nil, several: processes.count > 1,
+                throwing: throwingMethods, exposesPosition: refinementPositionType != nil, several: processes.count > 1,
                 access: access)
         }
         let reads = Gate.EnabledReads(model)
