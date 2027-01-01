@@ -37,9 +37,9 @@ struct ChangRobertsCorpusContractTests {
         var ring = try #require(try Machine.initialMachines(configuration: configuration).first {
             $0.initiators == TotalMap([1: true, 2: false])
         })
-        let token = try #require(TLAStateProjection.Token(validating: "pc"))
+        let token = try #require(TLAStateProjection.Token(validating: "position"))
         let start = try ring.formalProjection(of: ring.snapshot)
-        #expect(Set(start.entries.map { $0.token.description }) == ["msgs", "pc", "initiator", "state"])
+        #expect(Set(start.entries.map { $0.token.description }) == ["msgs", "position", "initiator", "state"])
         #expect(start.value(for: token) == .function([.int(1): .string("n0"), .int(2): .string("n0")]))
         #expect(try ring.formalCall(for: .sendIDIfInitiator(process: 1)) == .init(name: "n0", arguments: [.int(1)]))
         #expect(try ring.formalCall(for: .processIncomingID(process: 2)) == .init(name: "n1", arguments: [.int(2)]))

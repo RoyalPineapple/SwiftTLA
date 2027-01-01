@@ -4,33 +4,87 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import typealias SwiftTLACheckedModel.FieldID
 
+extension HiddenField {
+    /// The export keeps a process's fields and the outputs. It keeps no procedure frames, which go with the lowered
+    /// program.
+    var isProjected: Bool {
+        if case .procedure = self { false } else { true }
+    }
+}
+
 extension SwiftEmitter {
-    /// One token table for the checked fields. Both the owner's typed walk and
-    /// any remaining snapshot consumers index it in the layout's original order.
+    /// One token table for the fields the state projects: the author's stored properties in the checked model's
+    /// order, then the fields the machine keeps beside them (`hiddenFields`).
     var formalTokens: String {
         let home = model.surface.isOwnPart ? model.typeName : "Self"
         return "\(home).__swifttlaFormalProjectionTokens"
     }
 
+    /// A field the state projects: one of the author's stored properties, or one the machine keeps beside them.
+    enum ProjectedField: Hashable {
+        case authored(FieldID)
+        case hidden(HiddenField)
+    }
+
+    /// The fields the state projects, in the order of the token table.
+    var projectedFields: [ProjectedField] {
+        checked.fields.indices.map(FieldID.init).filter { stateMemberNames[$0] != nil }.map(ProjectedField.authored)
+            + hiddenFields.filter(\.isProjected).map(ProjectedField.hidden)
+    }
+
     /// The place of checked field `id` in the token table (`formalTokens`).
-    func formalTokenIndex(of id: FieldID) -> Int { loweredVariable(of: id)!.ordinal }
+    func formalTokenIndex(of id: FieldID) -> Int {
+        projectedFields.firstIndex { $0 == .authored(id) || $0 == .hidden(.process(id)) }!
+    }
 
     /// How many fields the token table (`formalTokens`) names.
-    var formalTokenCount: Int { program.layout.variables.count }
+    var formalTokenCount: Int { projectedFields.count }
+
+    /// The TLA+ name of projected field `field`, as the export names it. A holder keeps outputs the gate keeps no field
+    /// for; they take the name the gate gives outputs.
+    private func formalName(of field: ProjectedField) -> String {
+        switch field {
+        case .authored(let id), .hidden(.process(let id)): model.formalName(of: id)
+        case .hidden(.outputs):
+            checked.fields.indices.first { checked.fields[$0].storage == .effects }
+                .map { model.formalName(of: FieldID($0)) } ?? "requestedEffects"
+        case .hidden(.procedure): preconditionFailure("the export keeps no procedure frames")
+        }
+    }
+
+    /// The closure that writes the formal value of hidden field `field`.
+    private func formalWrite(of field: HiddenField) throws -> String {
+        switch field {
+        case .process(let id):
+            guard let write = try processFieldWrite(id) else { throw unsupported("a process field without a formal value") }
+            return write
+        case .outputs: return "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
+        case .procedure: throw unsupported("a procedure frame, which the export does not keep")
+        }
+    }
+
+    /// Hidden field `field` of the state `state` names. A model its holder runs in place keeps it on the author's struct.
+    private func hiddenValue(_ field: HiddenField, of state: String) throws -> String {
+        guard readsOwnedValue else { return try value(of: field, prefix: state + ".") }
+        guard let value = heldControl(field, on: state) else {
+            throw unsupported("a projected holder variable without authored storage")
+        }
+        return value
+    }
 
     /// Emit one canonical field walk. Composable models share that walk with
     /// structural identity. A standalone refinement writes directly to the sink.
     func formalProjectionDeclarations(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
-        let fields = try program.layout.variables.map { variable in
-            let name = model.formalName(of: variable.id)
+        let fields = projectedFields
+        let names = try fields.map { field in
+            let name = formalName(of: field)
             guard TLAStateProjection.Token(validating: name) != nil else {
                 throw unsupported("invalid formal state identifier: \(name)")
             }
-            let type = program.variableTypes[variable.id]!
-            return (formalName: name, id: variable.id, checked: model.field(of: variable.id), type: type)
+            return name
         }
-        let tokens = fields.map { field in
-            "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
+        let tokens = names.map {
+            "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: $0)))!"
         }.joined(separator: ", ")
         // Generic declarations compute the table because they cannot store a static property.
         let table = DeclSyntax(stringLiteral: checked.keyParameters.isEmpty ? """
@@ -41,53 +95,36 @@ extension SwiftEmitter {
         let member = model.isSystemMember
         var calls: [String] = []
         var arrivals = ""
-        let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
+        let order = fields.indices.sorted { names[$0].utf8.lexicographicallyPrecedes(names[$1].utf8) }
         for index in order {
-            let field = fields[index]
             let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
-            let variable = program.layout.variables[field.id.ordinal]
-            let effects = variable.declaration.name == TransitionEffectCall.root
-            // A stored property of the author's struct is written from the author's value by its checked type. The
-            // slots the machine adds (where a process stands, its stack and kept values) keep their lowered types until
-            // they store the author's `Position` and locals (NOTES-types.md).
-            let authored = try (effects ? nil : field.checked.flatMap { stateMemberNames[$0] }).map { property in
-                (property: property, type: try checkedStateField(named: variable.declaration.name).type)
-            }
-            var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
-                : try authored.map { formalWrite($0.type) } ?? field.checked.flatMap(processFieldWrite) ?? formalVisit(field.type)
-            if let authored {
+            switch fields[index] {
+            case .authored(let id):
+                // A stored property of the author's struct is read and written as the author's value.
+                let property = stateMemberNames[id]!
+                let write = formalWrite(checked.fields[id.index].type)
                 calls.append(member
-                    ? "try visitor.field(\(token), { model in model.\(authored.property) }, \(write))"
-                    : "try sink.field(\(token), snapshot.\(authored.property), \(write))")
-                continue
-            }
-            if member {
-                let read: String
-                var prepare = ""
-                if effects, !model.directOwner {
-                    arrivals = ", arrivals: " + (try stateValue(of: field.id, prefix: "snapshot."))
-                    guard let pending = heldControl(variable, on: "model") else {
+                    ? "try visitor.field(\(token), { model in model.\(property) }, \(write))"
+                    : "try sink.field(\(token), snapshot.\(property), \(write))")
+            case .hidden(let field):
+                let write = try formalWrite(of: field)
+                if !member {
+                    calls.append("try sink.field(\(token), \(try hiddenValue(field, of: "snapshot")), \(write))")
+                } else if field == .outputs, !model.directOwner {
+                    // A held model reads the outputs its holder hands it, or else the ones it keeps.
+                    arrivals = ", arrivals: " + (try hiddenValue(field, of: "snapshot"))
+                    guard let pending = heldControl(field, on: "model") else {
                         throw unsupported("a member without storage for its pending outputs")
                     }
-                    prepare = "let arriving = visitor.arrivals\n"
-                    read = "arriving ?? " + pending
-                } else if let checked = field.checked, needsStateProjection(checked), let property = stateMemberNames[checked] {
-                    // Identity reads the stored value. Only a sink needs the checked
-                    // conversion to the formal writer's representation.
-                    read = "model.\(property)"
-                    let projected = try nativeStateValue(checked, from: "stored")
-                    write = "{ stored, sink in try \(write)(\(projected), &sink) }"
+                    calls.append("let arriving = visitor.arrivals\n"
+                        + "try visitor.field(\(token), { model in arriving ?? \(pending) }, \(write))")
                 } else {
-                    read = try stateValue(of: field.id, prefix: "model.")
+                    calls.append("try visitor.field(\(token), { model in \(try hiddenValue(field, of: "model")) }, \(write))")
                 }
-                calls.append("\(prepare)try visitor.field(\(token), { model in \(read) }, \(write))")
-            } else {
-                let value = try stateValue(of: field.id, prefix: "snapshot.")
-                calls.append("try sink.field(\(token), \(value), \(write))")
             }
         }
         let held = member ? try nativeDeclarations(SwiftBackend.holderFields(model.typeName, read: calls,
-            settings: program.layout.parameters.map(\.reference.name), members: model.surface.ownedMembers)) : []
+            settings: checkedSettings.map(\.name.unescapedSwift), members: model.surface.ownedMembers)) : []
         if model.directOwner {
             domains.append(table)
             domains += held
@@ -104,7 +141,8 @@ extension SwiftEmitter {
         let visits = member ? "try SwiftTLA._visitHeldProjection(snapshot, into: &sink\(arrivals))"
             : calls.joined(separator: "\n")
         var sinkType = "__SwiftTLAProjectionSink"
-        while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
+        let spelled = Array(model.surface.authoredStruct?.stateTypes.values ?? [:].values)
+        while spelled.contains(where: { $0.contains(sinkType) }) { sinkType += "_" }
         let walk = DeclSyntax(stringLiteral: """
         public func _visitFormalProjection<\(sinkType): SwiftTLA._NativeProjectionSink>(
             of snapshot: Self, into sink: inout \(sinkType)) throws -> \(nativeBoolType) {

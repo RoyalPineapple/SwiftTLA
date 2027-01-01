@@ -150,8 +150,8 @@ struct PrimitiveChoiceProcessBindingTests {
                 try machine.step(action)
                 #expect(machine.snapshot == arrivals[0].snapshot)
                 let projected = try machine.formalProjection(of: machine.snapshot)
-                #expect(projected.entries.map(\.token.description) == ["choices", "flags", "key", "pc", "total"])
-                let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+                #expect(projected.entries.map(\.token.description) == ["choices", "flags", "key", "position", "total"])
+                let pc = try #require(TLAStateProjection.Token(validating: "position"))
                 #expect(projected.value(for: pc) == .string(position))
                 #expect(machine.choices == choices && machine.total == total)
             }

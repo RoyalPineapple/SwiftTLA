@@ -224,7 +224,7 @@ struct OrderedAssignmentLoweringTests {
         #expect(written == ["first": .initial("second"), "second": .initial("second"), "position": .literal(.string("finish"))])
 
         let machine = try SequentialCopyProofModel(configuredWith: .init())
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         #expect(try machine.formalProjection(of: machine.snapshot).value(for: pc) == .string("copy"))
         let successors = try machine.successors(for: .copy)
         let successor = try #require(successors.count == 1 ? successors.first : nil)

@@ -70,7 +70,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     #expect(empty.input == emptyState.input && empty.length == emptyState.length)
     #expect(empty.failureLinks == emptyState.failureLinks && empty.matched == emptyState.matched)
     #expect(empty.cursor == emptyState.cursor && empty.bestStart == emptyState.bestStart)
-    let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+    let pc = try #require(TLAStateProjection.Token(validating: "position"))
     #expect(try emptyState.formalProjection(of: emptyState.snapshot).value(for: pc) == .string("L3"))
     #expect(try empty.formalProjection(of: empty.snapshot).value(for: pc) == .string("Done"))
     let emptyActions = try empty.enabledActions()

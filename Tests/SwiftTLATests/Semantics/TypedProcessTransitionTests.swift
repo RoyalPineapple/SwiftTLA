@@ -103,7 +103,7 @@ struct TypedProcessTransitionTests {
             }
 
             static func location(_ machine: Customer) throws -> TLAValue? {
-                let position = TLAStateProjection.Token(validating: "pc")!
+                let position = TLAStateProjection.Token(validating: "position")!
                 return try machine.formalProjection(of: machine.snapshot).value(for: position)
             }
 

@@ -11,7 +11,7 @@ struct ProcedureLoweringTests {
     @Test("generated projection distinguishes the same label in different procedures")
     func generatedProjectionPreservesScopedControlLocations() throws {
         var machine = try ScopedControlProjectionMachine(configuredWith: .init())
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
 
         try machine.step(.start)

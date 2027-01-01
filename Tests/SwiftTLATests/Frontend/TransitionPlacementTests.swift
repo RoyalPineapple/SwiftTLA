@@ -156,7 +156,7 @@ struct TransitionPlacementTests {
         @main struct Client {
             static func main() throws {
                 precondition(Set(PlacementModel.formalPropertyNames.values) == ["Safe"])
-                let pc = TLAStateProjection.Token(validating: "pc")!
+                let pc = TLAStateProjection.Token(validating: "position")!
                 let stack = TLAStateProjection.Token(validating: "stack")!
                 let callerFrame: TLAValue = .tuple([.record(["procedure": .string("Record"), "pc": .string("Finish")])])
                 var machine = try PlacementModel(configuredWith: .init())

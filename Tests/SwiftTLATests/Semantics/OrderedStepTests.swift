@@ -209,7 +209,7 @@ import SwiftSyntax
     func callSetsParameterFrame() throws {
         let scenario = OrderedCallChecks.complete
         var machine = try #require(try scenario.initialMachines().first)
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         let parameter = try #require(TLAStateProjection.Token(validating: "parameter0"))
         let start = try machine.formalProjection(of: machine.snapshot)

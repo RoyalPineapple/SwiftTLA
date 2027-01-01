@@ -154,7 +154,7 @@ enum ContinuationFamilyProbe {
                         guard let token = TLAStateProjection.Token(validating: name) else { throw Unexpected.missingProjection }
                         return projection.value(for: token)
                     }
-                    guard case .string(let position)? = try value("pc"), case .int(let count)? = try value("count"),
+                    guard case .string(let position)? = try value("position"), case .int(let count)? = try value("count"),
                           case .int(let receipt)? = try value("receipt"), case .bool(let finished)? = try value("finished"),
                           case .int(let saved)? = try value("saved") else { throw Unexpected.missingProjection }
                     if let values, (count, receipt, finished) != values { throw Unexpected.publicProjectionMismatch }
