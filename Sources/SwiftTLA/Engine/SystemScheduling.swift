@@ -37,7 +37,7 @@
 ///
 /// ## Stopping and idleness
 ///
-/// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `checksStopping(hasProcess:)` decides when process-based stopping checks apply.
+/// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `checksStopping(hasProcess:)` decides when process-based stopping checks apply. `isStuck(length:hasSuccessor:)` decides the built-in claim `NoStuckMailbox`: a message waits and no step at all can run, inputs included, as in the export's invariant of that name.
 ///
 /// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle: a receiver refuses the message at the front, which `NoUnacceptedMessage` reports.
 ///
@@ -387,6 +387,13 @@ struct SystemScheduling {
 
     /// `#check` asks for the stopping finding only for a model containing a process.
     static func checksStopping(hasProcess: Bool) -> Bool { hasProcess }
+
+    /// A message waits on some wire and no step at all can run, inputs included: the message waits for good, and the
+    /// built-in claim `NoStuckMailbox` fails. Like any invariant it is judged in every reached state, a state a
+    /// `@Constraint` turns away included.
+    static func isStuck(length: [Int], hasSuccessor: Bool) -> Bool {
+        !hasSuccessor && length.contains { queued in queued > 0 }
+    }
 
     /// Position of the oldest queued message, numbered from one, or zero when there is no message.
     static func frontIndex(queued: Int) -> Int { queued > 0 ? 1 : 0 }
@@ -780,17 +787,17 @@ struct SystemScheduling {
             // The three independent requirements describe exactly which decisions are legal.
             if !((route == ReturnRoute.retire) == (retired && operationMatches && recipientMatches)) {
                 SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-                    file: "SwiftTLA/SystemScheduling.swift", line: 358, column: 15,
+                    file: "SwiftTLA/SystemScheduling.swift", line: 365, column: 15,
                     assertions: _swiftTLAAssertions)
             }
             if !((route == ReturnRoute.resume) == (!retired && operationMatches && recipientMatches)) {
                 SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-                    file: "SwiftTLA/SystemScheduling.swift", line: 359, column: 15,
+                    file: "SwiftTLA/SystemScheduling.swift", line: 366, column: 15,
                     assertions: _swiftTLAAssertions)
             }
             if !((route == ReturnRoute.invalid) == (!operationMatches || !recipientMatches)) {
                 SwiftTLA._authoredAssertionFailed("", owner: Self.self,
-                    file: "SwiftTLA/SystemScheduling.swift", line: 360, column: 15,
+                    file: "SwiftTLA/SystemScheduling.swift", line: 367, column: 15,
                     assertions: _swiftTLAAssertions)
             }
             if route == ReturnRoute.invalid {
@@ -862,7 +869,7 @@ struct SystemScheduling {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "66d861845af8e97c85b1664f883dd1a1ce2a07162d5a950a805317677c555a00"
+        "bba41908d29243c217b0a3d64d348ce2c4ffed6b46032e0111f312086b399116"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -976,19 +983,19 @@ struct SystemScheduling {
     }
 
     public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-        [.orderIsPermutation: .init(file: "SystemScheduling.swift", line: 433, column: 5, endLine: 435, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .onlyAnEnabledStepIsPicked: .init(file: "SystemScheduling.swift", line: 439, column: 5, endLine: 441, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .quietExactlyWhenNothingIsEnabled: .init(file: "SystemScheduling.swift", line: 443, column: 5, endLine: 445, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .lastToRunEndsTheOrder: .init(file: "SystemScheduling.swift", line: 447, column: 5, endLine: 449, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .boundedOvertaking: .init(file: "SystemScheduling.swift", line: 451, column: 5, endLine: 453, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .overtakingUsesEarlierPositions: .init(file: "SystemScheduling.swift", line: 459, column: 5, endLine: 463, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .oldestFirstChoosesEarliest: .init(file: "SystemScheduling.swift", line: 466, column: 5, endLine: 470, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .stoppingIsTheRule: .init(file: "SystemScheduling.swift", line: 474, column: 5, endLine: 481, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .idleSystemIsQuiet: .init(file: "SystemScheduling.swift", line: 485, column: 5, endLine: 487, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .queueWithinCapacity: .init(file: "SystemScheduling.swift", line: 489, column: 5, endLine: 491, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .firstInFirstOut: .init(file: "SystemScheduling.swift", line: 495, column: 5, endLine: 508, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .removedOnlyByAcceptance: .init(file: "SystemScheduling.swift", line: 511, column: 5, endLine: 513, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            .insideSendsAreAdmitted: .init(file: "SystemScheduling.swift", line: 517, column: 5, endLine: 519, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
+        [.orderIsPermutation: .init(file: "SystemScheduling.swift", line: 440, column: 5, endLine: 442, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .onlyAnEnabledStepIsPicked: .init(file: "SystemScheduling.swift", line: 446, column: 5, endLine: 448, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .quietExactlyWhenNothingIsEnabled: .init(file: "SystemScheduling.swift", line: 450, column: 5, endLine: 452, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .lastToRunEndsTheOrder: .init(file: "SystemScheduling.swift", line: 454, column: 5, endLine: 456, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .boundedOvertaking: .init(file: "SystemScheduling.swift", line: 458, column: 5, endLine: 460, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .overtakingUsesEarlierPositions: .init(file: "SystemScheduling.swift", line: 466, column: 5, endLine: 470, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .oldestFirstChoosesEarliest: .init(file: "SystemScheduling.swift", line: 473, column: 5, endLine: 477, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .stoppingIsTheRule: .init(file: "SystemScheduling.swift", line: 481, column: 5, endLine: 488, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .idleSystemIsQuiet: .init(file: "SystemScheduling.swift", line: 492, column: 5, endLine: 494, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .queueWithinCapacity: .init(file: "SystemScheduling.swift", line: 496, column: 5, endLine: 498, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .firstInFirstOut: .init(file: "SystemScheduling.swift", line: 502, column: 5, endLine: 515, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .removedOnlyByAcceptance: .init(file: "SystemScheduling.swift", line: 518, column: 5, endLine: 520, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            .insideSendsAreAdmitted: .init(file: "SystemScheduling.swift", line: 524, column: 5, endLine: 526, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
     }
 
     public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
@@ -996,7 +1003,7 @@ struct SystemScheduling {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "66d861845af8e97c85b1664f883dd1a1ce2a07162d5a950a805317677c555a00"
+        "bba41908d29243c217b0a3d64d348ce2c4ffed6b46032e0111f312086b399116"
     }
 
     public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1375,14 +1382,14 @@ struct SystemScheduling {
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-        ["accept": .init(file: "SystemScheduling.swift", line: 341, column: 5, endLine: 344, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            "answer": .init(file: "SystemScheduling.swift", line: 370, column: 5, endLine: 374, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            "disable": .init(file: "SystemScheduling.swift", line: 382, column: 5, endLine: 386, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            "enable": .init(file: "SystemScheduling.swift", line: 376, column: 5, endLine: 380, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            "input": .init(file: "SystemScheduling.swift", line: 330, column: 5, endLine: 339, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            "pick": .init(file: "SystemScheduling.swift", line: 391, column: 5, endLine: 429, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            "refuse": .init(file: "SystemScheduling.swift", line: 346, column: 5, endLine: 349, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-            "routeReturn": .init(file: "SystemScheduling.swift", line: 353, column: 5, endLine: 366, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
+        ["accept": .init(file: "SystemScheduling.swift", line: 348, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            "answer": .init(file: "SystemScheduling.swift", line: 377, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            "disable": .init(file: "SystemScheduling.swift", line: 389, column: 5, endLine: 393, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            "enable": .init(file: "SystemScheduling.swift", line: 383, column: 5, endLine: 387, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            "input": .init(file: "SystemScheduling.swift", line: 337, column: 5, endLine: 346, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            "pick": .init(file: "SystemScheduling.swift", line: 398, column: 5, endLine: 436, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            "refuse": .init(file: "SystemScheduling.swift", line: 353, column: 5, endLine: 356, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+            "routeReturn": .init(file: "SystemScheduling.swift", line: 360, column: 5, endLine: 373, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
     }
 
     private static func _initialStates(_selectedInitial: Self?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Self] {
@@ -2180,10 +2187,10 @@ struct SystemScheduling {
         return []
     }
 
-    private static func _temporal16(in state: Self, nextState: Self, configuration: Configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_78_0_4_0_1_1_s0_110: SwiftTLA.TLAValue.BooleanLiteralType,
+    private static func _temporal16(in state: Self, nextState: Self, configuration: Configuration, ___binder_4_1_79_0_4_0_1_0_s0_109: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_79_0_4_0_1_1_s0_110: SwiftTLA.TLAValue.BooleanLiteralType,
         reading query: SwiftTLA._AuthoredCursor.Query) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
         let _model = state
-        return _model.`enabledStepRuns`(step: ___binder_4_1_78_0_4_0_1_0_s0_109, phase: ___binder_4_1_78_0_4_0_1_1_s0_110)
+        return _model.`enabledStepRuns`(step: ___binder_4_1_79_0_4_0_1_0_s0_109, phase: ___binder_4_1_79_0_4_0_1_1_s0_110)
     }
 
     @_documentation(visibility: internal)
@@ -2192,17 +2199,17 @@ struct SystemScheduling {
         if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
             var _temporalMembers16: [TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = []
             var _temporalLabels16: [SwiftTLA.TLAValue.StringLiteralType] = []
-            for ___binder_4_1_78_0_4_0_1_0_s0_109 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+            for ___binder_4_1_79_0_4_0_1_0_s0_109 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                 let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
                                 let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                 return _arithmetic2
                             }())))) {
-                for ___binder_4_1_78_0_4_0_1_1_s0_110 in SwiftTLA._claimIds([false, true]) {
-                    _temporalMembers16.append(SwiftTLA._TemporalPredicate<Self>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110] state, nextState, query in
-                            try Self._temporal16(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110: ___binder_4_1_78_0_4_0_1_1_s0_110, reading: query)
+                for ___binder_4_1_79_0_4_0_1_1_s0_110 in SwiftTLA._claimIds([false, true]) {
+                    _temporalMembers16.append(SwiftTLA._TemporalPredicate<Self>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_79_0_4_0_1_0_s0_109, ___binder_4_1_79_0_4_0_1_1_s0_110] state, nextState, query in
+                            try Self._temporal16(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_79_0_4_0_1_0_s0_109: ___binder_4_1_79_0_4_0_1_0_s0_109, ___binder_4_1_79_0_4_0_1_1_s0_110: ___binder_4_1_79_0_4_0_1_1_s0_110, reading: query)
                         })
-                    _temporalLabels16.append([SwiftTLA._reportValue(___binder_4_1_78_0_4_0_1_0_s0_109), SwiftTLA._reportValue(___binder_4_1_78_0_4_0_1_1_s0_110)].joined(separator: ", "))
+                    _temporalLabels16.append([SwiftTLA._reportValue(___binder_4_1_79_0_4_0_1_0_s0_109), SwiftTLA._reportValue(___binder_4_1_79_0_4_0_1_1_s0_110)].joined(separator: ", "))
                 }
             }
 
@@ -3227,16 +3234,16 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("251c79234badd0654b1e01b00da507883a7c8d59588b8330eb596d36849f729e", _build, [])
+        return ("1649f728166e8f751586acc8effdacfef8f5c48f4939280ae1330184ba40120c", _build, [])
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("SystemScheduling", "4a48ce71c39379ab")
+        ("SystemScheduling", "eec4f0abc01f01bb")
     }
 
     public static var _boundReduction: SwiftTLA._ModelReduction<Self>? {
-        .init(name: "SystemScheduling", digest: "4a48ce71c39379ab",
+        .init(name: "SystemScheduling", digest: "eec4f0abc01f01bb",
               symmetry: .init(enums: [.init(cases: [.string("nothing"), .string("delivered"), .string("processTurn")], fixed: [0, 1, 2], claims: ["boundedOvertaking": [], "enabledStepRuns": [], "firstInFirstOut": [1], "idleSystemIsQuiet": [], "insideSendsAreAdmitted": [1, 2], "lastToRunEndsTheOrder": [], "oldestFirstChoosesEarliest": [], "onlyAnEnabledStepIsPicked": [], "orderIsPermutation": [], "overtakingUsesEarlierPositions": [], "queueWithinCapacity": [], "quietExactlyWhenNothingIsEnabled": [], "removedOnlyByAcceptance": [1], "stoppingIsTheRule": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("resume"), .string("retire"), .string("invalid")], fixed: [0, 1, 2], claims: ["boundedOvertaking": [], "enabledStepRuns": [], "firstInFirstOut": [], "idleSystemIsQuiet": [], "insideSendsAreAdmitted": [], "lastToRunEndsTheOrder": [], "oldestFirstChoosesEarliest": [], "onlyAnEnabledStepIsPicked": [], "orderIsPermutation": [], "overtakingUsesEarlierPositions": [], "queueWithinCapacity": [], "quietExactlyWhenNothingIsEnabled": [], "removedOnlyByAcceptance": [], "stoppingIsTheRule": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.string("deliver"), .string("wait")], fixed: [0, 1], claims: ["boundedOvertaking": [], "enabledStepRuns": [0, 1], "firstInFirstOut": [], "idleSystemIsQuiet": [0, 1], "insideSendsAreAdmitted": [], "lastToRunEndsTheOrder": [], "oldestFirstChoosesEarliest": [0, 1], "onlyAnEnabledStepIsPicked": [0, 1], "orderIsPermutation": [], "overtakingUsesEarlierPositions": [], "queueWithinCapacity": [], "quietExactlyWhenNothingIsEnabled": [0, 1], "removedOnlyByAcceptance": [], "stoppingIsTheRule": [0, 1]], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["accept", "answer", "deliver", "delivered", "disable", "enable", "input", "invalid", "nothing", "pick", "processTurn", "refuse", "resume", "retire", "routeReturn", "wait"]))
     }
 }
