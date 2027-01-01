@@ -2,6 +2,17 @@ import SwiftTLA
 import Testing
 
 struct InitialValueTests {
+    /// Starts are listed in the same order in every run, so the same counterexample is shown first. A `Set` or a
+    /// `Dictionary`'s keys iterate in a per-process hash order; `#anyOf` over them lists TLA+'s order instead.
+    @Test func aStartFromASetOrDictionaryKeysIsInTLAOrder() {
+        let values = Set((0..<64).reversed())
+        #expect(_authoredDomain(values) == Array(0..<64))
+        let keyed = Dictionary(uniqueKeysWithValues: (0..<64).map { ($0, "\($0)") })
+        #expect(_authoredDomain(keyed.keys) == Array(0..<64))
+        let tags: Set<String> = ["pear", "apple", "fig", "kiwi", "plum", "date", "lime"]
+        #expect(_authoredDomain(tags) == _authoredDomain(Array(tags).sorted()))
+    }
+
     @Test func restoringMixedRolesKeepsBothSelectedChoices() throws {
         let roots = try _CheckedSubject<RestoredBox>.initialMachines()
         try #require(roots.count == 6)
