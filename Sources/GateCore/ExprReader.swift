@@ -713,6 +713,7 @@ struct ExprReader {
             let at = span(access)
             return try apply(.halfOpenRange, [.int(0, at: at), try apply(.arrayCount, [value], access, at)], access, at)
         }
+        if name == "first", let kind = value.type.unorderedKind { throw refuse(access.declName, .unorderedFirst(kind: kind)) }
         guard let op = Subset.property(name, on: value.type) else {
             throw refuse(access.declName, "`.\(name)` on \(value.type) is not in the subset.")
         }
@@ -1091,6 +1092,7 @@ struct ExprReader {
                 }
                 return try mapped(over: receiver, closure, scope: &scope, whole: ExprSyntax(call), flatten: name == "flatMap")
             }
+            if name == "first", let kind = receiver.type.unorderedKind { throw refuse(access.declName, .unorderedFirst(kind: kind)) }
             guard let quantifier = Subset.closures[name] else { throw refuse(access.declName, "`.\(name) { }` is not in the subset.") }
             return try quantified(quantifier, over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
         }
@@ -1345,6 +1347,17 @@ extension Expr {
         case .enumCase:
             if case .enumeration(let declared) = type { !declared.tagged } else { false }
         default: false
+        }
+    }
+}
+
+private extension ModelType {
+    /// `Set` or `Dictionary` for a collection whose members have no fixed order, which has no first member.
+    var unorderedKind: String? {
+        switch self {
+        case .set: "Set"
+        case .dictionary: "Dictionary"
+        default: nil
         }
     }
 }

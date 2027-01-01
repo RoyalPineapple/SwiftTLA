@@ -298,7 +298,12 @@ struct OneStepBodyTests {
         let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(turn, "`sample`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`record`", on: "_model") == 1)
-        #expect(MachineFunctions.count(turn, "`write`", on: "_model") == (framed ? 1 : 0))
+        // A procedure's step runs the author's method through the entry that binds its arguments.
+        #expect(MachineFunctions.count(turn, "`_swiftTLAEnter_write`") == (framed ? 1 : 0))
+        if framed {
+            let entry = try #require(machine.functions["_swiftTLAEnter_write"])
+            #expect(MachineFunctions.count(entry, "write", on: "_swiftTLAModel") == 1)
+        }
         #expect(machine.functions["_heldStep"] == nil)
     }
 
@@ -419,7 +424,8 @@ struct OneStepBodyTests {
 
         let stale = BasicMacroExpansionContext()
         _ = try? expand(early, claim: "EngineGraphs.firstEdge(of: 1, in: graph) == 1", in: stale)
-        #expect(stale.diagnostics.contains { $0.message.contains("unsupported invariant expression") })
+        // The target's library has no `firstEdge`, so the gate refuses the claim at the call.
+        #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["EngineGraphs"])
     }
 
     @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
@@ -560,7 +566,9 @@ struct OneStepBodyTests {
             let machine = try MachineFunctions(compiled.nativeMembers())
             let runners = machine.authoredStepRunners
             // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
-            let checked = try CheckedTurn(model: model, in: file).checked
+            // Only the checked model is read: a fixture's setting may have no value, which an export needs.
+            let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+            let checked = try checkedModel(source: source, declaration: String(describing: model), file: file)
             let actions = checked.actions.count + (checked.processes.isEmpty ? 0 : 1)
             #expect(runners.count == actions, "\(model) \(runners)")
             for (runner, steps) in runners {

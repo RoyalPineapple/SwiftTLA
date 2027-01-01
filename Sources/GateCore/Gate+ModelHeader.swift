@@ -9,10 +9,12 @@ extension Gate {
         package let rule: GateRule
         package let message: String
         package let source: Syntax
+        let reason: Refusal.Reason
         package var diagnosticID: MessageID { .init(domain: "SwiftTLA", id: rule.rawValue) }
         package var severity: DiagnosticSeverity { .error }
 
         init(_ reason: Refusal.Reason, source: some SyntaxProtocol) {
+            self.reason = reason
             rule = reason.rule
             message = reason.message
             self.source = Syntax(source)
@@ -234,7 +236,7 @@ extension Gate {
             if argument?.label?.text == "label" {
                 guard acceptsLabel else { throw HeaderError(message: "A display label belongs on a property.", source: mark) }
                 guard label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
-                    throw HeaderError(message: "A property label requires one nonempty string literal without interpolation.", source: mark)
+                    throw HeaderError(.displayLabelShape, source: mark)
                 }
                 label = text
             } else {

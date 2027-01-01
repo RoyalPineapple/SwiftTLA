@@ -30,6 +30,7 @@ package enum GateRule: String, Sendable, CaseIterable {
     case markerPlacement = "marker-placement"
     case foreignModelWord = "foreign-model-word"
     case formalNameShape = "formal-name-shape"
+    case displayLabelShape = "display-label-shape"
 
     // Processes.
     case processFamilyDomain = "process-family-domain"
@@ -62,6 +63,7 @@ package enum GateRule: String, Sendable, CaseIterable {
 
     // Claims.
     case alwaysStepShape = "always-step-shape"
+    case unorderedFirst = "unordered-first"
 }
 
 extension Refusal {
@@ -71,6 +73,7 @@ extension Refusal {
         case markerPlacement(mark: String, async: Bool)
         case foreignModelWord(String)
         case formalNameShape
+        case displayLabelShape
         case processFamilyDomain
         case procedureParameter
         case preferredStartShape
@@ -89,6 +92,7 @@ extension Refusal {
         case memberBuiltTwice
         case handWrittenIdentity(owner: String, member: String, throughImplements: Bool)
         case valueStructMember
+        case unorderedFirst(kind: String)
 
         var rule: GateRule {
             switch self {
@@ -96,6 +100,7 @@ extension Refusal {
             case .markerPlacement: .markerPlacement
             case .foreignModelWord: .foreignModelWord
             case .formalNameShape: .formalNameShape
+            case .displayLabelShape: .displayLabelShape
             case .processFamilyDomain: .processFamilyDomain
             case .procedureParameter: .procedureParameter
             case .preferredStartShape: .preferredStartShape
@@ -114,6 +119,7 @@ extension Refusal {
             case .memberBuiltTwice: .memberBuiltTwice
             case .handWrittenIdentity: .handWrittenIdentity
             case .valueStructMember: .valueStructMember
+            case .unorderedFirst: .unorderedFirst
             }
         }
 
@@ -124,6 +130,7 @@ extension Refusal {
                 "Put @\(mark) on \(async ? "an async" : "an instance") method of a @TLAModel struct."
             case .foreignModelWord(let name): "Use @\(name) or @SwiftTLAMacros.\(name)."
             case .formalNameShape: "Give one formal name with one nonempty @TLAName(\"Name\")."
+            case .displayLabelShape: "Use a nonempty literal display label: one @TLAName(label: \"Label\") without interpolation."
             case .processFamilyDomain: "A process family needs a fixed population. Give it a domain with `@In(...)`."
             case .procedureParameter: "Use an Int, Bool or String procedure parameter without a domain."
             case .preferredStartShape: "Give the preferred start with a single model initializer."
@@ -146,6 +153,8 @@ extension Refusal {
             case .domainType(let name): "The values in `@In` on `\(name)` are a finite collection of the field's type."
             case .alwaysStepShape: "Write `.alwaysStep(on: value) { before, after in condition }`."
             case .localShape: "A local is `let name = value` in the subset; a model changes only its own properties."
+            case .unorderedFirst(let kind):
+                "A \(kind) has no first member: its order can change between runs. Use `#choose(from:) { test }` to pick one fixed member."
             case .unknownCall(let name):
                 "`\(name)` is not a helper of the model, and a step calls only its own helpers and the subset's operations."
             }
