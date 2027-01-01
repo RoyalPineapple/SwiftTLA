@@ -151,6 +151,12 @@ public indirect enum ModelType: Hashable, Sendable, Codable {
 
     public var isOptional: Bool { if case .optional = self { true } else { false } }
 
+    /// An enum whose cases carry no payloads, such as `enum Light { case red, green }`: its values are its cases.
+    public var isPlainEnumeration: Bool {
+        guard case .enumeration(let declared) = self else { return false }
+        return !declared.isUnion && declared.cases.allSatisfy(\.fields.isEmpty)
+    }
+
     /// The element type of a collection, or `nil` for a type that has no elements.
     public var element: ModelType? {
         switch self {

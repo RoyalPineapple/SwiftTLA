@@ -149,7 +149,7 @@ extension SwiftEmitter {
         } else {
             declarations += try nativeDeclarations("public typealias SystemModel = \(model.typeName)")
         }
-        domains += try finiteDomainDeclarations()
+        domains += try everyValueDeclarations()
         declarations += try sharedHelperDeclarations()
         domains += try ownerWriterDeclarations()
         return declarations
@@ -176,7 +176,7 @@ extension SwiftEmitter {
                 arguments: configured ? ", configuration: configuration" : "",
                 captureList: configured ? "[configuration] " : "")
         }
-        declarations += try finiteDomainDeclarations()
+        declarations += try everyValueDeclarations()
         declarations += try sharedHelperDeclarations()
         declarations += try ownerWriterDeclarations()
         return declarations
@@ -960,11 +960,11 @@ extension SwiftEmitter {
                 membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true, function: function)
         }
         // A Bool or a finite enum ranges over every value of its type, which the compiler knows: one generated domain
-        // (`finiteDomainDeclarations`) that every use reads.
-        guard let type = try? finiteParameterType(method, index: index), finiteDomain(type) != nil else {
+        // (`everyValueDeclarations`) that every use reads.
+        guard let type = try? parameterType(of: method, at: index), everyValue(of: type) != nil else {
             throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
         }
-        let values = "\(admissionOwner).\(finiteDomainName(name, index: index))"
+        let values = "\(admissionOwner).\(everyValueName(name, index: index))"
         return AuthoredDomain(parameter: parameter, values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
     }
 
@@ -972,21 +972,21 @@ extension SwiftEmitter {
     var admissionOwner: String { model.surface.isOwnPart ? model.typeName : "Self" }
 
     /// The name of the one generated domain of parameter `index` of the author's method `method`.
-    private func finiteDomainName(_ method: String, index: Int) -> String {
+    private func everyValueName(_ method: String, index: Int) -> String {
         "_domain_\(method.filter { $0 != "`" })_\(index)"
     }
 
-    /// Every value of a Bool or payloadless enum parameter written without `@In`, in the canonical order of
-    /// `SwiftTLA._authoredDomain`, or nil for a parameter of another type.
-    func finiteDomain(_ type: EmitterType) -> String? {
-        let members: [String]
+    /// Every value of a Bool or plain enum parameter written without `@In`, in the order of `SwiftTLA._authoredDomain`;
+    /// nil for a parameter of any other type.
+    func everyValue(of type: EmitterType) -> String? {
+        let values: [String]
         switch type.model {
-        case .bool: members = ["false", "true"]
-        case .enumeration(let declared) where !declared.isUnion && declared.cases.allSatisfy(\.fields.isEmpty):
-            members = declared.cases.map { "\(type.swift).`\(Name.unescaped($0.name))`" }
+        case .bool: values = ["false", "true"]
+        case .enumeration(let declared) where type.model.isPlainEnumeration:
+            values = declared.cases.map { "\(type.swift).`\(Name.unescaped($0.name))`" }
         default: return nil
         }
-        return "SwiftTLA._authoredDomain([\(members.joined(separator: ", "))] as [\(type.swift)])"
+        return "SwiftTLA._authoredDomain([\(values.joined(separator: ", "))] as [\(type.swift)])"
     }
 
     /// The Swift type the author wrote for `binder` of `action`: its `@Action` method's parameter, or the member type
@@ -1007,11 +1007,11 @@ extension SwiftEmitter {
         guard let method = authoredMethod(of: action.id), let index = action.bindings.firstIndex(where: { $0.binder == binder }) else {
             throw unsupported("a parameter of '\(action.renderedName)' without its checked type")
         }
-        return try finiteParameterType(method, index: index).model
+        return try parameterType(of: method, at: index).model
     }
 
     /// Parameter `index` of the author's method: an `@Action`'s, or a process family's member.
-    private func finiteParameterType(_ method: MacroCompilation.Method, index: Int) throws -> EmitterType {
+    private func parameterType(of method: MacroCompilation.Method, at index: Int) throws -> EmitterType {
         if let turn = method.turn {
             guard index == 0, let family = authoredProcesses[turn.process].family else {
                 throw unsupported("a parameter of turn '\(method.name)' that is not the process identifier")
@@ -1028,13 +1028,13 @@ extension SwiftEmitter {
     /// The one domain of each finite parameter written without `@In`, which guarding a sent action, guarding it in
     /// place (`_admits`) and enumerating candidates all read. A generic machine has no static stored properties, so it
     /// computes its domain.
-    func finiteDomainDeclarations() throws -> [DeclSyntax] {
+    func everyValueDeclarations() throws -> [DeclSyntax] {
         guard let authored = model.surface.authoredStruct else { return [] }
         var declarations: [String] = []
         func declare(_ method: MacroCompilation.Method, index: Int) throws {
-            let type = try finiteParameterType(method, index: index)
-            guard let values = finiteDomain(type) else { return }
-            let name = finiteDomainName(method.name, index: index)
+            let type = try parameterType(of: method, at: index)
+            guard let values = everyValue(of: type) else { return }
+            let name = everyValueName(method.name, index: index)
             declarations.append(checked.keyParameters.isEmpty
                 ? "static let \(name): [\(type.swift)] = \(values)"
                 : "static var \(name): [\(type.swift)] { \(values) }")
