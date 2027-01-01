@@ -1726,7 +1726,7 @@ package struct DependencyOrder {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2060,7 +2060,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("898fb4c65bbad6333089652894d2e1995d6804346846f658b4a105624403e90c", _build, [])
+        return ("40fe83228839080ffaedb5c0471e08840d6be9469de140fb9b61caa09ff760b2", _build, [])
     }
 
     @_documentation(visibility: internal)

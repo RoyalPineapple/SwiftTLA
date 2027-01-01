@@ -1640,7 +1640,7 @@ package struct InitializationCertificate {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -1951,7 +1951,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("0a5d077fd6682c75c3c29226de36e358f735bb3b48622f90f8d3839db1dce592", _build, [])
+        return ("21edb0cc236e40b5b752cf95efe841ac63dfdb4aeb4836ca1f9b46249afa2866", _build, [])
     }
 
     @_documentation(visibility: internal)

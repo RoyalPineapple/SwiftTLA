@@ -2159,7 +2159,7 @@ package struct ShortestTraceSearch {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2564,7 +2564,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("0d9073b15f9f0a20bf99088f3768d9c6179b302a205eb556a7c5cbb69a8a6961", _build, [])
+        return ("1b1a7e9cb593a8c189be12efc45992de98317b217cb1586c3e903c4265b8f7aa", _build, [])
     }
 
     @_documentation(visibility: internal)

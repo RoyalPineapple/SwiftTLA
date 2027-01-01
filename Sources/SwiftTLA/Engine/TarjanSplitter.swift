@@ -1848,7 +1848,7 @@ struct TarjanSplitter {
 
     private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
-    private static func _nativeFormalVisit5<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit5<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2263,7 +2263,6 @@ struct TarjanSplitter {
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -2285,7 +2284,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("10599b580c3996f270a2dc1247e1214418c66c03cca3e6f456c1feb0a3d7f512", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e5812738bbfb5619eed738f9ec2ae4ceaa426ba64ee94b8be0038b818dcca54f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

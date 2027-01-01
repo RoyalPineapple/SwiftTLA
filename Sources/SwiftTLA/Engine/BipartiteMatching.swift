@@ -1814,7 +1814,7 @@ struct BipartiteMatching {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2145,7 +2145,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("5ce1d2d287cbf4dcf5b0383b427ac5c7590e5a85d2e5030c758330957f536b82", _build, [])
+        return ("90c1ca789a97190f1e34451984e5cda3429a30fec7c38db2c2184aef79d6b331", _build, [])
     }
 
     @_documentation(visibility: internal)

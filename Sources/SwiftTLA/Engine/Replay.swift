@@ -1401,7 +1401,6 @@ struct Replay {
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -1452,7 +1451,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("2a08e805fc281108e8ae67e70b1b01ec29fd193ee5a827b85392dedf4aed481d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("427289b0c3f9210e1b4ace7ead27ae0b90a404b949937be929edfd30ea8b863b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

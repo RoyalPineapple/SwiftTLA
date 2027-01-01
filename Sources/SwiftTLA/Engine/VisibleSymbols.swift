@@ -1993,7 +1993,7 @@ package struct VisibleSymbols {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2367,7 +2367,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("71f38728a6e147a4bcd661001008e9d869da6b2d0cc57c8ef763530ead48f16b", _build, [])
+        return ("6871eb901fbc23400064182af9ffb2c97392ad2d95c7fe0e56b202691269d9e0", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1304,7 +1304,6 @@ package struct PublicActionVerdict {
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -1321,7 +1320,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ff160506bd7909a25d12c531e18405518098e8a4e35f20a8ebcf4623ad6b1d3e", _build, [])
+        return ("7ad8b5908b8587ee61949805b41ba38c435ed8b8743bd8cbf2e2196ffe3e28ad", _build, [])
     }
 
     @_documentation(visibility: internal)

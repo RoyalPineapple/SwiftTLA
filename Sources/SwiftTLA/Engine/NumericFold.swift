@@ -1300,7 +1300,7 @@ package struct NumericFold {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -1574,7 +1574,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("5598bd259dbd291b6d45af1c3bbfdc567f17fdcc042fa52869442d2d88e1434b", _build, [])
+        return ("dab041e7407b913d3692dfc2ff3dcf63ab1825e7232115b6b820edba3a55169d", _build, [])
     }
 
     @_documentation(visibility: internal)

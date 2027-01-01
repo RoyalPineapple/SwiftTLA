@@ -238,7 +238,7 @@ extension ModelExpansion {
                 memberSteps: system?.own?.memberSteps ?? [])
             for method in continuations ?? [] {
                 var turn = AttemptMethods.implicit(method, in: declaration, context: context)
-                turn.modifiers = DeclModifierListSyntax(turn.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) })
+                turn.modifiers = turn.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) }
                 access.append(DeclSyntax(turn))
             }
             if var system {

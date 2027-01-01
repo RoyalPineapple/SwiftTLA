@@ -1174,7 +1174,6 @@ struct GroupJudge {
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -1196,7 +1195,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("7e3ba8b203307765bd136787f28f3136183878a42b8559dc7247091903ee7895", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9fef2d8d53d7c641d54c3285ea0186194a09da269386eddbc9a47367a2a04d6a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

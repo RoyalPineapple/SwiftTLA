@@ -1534,7 +1534,6 @@ struct ClaimInspection {
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -1591,7 +1590,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("a92871ae46e8d023f849c9b34f0ebaf2d0503906253baaf4bcb52e8cbcfb31c3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("923e9658a65ab3ea864066e43097562791d3d4c9bea009562fae6c4b4298c076", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

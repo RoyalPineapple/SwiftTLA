@@ -1763,7 +1763,7 @@ package struct StronglyConnectedComponents {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2108,7 +2108,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("26fefefb5d6301ebf3fd6a6121a2d37a6b7a39006aeda898901dd6e791864699", _build, [])
+        return ("0508d10df6fdb4b69ec484f1164cd7e811cf29c64fd2a5ca7519b3027b71c21a", _build, [])
     }
 
     @_documentation(visibility: internal)

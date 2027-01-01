@@ -1824,7 +1824,7 @@ package struct PostOrderClosure {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2166,7 +2166,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("6c602857ea7a8d0b1f18b9ceb018c3b8f2c65ff698e955d85aba4bccd83c7246", _build, [])
+        return ("ca3cd5141d86c3aaec35a388ee61a14c9fe126eed6eeaf7c13fb041e7bb2acdb", _build, [])
     }
 
     @_documentation(visibility: internal)

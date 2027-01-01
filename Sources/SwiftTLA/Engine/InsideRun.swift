@@ -1424,7 +1424,7 @@ package struct InsideRun {
             })
     }
 
-    private static func _nativeFormalVisit3<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit3<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -1702,7 +1702,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("d3b288f3a61da40f79375f622b2aa0aba96589a759b4dcd46c15aed336cdc4b4", _build, [])
+        return ("0708417e3bf793400e16bd5930ce4ff9f5efa414eb631b2dd7c2a418b508f119", _build, [])
     }
 
     @_documentation(visibility: internal)

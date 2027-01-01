@@ -814,7 +814,6 @@ package struct Scheduler {
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -855,7 +854,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("b245fd789080096a753bedfc748b0c1d8d2cecbaf9b427480409d1fb7891dd47", _build, [])
+        return ("c55fc5fdb15a3eea7194c5b0782bf887e0d3141301fa6d4b9246c1172eb41dde", _build, [])
     }
 
     @_documentation(visibility: internal)
