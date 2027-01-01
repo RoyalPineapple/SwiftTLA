@@ -56,7 +56,8 @@ let package = Package(
     ),
     .executableTarget(
       name: "InvalidObservedModelState",
-      dependencies: generatedMachineDependencies
+      dependencies: generatedMachineDependencies,
+      plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
     .executableTarget(
       name: "InvalidGeneratedRefinementMapping",

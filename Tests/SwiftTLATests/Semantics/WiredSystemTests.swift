@@ -186,7 +186,7 @@ struct WiredSystemTests {
             extra: "@Action mutating func finish() throws { try worker.finish() }"))
         // The member cannot be made without its Configuration: the gate says so at the member.
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("error: Supply the member's 'limit' setting."), "\(result.output)")
+        #expect(result.output.contains("error: Supply the member's `limit` setting where you build it."), "\(result.output)")
     }
 
     /// A model with a Configuration: `limit` is a `let` without a value.
@@ -203,18 +203,13 @@ struct WiredSystemTests {
         """
 
     /// The members of the default model in a file of their own, so that the model cannot read them.
-    /// The phone and the device in a file of their own. The phone's `paired` takes the device's answer without a test,
-    /// so the step a tap starts cannot say no after the phone writes: refusing after a write does not build.
+    /// The phone and the device in a file of their own. The phone's `paired` asserts the device's answer and cannot say
+    /// no, so the step a tap starts cannot say no after the phone writes: refusing after a write does not build.
     private static let membersFile = """
         @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
 
-        \(WiredSystemSourceFixture.phone.replacingOccurrences(of: """
-            @Action mutating func paired() throws {
-                try #when(waiting)
-        """, with: """
-            @Action mutating func paired() {
-        """))
+        \(WiredSystemSourceFixture.phone.replacingOccurrences(of: "func paired() throws {", with: "func paired() {"))
 
         \(WiredSystemSourceFixture.device)
         """

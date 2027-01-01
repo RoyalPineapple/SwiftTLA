@@ -134,7 +134,8 @@ extension SwiftEmitter {
             locations = type.cases.indices.map { ($0, pattern(type.cases[$0].name), Name.unescaped(type.cases[$0].name)) }
             for action in checked.actions {
                 let method = Name.unescaped(action.name.swift)
-                let terminal = method == CompilerControlSymbol.terminatingAction.rawValue
+                // The end of the algorithm is the action the export names `Terminating`, whatever its Swift name.
+                let terminal = (action.name.tla ?? method) == CompilerControlSymbol.terminatingAction.rawValue
                 guard let api = model.api.actions.first(where: { authoredMethod(of: $0.compiledAction)?.name == method }) else {
                     continue
                 }

@@ -958,6 +958,11 @@ struct ModelReader {
                     others.append(variable)
                     continue
                 }
+                // `didSet` and `willSet` run on every write, which no step of the model says: a stored property is plain.
+                if case .accessors(let accessors)? = variable.bindings.first?.accessorBlock?.accessors,
+                   let observer = accessors.first(where: { [.keyword(.didSet), .keyword(.willSet)].contains($0.accessorSpecifier.tokenKind) }) {
+                    throw expressions.refuse(observer, "A model property has no observers.")
+                }
                 guard let binding = variable.bindings.first, let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                     case .getter(let body)? = binding.accessorBlock?.accessors, let annotation = binding.typeAnnotation
                 else { throw expressions.refuse(variable, "A computed property is `var name: Type { value }` in the subset.") }

@@ -67,7 +67,7 @@ struct ActionPrimitiveBindingTests {
                 static func assert(_ condition: Bool) {}
             }
             typealias Swift = Redirect
-            var count: Int = 0
+            private(set) var count: Int = 0
 
             @Action
             mutating func increment() {
@@ -80,9 +80,10 @@ struct ActionPrimitiveBindingTests {
             _ = try CompiledModel(source: source, declarationNamed: "GuardModuleBinding")
             Issue.record("A model's nested type was treated as the Swift module")
         } catch let diagnostic as SourceParseDiagnostic {
+            // The gate refuses the alias itself: every `Swift.` qualifier in the module can then name something else.
             if call.hasPrefix("Swift.") {
-                #expect(diagnostic.source == "Swift.assert")
-                #expect(diagnostic.nextSafeAction == "Rename that declaration to use the `Swift` module qualifier.")
+                #expect(diagnostic.source == "Swift", "\(diagnostic)")
+                #expect(diagnostic.message.contains("`typealias Swift` shadows the `Swift` module qualifier"), "\(diagnostic)")
             }
         }
     }
