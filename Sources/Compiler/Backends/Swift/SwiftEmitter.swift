@@ -10,9 +10,6 @@ let nativeStringTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "StringLiteralTy
 let nativeIntType = nativeIntTypeTokens.joined()
 let nativeBoolType = nativeBoolTypeTokens.joined()
 let nativeStringType = nativeStringTypeTokens.joined()
-let nativeStringValueType = "Swift.String"
-/// Generated lazy locals that hold a snapshot's projected state variables begin with this prefix.
-let nativeStateProjectionPrefix = "_projected"
 
 /// Writes the generated Swift of one model from the gate's checked model and the author's source.
 /// This object exists only while expanding the macro.

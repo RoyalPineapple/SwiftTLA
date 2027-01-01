@@ -100,8 +100,6 @@ package struct StructModelSyntax {
     let actionOwner: SwiftTLACheckedModel.Model?
     let checkedInputs: [SwiftTLACheckedModel.Model.Action]?
     let libraryBodies: [String: String]
-    /// Ties each compiled turn to the declaration whose method it calls.
-    let turnIdentity: String?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
     var throwingMethods: Set<String> = []
     let procedures: [FunctionDeclSyntax]
@@ -148,24 +146,18 @@ package struct StructModelSyntax {
             let checked = property.claimIndex.flatMap { dependencies?[$0] }
             let name = checked?.name ?? property.check.name
             let key = name.tla ?? name.unescapedSwift
-            let inputs = checkedModel.flatMap { model in
-                checked.map { Set($0.inputs.enabled.map { model.actions[$0.index].name.unescapedSwift }) }
-            }
             switch property.role {
-            case .constraint: if let inputs { facts.constraintInputs.formUnion(inputs) }
-            case .actionConstraint: if let inputs { facts.transitionInputs.formUnion(inputs) }
             case .invariant where property.check.readsPrevious:
                 facts.moveClaims.insert(key)
                 moveNames[key] = name.unescapedSwift
             case .invariant:
-                facts.invariants[key] = .init(getter: name.unescapedSwift, enabledInputs: inputs,
+                facts.invariants[key] = .init(getter: name.unescapedSwift,
                     query: property.query(requirements: checked?.requirements))
             case .reachable:
-                facts.reachable[key] = .init(getter: name.unescapedSwift, enabledInputs: inputs, query: nil)
+                facts.reachable[key] = .init(getter: name.unescapedSwift, query: nil)
             default: break
             }
         }
-        facts.turnIdentity = turnIdentity
         for process in processes {
             for (region, call) in process.linkedCalls {
                 facts.linkedReplies[region] = (call.serviceType.trimmedDescription, call.invocation.name)
@@ -173,7 +165,6 @@ package struct StructModelSyntax {
         }
         facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
-        facts.isGeneric = model.genericParameterClause != nil
         facts.stateTypes = Dictionary(state.compactMap { field in
             field.binding.typeAnnotation.map { (field.name, $0.type.trimmedDescription) }
         }) { first, _ in first }
@@ -719,10 +710,6 @@ package struct StructModelSyntax {
             if let choices, !choices.contains(field.name) { continue }
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
-        // Input and process references bind to the same complete owner.
-        let identity = processes.isEmpty && holder == nil ? nil
-            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: holder?.declaration ?? model,
-                members: [], dependencies: checked.libraryBodies)
         let memberGetters = Set(model.memberBlock.members.enumerated().compactMap { index, item -> String? in
             guard holder?.layout.contains(index) == false,
                   let binding = item.decl.as(VariableDeclSyntax.self)?.bindings.first,
@@ -734,7 +721,7 @@ package struct StructModelSyntax {
             enabledSites: checked.enabledSites.filter { holder == nil || $0.site.path.isEmpty },
             checkedModel: fieldOwner, actionOwner: checked.model,
             checkedInputs: checked.authoredInputs,
-            libraryBodies: checked.libraryBodies, turnIdentity: identity,
+            libraryBodies: checked.libraryBodies,
             procedures: procedures, effectDeclaration: effects?.name, memberGetters: memberGetters,
             holdsMembers: holder != nil || header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,

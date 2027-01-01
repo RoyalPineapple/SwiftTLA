@@ -154,9 +154,6 @@ package struct GeneratedSurface: Sendable {
         package var startChoices: [String] = []
         /// The struct declares `static var initial: State`, the preferred start for `init(configuredWith:)`.
         package var hasPreferredStart = false
-        /// The struct has generic parameters, where Swift allows no static stored property.
-        package var isGeneric = false
-        var turnIdentity: String?
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.
@@ -169,11 +166,9 @@ package struct GeneratedSurface: Sendable {
         package var processFamilyTypes: [String?] = []
         /// The receiver type supplies both the Swift reply case and its formal operation name.
         var linkedReplies: [String: (receiver: String, method: String)] = [:]
-        /// One getter serves both the checker and any visible value queries. A
-        /// missing input set means the declaration needs a sibling to resolve it.
+        /// One getter serves both the checker and any visible value queries.
         struct Claim: Sendable {
             let getter: String
-            let enabledInputs: Set<String>?
             let query: Query?
         }
         var invariants: [String: Claim] = [:]
@@ -203,8 +198,6 @@ package struct GeneratedSurface: Sendable {
             /// Whether the property gives one Bool per id, which the machine reads for each id: `TotalMap<Customer, Bool>`.
             let perId: Bool
         }
-        var constraintInputs: Set<String> = []
-        var transitionInputs: Set<String> = []
         /// The check calls each Swift declaration and reports its formal name in the same order.
         package var constraints: [(formalName: String, swiftName: String)] = []
         package var actionConstraints: [(formalName: String, swiftName: String)] = []

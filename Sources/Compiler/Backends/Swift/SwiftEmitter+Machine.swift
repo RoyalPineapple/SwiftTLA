@@ -484,8 +484,7 @@ extension SwiftEmitter {
     ) throws {
         let api = model.api
         for (number, action) in api.actions.enumerated() {
-            declarations.append(try successorFunction(action, number: number, configurationParameters: appendedParameters,
-                configurationArguments: appendedArguments))
+            declarations.append(try successorFunction(action, number: number, configurationParameters: appendedParameters))
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, domains: &domains)
         if !api.actions.isEmpty {
@@ -1009,16 +1008,6 @@ extension SwiftEmitter {
         return (positions, setting)
     }
 
-    func authoredLoad(_ type: String, arguments: [String]) -> String {
-        // A label in an argument list is never escaped, whatever word it is.
-        let plain = arguments.map { argument -> String in
-            guard argument.hasPrefix("`"), let end = argument.dropFirst().firstIndex(of: "`"),
-                  argument[argument.index(after: end)...].hasPrefix(":") else { return argument }
-            return String(argument[argument.index(after: argument.startIndex)..<end]) + argument[argument.index(after: end)...]
-        }
-        return "\(type)(\(plain.joined(separator: ", ")))"
-    }
-
     func authoredModelRead(_ read: String) -> String {
         """
         let _model = state
@@ -1061,7 +1050,7 @@ extension SwiftEmitter {
     }
 
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
-    mutating func authoredStepBody(_ action: GeneratedMachineAPI.Action, configurationArguments: String) throws -> String? {
+    mutating func authoredStepBody(_ action: GeneratedMachineAPI.Action) throws -> String? {
         guard let (name, labels, place) = authoredMethod(of: action.step) else { return nil }
         let turn = place.map { authoredProcesses[$0.process].turns[$0.index] }
         let arguments: [String] = turn != nil ? [] : zip(labels, action.bindings).map { label, binding in
@@ -1146,12 +1135,12 @@ extension SwiftEmitter {
 
     /// `_visitSuccessors<number>`: the successors of the machine's step `number` (its place in `api.actions`).
     mutating func successorFunction(
-        _ action: GeneratedMachineAPI.Action, number: Int, configurationParameters: String, configurationArguments: String
+        _ action: GeneratedMachineAPI.Action, number: Int, configurationParameters: String
     ) throws -> DeclSyntax {
         let parameters = try action.bindings.map { binding in
             "\(argumentName(binding)): \(try authoredBindingType(binding, of: action))"
         }.joined(separator: ", ")
-        guard let body = try authoredStepBody(action, configurationArguments: configurationArguments) else {
+        guard let body = try authoredStepBody(action) else {
             throw unsupported("action '\(action.name)' without an authored method")
         }
         // The author's step reads the struct its caller loaded once for the state.

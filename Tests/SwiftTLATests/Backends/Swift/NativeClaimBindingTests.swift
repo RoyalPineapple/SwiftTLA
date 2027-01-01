@@ -130,20 +130,25 @@ struct NativeClaimBindingTests {
         #expect(model.surface.actionCases["Advance"]?.name == "add")
         #expect(Set(authored.invariants.keys) == ["PrivateClaim", "PublicClaim"])
         #expect(Set(authored.reachable.keys) == ["PublicGoal"])
+        let checked = try #require(Gate.check(declaration: declaration).model)
+        func enabledInputs(_ claim: String) -> Set<String>? {
+            checked.claimDependencies.first { $0.name.tla == claim }
+                .map { Set($0.inputs.enabled.map { checked.actions[$0.index].name.unescapedSwift }) }
+        }
 
         let hidden = try #require(authored.invariants["PrivateClaim"])
         #expect(hidden.getter == "hidden")
-        #expect(hidden.enabledInputs == Set(["add"]))
+        #expect(enabledInputs("PrivateClaim") == Set(["add"]))
         #expect(hidden.query == nil)
 
         let goal = try #require(authored.reachable["PublicGoal"])
         #expect(goal.getter == "goal")
-        #expect(goal.enabledInputs == Set(["add"]))
+        #expect(enabledInputs("PublicGoal") == Set(["add"]))
         #expect(goal.query == nil)
 
         let nonnegative = try #require(authored.invariants["PublicClaim"])
         #expect(nonnegative.getter == "nonnegative")
-        #expect(nonnegative.enabledInputs == Set<String>())
+        #expect(enabledInputs("PublicClaim") == Set<String>())
         #expect(nonnegative.query?.checked == false)
         #expect(nonnegative.query?.access == "public ")
     }
