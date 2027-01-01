@@ -93,9 +93,6 @@ enum CheckReportText {
                 return "\(model) held, bounded: \(list(report.bounds)). Every checked claim holds within the bound."
             }
             return "\(model) held: every checked claim holds."
-        case .violated(let claim) where claim == SystemFormalNames.stuckCheckName:
-            return "\(model) violated \(claim): after the steps below a message waits, and no step at all can run, "
-                + "so it waits for good."
         case .violated(let claim):
             return "\(model) violated \(claim)" + (report.violatedId.map { "[\($0)]" } ?? "") + "."
         case .stopped:

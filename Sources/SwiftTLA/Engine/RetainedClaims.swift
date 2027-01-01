@@ -1126,6 +1126,9 @@ struct RetainedClaims {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> RetainedClaims {
         var _system = try _models._root(as: Model.self)
@@ -1411,7 +1414,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("0c6307d14c62bd4c50f749390c0c911f38acd5f801a7d2ecebaa7d5b7e7be6ab", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("e97904ee5f5930d8b9579e924a17c753585fa898bb8e33d28eeffbbd28833286", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

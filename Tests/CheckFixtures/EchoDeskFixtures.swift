@@ -91,3 +91,85 @@ struct QuietEchoDesk {
         }
     }
 }
+
+/// `StuckEchoDesk` with a third poke and a constraint that stops the search after the first: the stuck state lies
+/// past the constraint. TLC judges invariants in a state the constraint turns away, so `#check` must too.
+@TLAModel
+struct ConstrainedEchoDesk {
+    @Linked var bell = EchoBell()
+    private(set) var echoed = false
+    private(set) var pokes = 0
+    @Action mutating func poke() throws {
+        try #when(pokes < 3)
+        pokes += 1
+        try $bell.send(.ring)
+    }
+    @Outputs(of: \Self.$bell)
+    private mutating func bellSaid(_ output: EchoBell.Output) throws {
+        switch output {
+        case .done:
+            if !echoed {
+                try $bell.send(.ring)
+                echoed = true
+            }
+        }
+    }
+    @Constraint var fewPokes: Bool { pokes < 2 }
+}
+
+/// Two kinds of stop: `block` first leaves a process waiting with every mailbox empty; two pokes leave a message
+/// waiting for good.
+@TLAModel
+struct TwoStopsEchoDesk {
+    @Linked var bell = EchoBell()
+    private(set) var echoed = false
+    private(set) var blocked = false
+    private(set) var pokes = 0
+    private(set) var never = false
+    @Action mutating func block() throws {
+        try #when(pokes == 0 && !blocked)
+        blocked = true
+    }
+    @Action mutating func poke() throws {
+        try #when(!blocked && pokes < 2)
+        pokes += 1
+        try $bell.send(.ring)
+    }
+    @Process private static func waiter() async throws { try await wait() }
+    @Step private mutating func wait() throws { try #when(never) }
+    @Outputs(of: \Self.$bell)
+    private mutating func bellSaid(_ output: EchoBell.Output) throws {
+        switch output {
+        case .done:
+            if !echoed {
+                try $bell.send(.ring)
+                echoed = true
+            }
+        }
+    }
+}
+
+/// `StuckEchoDesk` with a step that changes nothing and can always run: some step is enabled everywhere, so no
+/// message is stuck, as the export's ENABLED says.
+@TLAModel
+struct StutterEchoDesk {
+    @Linked var bell = EchoBell()
+    private(set) var echoed = false
+    private(set) var pokes = 0
+    @Action mutating func idle() {}
+    @Action mutating func poke() throws {
+        try #when(pokes < 2)
+        pokes += 1
+        try $bell.send(.ring)
+    }
+    @Outputs(of: \Self.$bell)
+    private mutating func bellSaid(_ output: EchoBell.Output) throws {
+        switch output {
+        case .done:
+            if !echoed {
+                try $bell.send(.ring)
+                echoed = true
+            }
+        }
+    }
+}

@@ -3295,6 +3295,9 @@ struct Checker {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> Checker {
         var _system = try _models._root(as: Model.self)
@@ -4061,7 +4064,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("c73a3c6eeb1a86ba4c6cb8141ec7f6e333bb2c6fb9fd44c16a9df97c316c9736", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("09b3b46c59596be3b92ea1a5b56b009b5f286a1ca8efdcd04415839f20079d0a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

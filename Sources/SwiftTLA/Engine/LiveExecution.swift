@@ -1533,6 +1533,9 @@ package struct LiveExecution {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> LiveExecution {
         var _system = try _models._root(as: Model.self)
@@ -1823,7 +1826,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("8bb7465300e3c895dfc849679e4cb9c607b0e7ed9948e340dd2dfcb080787e97", _build, [Scheduler.self])
+        return ("d0b4567b6e367dfbf206cd52f0555e45cebbb8f50ab63a567dc96cc10d022ca5", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

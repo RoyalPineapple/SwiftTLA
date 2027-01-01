@@ -77,6 +77,7 @@ extension SwiftBackend {
                     public static var handlers: [SwiftTLA.SystemHandler<Self>] { [] }
                     public static var queueOverfill: Property? { nil }
                     public static var unacceptedMessage: Property? { nil }
+                    public static var stuckMailbox: Property? { nil }
                     public static var _assumptions: [SwiftTLA.SystemAssumption<Model>] { [] }
                     public static var _stateConstraints: [SwiftTLA.SystemStateConstraint<Model>] { [] }
                     public static var _actionConstraints: [SwiftTLA.SystemActionConstraint<Model>] { [] }

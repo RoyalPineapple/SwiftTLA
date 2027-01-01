@@ -57,8 +57,6 @@ public protocol StateMachine: Sendable {
     /// Whether any process in the current state has yet to finish, including processes in nested members.
     @_documentation(visibility: internal)
     var _hasUnfinishedProcess: Bool { get throws }
-    /// The number of messages waiting on each wire of `snapshot`; none for a model without wires.
-    func _queueLengths(in snapshot: Identity) throws -> [Int]
     /// The source, successor and the observations bound to this occurrence.
     /// Supply nil only when there is no transition constraint.
     static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { get }
@@ -204,31 +202,14 @@ extension StateMachine {
     public var _hasUnfinishedProcess: Bool { get throws { Self.hasProcess } }
 
     @_documentation(visibility: internal)
-    public static var _checksStopping: Bool { _checksStopping(wires: true) }
-
-    /// Whether a check looks for stops, when it looks for stuck messages on the wires (`wires`) or not.
-    @_documentation(visibility: internal)
-    public static func _checksStopping(wires: Bool) -> Bool {
-        SystemScheduling.checksStopping(hasProcess: hasProcess, hasWires: wires && wireQueueCapacity != nil)
-    }
+    public static var _checksStopping: Bool { SystemScheduling.checksStopping(hasProcess: hasProcess) }
 
     @_documentation(visibility: internal)
     public func _isStopped(hasSuccessor: Bool) throws -> Bool {
         let unfinished = hasSuccessor ? false : try _hasUnfinishedProcess
-        let length = hasSuccessor ? [] : try _queueLengths(in: snapshot)
-        return SystemScheduling.stops(hasSuccessor: hasSuccessor, hasProcess: Self.hasProcess, unfinishedProcess: unfinished,
-                                      hasWires: Self.wireQueueCapacity != nil, length: length)
+        return SystemScheduling.isStopped(hasSuccessor: hasSuccessor, hasProcess: Self.hasProcess,
+                                          unfinishedProcess: unfinished)
     }
-
-    /// Whether a state the search found with no successor is stopped because a message is stuck there: the built-in
-    /// claim `NoStuckMailbox` fails at it.
-    @_documentation(visibility: internal)
-    public func _isStuck(_ stopped: Identity) throws -> Bool {
-        try SystemScheduling.isStuck(length: _queueLengths(in: stopped), hasSuccessor: false)
-    }
-
-    @_documentation(visibility: internal)
-    public func _queueLengths(in snapshot: Identity) throws -> [Int] { [] }
     public func describeEffects(arrivingAt snapshot: Identity) throws -> [String] { [] }
     public static var _actionLocations: [String: AuthoredBranchLocation] { [:] }
 

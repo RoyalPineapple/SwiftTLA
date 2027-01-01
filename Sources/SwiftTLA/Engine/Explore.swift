@@ -2304,6 +2304,9 @@ struct Explore {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> Explore {
         var _system = try _models._root(as: Model.self)
@@ -2839,7 +2842,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("683308ccc8e9beb41802b821df66709cf1142c645c4da6750a8b106218858e4e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("7a5d1e4e63c1f4d36111baee6437f63d559badb4a89b8f4e8602dc61836c2462", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

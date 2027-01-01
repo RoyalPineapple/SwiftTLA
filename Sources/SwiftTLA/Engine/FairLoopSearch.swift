@@ -1392,6 +1392,9 @@ struct FairLoopSearch {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> FairLoopSearch {
         var _system = try _models._root(as: Model.self)
@@ -1754,7 +1757,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("00f9e571190624673967f0e1f355539fae3ad15e60065d880cadee3eb1150634", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("391f6d858200613bc8e089eedc8d033cdc1f24684a7e548c4e5dccf9bf7b8da7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

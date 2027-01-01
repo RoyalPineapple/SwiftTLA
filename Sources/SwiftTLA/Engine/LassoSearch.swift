@@ -2100,6 +2100,9 @@ struct LassoSearch {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> LassoSearch {
         var _system = try _models._root(as: Model.self)
@@ -2626,7 +2629,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("76b2e9a822064908b5bd80d8f97ab6ed605891b0fa39ea8017994135b3c42031", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("372b6c829485bc9ecd276a79a55f169ac5b45ec1625f42d30f1df1949d17c31a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

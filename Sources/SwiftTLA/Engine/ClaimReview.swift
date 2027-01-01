@@ -940,6 +940,9 @@ struct ClaimReview {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> ClaimReview {
         var _system = try _models._root(as: Model.self)
@@ -1243,7 +1246,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("6d7b6b78558441f1fe57a45b937d138bb1a19623a7e5f3f6d99613b48f8f88f9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("7fb170b26d0b39d415ee65d27eb7eb0b3b9e6815ac5f61a648617bf76682f3fb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

@@ -2835,6 +2835,9 @@ struct TemporalJudge {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> TemporalJudge {
         var _system = try _models._root(as: Model.self)
@@ -3445,7 +3448,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("31bd95e9204385bc375922f7eada2a7fab3bb2a4a7abe0940ec9acf83b79414b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("3ac7c814839038e0f34f383c3a06fdefb437e1d0ed8416281154c739dcaa5cd2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

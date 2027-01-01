@@ -68,7 +68,7 @@ package func checkReport<Machine: StateMachine>(
     // A stop is a finding only while at least one process has work left.
     func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
         var request = CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
-            deadlock: stopping && Machine._checksStopping(wires: claims.checksStuck) ? .satisfied : nil, fairness: fairness,
+            deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
             starts: { _ in try initialMachines() })
         request.collectRuns = Machine.self is any ActorMachine.Type
         return request
@@ -232,9 +232,7 @@ private func linkedReport<Machine: StateMachine>(
     }
     do {
         var witnesses = report.witnesses
-        // A stuck message is a stop: its trace is replayed as one below.
-        let stuck = report.outcome == .violated(SystemFormalNames.stuckCheckName)
-        if case .violated(let name) = report.outcome, !stuck {
+        if case .violated(let name) = report.outcome {
             guard let trace = report.trace else { throw CheckReportUnavailable(model: request.name) }
             witnesses[name] = trace
         }
@@ -247,7 +245,7 @@ private func linkedReport<Machine: StateMachine>(
             try verify(trace, property: property)
         }
         var stopped = false
-        if report.outcome == .stopped || stuck {
+        if case .stopped = report.outcome {
             guard let trace = report.trace else { throw CheckReportUnavailable(model: request.name) }
             try verify(trace, property: nil)
             stopped = true
@@ -311,16 +309,8 @@ struct ClaimSelection<Machine: StateMachine> {
         self.failing = try claims(failing)
         let checked = selection.isEmpty && failing.isEmpty ? Set(all) : try claims(selection).union(self.failing)
         self.checked = checked
-        var leftOut = all.filter { !checked.contains($0) }.map(Self.name)
-        // `NoStuckMailbox` goes with the wires' other built-in claims: a check that leaves them out leaves it out.
-        if Machine.wireQueueCapacity != nil, leftOut.contains(SystemFormalNames.unacceptedCheckName) {
-            leftOut.append(SystemFormalNames.stuckCheckName)
-        }
-        self.leftOut = leftOut.sorted()
+        leftOut = all.filter { !checked.contains($0) }.map(Self.name).sorted()
     }
-
-    /// Whether the check looks for a message that waits for good (`NoStuckMailbox`).
-    var checksStuck: Bool { Machine.wireQueueCapacity != nil && !leftOut.contains(SystemFormalNames.stuckCheckName) }
 }
 
 /// `claims:` named something of the model that is not one of its claims. Swift already refuses a name that is no
@@ -400,21 +390,12 @@ extension CheckReport {
         }
         let traces = SearchTraces(search: search, machine: machine)
         let limited = coverage.stopReason == .stateLimit
-        var stop: (trace: CheckReport.Trace, end: Machine.Identity?)?
-        var (outcome, trace) = try Self.verdict(ordered, deadlock: deadlock, stateLimit: limited, prior: prior) { outcome in
+        let (outcome, trace) = try Self.verdict(ordered, deadlock: deadlock, stateLimit: limited, prior: prior) { outcome in
             switch outcome {
-            case .violated(let claim): return try named[claim].flatMap(traces.violation)
-            case .stopped:
-                stop = try traces.stopFinding()
-                return stop?.trace
-            default: return nil
+            case .violated(let claim): try named[claim].flatMap(traces.violation)
+            case .stopped: try traces.stop()
+            default: nil
             }
-        }
-        // A stop where a message waits and no step at all can run is the built-in claim `NoStuckMailbox`, as the
-        // export names it, and not an unfinished process.
-        if outcome == .stopped, let end = stop?.end, try machine._isStuck(end) {
-            outcome = .violated(SystemFormalNames.stuckCheckName)
-            claims[SystemFormalNames.stuckCheckName] = .violated
         }
         var witnesses = prior?.witnesses ?? [:]
         for (property, goal) in search.goals {
@@ -489,16 +470,12 @@ struct SearchTraces<Machine: StateMachine> {
     }
 
     /// The steps to a reached state where no step is possible.
-    func stop() throws -> CheckReport.Trace? { try stopFinding()?.trace }
-
-    /// The steps to the reported stop, and the state it ends at.
-    func stopFinding() throws -> (trace: CheckReport.Trace, end: Machine.Identity?)? {
+    func stop() throws -> CheckReport.Trace? {
         switch search.outcome {
         case .counterexample(let witness) where witness.violations.contains(.deadlock):
-            return (try trace(witness.trace, receipts: witness.turnReceipts), witness.trace.last?.state)
+            return try trace(witness.trace, receipts: witness.turnReceipts)
         case .exhausted(let graph):
-            return try graph.reportedViolation(of: .deadlock, render: { (try trace($0, receipts: $1), $0.last?.state) },
-                precedes: { CheckReportText.steps($0.0, verbose: true).joined() < CheckReportText.steps($1.0, verbose: true).joined() })
+            return try finding(.deadlock, in: graph)
         case .counterexample, .incomplete:
             return nil
         }
