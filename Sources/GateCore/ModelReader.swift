@@ -1686,7 +1686,9 @@ struct ModelReader {
             try actionReader.checkMutations(in: scope)
         } catch {
             refusals.append(error)
-            return nil
+            // Read alone, a helper can stop at a type or property another file declares. The process is still planned,
+            // so the model's own file declares its continuation turns; a step that calls the helper stays unread.
+            if !declarationOnly { return nil }
         }
         var batchReads: [Int: [BatchRead]] = [:]
         for (id, input) in zip(inputSlots, steps) {
