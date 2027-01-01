@@ -1608,6 +1608,7 @@ private enum Polling: SystemSpecification {
     }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
+    static var stuckMailbox: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output {
         throw ModelCompositionError.missingBinding(Model.self, "output")
     }
@@ -1732,6 +1733,7 @@ extension PollingNetwork {
     static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
+    static var stuckMailbox: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output {
         throw ModelCompositionError.missingBinding(Model.self, "output")
     }
@@ -1754,6 +1756,7 @@ private enum QueuedPolling: BellNetwork {
         }]
     }
     static var unacceptedMessage: Property? { .field }
+    static var stuckMailbox: Property? { nil }
 }
 
 private enum DrainingPolling: BellNetwork {
