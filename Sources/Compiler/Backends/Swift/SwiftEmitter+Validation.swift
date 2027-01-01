@@ -210,7 +210,7 @@ extension SwiftEmitter {
         }
         if model.supportsPublicActions {
             // Each public field is written from the author's stored value by its checked type.
-            let publicFields = try model.api.variables.map { field in
+            let publicFields = model.api.variables.map { field in
                 let name = model.formalName(of: field.id)
                 let type = checked.fields[field.id.index].type
                 return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, "
