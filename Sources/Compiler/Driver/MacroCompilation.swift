@@ -621,8 +621,10 @@ package final class MacroCompilation: Sendable {
     package var carriesStorage: Bool { !carriedFields.isEmpty }
     package var projectsState: Bool { !program.layout.variables.isEmpty }
 
+    /// The model has state or steps: the gate's fields (the author's, a process's position and kept locals, the
+    /// outputs) or actions (inputs and process turns).
     package var hasMachine: Bool {
-        !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
+        !checked.fields.isEmpty || !checked.actions.isEmpty || effectsType != nil
     }
 
     /// Use the registered type of the authored actions. A holder's Machine.Action
