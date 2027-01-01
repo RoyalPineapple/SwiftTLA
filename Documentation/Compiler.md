@@ -11,7 +11,7 @@ An app and `#check` both run steps on the authored `@TLAModel` value. A separate
 | The `SwiftTLAGate` build plugin | The model target, including sibling files and linked libraries | Checked models, TLA+ files and typed Swift operations and reductions |
 | The comparison tool | The compiled target’s checked model and the selected scenario | A configured module bundle and the mapping between Swift and formal names |
 
-All these entry points use `Gate` in `Sources/GateCore`. The macro and the source driver obtain a declaration check before normalizing `try`, `throws` and model words for the native pipeline. They retain the same checked identities and claim dependencies, including for action-free models.
+All these entry points use `Gate` in `Sources/GateCore`. The macro and the source driver obtain a declaration check before normalizing `try`, `throws` and model words for the Swift emitter. They retain the same checked identities and claim dependencies, including for action-free models.
 
 `Gate.ModelHeader` records the facts that can be read from one declaration. It identifies inputs, parameter labels and declared domains, result types, members and their roles, queue capacities, initializer assignments, refinement targets and field mappings, and fairness selections. Both the module reader and native generation use this data. A system's generated initializer uses the resolved member layout for owned values, linked doors and keyed copies.
 
@@ -32,23 +32,25 @@ A declaration check can retain the header and process plan when a sibling type o
 
 Package targets use the `SwiftTLA` prefix. `SwiftTLAGateCore` is the model reader and `SwiftTLACompiler` supplies the native generation pipeline. The build plugin is `SwiftTLAGate`.
 
-## Native generation and compiler tests
+## Generating Swift
 
-The macro runs the gate on the declaration. If the gate reads no checked model, the macro reports the gate's first refusal and writes no machine. Otherwise the emitter writes the machine from two inputs: the checked model, and the Swift facts that only the author's syntax has, such as spellings, labels, written types and source locations. The frontend (`StructModelSyntax` and `WiredSystemSyntax`) reads those facts, and `ModelSourceCompiler` merges them with the checked model into a `MacroCompilation`.
+The Swift backend reads only the gate's checked model. `ModelSourceCompiler` in `Sources/Compiler/Driver` runs the gate on the declaration, or takes the result the macro already has, and stops at its first refusal. A declaration that the gate cannot read on its own, because it names a sibling type or a linked library, gets no machine from the attached macro. The `SwiftTLAGate` plugin checks the whole target and writes that model's operations in an extension instead.
+
+The checked model keeps meaning, not spelling. The frontend in `Sources/Compiler/Frontend` reads what only the Swift source has: the author's spellings, labels and escaped names, written types, storage choices, and the location of each choice arm, assertion, action and invariant. The driver joins those facts with the checked model in one `GeneratedSurface`. Nothing reads syntax after that. `MacroCompilation` adds the machine's API and formal names, and `SwiftEmitter` in `Sources/Compiler/Backends/Swift` writes the machine from it.
 
 Each generated action has one descriptor that associates its formal identity with the Swift case spelling and payload labels. Authored Swift spellings, including Unicode and escaped keywords, are kept. Generation reserves those names before allocating synthesized procedure and terminal cases. Process control comes from the checked plan.
 
-For a machine, each `@Invariant`, `@Reachable`, `@Assumption`, `@Constraint` or `@ActionConstraint` has a native entry with its Swift and formal names and a getter identity. The compilation identity (`_compilationIdentity`) is a digest of the checked model. Assumption and constraint clauses keep their source offsets and declaration order, and their evaluation short-circuits. The generated machine calls the authored properties or action constraint methods, and generation verifies that checked getter names and clause order match their bindings. Export uses the resolved predicates in `CheckedModel`.
+For a machine, a resolved `@Invariant`, `@Reachable`, `@Assumption`, `@Constraint` or `@ActionConstraint` has a native entry with its Swift and formal names and a getter identity. The canonical compilation identity includes a digest of the getter's Swift syntax, including token boundaries and parse shape, and excluding comments, whitespace trivia and source coordinates. Assumption and constraint clauses keep their source offsets and declaration order, and their evaluation short-circuits. The generated machine calls the authored properties or action constraint methods, and generation verifies that checked getter names and clause order match their bindings. Export uses the resolved predicates in `CheckedModel`.
 
-The checked model's claim dependencies supply the inputs whose enabledness a predicate reads, including through helpers. An action constraint receives the source and successor model values. Its enabledness queries refer to the source state. An invariant's state and configuration requirements determine which queries a value, snapshot or machine can answer.
+The checked model's claim dependencies supply the inputs whose enabledness a predicate reads, including through helpers. An action constraint receives the source and successor model values. Its enabledness queries refer to the source state. An invariant's state and configuration requirements determine which queries a value, snapshot or machine can answer. An assumption-only module binds its `@Assumption` getters like a machine: `evaluateAssumptions` loads the author's struct from the configuration and runs them in order until one is false.
 
-An assumption-only module binds its `@Assumption` getters like a machine: `evaluateAssumptions` loads the author's struct from the configuration and runs them in order until one is false.
+A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. A model's `assert` is the library's, not Swift's. While the checker runs a step, a false assertion is recorded and the step goes on. That way through the step then has no successor, and the assertion's own claim reports it. In an app, a false assertion stops the program at the author's line. Each assertion that an `@Action` or a process turn reaches is its own claim, numbered in the order the body reaches it. Its check runs the author's method once for each value of the method's parameters and asks whether that assertion failed on a way through it. A turn may assert directly or in a private helper with no result or attributes that it calls on its own line. Any other assertion it can reach is refused, because the machine could not check it before running the author's step. A false assertion is reported even when only a full outbox keeps the turn from completing.
 
-A helper called from an authored action or process turn reads the current Swift value, including writes earlier in the turn. Export uses the checked statements to account for those writes along each branch. An `assert` in a process turn is checked before the turn runs, because Swift stops the program where it fails. The machine still calls a generated copy of the author's step for this, in which each assertion reports its site, once for each combination of choices, so its reads follow the same writes as the turn. The author's method cannot report a false assertion without stopping, and a macro cannot change its body. When an assertion is false, the turn has no successor from that state, and the assertion's invariant reports it. A turn may assert directly or in a private helper with no result or attributes that it calls on its own line. Any other assertion it can reach is refused. A false assertion is reported even when only a full outbox keeps the turn from completing. A step body is ordinary Swift, so the Swift compiler checks its record field writes and constructors on the author's line. The attached macro leaves a body it cannot fully resolve to Swift and to the build plugin's module check. A bare name that is no property, parameter or `let` of the model, such as a global `var`, is refused by the attached macro in a step as in an action. A step that reads another type's `static var` is refused by the build plugin's module check, not by the attached macro, because the macro cannot tell that type from a sibling it cannot see. `#check` requires the concrete reduction that the gate supplies for that model. A standalone model that the macro fully checks can run as an application without the plugin. An unresolved holder needs the plugin even to compile.
+A step body is ordinary Swift, so the Swift compiler checks its record field writes and constructors on the author's line. A bare name that is no property, parameter or `let` of the model, such as a global `var`, is refused by the attached macro in a step as in an action. A step that reads another type's `static var` is refused by the build plugin's module check, not by the attached macro, because the macro cannot tell that type from a sibling it cannot see. `#check` requires the concrete reduction that the gate supplies for that model. A standalone model that the macro fully checks can run as an application without the plugin. An unresolved holder needs the plugin even to compile.
 
-A composed system uses the bound role and queue layout for execution and exports through the module gate. The native compiler has no TLA+ parser or syntax dependency.
+The source driver returns one machine. A composed system uses the bound role and queue layout for execution and exports through the module gate.
 
-The export tool, scenario comparisons and compiler tests use `Sources/TLAExport`. Tests of the generated Swift run the machine. Tests of the formal result parse a checked export or run it with pinned TLC. A test can also supply an independent TLA+ module to check TLC behavior directly.
+The export tool, scenario comparisons and compiler tests use `Sources/TLAExport`. Tests of the generated machine run it. Tests of the formal result parse a checked export or run it with pinned TLC. A test can also supply an independent TLA+ module to check TLC behavior directly.
 
 See [Compiler invariants](../Sources/Compiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
 
@@ -56,24 +58,28 @@ See [Compiler invariants](../Sources/Compiler/README.md) for validation responsi
 
 ```mermaid
 flowchart TD
-    SRC["Swift struct model (@TLAModel)"] --> G["Gate (Sources/GateCore)"]
-    G --> CM["Checked model (Sources/CheckedModel)"]
+    SRC["Swift struct model (@TLAModel)"] --> G["Gate<br/>Sources/GateCore"]
+    G --> CM["CheckedModel"]
     CM --> TE["TLAExport"] --> TLA[".tla and .cfg"]
-    SRC --> FE["Frontend: StructModelSyntax, WiredSystemSyntax"]
-    CM --> MC["MacroCompilation"]
-    FE --> MC
-    MC --> SE["SwiftEmitter"] --> SWIFT["generated Swift"]
+    SRC --> FE["Frontend<br/>Swift spellings, types, storage, locations"]
+    CM --> SURF["GeneratedSurface<br/>ModelSourceCompiler"]
+    FE --> SURF
+    SURF --> SE["SwiftEmitter"] --> SWIFT["generated Swift"]
 ```
 
 | # | Phase | Input | Output | Where |
 |---|---|---|---|---|
-| 1 | Check | The model's Swift declaration and the linked declarations | The checked model, or refusals | `Sources/GateCore` |
-| 2 | Read syntax | The author's Swift declaration | Spellings, labels, written types and locations | `Sources/Compiler/Frontend` |
-| 3 | Merge | The checked model and the syntax facts | `MacroCompilation` | `Sources/Compiler/Driver` |
-| 4 | Emit | `MacroCompilation` | Generated Swift | `Sources/Compiler/Backends/Swift` |
-| 5 | Export | The checked model | TLA+ modules and configurations | `Sources/TLAExport` |
+| 1 | Check | Swift syntax of the declaration, or of the whole target in the plugin | `CheckedModel`, or the gate's refusals | `GateCore` |
+| 2 | Read Swift facts | Swift syntax and the checked model | Spellings, types, storage choices and source locations | `Compiler/Frontend` |
+| 3 | Join | The checked model and the Swift facts | `GeneratedSurface`, then `MacroCompilation` with the machine's API and formal names | `Compiler/Driver` |
+| 4 | Emit Swift | `MacroCompilation` | The generated machine's declarations | `Compiler/Backends/Swift` |
+| 5 | Export | `CheckedModel` | TLA+ module and configuration | `TLAExport` |
 
-`ModelSourceCompiler` in `Sources/Compiler/Driver` runs steps 1 to 3. Start reading there.
+`ModelSourceCompiler.parseForExpansion` runs phases 1 to 3, and `MacroCompilation.members(for:)` runs phase 4. Start reading there. The generated machine supplies the transitions that the checker explores; nothing in the compiler evaluates a model's expressions.
+
+## One reader, two outputs
+
+Gate reads the SwiftTLA language and `CheckedModel` holds its meaning. The generated Swift machine runs the authored code for apps and `#check`, and TLAExport writes TLA+ from the same checked decisions. A declaration check and a module check that resolves siblings stay distinct.
 
 ## Routing member outputs
 
@@ -181,18 +187,19 @@ produced the successor.
 
 | Module | Holds | Who imports it |
 |---|---|---|
-| `SwiftTLA` | The compiler's input AST (`DSL/`), runtime values (`Values/`), generated-machine support (`Runtime/`), the checker (`Checker/`), the TLA+ spelling shared by values and the compiler (`Formal/`), standard libraries (`StdLib/`) and the engine machines (`Engine/`) | Apps |
+| `SwiftTLA` | Runtime values (`Values/`), generated-machine support (`Runtime/`), the checker (`Checker/`), the TLA+ spelling shared by values and the compiler (`Formal/`) and the engine machines (`Engine/`) | Apps |
 | `SwiftTLAMacros` | Model and authoring attributes, including `@TLAModel`, `@Action`, `@Process`, `@Step`, `@Owned`, `@Linked`, `@Outputs`, and the model words `#when`, `#oneOf`, `#anyOf` and `#choose` | Apps |
 | `SwiftTLATesting` | `#check` and its report | Test targets |
+| `SwiftTLAStandardLibraries` | The standard library operators a model can use, such as collection, fold and function operators | Apps and the compiler |
 | `SwiftTLAGateCore` | Source reading, checks and process plans | Model expansion, the export tool and comparison |
 | `SwiftTLACheckedModel` | Typed declarations, expressions and statements | The gate, native generation and Export |
-| `SwiftTLAExport` | TLA+ declarations, configuration and comparison metadata | The export tool and comparison |
-| `SwiftTLACompiler` | The compiler passes listed above | Macro plugins, `swifttla-generate`, tests |
+| `SwiftTLAExport` | TLA+ declarations, configuration and comparison metadata | The export tool, comparison, and the compiler for formal names |
+| `SwiftTLACompiler` | The Swift frontend, the driver and the Swift backend described above | Macro plugins, `swifttla-generate`, tests |
 | `SwiftTLACompilerSupport` | The few Swift syntax readers that the declaration macros share with the compiler. It stays separate because the compiler depends on the standard libraries, which the declaration macros build | The compiler and the declaration macros |
 
 A public invariant selector uses the Swift property name. The checker and the selector call the same generated accessor, which reads the authored getter. A state query on a configured model needs actual settings to load that getter. See the [authoring guide](AuthoringGuide.md).
 
-The compiler also runs some engine machines (dependency order, strongly connected components and others, in `SwiftTLA/Engine`). These are generated from the models in `SwiftTLAEngineModels` by `scripts/generate-engine-machines.sh`.
+The library and its tools run some engine machines (dependency order, strongly connected components and others, in `SwiftTLA/Engine`). These are generated from the models in `SwiftTLAEngineModels` by `scripts/generate-engine-machines.sh`.
 
 ## Diagnostics
 

@@ -157,8 +157,7 @@ next binding. A refusal skips one candidate. A fault ends the check, even
 after a successful occurrence. An interrupted expansion cannot establish
 deadlock or exhaustion.
 
-The `CheckingContext` argument and checking registers have been removed.
-Move any history that changes a transition into the model snapshot. Supply
+Keep any history that changes a transition in the model snapshot. Supply
 `static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)?`.
 Return a predicate over the source, successor and the observations for that
 occurrence, or return `nil` for an unconstrained machine. An unnamed predicate

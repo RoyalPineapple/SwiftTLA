@@ -6,7 +6,7 @@ not qualify later source changes.
 Accepted source has one path:
 
 ```text
-typed source model → resolved program
+typed source model → checked model
                        ├→ generated machine → execution and exploration
                        └→ generated export → formal bundles
 ```
@@ -36,7 +36,7 @@ Ubuntu and a clean external app on iOS.
 | Application | Generated machine construction, typed `send`, committed state and snapshots, and documented effect and delivery APIs. The application owns the external work, including cancellation, persistence and recovery. |
 | Checking | Documented native checking and typed reports with the selected starts, properties, scope and stopping reason, and a trace for each finding. |
 | Formal export | The documented compiler entry for a model source file, its resolved configuration and selected checks. The output is a TLA+ module bundle and TLC configuration for separate verification. |
-| Outside the beta compatibility scope | Compiler internals and IR, plugin implementation and generation hooks, private generated members, port and validation tooling, and evidence file formats. |
+| Outside the beta compatibility scope | Compiler internals and the checked model, plugin implementation and generation hooks, private generated members, port and validation tooling, and evidence file formats. |
 
 An exhausted search covers its selected graph. A projection can omit distinct
 snapshots, a sampled run covers the paths it took, and a reached cap leaves
