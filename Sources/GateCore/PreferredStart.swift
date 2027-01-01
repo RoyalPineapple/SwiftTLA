@@ -7,13 +7,15 @@ extension ExprReader {
         guard body.count == 1, let call = expression?.as(FunctionCallExprSyntax.self),
             [".init", "Self"].contains(call.calledExpression.trimmedDescription),
             call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
-            throw refuse(body, "Give the preferred start with a single model initializer.")
+            throw refuse(body, .preferredStartShape)
         }
         var result: [String: ExprSyntax] = [:]
         for argument in call.arguments {
-            guard let label = argument.label?.text, fields.contains(label),
-                result.updateValue(argument.expression, forKey: label) == nil else {
-                throw refuse(argument, "Name each initial State field once.")
+            guard let label = argument.label?.text, fields.contains(label) else {
+                throw refuse(argument, .preferredStartUnknownField(argument.label?.text ?? argument.expression.trimmedDescription))
+            }
+            guard result.updateValue(argument.expression, forKey: label) == nil else {
+                throw refuse(argument, .preferredStartRepeatedField(label))
             }
         }
         return result

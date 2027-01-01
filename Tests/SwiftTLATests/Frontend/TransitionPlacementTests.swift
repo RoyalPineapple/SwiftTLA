@@ -1,6 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import enum SwiftTLAGateCore.GateRule
 import Testing
 @testable import SwiftTLACompiler
 
@@ -23,16 +24,8 @@ struct TransitionPlacementTests {
         let bare = "@\(role)(\"misplaced\")"
         let qualified = "@SwiftTLAMacros.\(role)(\"misplaced\")"
         for marker in [bare, qualified] {
-            let source = model(member: marker + " var value: Int = 0")
-            let declaration = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-            do {
-                _ = try ModelSourceCompiler.parseForExpansion(declaration).model
-                Issue.record("Ignored a misplaced @\(role) marker")
-            } catch let diagnostic as SourceParseDiagnostic {
-                let kind = role == "Process" ? "async" : "instance"
-                #expect(diagnostic.message == "Put @\(role) on an \(kind) method of a @TLAModel struct.")
-                #expect(diagnostic.source.contains(marker))
-            }
+            // The misplaced marker is on line 6 of the model source.
+            #expect(try gateRefusals(in: model(member: marker + " private(set) var value: Int = 0")) == [GateRefusal(.markerPlacement, line: 6)])
         }
     }
 

@@ -1157,7 +1157,7 @@ struct ModelReader {
                     } else if case .value(let fixed) = start {
                         value = fixed
                     } else {
-                        refusals.append(expressions.refuse(slot.node, "Choose a preferred start for `\(slot.name.swift)`."))
+                        refusals.append(expressions.refuse(slot.node, .preferredStartMissing(field: slot.name.swift)))
                     }
                 }
                 fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at, preferred: value,

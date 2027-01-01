@@ -42,6 +42,7 @@ struct ExprReader {
     }
 
     func refuse(_ node: some SyntaxProtocol, _ message: String) -> Refusal { Refusal(message: message, span: span(node)) }
+    func refuse(_ node: some SyntaxProtocol, _ reason: Refusal.Reason) -> Refusal { Refusal(reason, span: span(node)) }
 
     /// The surrounding type gives context to nil, empty collections and enum cases.
     func read(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType? = nil) throws(Refusal) -> Expr {

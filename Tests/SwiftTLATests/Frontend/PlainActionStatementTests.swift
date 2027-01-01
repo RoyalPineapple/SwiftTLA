@@ -2,6 +2,7 @@ import SwiftTLAExport
 import Foundation
 import SwiftTLA
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.GateRule
 import Testing
 
 /// A step body written in plain Swift statements (`#when`, `=`, `let x = #oneOf(s)`, `if`, `switch`): each statement
@@ -50,20 +51,18 @@ struct PlainActionStatementTests {
         #expect(expanded == compound)
     }
 
+    /// The line of the model source that holds the first line of a step's body.
+    private static let bodyLine = 20
+
     @Test("a statement that is not one atomic step is rejected with its reason", arguments: [
-        ("for value in [1, 2] { n = value }", "has no loop"),
-        ("while n < 3 { n += 1 }", "has no loop"),
-        ("var k = n\nk = 2\nn = k", "has no mutable local"),
-        ("self.reset()", "cannot call 'reset'"),
-        ("reset(n)", "cannot call 'reset'")
+        ("for value in [1, 2] { n = value }", GateRule.loopInStep),
+        ("while n < 3 { n += 1 }", .loopInStep),
+        ("var k = n\nk = 2\nn = k", .localShape),
+        ("self.reset()", .unknownCall),
+        ("reset(n)", .unknownCall)
     ])
-    func rejectsStatement(body: String, reason: String) {
-        do {
-            _ = try Self.outputs(body)
-            Issue.record("Compiled: \(body)")
-        } catch {
-            #expect(String(describing: error).contains(reason))
-        }
+    func rejectsStatement(body: String, rule: GateRule) throws {
+        #expect(try gateRefusals(in: Self.model(body)) == [GateRefusal(rule, line: Self.bodyLine)])
     }
 
     @Test("A change to a stored array or set compiles, and TLA+ gets the value it leaves", arguments: [
@@ -96,14 +95,8 @@ struct PlainActionStatementTests {
     func locatesStatement(body: String, statement: String) throws {
         let source = Self.model(body)
         let start = try #require(source.range(of: statement, options: .backwards)).lowerBound
-        let offset = source[..<start].utf8.count
-        do {
-            _ = try Self.outputs(body)
-            Issue.record("Compiled: \(body)")
-        } catch {
-            #expect(String(describing: error).contains("offset \(offset), length \(statement.utf8.count)"))
-            #expect(String(describing: error).contains(statement))
-        }
+        let line = source[..<start].count { $0 == "\n" } + 1
+        #expect(try gateRefusals(in: source).map(\.line) == [line])
     }
 
     @Test("a switch statement over an enum with payloads tests the tag and binds the payload values it names")

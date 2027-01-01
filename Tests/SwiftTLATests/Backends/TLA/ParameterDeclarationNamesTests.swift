@@ -2,6 +2,7 @@ import SwiftTLAExport
 import UpstreamParity
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
+import enum SwiftTLAGateCore.GateRule
 import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -45,7 +46,7 @@ import Testing
     }
 
     @Test("an exact request identifies its Swift declaration when allocation cannot honor it",
-          arguments: ["published", "Writers", "IF", "Init", "vars", "Bad-Name", ""])
+          arguments: ["published", "Writers", "IF", "Init", "vars", "Bad-Name"])
     func rejectsUnavailableExactNames(_ requested: String) throws {
         let source = """
         @TLAModel
@@ -67,6 +68,18 @@ import Testing
             #expect(error.description.contains("nextSequence"))
             #expect(error.description.contains("'\(requested)'"))
         }
+    }
+
+    @Test("an empty @TLAName is refused at the mark")
+    func rejectsEmptyExactName() throws {
+        let source = """
+        @TLAModel
+        struct UnavailableName {
+            @TLAName("") private(set) var nextSequence = 0
+            @Action mutating func stay() throws { try #when(true) }
+        }
+        """
+        #expect(try gateRefusals(in: source) == [GateRefusal(.formalNameShape, line: 3)])
     }
 
     @Test("a configured parameter and a model value can share their published spelling")

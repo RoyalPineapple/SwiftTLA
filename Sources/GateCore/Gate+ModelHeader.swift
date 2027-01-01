@@ -192,7 +192,7 @@ extension Gate {
                 guard let attribute = entry.as(AttributeSyntax.self), attributeName(attribute) == nil,
                       let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.identifier?.name,
                       CheckingRole(rawValue: name) != nil else { continue }
-                throw HeaderError(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
+                throw HeaderError(.foreignModelWord(name), source: attribute)
             }
             if !member.decl.is(FunctionDeclSyntax.self) { nonMethods.append(attributes) }
         }
@@ -200,8 +200,7 @@ extension Gate {
             for entry in attributes {
                 guard let attribute = entry.as(AttributeSyntax.self), let name = attributeName(attribute),
                       [Vocabulary.action, Vocabulary.process, Vocabulary.step].contains(name) else { continue }
-                let kind = name == Vocabulary.process ? "async" : "instance"
-                throw HeaderError(message: "Put @\(name) on an \(kind) method of a @TLAModel struct.", source: attribute)
+                throw HeaderError(.markerPlacement(mark: name, async: name == Vocabulary.process), source: attribute)
             }
         }
         let marks = model.attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { attributeName($0) == Vocabulary.rename }
@@ -240,7 +239,7 @@ extension Gate {
                 label = text
             } else {
                 guard formal == nil, argument?.label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
-                    throw HeaderError(message: "Give one formal name with one @TLAName(\"Name\").", source: mark)
+                    throw HeaderError(.formalNameShape, source: mark)
                 }
                 formal = text
             }

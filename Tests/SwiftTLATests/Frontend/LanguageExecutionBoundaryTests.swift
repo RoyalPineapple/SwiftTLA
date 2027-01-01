@@ -2,6 +2,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import ModelRunSupport
+import enum SwiftTLAGateCore.GateRule
 import Testing
 @testable import SwiftTLACompiler
 
@@ -63,13 +64,7 @@ struct LanguageExecutionBoundaryTests {
                 private func wait() async {}
             }
             """
-        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        do {
-            _ = try ModelSourceCompiler.parseForExpansion(model).model
-            Issue.record("Compiled an arbitrary async call inside a turn")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "A procedure awaits only the model's synchronous steps and other procedures.")
-            #expect(diagnostic.source.contains("await wait()"))
-        }
+        // The procedure awaits `wait()` on line 4.
+        #expect(try gateRefusals(in: source) == [GateRefusal(.procedure, line: 4)])
     }
 }
