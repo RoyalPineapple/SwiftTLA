@@ -912,7 +912,6 @@ package struct ProjectionReview {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -953,7 +952,6 @@ package struct ProjectionReview {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.verdict)
         hasher.combine(self.initial)
@@ -1445,11 +1443,17 @@ package struct ProjectionReview {
         case .scanEdge:
             return FormalActionCall(name: "scanEdge", arguments: [])
         case .answerTransition(allowed: let _allowed_23):
-            return FormalActionCall(name: "answerTransition", arguments: [SwiftTLA.TLAValue.bool(_allowed_23)])
+            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_23, { value, out in
+                            try out.boolean(value)
+                        })])
         case .answerFairness(holds: let _holds_31):
-            return FormalActionCall(name: "answerFairness", arguments: [SwiftTLA.TLAValue.bool(_holds_31)])
+            return FormalActionCall(name: "answerFairness", arguments: [try SwiftTLA._nativeFormalArgument(_holds_31, { value, out in
+                            try out.boolean(value)
+                        })])
         case .answerFairBehavior(exists: let _exists_40):
-            return FormalActionCall(name: "answerFairBehavior", arguments: [SwiftTLA.TLAValue.bool(_exists_40)])
+            return FormalActionCall(name: "answerFairBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_40, { value, out in
+                            try out.boolean(value)
+                        })])
         case .Terminating:
             return FormalActionCall(name: "Terminating", arguments: [])
         }
@@ -2466,7 +2470,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("66648719d206dd3316294c428dbc91a644dc350a941ae848110f92c164a65ce9", _build, [])
+        return ("5443e2f5f8ccd7480db7adbdeeb33bcd84e782b60c8b4b563c11426ab0594438", _build, [])
     }
 
     @_documentation(visibility: internal)

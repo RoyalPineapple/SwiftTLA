@@ -424,7 +424,6 @@ package struct ExactExplorationVerdict {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.limit == rhs.limit else {
             return false
         }
@@ -438,7 +437,6 @@ package struct ExactExplorationVerdict {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.limit)
         hasher.combine(self.applies)
         hasher.combine(self.finished)
@@ -737,7 +735,9 @@ package struct ExactExplorationVerdict {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .assess(reason: let _reason_14):
-            return FormalActionCall(name: "assess", arguments: [try ExactExplorationVerdict._nativeFormalValue0(_reason_14)])
+            return FormalActionCall(name: "assess", arguments: [try SwiftTLA._nativeFormalArgument(_reason_14, { value, out in
+                            try out.projected(value.tlaValue)
+                        })])
         case .Terminating:
             return FormalActionCall(name: "Terminating", arguments: [])
         }
@@ -1053,35 +1053,6 @@ package struct ExactExplorationVerdict {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: Limit) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`deadlockNotSelected`:
-                return SwiftTLA._nativeFormalString("deadlockNotSelected")
-            case .`deadlockUndetermined`:
-                return SwiftTLA._nativeFormalString("deadlockUndetermined")
-            case .`excluded`:
-                return SwiftTLA._nativeFormalString("excluded")
-            case .`fingerprints`:
-                return SwiftTLA._nativeFormalString("fingerprints")
-            case .`projected`:
-                return SwiftTLA._nativeFormalString("projected")
-            case .`propertiesNotSelected`:
-                return SwiftTLA._nativeFormalString("propertiesNotSelected")
-            case .`propertiesUndetermined`:
-                return SwiftTLA._nativeFormalString("propertiesUndetermined")
-            case .`starts`:
-                return SwiftTLA._nativeFormalString("starts")
-            case .`stopped`:
-                return SwiftTLA._nativeFormalString("stopped")
-            case .`traversalDependent`:
-                return SwiftTLA._nativeFormalString("traversalDependent")
-            case .`unavailable`:
-                return SwiftTLA._nativeFormalString("unavailable")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1384,7 +1355,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("0e0779ada1eeb4af228eb2cc5d0a46318ec282ffaf83564779df1ba365532ae0", _build, [])
+        return ("acbcbdd862d28895392819e1508e71ec097006e1b689c26f65e499459ad8a3b0", _build, [])
     }
 
     @_documentation(visibility: internal)

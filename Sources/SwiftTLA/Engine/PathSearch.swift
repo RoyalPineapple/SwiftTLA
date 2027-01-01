@@ -877,7 +877,6 @@ struct PathSearch {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -932,17 +931,16 @@ struct PathSearch {
         guard lhs.path == rhs.path else {
             return false
         }
-        guard (lhs.`_value__swiftTLA_effects_18` == rhs.`_value__swiftTLA_effects_18`) else {
+        guard lhs.`_value__swiftTLA_effects_18` == rhs.`_value__swiftTLA_effects_18` else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.graph)
         hasher.combine(self.from)
@@ -1233,7 +1231,9 @@ struct PathSearch {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), { model in
                 model._position
-            }, PathSearch._nativeFormalVisit1)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -1688,15 +1688,184 @@ struct PathSearch {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .find(graph: let ___binder_4_1_20_0_4_0_1_0_s0_0, from: let ___binder_4_1_20_0_4_0_1_1_s0_1, to: let ___binder_4_1_20_0_4_0_1_2_s0_2, within: let ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: let ___binder_4_1_20_0_4_0_1_4_s0_4):
-            return FormalActionCall(name: "find", arguments: [try PathSearch._nativeFormalValue3(___binder_4_1_20_0_4_0_1_0_s0_0), try PathSearch._nativeFormalValue5(___binder_4_1_20_0_4_0_1_1_s0_1), try PathSearch._nativeFormalValue5(___binder_4_1_20_0_4_0_1_2_s0_2), try PathSearch._nativeFormalValue5(___binder_4_1_20_0_4_0_1_3_s0_3), try PathSearch._nativeFormalValue4(___binder_4_1_20_0_4_0_1_4_s0_4)])
+            return FormalActionCall(name: "find", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_0_s0_0, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.integer(value.`count`)
+                                case 1:
+                                    try out1.sequence(value.`offsets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`targets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`initial`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_1_s0_1, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_2_s0_2, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_3_s0_3, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_4_s0_4, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.boolean(value1)
+                                })
+                        })])
         case .reach(graph: let ___binder_4_1_21_0_4_0_1_0_s0_38, from: let ___binder_4_1_21_0_4_0_1_1_s0_39, within: let ___binder_4_1_21_0_4_0_1_2_s0_40):
-            return FormalActionCall(name: "reach", arguments: [try PathSearch._nativeFormalValue3(___binder_4_1_21_0_4_0_1_0_s0_38), try PathSearch._nativeFormalValue5(___binder_4_1_21_0_4_0_1_1_s0_39), try PathSearch._nativeFormalValue5(___binder_4_1_21_0_4_0_1_2_s0_40)])
+            return FormalActionCall(name: "reach", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_21_0_4_0_1_0_s0_38, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.integer(value.`count`)
+                                case 1:
+                                    try out1.sequence(value.`offsets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`targets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`initial`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_21_0_4_0_1_1_s0_39, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_21_0_4_0_1_2_s0_40, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .nearest(graph: let ___binder_4_1_22_0_4_0_1_0_s0_78, source: let _source_79, eligible: let _eligible_80):
-            return FormalActionCall(name: "nearest", arguments: [try PathSearch._nativeFormalValue3(___binder_4_1_22_0_4_0_1_0_s0_78), SwiftTLA._nativeFormalInt(_source_79), try PathSearch._nativeFormalValue6(_eligible_80)])
+            return FormalActionCall(name: "nearest", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_22_0_4_0_1_0_s0_78, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.integer(value.`count`)
+                                case 1:
+                                    try out1.sequence(value.`offsets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`targets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`initial`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(_source_79, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_eligible_80, { value, out in
+                            try out.members(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         case .reuse(graph: let ___binder_4_1_23_0_4_0_1_0_s0_126, source: let _source_127, queue: let ___binder_4_1_23_0_4_0_1_2_s0_128, ends: let ___binder_4_1_23_0_4_0_1_3_s0_129, parent: let ___binder_4_1_23_0_4_0_1_4_s0_130, via: let ___binder_4_1_23_0_4_0_1_5_s0_131):
-            return FormalActionCall(name: "reuse", arguments: [try PathSearch._nativeFormalValue3(___binder_4_1_23_0_4_0_1_0_s0_126), SwiftTLA._nativeFormalInt(_source_127), try PathSearch._nativeFormalValue2(___binder_4_1_23_0_4_0_1_2_s0_128), try PathSearch._nativeFormalValue2(___binder_4_1_23_0_4_0_1_3_s0_129), try PathSearch._nativeFormalValue2(___binder_4_1_23_0_4_0_1_4_s0_130), try PathSearch._nativeFormalValue2(___binder_4_1_23_0_4_0_1_5_s0_131)])
+            return FormalActionCall(name: "reuse", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_0_s0_126, { value, out in
+                            try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.integer(value.`count`)
+                                case 1:
+                                    try out1.sequence(value.`offsets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`targets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`initial`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(_source_127, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_2_s0_128, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_3_s0_129, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_4_s0_130, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_5_s0_131, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         case .prefix(destination: let _destination_150):
-            return FormalActionCall(name: "prefix", arguments: [SwiftTLA._nativeFormalInt(_destination_150)])
+            return FormalActionCall(name: "prefix", arguments: [try SwiftTLA._nativeFormalArgument(_destination_150, { value, out in
+                            try out.integer(value)
+                        })])
         case .start:
             return FormalActionCall(name: "start", arguments: [])
         case .take:
@@ -2340,37 +2509,7 @@ struct PathSearch {
 
     private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
-    private static func _nativeFormalValue2(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue3(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try PathSearch._nativeFormalValue2(value.`offsets`)), .init("targets", try PathSearch._nativeFormalValue2(value.`targets`)), .init("initial", try PathSearch._nativeFormalValue2(value.`initial`))]))
-    }
-
-    private static func _nativeFormalValue4(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue5(_ value: StateSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try PathSearch._nativeFormalValue4(value.`members`))]))
-    }
-
-    private static func _nativeFormalValue6(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            SwiftTLA._nativeFormalInt(element)
-        }
-    }
+    private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["members"])
 
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
@@ -2883,7 +3022,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("e1141bca8f36a8f6deefb986a64abcabaa40d1442f566a1b95084d1d9e057b7d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8ece3a841a44ee8ca9b6373e5e5718439fab40b77a520bac4db0f9ac9596b9ab", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -666,7 +666,6 @@ struct ExplorationControl {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -698,7 +697,6 @@ struct ExplorationControl {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.outcome)
         hasher.combine(self.discovered)
@@ -1313,7 +1311,9 @@ struct ExplorationControl {
         case .successorViolation:
             return FormalActionCall(name: "successorViolation", arguments: [])
         case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_24):
-            return FormalActionCall(name: "arrivalViolation", arguments: [SwiftTLA.TLAValue.bool(_lookForShorterStop_24)])
+            return FormalActionCall(name: "arrivalViolation", arguments: [try SwiftTLA._nativeFormalArgument(_lookForShorterStop_24, { value, out in
+                            try out.boolean(value)
+                        })])
         case .noStop:
             return FormalActionCall(name: "noStop", arguments: [])
         case .successorReachability:
@@ -2328,7 +2328,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("0d86bc89389e51908eae97b5e70acfa51e5b39e8e449c8ef8a3a79be171377be", _build, [])
+        return ("1308a1be09ab8c573c684eb930bebb8a3085c67b91a4aa0353daf4b63fb139fc", _build, [])
     }
 
     @_documentation(visibility: internal)

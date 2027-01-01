@@ -1061,7 +1061,6 @@ struct SimulationControl {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -1093,7 +1092,6 @@ struct SimulationControl {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.outcome)
         hasher.combine(self.result)
@@ -1740,7 +1738,13 @@ struct SimulationControl {
         case .startTrace:
             return FormalActionCall(name: "startTrace", arguments: [])
         case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
-            return FormalActionCall(name: "inspectAction", arguments: [SwiftTLA.TLAValue.bool(_raw_16), SwiftTLA.TLAValue.bool(_violation_17), SwiftTLA.TLAValue.bool(_hasEligible_18)])
+            return FormalActionCall(name: "inspectAction", arguments: [try SwiftTLA._nativeFormalArgument(_raw_16, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_violation_17, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_hasEligible_18, { value, out in
+                            try out.boolean(value)
+                        })])
         case .step:
             return FormalActionCall(name: "step", arguments: [])
         case .successorViolation:
@@ -2973,7 +2977,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("6434945ecdaa624c1e2a369ef7f2e40caf31c8252edf55e747de0a4b0ce5eef2", _build, [])
+        return ("eb5b4c6991c1222400dfca252dcb73b19c1555ba67444e61d83893c9ce85f834", _build, [])
     }
 
     @_documentation(visibility: internal)

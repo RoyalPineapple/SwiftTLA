@@ -677,7 +677,6 @@ struct BipartiteMatching {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.partner == rhs.partner else {
             return false
         }
@@ -714,14 +713,13 @@ struct BipartiteMatching {
         guard lhs.failed == rhs.failed else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.partner)
         hasher.combine(self.owner)
         hasher.combine(self.seen)
@@ -930,7 +928,9 @@ struct BipartiteMatching {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model._position
-            }, BipartiteMatching._nativeFormalVisit0)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -1846,12 +1846,6 @@ struct BipartiteMatching {
         return false
     }
 
-    private static func _nativeFormalVisit0<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -2177,7 +2171,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("6fc1620cc91e5ecfc91ba35d825fdf7fea2d1bd0f2b73f30ccbd29b385624b74", _build, [])
+        return ("0604828ec1e2b203289b79e14acbe60f9def0bcb8c720710b45313bc462be61f", _build, [])
     }
 
     @_documentation(visibility: internal)

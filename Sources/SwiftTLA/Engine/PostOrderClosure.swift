@@ -726,7 +726,6 @@ package struct PostOrderClosure {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.discovered == rhs.discovered else {
             return false
         }
@@ -766,14 +765,13 @@ package struct PostOrderClosure {
         guard lhs.cycle == rhs.cycle else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.discovered)
         hasher.combine(self.onStack)
         hasher.combine(self.cursor)
@@ -1010,7 +1008,9 @@ package struct PostOrderClosure {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
                 model._position
-            }, PostOrderClosure._nativeFormalVisit0)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -1864,12 +1864,6 @@ package struct PostOrderClosure {
         return false
     }
 
-    private static func _nativeFormalVisit0<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -2206,7 +2200,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("a1862fac7be5ed5869feb0d4c3528601f50aacdd6680dde4668699816dacaa27", _build, [])
+        return ("419cadbbcd9e57774e75ff6a2cf32798c2b90d38f85b5c325bc21d3342dd0d66", _build, [])
     }
 
     @_documentation(visibility: internal)

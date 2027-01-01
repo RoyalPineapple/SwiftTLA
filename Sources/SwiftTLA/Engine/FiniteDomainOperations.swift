@@ -581,7 +581,6 @@ package struct FiniteDomainOperations {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -598,7 +597,6 @@ package struct FiniteDomainOperations {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.rank)
         hasher.combine(self.points)
@@ -944,7 +942,9 @@ package struct FiniteDomainOperations {
         case .finishEnumeration:
             return FormalActionCall(name: "finishEnumeration", arguments: [])
         case .draw(choice: let _choice_13):
-            return FormalActionCall(name: "draw", arguments: [SwiftTLA._nativeFormalInt(_choice_13)])
+            return FormalActionCall(name: "draw", arguments: [try SwiftTLA._nativeFormalArgument(_choice_13, { value, out in
+                            try out.integer(value)
+                        })])
         case .finishSample:
             return FormalActionCall(name: "finishSample", arguments: [])
         case .Terminating:
@@ -1679,7 +1679,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("32fd53581882442d5a6ce31d180418717bd1a852974f12eabd8bbb0ce667de03", _build, [])
+        return ("16c3a389454eb6e3f9686ebb1b69e7575d2966e9613fe8158fac054427ff505b", _build, [])
     }
 
     @_documentation(visibility: internal)

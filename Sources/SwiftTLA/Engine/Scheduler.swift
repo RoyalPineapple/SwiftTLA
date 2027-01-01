@@ -119,7 +119,6 @@ package struct Scheduler {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.order == rhs.order else {
             return false
         }
@@ -127,7 +126,6 @@ package struct Scheduler {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.order)
     }
 
@@ -310,9 +308,19 @@ package struct Scheduler {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .reconcile(present: let _present_1, in: let _previous_3):
-            return FormalActionCall(name: "reconcile", arguments: [try Scheduler._nativeFormalValue0(_present_1), try Scheduler._nativeFormalValue0(_previous_3)])
+            return FormalActionCall(name: "reconcile", arguments: [try SwiftTLA._nativeFormalArgument(_present_1, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(_previous_3, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         case .record(turn: let _turn_6):
-            return FormalActionCall(name: "record", arguments: [SwiftTLA._nativeFormalInt(_turn_6)])
+            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_turn_6, { value, out in
+                            try out.integer(value)
+                        })])
         }
     }
 
@@ -605,12 +613,6 @@ package struct Scheduler {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -861,7 +863,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("129e9c75573db726467f88a2827df3f7a98d8bb6723271d3d78b691aba1e6ad6", _build, [])
+        return ("9b155d4a0d0ee602f745ece01a6cc682a5660d131ed0c39ed47e499d34b483d7", _build, [])
     }
 
     @_documentation(visibility: internal)

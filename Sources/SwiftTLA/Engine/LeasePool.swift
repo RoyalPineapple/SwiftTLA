@@ -544,7 +544,6 @@ public struct LeasePool {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.closed == rhs.closed else {
             return false
         }
@@ -558,7 +557,6 @@ public struct LeasePool {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.closed)
         hasher.combine(self.pending)
         hasher.combine(self.retired)
@@ -848,13 +846,76 @@ public struct LeasePool {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .reserve(ticket: let _ticket_4, for: let _caller_6):
-            return FormalActionCall(name: "reserve", arguments: [SwiftTLA._nativeFormalInt(_ticket_4), try LeasePool._nativeFormalValue2(_caller_6)])
+            return FormalActionCall(name: "reserve", arguments: [try SwiftTLA._nativeFormalArgument(_ticket_4, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_caller_6, { value, out in
+                            try out.record(LeasePool._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`path`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 1:
+                                    try out1.integer(value.`key`)
+                                case 2:
+                                    try out1.integer(value.`lifetime`)
+                                case 3:
+                                    try out1.integer(value.`process`)
+                                case 4:
+                                    try out1.integer(value.`site`)
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .retire(caller: let _caller_11):
-            return FormalActionCall(name: "retire", arguments: [try LeasePool._nativeFormalValue2(_caller_11)])
+            return FormalActionCall(name: "retire", arguments: [try SwiftTLA._nativeFormalArgument(_caller_11, { value, out in
+                            try out.record(LeasePool._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`path`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 1:
+                                    try out1.integer(value.`key`)
+                                case 2:
+                                    try out1.integer(value.`lifetime`)
+                                case 3:
+                                    try out1.integer(value.`process`)
+                                case 4:
+                                    try out1.integer(value.`site`)
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .close:
             return FormalActionCall(name: "close", arguments: [])
         case .consume(endpoint: let _endpoint_1_17, ticket: let _ticket_19, caller: let _caller_21):
-            return FormalActionCall(name: "consume", arguments: [SwiftTLA._nativeFormalInt(_endpoint_1_17), SwiftTLA._nativeFormalInt(_ticket_19), try LeasePool._nativeFormalValue2(_caller_21)])
+            return FormalActionCall(name: "consume", arguments: [try SwiftTLA._nativeFormalArgument(_endpoint_1_17, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_ticket_19, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_caller_21, { value, out in
+                            try out.record(LeasePool._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`path`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 1:
+                                    try out1.integer(value.`key`)
+                                case 2:
+                                    try out1.integer(value.`lifetime`)
+                                case 3:
+                                    try out1.integer(value.`process`)
+                                case 4:
+                                    try out1.integer(value.`site`)
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         }
     }
 
@@ -1179,16 +1240,6 @@ public struct LeasePool {
     }
 
     private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "key", "lifetime", "process", "site"])
-
-    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue2(_ value: LeasePool.Caller) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try LeasePool._nativeFormalValue1(value.`path`)), .init("key", SwiftTLA._nativeFormalInt(value.`key`)), .init("lifetime", SwiftTLA._nativeFormalInt(value.`lifetime`)), .init("process", SwiftTLA._nativeFormalInt(value.`process`)), .init("site", SwiftTLA._nativeFormalInt(value.`site`))]))
-    }
 
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
@@ -1600,7 +1651,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("6f7db9d40612b3892b78ec95f693253b52322e4379a709b9a929b353d6ed6545", _build, [])
+        return ("a714d5bbf00bf4d719325ba3b88473181d38a5e3018a6629a1c85eb10e370abe", _build, [])
     }
 
     @_documentation(visibility: internal)

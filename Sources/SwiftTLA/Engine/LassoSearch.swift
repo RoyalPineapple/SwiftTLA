@@ -1333,9 +1333,209 @@ struct LassoSearch {
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .find(input: let _input_0, groups: let ___binder_4_1_31_0_4_0_1_1_s0_1, region: let ___binder_4_1_31_0_4_0_1_2_s0_2):
-            return FormalActionCall(name: "find", arguments: [try LassoSearch._nativeFormalValue8(_input_0), try LassoSearch._nativeFormalValue10(___binder_4_1_31_0_4_0_1_1_s0_1), try LassoSearch._nativeFormalValue11(___binder_4_1_31_0_4_0_1_2_s0_2)])
+            return FormalActionCall(name: "find", arguments: [try SwiftTLA._nativeFormalArgument(_input_0, { value, out in
+                            try out.record(LassoSearch._nativeFormalRecord4) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.record(LassoSearch._nativeFormalRecord2) { ordinal1, out2 in
+                                        switch ordinal1 {
+                                        case 0:
+                                            try out2.integer(value.`graph`.`count`)
+                                        case 1:
+                                            try out2.sequence(value.`graph`.`offsets`, { value3, out3 in
+                                                    try out3.integer(value3)
+                                                })
+                                        case 2:
+                                            try out2.sequence(value.`graph`.`targets`, { value3, out3 in
+                                                    try out3.integer(value3)
+                                                })
+                                        case 3:
+                                            try out2.sequence(value.`graph`.`initial`, { value3, out3 in
+                                                    try out3.integer(value3)
+                                                })
+                                        default:
+                                            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                        }
+                                    }
+                                case 1:
+                                    try out1.record(LassoSearch._nativeFormalRecord1) { ordinal1, out2 in
+                                        switch ordinal1 {
+                                        case 0:
+                                            try out2.sequence(value.`fairness`.`strong`, { value3, out3 in
+                                                    try out3.boolean(value3)
+                                                })
+                                        case 1:
+                                            try out2.sequence(value.`fairness`.`takes`, { value3, out3 in
+                                                    try out3.boolean(value3)
+                                                })
+                                        case 2:
+                                            try out2.sequence(value.`fairness`.`enabled`, { value3, out3 in
+                                                    try out3.boolean(value3)
+                                                })
+                                        default:
+                                            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                        }
+                                    }
+                                case 2:
+                                    try out1.sequence(value.`stateRanks`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`actionRanks`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_31_0_4_0_1_1_s0_1, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.members(value1, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_31_0_4_0_1_2_s0_2, { value, out in
+                            try out.record(LassoSearch._nativeFormalRecord3) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`first`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 1:
+                                    try out1.sequence(value.`via`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`second`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`visit`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 4:
+                                    try out1.sequence(value.`allowed`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 5:
+                                    try out1.sequence(value.`stutter`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .reuse(input: let _input_3, groups: let ___binder_4_1_32_0_4_0_1_1_s0_4, region: let ___binder_4_1_32_0_4_0_1_2_s0_5, queue: let _queue_6, ends: let _ends_7, parent: let _parent_8, via: let _via_9):
-            return FormalActionCall(name: "reuse", arguments: [try LassoSearch._nativeFormalValue8(_input_3), try LassoSearch._nativeFormalValue10(___binder_4_1_32_0_4_0_1_1_s0_4), try LassoSearch._nativeFormalValue11(___binder_4_1_32_0_4_0_1_2_s0_5), try LassoSearch._nativeFormalValue4(_queue_6), try LassoSearch._nativeFormalValue4(_ends_7), try LassoSearch._nativeFormalValue4(_parent_8), try LassoSearch._nativeFormalValue4(_via_9)])
+            return FormalActionCall(name: "reuse", arguments: [try SwiftTLA._nativeFormalArgument(_input_3, { value, out in
+                            try out.record(LassoSearch._nativeFormalRecord4) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.record(LassoSearch._nativeFormalRecord2) { ordinal1, out2 in
+                                        switch ordinal1 {
+                                        case 0:
+                                            try out2.integer(value.`graph`.`count`)
+                                        case 1:
+                                            try out2.sequence(value.`graph`.`offsets`, { value3, out3 in
+                                                    try out3.integer(value3)
+                                                })
+                                        case 2:
+                                            try out2.sequence(value.`graph`.`targets`, { value3, out3 in
+                                                    try out3.integer(value3)
+                                                })
+                                        case 3:
+                                            try out2.sequence(value.`graph`.`initial`, { value3, out3 in
+                                                    try out3.integer(value3)
+                                                })
+                                        default:
+                                            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                        }
+                                    }
+                                case 1:
+                                    try out1.record(LassoSearch._nativeFormalRecord1) { ordinal1, out2 in
+                                        switch ordinal1 {
+                                        case 0:
+                                            try out2.sequence(value.`fairness`.`strong`, { value3, out3 in
+                                                    try out3.boolean(value3)
+                                                })
+                                        case 1:
+                                            try out2.sequence(value.`fairness`.`takes`, { value3, out3 in
+                                                    try out3.boolean(value3)
+                                                })
+                                        case 2:
+                                            try out2.sequence(value.`fairness`.`enabled`, { value3, out3 in
+                                                    try out3.boolean(value3)
+                                                })
+                                        default:
+                                            throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                        }
+                                    }
+                                case 2:
+                                    try out1.sequence(value.`stateRanks`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`actionRanks`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_32_0_4_0_1_1_s0_4, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.members(value1, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_32_0_4_0_1_2_s0_5, { value, out in
+                            try out.record(LassoSearch._nativeFormalRecord3) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`first`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 1:
+                                    try out1.sequence(value.`via`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`second`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`visit`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 4:
+                                    try out1.sequence(value.`allowed`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 5:
+                                    try out1.sequence(value.`stutter`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(_queue_6, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(_ends_7, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(_parent_8, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(_via_9, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         case .advance:
             return FormalActionCall(name: "advance", arguments: [])
         }
@@ -1513,45 +1713,7 @@ struct LassoSearch {
 
     private static let _nativeFormalRecord3: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["first", "via", "second", "visit", "allowed", "stutter"])
 
-    private static func _nativeFormalValue4(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue5(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try LassoSearch._nativeFormalValue4(value.`offsets`)), .init("targets", try LassoSearch._nativeFormalValue4(value.`targets`)), .init("initial", try LassoSearch._nativeFormalValue4(value.`initial`))]))
-    }
-
-    private static func _nativeFormalValue6(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue7(_ value: Fairness) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try LassoSearch._nativeFormalValue6(value.`strong`)), .init("takes", try LassoSearch._nativeFormalValue6(value.`takes`)), .init("enabled", try LassoSearch._nativeFormalValue6(value.`enabled`))]))
-    }
-
-    private static func _nativeFormalValue8(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try LassoSearch._nativeFormalValue5(value.`graph`)), .init("fairness", try LassoSearch._nativeFormalValue7(value.`fairness`)), .init("stateRanks", try LassoSearch._nativeFormalValue4(value.`stateRanks`)), .init("actionRanks", try LassoSearch._nativeFormalValue4(value.`actionRanks`))]))
-    }
-
-    private static func _nativeFormalValue9(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            SwiftTLA._nativeFormalInt(element)
-        }
-    }
-
-    private static func _nativeFormalValue10(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                try LassoSearch._nativeFormalValue9(element)
-            })
-    }
-
-    private static func _nativeFormalValue11(_ value: LassoRegion) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("first", try LassoSearch._nativeFormalValue6(value.`first`)), .init("via", try LassoSearch._nativeFormalValue6(value.`via`)), .init("second", try LassoSearch._nativeFormalValue6(value.`second`)), .init("visit", try LassoSearch._nativeFormalValue6(value.`visit`)), .init("allowed", try LassoSearch._nativeFormalValue6(value.`allowed`)), .init("stutter", try LassoSearch._nativeFormalValue6(value.`stutter`))]))
-    }
+    private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["graph", "fairness", "stateRanks", "actionRanks"])
 
     private enum _EnabledStep: Sendable {
         case action(Action)
@@ -2622,7 +2784,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("68137a67b0bbcdb87ed8f3db0cc332de5b30c1bd3c89ba617076967fe7a3e8c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("89486334ea240ba254e49ab8ee2658b3918dd8720064941fbfac3fc2173e0fb6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

@@ -545,11 +545,17 @@ struct RetainedClaims {
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .answerTransition(allowed: let _allowed_8):
-            return FormalActionCall(name: "answerTransition", arguments: [SwiftTLA.TLAValue.bool(_allowed_8)])
+            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_8, { value, out in
+                            try out.boolean(value)
+                        })])
         case .answerCondition(holds: let _holds_9):
-            return FormalActionCall(name: "answerCondition", arguments: [SwiftTLA.TLAValue.bool(_holds_9)])
+            return FormalActionCall(name: "answerCondition", arguments: [try SwiftTLA._nativeFormalArgument(_holds_9, { value, out in
+                            try out.boolean(value)
+                        })])
         case .answerBehavior(exists: let _exists_10):
-            return FormalActionCall(name: "answerBehavior", arguments: [SwiftTLA.TLAValue.bool(_exists_10)])
+            return FormalActionCall(name: "answerBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_10, { value, out in
+                            try out.boolean(value)
+                        })])
         case .advance:
             return FormalActionCall(name: "advance", arguments: [])
         }
@@ -1378,7 +1384,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("f596e28effa88a761e7f5db47208f5830991968f917bb17e97d98ff068212dc6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("af6a40269d4aa0970e0c8ea773d8ae5a638ad4505f02c3a0a8ae2ac4c38f424c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

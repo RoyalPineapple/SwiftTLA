@@ -768,7 +768,6 @@ package struct AdmissionPolicy {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.viewFirst == rhs.viewFirst else {
             return false
         }
@@ -800,7 +799,6 @@ package struct AdmissionPolicy {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.viewFirst)
         hasher.combine(self.checkInitial)
         hasher.combine(self.beforeIdentity)

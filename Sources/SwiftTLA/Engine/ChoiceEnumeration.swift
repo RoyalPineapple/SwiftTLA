@@ -513,7 +513,6 @@ package struct ChoiceEnumeration {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.script == rhs.script else {
             return false
         }
@@ -542,7 +541,6 @@ package struct ChoiceEnumeration {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.script)
         hasher.combine(self.taken)
         hasher.combine(self.sizes)

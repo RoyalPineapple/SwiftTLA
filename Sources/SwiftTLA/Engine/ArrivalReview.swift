@@ -1028,19 +1028,37 @@ struct ArrivalReview {
         case .beginInitial:
             return FormalActionCall(name: "beginInitial", arguments: [])
         case .arrive(frozen: let _frozen_4, permitted: let _permitted_6):
-            return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_4), SwiftTLA.TLAValue.bool(_permitted_6)])
+            return FormalActionCall(name: "arrive", arguments: [try SwiftTLA._nativeFormalArgument(_frozen_4, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_permitted_6, { value, out in
+                            try out.boolean(value)
+                        })])
         case .constraint(holds: let _holds_8):
-            return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_8)])
+            return FormalActionCall(name: "constraint", arguments: [try SwiftTLA._nativeFormalArgument(_holds_8, { value, out in
+                            try out.boolean(value)
+                        })])
         case .identity(state: let _state_9, moved: let _moved_11):
-            return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_state_9), SwiftTLA.TLAValue.bool(_moved_11)])
+            return FormalActionCall(name: "identity", arguments: [try SwiftTLA._nativeFormalArgument(_state_9, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_moved_11, { value, out in
+                            try out.boolean(value)
+                        })])
         case .reviewMove(state: let _state_12):
-            return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_state_12)])
+            return FormalActionCall(name: "reviewMove", arguments: [try SwiftTLA._nativeFormalArgument(_state_12, { value, out in
+                            try out.integer(value)
+                        })])
         case .probed(violation: let _violation_14):
-            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_14)])
+            return FormalActionCall(name: "probed", arguments: [try SwiftTLA._nativeFormalArgument(_violation_14, { value, out in
+                            try out.boolean(value)
+                        })])
         case .observedGoal(found: let _found_16):
-            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_16)])
+            return FormalActionCall(name: "observedGoal", arguments: [try SwiftTLA._nativeFormalArgument(_found_16, { value, out in
+                            try out.boolean(value)
+                        })])
         case .safety(violation: let _violation_18):
-            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_18)])
+            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_violation_18, { value, out in
+                            try out.boolean(value)
+                        })])
         }
     }
 
@@ -1902,7 +1920,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("656a52e21cbb3d901dec46f4cb739040453d805b3aa18835be1160ba58d88261", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("84290708bcc767af27cbc723e4a46b1a43ac1f7d185c992328cccf6646c4791b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

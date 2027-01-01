@@ -571,7 +571,6 @@ package struct CandidateIndex {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -594,7 +593,6 @@ package struct CandidateIndex {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.consumed)
         hasher.combine(self.kept)

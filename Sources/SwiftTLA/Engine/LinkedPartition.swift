@@ -379,7 +379,6 @@ package struct LinkedPartition {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.blocks == rhs.blocks else {
             return false
         }
@@ -396,7 +395,6 @@ package struct LinkedPartition {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.blocks)
         hasher.combine(self.next)
         hasher.combine(self.representatives)

@@ -305,7 +305,6 @@ package struct GlobalFreezePolicy {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.admitted == rhs.admitted else {
             return false
         }
@@ -319,7 +318,6 @@ package struct GlobalFreezePolicy {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.admitted)
         hasher.combine(self.result)
         hasher.combine(self.finished)

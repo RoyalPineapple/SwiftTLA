@@ -1656,27 +1656,89 @@ struct Explore {
         case .start:
             return FormalActionCall(name: "start", arguments: [])
         case .arrive(changed: let _changed_10, containsGoal: let _containsGoal_12, permitted: let _permitted_14):
-            return FormalActionCall(name: "arrive", arguments: [try Explore._nativeFormalValue2(_changed_10), try Explore._nativeFormalValue2(_containsGoal_12), SwiftTLA.TLAValue.bool(_permitted_14)])
+            return FormalActionCall(name: "arrive", arguments: [try SwiftTLA._nativeFormalArgument(_changed_10, { value, out in
+                            try out.record(Explore._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(_containsGoal_12, { value, out in
+                            try out.record(Explore._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(_permitted_14, { value, out in
+                            try out.boolean(value)
+                        })])
         case .constraint(holds: let _holds_16):
-            return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_16)])
+            return FormalActionCall(name: "constraint", arguments: [try SwiftTLA._nativeFormalArgument(_holds_16, { value, out in
+                            try out.boolean(value)
+                        })])
         case .identity(seen: let _seen_17, moved: let ___binder_4_1_35_0_4_0_1_1_s0_19):
-            return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_17), SwiftTLA.TLAValue.bool(___binder_4_1_35_0_4_0_1_1_s0_19)])
+            return FormalActionCall(name: "identity", arguments: [try SwiftTLA._nativeFormalArgument(_seen_17, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_35_0_4_0_1_1_s0_19, { value, out in
+                            try out.boolean(value)
+                        })])
         case .reviewMove(seen: let _seen_20):
-            return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_seen_20)])
+            return FormalActionCall(name: "reviewMove", arguments: [try SwiftTLA._nativeFormalArgument(_seen_20, { value, out in
+                            try out.integer(value)
+                        })])
         case .probed(violation: let _violation_22):
-            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_22)])
+            return FormalActionCall(name: "probed", arguments: [try SwiftTLA._nativeFormalArgument(_violation_22, { value, out in
+                            try out.boolean(value)
+                        })])
         case .observedGoals(found: let _found_24):
-            return FormalActionCall(name: "observedGoals", arguments: [try Explore._nativeFormalValue3(_found_24)])
+            return FormalActionCall(name: "observedGoals", arguments: [try SwiftTLA._nativeFormalArgument(_found_24, { value, out in
+                            try out.record(Explore._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .safety(broken: let _broken_26):
-            return FormalActionCall(name: "safety", arguments: [try Explore._nativeFormalValue4(_broken_26)])
+            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_broken_26, { value, out in
+                            try out.record(Explore._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .checkedStop(stopped: let _stopped_28):
-            return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_28)])
+            return FormalActionCall(name: "checkedStop", arguments: [try SwiftTLA._nativeFormalArgument(_stopped_28, { value, out in
+                            try out.boolean(value)
+                        })])
         case .evaluationFailed:
             return FormalActionCall(name: "evaluationFailed", arguments: [])
         case .initialsDone:
             return FormalActionCall(name: "initialsDone", arguments: [])
         case .expanded(stoppedWithMoves: let _stoppedWithMoves_30, stoppedWithout: let _stoppedWithout_32):
-            return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_30), SwiftTLA.TLAValue.bool(_stoppedWithout_32)])
+            return FormalActionCall(name: "expanded", arguments: [try SwiftTLA._nativeFormalArgument(_stoppedWithMoves_30, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_stoppedWithout_32, { value, out in
+                            try out.boolean(value)
+                        })])
         }
     }
 
@@ -1804,24 +1866,6 @@ struct Explore {
     }
 
     private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["members"])
-
-    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue2(_ value: FieldSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue1(value.`members`))]))
-    }
-
-    private static func _nativeFormalValue3(_ value: GoalSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue1(value.`members`))]))
-    }
-
-    private static func _nativeFormalValue4(_ value: InvariantSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try Explore._nativeFormalValue1(value.`members`))]))
-    }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
     /// steps (a delivery, or a turn of a member's process) can run. Read in a claim; the machine's `isIdle`
@@ -2824,7 +2868,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("992bb735a012434a1187a3fe8b15dfbf506955f053c38d2521fc5735aae1be40", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("22477e2bc0d56c1da241dec9a945aff5233fc0f17dc4da07c0d9a311970bd079", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

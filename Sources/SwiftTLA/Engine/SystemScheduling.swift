@@ -1115,7 +1115,6 @@ struct SystemScheduling {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.length == rhs.length else {
             return false
         }
@@ -1168,7 +1167,6 @@ struct SystemScheduling {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.length)
         hasher.combine(self.sent)
         hasher.combine(self.removed)
@@ -1770,19 +1768,45 @@ struct SystemScheduling {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .input(box: let _box_24, first: let _first_25, second: let _second_26):
-            return FormalActionCall(name: "input", arguments: [SwiftTLA._nativeFormalInt(_box_24), SwiftTLA._nativeFormalInt(_first_25), SwiftTLA._nativeFormalInt(_second_26)])
+            return FormalActionCall(name: "input", arguments: [try SwiftTLA._nativeFormalArgument(_box_24, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_first_25, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_second_26, { value, out in
+                            try out.integer(value)
+                        })])
         case .accept(wire: let _wire_36):
-            return FormalActionCall(name: "accept", arguments: [SwiftTLA._nativeFormalInt(_wire_36)])
+            return FormalActionCall(name: "accept", arguments: [try SwiftTLA._nativeFormalArgument(_wire_36, { value, out in
+                            try out.integer(value)
+                        })])
         case .refuse(wire: let _wire_39):
-            return FormalActionCall(name: "refuse", arguments: [SwiftTLA._nativeFormalInt(_wire_39)])
+            return FormalActionCall(name: "refuse", arguments: [try SwiftTLA._nativeFormalArgument(_wire_39, { value, out in
+                            try out.integer(value)
+                        })])
         case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45):
-            return FormalActionCall(name: "routeReturn", arguments: [SwiftTLA._nativeFormalInt(_wire_42), SwiftTLA.TLAValue.bool(_retired_43), SwiftTLA.TLAValue.bool(_operationMatches_44), SwiftTLA.TLAValue.bool(_recipientMatches_45)])
+            return FormalActionCall(name: "routeReturn", arguments: [try SwiftTLA._nativeFormalArgument(_wire_42, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_retired_43, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_operationMatches_44, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_recipientMatches_45, { value, out in
+                            try out.boolean(value)
+                        })])
         case .answer(step: let _step_49, sending: let _sending_50):
-            return FormalActionCall(name: "answer", arguments: [SwiftTLA._nativeFormalInt(_step_49), SwiftTLA._nativeFormalInt(_sending_50)])
+            return FormalActionCall(name: "answer", arguments: [try SwiftTLA._nativeFormalArgument(_step_49, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_sending_50, { value, out in
+                            try out.integer(value)
+                        })])
         case .enable(step: let _step_52):
-            return FormalActionCall(name: "enable", arguments: [SwiftTLA._nativeFormalInt(_step_52)])
+            return FormalActionCall(name: "enable", arguments: [try SwiftTLA._nativeFormalArgument(_step_52, { value, out in
+                            try out.integer(value)
+                        })])
         case .disable(step: let _step_54):
-            return FormalActionCall(name: "disable", arguments: [SwiftTLA._nativeFormalInt(_step_54)])
+            return FormalActionCall(name: "disable", arguments: [try SwiftTLA._nativeFormalArgument(_step_54, { value, out in
+                            try out.integer(value)
+                        })])
         case .pick:
             return FormalActionCall(name: "pick", arguments: [])
         }
@@ -2920,7 +2944,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("170a41d75ccb58d6519378e71d545f86a579bc0f1a4b0d96c4f17dc41954b567", _build, [])
+        return ("e0ecc54531a12ccb4c1afa73f0b6332e8f392c1605216ea2144c236ab8f0aa74", _build, [])
     }
 
     @_documentation(visibility: internal)

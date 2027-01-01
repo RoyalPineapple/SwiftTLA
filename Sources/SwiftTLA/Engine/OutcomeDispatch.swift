@@ -439,7 +439,6 @@ package struct OutcomeDispatch {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.observations == rhs.observations else {
             return false
         }
@@ -456,7 +455,6 @@ package struct OutcomeDispatch {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.observations)
         hasher.combine(self.successes)
         hasher.combine(self.outcome)
@@ -714,7 +712,9 @@ package struct OutcomeDispatch {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .visit(succeeds: let _succeeds_2):
-            return FormalActionCall(name: "visit", arguments: [SwiftTLA.TLAValue.bool(_succeeds_2)])
+            return FormalActionCall(name: "visit", arguments: [try SwiftTLA._nativeFormalArgument(_succeeds_2, { value, out in
+                            try out.boolean(value)
+                        })])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
         case .Terminating:
@@ -1383,7 +1383,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("09a5f79ec4ede2be1019e6945dc0fc45bd12161942ba174ac6af4f95780ef0a4", _build, [])
+        return ("fe6bfac663bb9452646c779f30d3e809b993fb7824ac6ea846b744bc4c2002a0", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -452,7 +452,6 @@ package struct NumericFold {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.negative == rhs.negative else {
             return false
         }
@@ -468,14 +467,13 @@ package struct NumericFold {
         guard lhs.overflow == rhs.overflow else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.negative)
         hasher.combine(self.nonnegative)
         hasher.combine(self.total)
@@ -606,7 +604,9 @@ package struct NumericFold {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model._position
-            }, NumericFold._nativeFormalVisit0)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -1310,12 +1310,6 @@ package struct NumericFold {
         return false
     }
 
-    private static func _nativeFormalVisit0<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1584,7 +1578,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("5cc5f519b2b9eaed89b732efa8dd69d7efe235b8a2ce809fd747fa9b059e64c3", _build, [])
+        return ("66862362032b6b282699fd9d2a2ac7c6a1d937e98c82c93e2ce75ad91b182978", _build, [])
     }
 
     @_documentation(visibility: internal)

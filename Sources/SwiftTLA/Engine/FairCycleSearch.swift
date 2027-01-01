@@ -1197,7 +1197,6 @@ struct FairCycleSearch {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.searching == rhs.searching else {
             return false
         }
@@ -1264,17 +1263,16 @@ struct FairCycleSearch {
         guard lhs.cycleEdges == rhs.cycleEdges else {
             return false
         }
-        guard (lhs.`_value__swiftTLA_effects_22` == rhs.`_value__swiftTLA_effects_22`) else {
+        guard lhs.`_value__swiftTLA_effects_22` == rhs.`_value__swiftTLA_effects_22` else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.searching)
         hasher.combine(self.graph)
         hasher.combine(self.ranks)
@@ -1640,7 +1638,9 @@ struct FairCycleSearch {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 23), { model in
                 model._position
-            }, FairCycleSearch._nativeFormalVisit2)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -2077,7 +2077,64 @@ struct FairCycleSearch {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .find(graph: let ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: let ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: let ___binder_4_1_29_0_4_0_1_2_s0_2, required: let ___binder_4_1_29_0_4_0_1_3_s0_3, root: let ___binder_4_1_29_0_4_0_1_4_s0_4):
-            return FormalActionCall(name: "find", arguments: [try FairCycleSearch._nativeFormalValue4(___binder_4_1_29_0_4_0_1_0_s0_0), try FairCycleSearch._nativeFormalValue3(___binder_4_1_29_0_4_0_1_1_s0_1), try FairCycleSearch._nativeFormalValue6(___binder_4_1_29_0_4_0_1_2_s0_2), try FairCycleSearch._nativeFormalValue7(___binder_4_1_29_0_4_0_1_3_s0_3), SwiftTLA._nativeFormalInt(___binder_4_1_29_0_4_0_1_4_s0_4)])
+            return FormalActionCall(name: "find", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_29_0_4_0_1_0_s0_0, { value, out in
+                            try out.record(FairCycleSearch._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.integer(value.`count`)
+                                case 1:
+                                    try out1.sequence(value.`offsets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`targets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`initial`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_29_0_4_0_1_1_s0_1, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_29_0_4_0_1_2_s0_2, { value, out in
+                            try out.record(FairCycleSearch._nativeFormalRecord1) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`strong`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 1:
+                                    try out1.sequence(value.`takes`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`enabled`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_29_0_4_0_1_3_s0_3, { value, out in
+                            try out.record(FairCycleSearch._nativeFormalRecord2) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`members`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_29_0_4_0_1_4_s0_4, { value, out in
+                            try out.integer(value)
+                        })])
         case .start:
             return FormalActionCall(name: "start", arguments: [])
         case .take:
@@ -2749,35 +2806,7 @@ struct FairCycleSearch {
 
     private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
 
-    private static func _nativeFormalVisit2<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
-    private static func _nativeFormalValue3(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue4(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try FairCycleSearch._nativeFormalValue3(value.`offsets`)), .init("targets", try FairCycleSearch._nativeFormalValue3(value.`targets`)), .init("initial", try FairCycleSearch._nativeFormalValue3(value.`initial`))]))
-    }
-
-    private static func _nativeFormalValue5(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue6(_ value: Fairness) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try FairCycleSearch._nativeFormalValue5(value.`strong`)), .init("takes", try FairCycleSearch._nativeFormalValue5(value.`takes`)), .init("enabled", try FairCycleSearch._nativeFormalValue5(value.`enabled`))]))
-    }
-
-    private static func _nativeFormalValue7(_ value: StateSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try FairCycleSearch._nativeFormalValue5(value.`members`))]))
-    }
+    private static let _nativeFormalRecord2: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["members"])
 
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
@@ -3341,7 +3370,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("789157d30cb376263cd977d2610444cdb3483a4ac5b1683ab86fef9c71cbdee4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b8d76a57085baf167fdae31b4e5c382485aa50bdf4ba1d17cf0f5ac088239437", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

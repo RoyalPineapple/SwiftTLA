@@ -409,7 +409,6 @@ struct ClaimInspection {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -425,14 +424,13 @@ struct ClaimInspection {
         guard lhs.probeRan == rhs.probeRan else {
             return false
         }
-        guard (lhs.`_value__swiftTLA_effects_5` == rhs.`_value__swiftTLA_effects_5`) else {
+        guard lhs.`_value__swiftTLA_effects_5` == rhs.`_value__swiftTLA_effects_5` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.probe)
         hasher.combine(self.reached)
@@ -746,13 +744,23 @@ struct ClaimInspection {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
-            return FormalActionCall(name: "begin", arguments: [SwiftTLA.TLAValue.bool(_excluded_1), SwiftTLA.TLAValue.bool(_redirected_3)])
+            return FormalActionCall(name: "begin", arguments: [try SwiftTLA._nativeFormalArgument(_excluded_1, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_redirected_3, { value, out in
+                            try out.boolean(value)
+                        })])
         case .goal(found: let _found_12):
-            return FormalActionCall(name: "goal", arguments: [SwiftTLA.TLAValue.bool(_found_12)])
+            return FormalActionCall(name: "goal", arguments: [try SwiftTLA._nativeFormalArgument(_found_12, { value, out in
+                            try out.boolean(value)
+                        })])
         case .safety(violation: let _violation_18):
-            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_18)])
+            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_violation_18, { value, out in
+                            try out.boolean(value)
+                        })])
         case .probed(violation: let _violation_26):
-            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_26)])
+            return FormalActionCall(name: "probed", arguments: [try SwiftTLA._nativeFormalArgument(_violation_26, { value, out in
+                            try out.boolean(value)
+                        })])
         }
     }
 
@@ -1588,7 +1596,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("f7163514c29bfc59cff2a2eedfa79662b3e2f893363ae022deabba6bcc6c94be", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("13fdf63a7942d6c45db40f5395cb5f2ceb521f825c682e413fa1fcae057aa1e7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

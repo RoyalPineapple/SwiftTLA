@@ -370,7 +370,6 @@ struct Replay {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.trace == rhs.trace else {
             return false
         }
@@ -383,14 +382,13 @@ struct Replay {
         guard lhs.replaying == rhs.replaying else {
             return false
         }
-        guard (lhs.`_value__swiftTLA_effects_4` == rhs.`_value__swiftTLA_effects_4`) else {
+        guard lhs.`_value__swiftTLA_effects_4` == rhs.`_value__swiftTLA_effects_4` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.trace)
         hasher.combine(self.count)
         hasher.combine(self.step)
@@ -704,13 +702,36 @@ struct Replay {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .recorded(occurrences: let _occurrences_1):
-            return FormalActionCall(name: "recorded", arguments: [SwiftTLA._nativeFormalInt(_occurrences_1)])
+            return FormalActionCall(name: "recorded", arguments: [try SwiftTLA._nativeFormalArgument(_occurrences_1, { value, out in
+                            try out.integer(value)
+                        })])
         case .replay(trace: let ___binder_4_1_7_0_4_0_1_0_s0_26):
-            return FormalActionCall(name: "replay", arguments: [try Replay._nativeFormalValue2(___binder_4_1_7_0_4_0_1_0_s0_26)])
+            return FormalActionCall(name: "replay", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_7_0_4_0_1_0_s0_26, { value, out in
+                            try out.record(Replay._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`path`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 1:
+                                    try out1.sequence(value.`loop`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`edges`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .retire:
             return FormalActionCall(name: "retire", arguments: [])
         case .stepped(taken: let _taken_74):
-            return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_74)])
+            return FormalActionCall(name: "stepped", arguments: [try SwiftTLA._nativeFormalArgument(_taken_74, { value, out in
+                            try out.boolean(value)
+                        })])
         }
     }
 
@@ -1125,16 +1146,6 @@ struct Replay {
 
     private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
 
-    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue2(_ value: Trace) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Replay._nativeFormalValue1(value.`path`)), .init("loop", try Replay._nativeFormalValue1(value.`loop`)), .init("edges", try Replay._nativeFormalValue1(value.`edges`))]))
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1479,7 +1490,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("10f0b89dc46b84f98bf464e62a71abdb189793e9831ad8234541b76b4d04e60f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bca282b612b5650a9615e5ee1e5e91030c14c58edb2a8ae5094cd8a26762adff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

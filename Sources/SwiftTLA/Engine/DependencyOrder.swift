@@ -641,7 +641,6 @@ package struct DependencyOrder {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.rank == rhs.rank else {
             return false
         }
@@ -669,14 +668,13 @@ package struct DependencyOrder {
         guard lhs.cycle == rhs.cycle else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.rank)
         hasher.combine(self.onPath)
         hasher.combine(self.order)
@@ -867,7 +865,9 @@ package struct DependencyOrder {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model._position
-            }, DependencyOrder._nativeFormalVisit0)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -1750,12 +1750,6 @@ package struct DependencyOrder {
         return false
     }
 
-    private static func _nativeFormalVisit0<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -2084,7 +2078,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("cb6911e0174c0bdc9415cc2794a53c4a26fe2be97fad3799eae989829fc2d9ec", _build, [])
+        return ("a17f18ad8ecefee280a332e0ca26b08eb54ed4be5cc3277278e57de67ce3315d", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -812,7 +812,6 @@ package struct CheckVerdict {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.recorded == rhs.recorded else {
             return false
         }
@@ -856,7 +855,6 @@ package struct CheckVerdict {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.recorded)
         hasher.combine(self.selectedRequirements)
         hasher.combine(self.lastObservation)
@@ -1283,7 +1281,13 @@ package struct CheckVerdict {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
-            return FormalActionCall(name: "record", arguments: [try CheckVerdict._nativeFormalValue0(_observed_4), try CheckVerdict._nativeFormalValue0(_explicit_5), SwiftTLA.TLAValue.bool(_goal_6)])
+            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_observed_4, { value, out in
+                            try out.projected(value.tlaValue)
+                        }), try SwiftTLA._nativeFormalArgument(_explicit_5, { value, out in
+                            try out.projected(value.tlaValue)
+                        }), try SwiftTLA._nativeFormalArgument(_goal_6, { value, out in
+                            try out.boolean(value)
+                        })])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
         case .Terminating:
@@ -1657,19 +1661,6 @@ package struct CheckVerdict {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
-    }
-
-    private static func _nativeFormalValue0(_ value: Observation) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`satisfied`:
-                return SwiftTLA._nativeFormalString("satisfied")
-            case .`undetermined`:
-                return SwiftTLA._nativeFormalString("undetermined")
-            case .`violated`:
-                return SwiftTLA._nativeFormalString("violated")
-            }
-        }()
     }
 
     @_documentation(visibility: internal)
@@ -2116,7 +2107,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("25d7a15975ba5539cd4d16d451658feb178266b9d02a7caa60affa4bff9d3cab", _build, [])
+        return ("e760800cc39299c8d3a5dd210ff4f170b8f07ca8762bffc9c9050fc5273a08e3", _build, [])
     }
 
     @_documentation(visibility: internal)

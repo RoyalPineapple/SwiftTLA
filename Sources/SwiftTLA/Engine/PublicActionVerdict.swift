@@ -357,7 +357,6 @@ package struct PublicActionVerdict {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.expectedKind == rhs.expectedKind else {
             return false
         }
@@ -380,7 +379,6 @@ package struct PublicActionVerdict {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.expectedKind)
         hasher.combine(self.observedKind)
         hasher.combine(self.payloadMatches)
@@ -646,7 +644,15 @@ package struct PublicActionVerdict {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3):
-            return FormalActionCall(name: "inspect", arguments: [try PublicActionVerdict._nativeFormalValue0(_expected_0), try PublicActionVerdict._nativeFormalValue0(_observed_1), SwiftTLA.TLAValue.bool(_matches_2), SwiftTLA.TLAValue.bool(_unchanged_3)])
+            return FormalActionCall(name: "inspect", arguments: [try SwiftTLA._nativeFormalArgument(_expected_0, { value, out in
+                            try out.projected(value.tlaValue)
+                        }), try SwiftTLA._nativeFormalArgument(_observed_1, { value, out in
+                            try out.projected(value.tlaValue)
+                        }), try SwiftTLA._nativeFormalArgument(_matches_2, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_unchanged_3, { value, out in
+                            try out.boolean(value)
+                        })])
         case .Terminating:
             return FormalActionCall(name: "Terminating", arguments: [])
         }
@@ -976,25 +982,6 @@ package struct PublicActionVerdict {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: Kind) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`ambiguous`:
-                return SwiftTLA._nativeFormalString("ambiguous")
-            case .`evaluationFailure`:
-                return SwiftTLA._nativeFormalString("evaluationFailure")
-            case .`invalidStart`:
-                return SwiftTLA._nativeFormalString("invalidStart")
-            case .`noSuccessor`:
-                return SwiftTLA._nativeFormalString("noSuccessor")
-            case .`state`:
-                return SwiftTLA._nativeFormalString("state")
-            case .`unsupported`:
-                return SwiftTLA._nativeFormalString("unsupported")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1320,7 +1307,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("36292344388a03eba8137a09c6271ff04226f3c8849edf763d47604bde90f584", _build, [])
+        return ("636b3237a4c683f8f896313f1e0b4430f5eded3c7782edc723202f31ff365b79", _build, [])
     }
 
     @_documentation(visibility: internal)

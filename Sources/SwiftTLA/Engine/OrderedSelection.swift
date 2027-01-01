@@ -294,7 +294,6 @@ package struct OrderedSelection {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.position == rhs.position else {
             return false
         }
@@ -308,7 +307,6 @@ package struct OrderedSelection {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.position)
         hasher.combine(self.selected)
         hasher.combine(self.finished)
