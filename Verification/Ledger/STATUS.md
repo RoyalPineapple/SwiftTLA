@@ -10,8 +10,8 @@ Test references are checked against Swift source declarations.
 
 ## Summary
 
-- Rows: 121 (27 closed, 62 open, 32 retired)
-- Rows naming at least one test: 31
+- Rows: 121 (28 closed, 61 open, 32 retired)
+- Rows naming at least one test: 32
 - Closed rows naming no guarding test: 0
 - Problems found by this run: 0
 
@@ -111,7 +111,7 @@ These IDs are retained for historical reference.
 | `I5ao` | Reduce repeated native dispatcher stack storage for ordinary expression traversal. | retired | 0/0 |  | General resource bounds, emitted-code equivalence and whole-language preservation still require proof. |
 | `I5ap` | Preserve resolved nominal identity in stored native sets and function keys. | closed | 3/3 | ledger-tests | Record operands in SetExpr data constructors, raw string views/storage, source/IR/output/helper interpretation and checker composition remain open. |
 | `I6` | Reconcile implementation coverage with the accepted-constructor inventory. | open | 0/0 |  | Whole row is open: Reconcile implementation coverage with the accepted-constructor inventory. |
-| `M0a` | Extend the existing integer-enumeration guard to unbounded sequence enumeration. | open | 0/0 |  | Does not complete the observation contract (M0.1). |
+| `M0a` | Extend the existing integer-enumeration guard to unbounded sequence enumeration. | closed | 1/1 | ledger-tests | Does not complete the observation contract (M0.1). |
 | `M0b` | Propagate finite collection representation limits through the same branch handler. | closed | 1/1 | ledger-tests | Does not complete the observation contract (M0.1). |
 | `M0c` | Distinguish recursion and representation limits from model faults at the first required evaluation. | closed | 1/1 | ledger-tests | Not a completion of the observation or checking proofs. |
 | `M0d` | Check the existing zero-variable initial function with the complete output contract. | retired | 0/0 |  | Output-check result only; complete initialization proof remains open. |

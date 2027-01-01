@@ -646,11 +646,19 @@
     {
       "id": "M0a",
       "title": "Extend the existing integer-enumeration guard to unbounded sequence enumeration.",
-      "state": "open",
-      "tests": [],
-      "layers": [],
+      "state": "closed",
+      "tests": [
+        {
+          "file": "Tests/SwiftTLATests/Semantics/UnboundedSequenceTests.swift",
+          "suite": "UnboundedSequenceTests",
+          "test": "selectedInputAndExport"
+        }
+      ],
+      "layers": [
+        "ledger-tests"
+      ],
       "open": "Does not complete the observation contract (M0.1).",
-      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
+      "note": "Guarded through an @TLAModel model: configured and initial enumeration of an unbounded Seq domain throws nonEnumerableSequenceDomain, and the export refuses an unbounded initial domain. The closed-evaluator test was deleted with the old spec types in PR 742."
     },
     {
       "id": "M0b",
