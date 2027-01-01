@@ -392,10 +392,6 @@ struct FairCycleSearch {
         let rhs: Int
         let nodes: Int
         let actions: Int
-
-        static func expression(`lhs` _field0: some SwiftTLA.TypedExpression<Int>, `rhs` _field1: some SwiftTLA.TypedExpression<Int>, `nodes` _field2: some SwiftTLA.TypedExpression<Int>, `actions` _field3: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "lhs", value: _field0.stateExpr), .init(name: "rhs", value: _field1.stateExpr), .init(name: "nodes", value: _field2.stateExpr), .init(name: "actions", value: _field3.stateExpr)])))
-        }
     }
 
     /// Compares the last node and action of the two walks and moves both back one level.

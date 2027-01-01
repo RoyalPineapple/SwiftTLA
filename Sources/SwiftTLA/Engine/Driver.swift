@@ -6,25 +6,11 @@ public struct Driver<M: Model> {
     public struct Request: Sendable {
         public let ticket: Int?
         public let input: M.Input
-
-        public static func expression(`ticket` _field0: some SwiftTLA.TypedExpression<Int?>, `input` _field1: some SwiftTLA.TypedExpression<M.StepInput>) -> SwiftTLA.Expr<Self> where M.StepInput: Swift.Hashable & SwiftTLA.TLAValueType {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "ticket", value: _field0.stateExpr), .init(name: "input", value: _field1.stateExpr)])))
-        }
     }
 
     public enum Publication: Sendable {
         case event(M.Output)
         case reply(ticket: Int, value: M.Reply)
-
-        @_disfavoredOverload
-        public static func `event`(_ _payload0: some SwiftTLA.TypedExpression<M.Output>) -> SwiftTLA.Expr<Self> where M.Output: Swift.Hashable & SwiftTLA.TLAValueType, M.StepReply: Swift.Hashable & SwiftTLA.TLAValueType {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("event"))), .init(name: "values", value: .tupleLiteral([_payload0.stateExpr]))])))
-        }
-
-        @_disfavoredOverload
-        public static func `reply`(`ticket` _payload0: some SwiftTLA.TypedExpression<Int>, `value` _payload1: some SwiftTLA.TypedExpression<M.StepReply>) -> SwiftTLA.Expr<Self> where M.Output: Swift.Hashable & SwiftTLA.TLAValueType, M.StepReply: Swift.Hashable & SwiftTLA.TLAValueType {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("reply"))), .init(name: "ticket", value: _payload0.stateExpr), .init(name: "value", value: _payload1.stateExpr)])))
-        }
     }
 
     /// The owning declaration supplies a retained batch only when its handler
@@ -33,11 +19,6 @@ public struct Driver<M: Model> {
         case all
         case retained(dropping: Set<Int>, count: Int)
         case discard
-
-        @_disfavoredOverload
-        static func `retained`(`dropping` _payload0: some SwiftTLA.TypedExpression<Set<Int>>, `count` _payload1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("retained"))), .init(name: "dropping", value: _payload0.stateExpr), .init(name: "count", value: _payload1.stateExpr)])))
-        }
     }
 
     public private(set) var receiver: M {

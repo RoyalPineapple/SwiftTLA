@@ -11,10 +11,6 @@ public struct LeasePool {
         public let lifetime: Int
         public let process: Int
         public let site: Int
-
-        public static func expression(`path` _field0: some SwiftTLA.TypedExpression<[Int]>, `key` _field1: some SwiftTLA.TypedExpression<Int>, `lifetime` _field2: some SwiftTLA.TypedExpression<Int>, `process` _field3: some SwiftTLA.TypedExpression<Int>, `site` _field4: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "path", value: _field0.stateExpr), .init(name: "key", value: _field1.stateExpr), .init(name: "lifetime", value: _field2.stateExpr), .init(name: "process", value: _field3.stateExpr), .init(name: "site", value: _field4.stateExpr)])))
-        }
     }
 
     /// Construct a caller before the pool has acquired any tickets.
@@ -26,19 +22,11 @@ public struct LeasePool {
     public struct Address: Hashable, Sendable {
         public let endpoint: Int
         public let ticket: Int
-
-        public static func expression(`endpoint` _field0: some SwiftTLA.TypedExpression<Int>, `ticket` _field1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "endpoint", value: _field0.stateExpr), .init(name: "ticket", value: _field1.stateExpr)])))
-        }
     }
 
     public struct Call: Hashable, Sendable {
         public let address: Address
         public let caller: Caller
-
-        public static func expression(`address` _field0: some SwiftTLA.TypedExpression<Address>, `caller` _field1: some SwiftTLA.TypedExpression<Caller>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "address", value: _field0.stateExpr), .init(name: "caller", value: _field1.stateExpr)])))
-        }
     }
 
     public enum Disposition: String, CaseIterable, Hashable, Sendable {
