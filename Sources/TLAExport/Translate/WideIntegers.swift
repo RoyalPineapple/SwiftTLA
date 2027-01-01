@@ -92,7 +92,7 @@ extension Model {
             // A smaller substructure needs no runtime integer comparison.
             // Set cardinalities are ordinary TLC integers even for sets of words.
             switch edge.rule {
-            case .subtree, .subtracting: break
+            case .subtree, .subtracting, .checkedByPeer: break
             default: throw ExportDefect("64-bit integers with this recursion bound are unsupported")
             }
         }
