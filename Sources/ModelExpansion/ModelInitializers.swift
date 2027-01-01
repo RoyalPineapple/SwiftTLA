@@ -113,7 +113,13 @@ extension ModelExpansion {
         }
         if projectsState {
             projection.append(Self.projection(fields, carriesStorage: carriesStorage))
-            projection.append(Self.authoredProjection(fields, carriesStorage: carriesStorage))
+            // A setting with an `@In` domain makes `Configuration.init` check it, so the init throws.
+            let checksSettings = members.compactMap(Gate.StoredProperty.init).contains { property in
+                property.setting && property.variable.attributes.contains {
+                    $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "In"
+                }
+            }
+            projection.append(Self.authoredProjection(fields, carriesStorage: carriesStorage, checksSettings: checksSettings))
         }
         var signatures = [fields]
         if let positionType {
@@ -176,11 +182,14 @@ extension ModelExpansion {
     /// A refinement the author wrote as a property that builds this model: `var spec: Target { Target(limit: 3, count: n) }`.
     /// The source's getter runs on each source state, so no part of the mapping is compiled a second time. The settings are
     /// read from the getter's value on `sample`, and every mapped state must agree with them.
-    private static func authoredProjection(_ fields: [InitializerField], carriesStorage: Bool) -> DeclSyntax {
+    private static func authoredProjection(
+        _ fields: [InitializerField], carriesStorage: Bool, checksSettings: Bool
+    ) -> DeclSyntax {
         let settings = fields.filter(\.setting)
         let configuration = settings.map { "\($0.name.sourceIdentifierName): _sampled.\($0.name.text)" }.joined(separator: ", ")
         // The settings come from the mapping's value on the sample; with no settings the sample is not read.
-        let setup = settings.isEmpty ? "" : "let _sampled = try _mapping(_sample)\nlet _configuration = Configuration(\(configuration))"
+        let setup = settings.isEmpty ? "" : "let _sampled = try _mapping(_sample)\n"
+            + "let _configuration = \(checksSettings ? "try " : "")Configuration(\(configuration))"
         let initial = settings.isEmpty ? "" : "configuration: _configuration"
         let same = settings.map { "_mapped.\($0.name.text) == _sampled.\($0.name.text)" }.joined(separator: " && ")
         let agree = settings.isEmpty ? "" : "guard \(same) else { throw SwiftTLA.ExplorationError.configurationMismatch }"
