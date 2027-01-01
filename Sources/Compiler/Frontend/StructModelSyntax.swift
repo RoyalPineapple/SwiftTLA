@@ -261,15 +261,14 @@ package struct StructModelSyntax {
                 return checkedModel.claims.filter { $0.role == kind }.map { names($0.name) }
             }
         }
-        // A macro callback can lack sibling declarations. In that case the module gate
-        // checks the body, while Swift still needs call sites for the declared properties.
+        // A holder's own part has no checked model of its own (`checkedModel` is nil). The holder's
+        // check covers the body, while Swift still needs call sites for the declared properties.
         return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             if property.declaration.is(FunctionDeclSyntax.self), role == .fairness { return nil }
             return (property.name, property.check.name.unescapedSwift)
         }
     }
 
-    /// The method that returns the values of parameter `parameter` of the author's method `method`.
     /// The values written in a setting's `@In(values)`.
     static func settingDomain(_ setting: Gate.StoredProperty) -> ExprSyntax? {
         setting.variable.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }
@@ -333,6 +332,7 @@ package struct StructModelSyntax {
         "_swiftTLASettingDomain_\(setting)"
     }
 
+    /// The method that returns the values of parameter `parameter` of the author's method `method`.
     static func domainFunctionName(method: String, parameter: Int) -> String {
         "_swiftTLADomain_\(method.filter { $0 != "`" })_\(parameter)"
     }

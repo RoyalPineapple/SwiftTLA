@@ -1015,13 +1015,13 @@ extension SwiftEmitter {
         """
     }
 
-    /// The author's method that `action` runs, when the machine steps through it.
     /// Whether a claim asks if an `assert` failed in a step: the check runs that step from the state it asks about.
     var checksAssertions: Bool {
         authoredProcesses.contains { $0.plan?.turnAssertions.isEmpty == false }
             || properties.contains { $0.kind == .assertion }
     }
 
+    /// The author's method that `step` runs, when the machine steps through it.
     func authoredMethod(of step: GeneratedMachineAPI.Action.Step) -> MacroCompilation.Method? {
         model.methods[step]
     }
