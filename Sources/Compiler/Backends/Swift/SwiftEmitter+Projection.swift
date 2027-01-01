@@ -47,7 +47,7 @@ extension SwiftEmitter {
                 (property: property, type: try checkedStateField(named: variable.declaration.name).type)
             }
             var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
-                : try authored.map { formalWrite($0.type) } ?? formalVisit(field.type)
+                : try authored.map { formalWrite($0.type) } ?? processFieldWrite(field.id) ?? formalVisit(field.type)
             if let authored {
                 calls.append(member
                     ? "try visitor.field(\(token), { model in model.\(authored.property) }, \(write))"

@@ -69,6 +69,23 @@ These spell or project the result of an `IRExpr`. They go when the expression go
   values as they are, no `authoredStateValue` conversion), the interaction projection (`formalWrite` of the checked
   field), and the owned projection's unannotated field in `SwiftBackend+SystemQueries`. New surface fact
   `AuthoredStruct.stateTypes`.
-- Not done: B5 (JSON selected start, needs fixtures), B6 (hidden-field identity via `hasAliasedCases`), B7 (Driver
-  checks on IR types; D3/gate), hidden process slots in the state projection (`formalVisit(field.type)` in
-  `formalProjectionDeclarations`): their formal keys need a `ModelType` port of `formalKeys`.
+- Round 3b: a formal call's public arguments are written by the checked parameter type
+  (`SwiftTLA._nativeFormalArgument(value, formalWrite(type))`, new runtime entry). The state projection writes the
+  fields kept for a process from the plan (`processFieldWrite`: a position's label, a counter, a sequence of at most one
+  value, the waiting flag; a family's as a function of its member, keyed as the export keys it). The identity of the
+  fields kept beside the state is Swift equality (`IdentityMembers.structBodies(publicIdentity + hidden .swift)`), and
+  `includingPublicState` is gone. Caveat: a kept process value of an enum whose cases alias a formal value now compares
+  by Swift equality (the gate drops the alias, so no checked fact says so).
+
+## What remains, and why
+
+- B5 JSON selected start (`formalJSONValue`, `selectedInitialDeclarations`): only for a `randomSubset` start, which is a
+  lowered expression (exprs slice); JSON arrays need the schema to tell sets from sequences.
+- B7 Driver (`MacroCompilation` collection spellings, `authoredRecords`, custom equality, formal collisions, aliased
+  identity fields): the spellings serve only `swiftType(CompiledValueType)` of lowered expressions; the refusals are
+  rules on IR types that D3 moves into the gate.
+- Procedure frames and argument slots (`+Held` procedure part of `keptFields`, `carriedStack`, `procedureSlot`,
+  `procedureStack`, the `hiddenFieldType` fallback): IR frame records of lowered procedures; they go with them.
+- Hidden, non-public action bindings with a literal singleton domain (`literal(value, as:)` in the dispatch), lowered
+  starts (`initialFailureBindingsSource`, `initialChoice`, `initialOffer`), `+AuthoredTemporal` bound parameters,
+  `_validateConfiguration`: all render lowered expressions.

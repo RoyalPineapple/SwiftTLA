@@ -94,9 +94,13 @@ extension SwiftEmitter {
         \(storage?.snapshot ?? "")
         \(binding)
         """)
-        declarations += try structuralIdentityMembers(fields: hiddenVariables.map {
-            (name: variable($0.id), type: program.variableTypes[$0.id]!)
-        }, cases: [], includingPublicState: true)
+        // The fields kept beside the author's state (where each process stands, its kept values, the waiting flag, the
+        // arriving outputs) hold the author's values and the library's: their Swift equality is their identity.
+        let hiddenIdentity = hiddenVariables.map { field -> (path: String, comparison: IdentityMembers.Comparison) in
+            let name = variable(field.id)
+            return (name.hasPrefix("`") ? name : "`" + name + "`", .swift)
+        }
+        declarations += IdentityMembers.members(IdentityMembers.structBodies(publicIdentity + hiddenIdentity))
         if let storage { declarations += try nativeDeclarations(storage.factory) }
         declarations += try nativeDeclarations("""
         public func describeForReport(_ snapshot: Self) -> \(nativeStringType) { snapshot._nativeReportFields }
@@ -592,10 +596,9 @@ extension SwiftEmitter {
 
     func addStructuralIdentity(
         to declarations: inout [DeclSyntax], fields: [(name: String, type: CompiledValueType)] = [],
-        cases: [(name: String, types: [CompiledValueType])] = [], includingPublicState: Bool = false
+        cases: [(name: String, types: [CompiledValueType])] = []
     ) throws {
-        let identity = try structuralIdentityMembers(fields: fields, cases: cases,
-            includingPublicState: includingPublicState)
+        let identity = try structuralIdentityMembers(fields: fields, cases: cases)
         guard !identity.isEmpty else { return }
         let first = declarations.first
         guard var block = first?.as(StructDeclSyntax.self)?.memberBlock
@@ -632,20 +635,17 @@ extension SwiftEmitter {
 
     private func structuralIdentityMembers(
         fields: [(name: String, type: CompiledValueType)],
-        cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool
+        cases: [(name: String, types: [CompiledValueType])]
     ) throws -> [DeclSyntax] {
         guard fields.contains(where: { program.enums.hasAliasedCases($0.type) })
-                || cases.contains(where: { $0.types.contains(where: program.enums.hasAliasedCases) })
-                || includingPublicState else { return [] }
-        let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
-            includingPublicState: includingPublicState)
+                || cases.contains(where: { $0.types.contains(where: program.enums.hasAliasedCases) }) else { return [] }
+        let bodies = try structuralIdentityBodies(fields: fields, cases: cases)
         return IdentityMembers.members(bodies)
     }
 
     private func structuralIdentityBodies(
         fields: [(name: String, type: CompiledValueType)],
-        cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool,
-        value: CompiledValueType? = nil
+        cases: [(name: String, types: [CompiledValueType])], value: CompiledValueType? = nil
     ) throws -> (equality: String, hashing: String) {
         let hasherType = "SwiftTLA._NativeMachineOperations.StateHasher"
         var types: [CompiledValueType] = []
@@ -677,8 +677,7 @@ extension SwiftEmitter {
                 .init(equal: { equal(type, $0, $1) }, hash: { hash(type, $0, into: "hasher") })
             }
             if cases.isEmpty {
-                let state = includingPublicState ? publicIdentity : []
-                (equality, hashing) = IdentityMembers.structBodies(state + fields.map { (member($0.name), typed($0.type)) })
+                (equality, hashing) = IdentityMembers.structBodies(fields.map { (member($0.name), typed($0.type)) })
             } else {
                 (equality, hashing) = IdentityMembers.enumBodies(cases.map { ($0.name, $0.types.map(typed)) })
             }
@@ -877,7 +876,7 @@ extension SwiftEmitter {
                 declarations += try nativeDeclarations("\(access(element))typealias _SetIdentity\(index) = \(try identityEmitter.swiftType(element))")
                 continue
             }
-            let bodies = try identityEmitter.structuralIdentityBodies(fields: [], cases: [], includingPublicState: false, value: element)
+            let bodies = try identityEmitter.structuralIdentityBodies(fields: [], cases: [], value: element)
             let exposed = publicTypes.contains(element)
             let typeAccess = access(element)
             let memberAccess = exposed ? "public " : ""
@@ -2040,7 +2039,6 @@ extension SwiftEmitter {
             for binding in action.bindings {
                 let apiBinding = api[binding.binder]
                 let name = binder(binding.binder)
-                let type = program.bindingTypes[binding.binder]!
                 if apiBinding.isPublic {
                     pattern.append("\(apiBinding.argumentPrefix)let \(name)")
                     actionArguments.append("\(apiBinding.argumentPrefix)\(name)")
@@ -2049,7 +2047,9 @@ extension SwiftEmitter {
                     } else {
                         recordedArguments.append("\(apiBinding.argumentPrefix)try call._recordedArgument(\(formalArguments.count))")
                     }
-                    formalArguments.append(try formalValue(name, type: type))
+                    // The argument is the author's value: it is written by its checked type.
+                    let checkedType = try checkedBindingType(binding.binder, of: action)
+                    formalArguments.append("try SwiftTLA._nativeFormalArgument(\(name), \(formalWrite(checkedType)))")
                     // The author's struct holds the state: the domain is the author's expression evaluated on it, in the
                     // order the machine offers values, and a sent argument is a member when the values contain it.
                     let authored = try authoredDomain(binding, of: action, loaded: "_model")
@@ -2073,7 +2073,7 @@ extension SwiftEmitter {
                     guard let members = binding.literalMembers, members.count == 1, let value = members.first else {
                         throw unsupported("a hidden action argument requires a literal singleton domain")
                     }
-                    invocation.append("\(name): \(try literal(value, as: type))")
+                    invocation.append("\(name): \(try literal(value, as: program.bindingTypes[binding.binder]!))")
                     formalArguments.append(try formalLiteral(value))
                 }
             }
