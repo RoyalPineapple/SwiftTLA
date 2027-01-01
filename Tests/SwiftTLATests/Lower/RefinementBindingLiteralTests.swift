@@ -1,5 +1,4 @@
-import SwiftParser
-import SwiftSyntaxMacroExpansion
+import enum SwiftTLAGateCore.Gate
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -8,8 +7,9 @@ import Testing
 /// A refinement passes an enum literal to the abstract model as a value of that enum, whatever its formal encoding.
 struct RefinementBindingLiteralTests {
     /// `Node.other` encodes to the model value `other` (`.constant`). The abstract model's `other` field is a `Node`.
-    private static let source = #"""
-        enum Node: CaseIterable {
+    /// The refined model and the enum both models use, in another file of the same target.
+    private static let abstract = #"""
+        @TLAShared enum Node: CaseIterable, Sendable {
             case n1, other
         }
 
@@ -19,7 +19,9 @@ struct RefinementBindingLiteralTests {
             private(set) var owner: Node = Node.n1
             @Action mutating func hand() { owner = other }
         }
+        """#
 
+    private static let source = #"""
         @TLAModel
         struct ConstantBindingModel {
             private(set) var owner: Node = Node.n1
@@ -33,11 +35,12 @@ struct RefinementBindingLiteralTests {
 
     @Test("A refinement configuration passes a constant-encoded enum literal as the enum, not as a model value")
     func bindsConstantEncodedEnumLiteral() throws {
-        // The gate reads the refined model from the same target, as the build plugin does.
-        let file = Parser.parse(source: Self.source)
-        let context = BasicMacroExpansionContext()
-        let swift = try MacroExpansionHost.expandEngineSource(file, target: [file], in: context)
-        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        // The refined model is another declaration of the target, so the build plugin writes the members.
+        let result = Gate.check(source: Self.abstract + "\n" + Self.source, file: "Model.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let swift = try MacroExpansionHost.importedMembers(result.importedModels, module: "Client",
+            libraries: result.importedFiles, siblings: result.siblingFiles)
+        try #require(swift.contains("ConstantBindingModel"), "\(result.importedModels.map(\.record.name))")
         // Hand-written expectation: the abstract configuration receives the enum case.
         #expect(swift.contains("other: { state in"))
         #expect(swift.contains("Node.`other`"))

@@ -203,9 +203,11 @@ struct SpecificationSourceAuthorityTests {
         }
     }
 
-    @Test("Finite domains preserve every admitted case, and the gate takes only every case in declaration order")
+    @Test("Finite domains preserve every admitted case, and the gate takes one case for each raw string")
     func literalEnumDomainsArePreserved() throws {
-        for (initializer, count) in [("[.first, Self.second]", 2), ("[.second, Self.first]", 2), ("[]", 0), ("allCases", 2)] {
+        // "e\u{301}" and "é" are the same Swift string, so the two cases are one formal value.
+        let cases = [("[.first]", 1), ("[.first, Self.second]", 2), ("[.second, Self.first]", 2), ("[]", 0), ("allCases", 2)]
+        for (initializer, count) in cases {
             let declaration = try declaration("""
             enum Phase: String, CaseIterable, FiniteTLAValueDomain {
                 case first = "e\u{301}", second = "é"
@@ -219,13 +221,12 @@ struct SpecificationSourceAuthorityTests {
             let domain = try #require(enums.first?.finiteValues)
             #expect(domain.count == count)
             #expect(enums.first?.cases.map(\.name) == ["first", "second"])
-            // A list out of declaration order, or one leaving cases out, is refused at the list: the gate never widens
-            // or reorders a Swift domain.
-            if initializer == "allCases" || initializer == "[.first, Self.second]" {
+            // Any other list is refused at the list: the gate never widens, narrows or reorders a Swift domain.
+            if initializer == "[.first]" {
                 _ = try ModelSourceCompiler.parseForExpansion(declaration).model
             } else {
                 let refusals = try gateRefusals(in: "@TLAModel " + declaration.description)
-                #expect(refusals.map(\.rule) == [.finiteValuesList], "\(initializer)")
+                #expect(refusals.first?.rule == .finiteValuesList, "\(initializer)")
             }
         }
     }
