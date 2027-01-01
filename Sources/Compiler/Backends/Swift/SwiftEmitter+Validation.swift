@@ -222,15 +222,18 @@ extension SwiftEmitter {
             """)
         }
         if model.supportsPublicActions {
+            // Each public field is written from the author's stored value by its checked type.
             let publicFields = try model.api.variables.map { field in
                 let name = model.formalName(of: field.id)
-                let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!),
-                                            type: program.variableTypes[field.id]!)
-                return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
-            }.joined(separator: ",\n")
+                let type = try checkedStateField(named: program.layout.variables[field.id.ordinal].declaration.name).type
+                return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, "
+                    + "state.\(stateMemberNames[field.id]!), \(formalWrite(type)))"
+            }.joined(separator: "\n")
             hooks.append("""
             private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([\(publicFields)])
+                var sink = SwiftTLA._NativeProjectionCollector()
+                \(publicFields)
+                return try sink.projection()
             }
             public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
                 try Self.__swifttlaInteractionProjection(state)

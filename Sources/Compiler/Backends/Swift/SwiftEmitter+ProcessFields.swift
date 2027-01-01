@@ -89,10 +89,15 @@ extension SwiftEmitter {
         case .waiting: value = nativeBoolType
         }
         guard authoredProcesses[field.process].family != nil else { return value }
-        guard case .dictionary(let key, _)? = program.variableTypes[id] else {
-            throw unsupported("a process family field without its member key")
+        return "[\(try familyType(of: field.process)): \(value)]"
+    }
+
+    /// The member type of process family `ordinal`, as its function's parameter is written.
+    func familyType(of ordinal: Int) throws -> String {
+        guard let spelled = model.surface.authoredStruct?.processFamilyTypes[ordinal] else {
+            throw unsupported("a process family without its member type")
         }
-        return "[\(try swiftType(key)): \(value)]"
+        return spelled
     }
 
     /// The Swift type of a field the machine keeps beside the author's State.

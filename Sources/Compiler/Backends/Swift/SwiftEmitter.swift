@@ -175,7 +175,7 @@ struct SwiftEmitter {
         let name = "\(prefix)\(shared.declarationCount)"
         shared.names[signature] = name
         // A generic type has no static stored properties; a generic declaration computes its constants.
-        appendWriter(program.typeParameters.isEmpty
+        appendWriter(checked.keyParameters.isEmpty
             ? "private static let \(name): \(type) = \(value)"
             : "private static var \(name): \(type) { \(value) }")
         return "\(writerHome).\(name)"

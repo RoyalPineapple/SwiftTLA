@@ -26,7 +26,7 @@ extension SwiftEmitter {
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
         }.joined(separator: ", ")
         // Generic declarations compute the table because they cannot store a static property.
-        let table = DeclSyntax(stringLiteral: program.typeParameters.isEmpty ? """
+        let table = DeclSyntax(stringLiteral: checked.keyParameters.isEmpty ? """
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [\(tokens)]
         """ : """
         private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }

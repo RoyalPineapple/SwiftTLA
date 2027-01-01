@@ -36,16 +36,10 @@ extension SwiftEmitter {
         let indexed: Bool
     }
 
-    /// Where process `ordinal` stands, read from the author's struct `value`. A family whose members the machine keys
-    /// by another value than the member itself, such as an enum's raw value, rekeys the struct's map.
-    func storedPositions(of ordinal: Int, on value: String) -> String? {
-        let place = "\(value)._swiftTLAPosition\(positionSuffix(of: ordinal))"
-        guard authoredProcesses[ordinal].family != nil else { return place }
-        guard let pc = counter(of: ordinal), let action = model.processTurnActions[ordinal].first,
-              let binding = action.bindings.first?.binder, let key = try? processKey(binding, for: pc.id),
-              let type = try? processFieldType(pc.id) else { return nil }
-        guard key != binder(binding) else { return place }
-        return "SwiftTLA._nativeDictionary(\(place).map { \(binder(binding)), position in (\(key), position) }, as: \(type).self)"
+    /// Where process `ordinal` stands, read from the author's struct `value`: the machine keys a family by the same
+    /// member type.
+    func storedPositions(of ordinal: Int, on value: String) -> String {
+        "\(value)._swiftTLAPosition\(positionSuffix(of: ordinal))"
     }
 
     /// Each process has separate storage. A family indexes a saved local by the same member
@@ -67,16 +61,9 @@ extension SwiftEmitter {
         var fields: [KeptField] = []
         for local in plan.locals {
             guard let variable = program.layout.variables.first(where: { $0.declaration.name == local.storageName }),
-                  let compiled = program.variableTypes[variable.id], let type = try? hiddenFieldType(variable) else { return nil }
-            let start: String
-            if let lower = local.start {
-                start = String(lower)
-            } else {
-                switch compiled {
-                case .array, .dictionary(_, .array): start = "[]"
-                default: return nil
-                }
-            }
+                  let type = try? hiddenFieldType(variable) else { return nil }
+            // A kept value without a lower bound is a sequence until the step that gives it (`processFieldType`).
+            let start = local.start.map(String.init) ?? "[]"
             fields.append(.init(variable: variable.id, property: "_swiftTLAKept" + suffix + "_" + local.name,
                 type: type, start: start, indexed: process.family != nil))
         }
@@ -182,7 +169,7 @@ extension SwiftEmitter {
             let member = binder(binding.binder)
             let entry = plan.entry.map { process.positions.cases[$0].name } ?? "finished"
             let writes = try fields.map { field in
-                guard let key = try processKey(binding.binder, for: field.variable) else {
+                guard let key = processKey(binding.binder) else {
                     throw unsupported("a saved process field without its family key")
                 }
                 return "_model.\(localPath)\(field.property)[\(key)] = \(field.start)"

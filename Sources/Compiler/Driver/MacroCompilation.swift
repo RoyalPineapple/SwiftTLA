@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
+import enum SwiftTLACheckedModel.ModelType
 import struct SwiftTLACheckedModel.Name
 import struct SwiftTLACheckedModel.SourceSpan
 import struct SwiftTLAExport.FormalNames
@@ -91,6 +92,8 @@ package struct GeneratedSurface: Sendable {
             package var presentType: String?
             /// The Swift type the author wrote for each parameter, in order: the payload of its `Action` case.
             package var parameterTypes: [String] = []
+            /// The checked type of each parameter, in order.
+            package var parameterModelTypes: [ModelType] = []
         }
 
         /// Actions and turns that can refuse only before their first write and never make a choice.
@@ -129,6 +132,10 @@ package struct GeneratedSurface: Sendable {
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
         /// The process functions in reading order and the continuations the parser resolved for both backends.
         package var processes: [SwiftTLACheckedModel.Model.Process] = []
+        /// The type annotation of each stored state property that has one, by name, as the author wrote it.
+        package var stateTypes: [String: String] = [:]
+        /// The member type each process family's function takes, as the author wrote it; `nil` for a single process.
+        package var processFamilyTypes: [String?] = []
         /// The receiver type supplies both the Swift reply case and its formal operation name.
         var linkedReplies: [String: (receiver: String, method: String)] = [:]
         /// One getter serves both the checker and any visible value queries. A
