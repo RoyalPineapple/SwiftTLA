@@ -51,4 +51,24 @@ These spell or project the result of an `IRExpr`. They go when the expression go
 
 ## Progress
 
-(filled as each group lands)
+- B1 done: `checked.keyParameters.isEmpty` (same fact as the header's key parameters).
+- B2 done for spellings: `AuthoredStruct.processFamilyTypes` (the process function's parameter as written) spells every
+  family-keyed slot (`processFieldType`, carried refinement positions, linked-family decode). The machine now keys its
+  slots by the member type itself, so `processKey` is the bound member, the raw-value rekeying (`storedPositions`,
+  `initialControl`) is gone and the three `_authoredPositions` runtime overloads are deleted. A kept local without a lower
+  bound starts as `[]` (no IR type read). Procedure stacks/argument slots (`+Held` `keptFields` procedure part,
+  `carriedStack`, `procedureSlot`/`procedureStack`) still read IR frame records: they go with the lowered procedures.
+  Generated-code change: a family over an enum with a raw type no longer stores `[RawValue: Position]`; its slot is
+  `[Member: Position]`, the struct's own map.
+- B3 done except the formal argument of a recorded call (`formalValue(name, type:)` in the dispatch, group A) and the
+  bound claim parameters in `+AuthoredTemporal` (lowered claim quantifiers, the exprs slice). Finite domains come from
+  the checked `ModelType` (`.bool`, payloadless enumeration) spelled with the author's parameter type
+  (`Method.parameterModelTypes`, new); `actionDeclarations` no longer declares an `Action` enum from IR types (only a
+  model without its own steps reaches it, and it has no inputs).
+- B4 done for `_recordedInitial` (restores each field as `stateFieldType(named:).swift` and builds the struct from the
+  values as they are, no `authoredStateValue` conversion), the interaction projection (`formalWrite` of the checked
+  field), and the owned projection's unannotated field in `SwiftBackend+SystemQueries`. New surface fact
+  `AuthoredStruct.stateTypes`.
+- Not done: B5 (JSON selected start, needs fixtures), B6 (hidden-field identity via `hasAliasedCases`), B7 (Driver
+  checks on IR types; D3/gate), hidden process slots in the state projection (`formalVisit(field.type)` in
+  `formalProjectionDeclarations`): their formal keys need a `ModelType` port of `formalKeys`.
