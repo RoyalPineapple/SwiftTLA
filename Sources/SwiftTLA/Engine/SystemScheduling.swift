@@ -1631,13 +1631,13 @@ struct SystemScheduling {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _box_24: Int, _first_25: Int, _second_26: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _box_0: Int, _first_1: Int, _second_2: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`input`(box: _box_24, first: _first_25, second: _second_26, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`input`(box: _box_0, first: _first_1, second: _second_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1646,13 +1646,13 @@ struct SystemScheduling {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _wire_36: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _wire_0: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`accept`(wire: _wire_36, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`accept`(wire: _wire_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1661,13 +1661,13 @@ struct SystemScheduling {
     }
 
     private static func _visitSuccessors2(
-        from state: Self, _wire_39: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _wire_0: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`refuse`(wire: _wire_39, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`refuse`(wire: _wire_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1676,13 +1676,13 @@ struct SystemScheduling {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _wire_42: Int, _retired_43: Bool, _operationMatches_44: Bool, _recipientMatches_45: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _wire_0: Int, _retired_1: Bool, _operationMatches_2: Bool, _recipientMatches_3: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`routeReturn`(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`routeReturn`(wire: _wire_0, retired: _retired_1, operationMatches: _operationMatches_2, recipientMatches: _recipientMatches_3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1691,13 +1691,13 @@ struct SystemScheduling {
     }
 
     private static func _visitSuccessors4(
-        from state: Self, _step_49: Int, _sending_50: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _step_0: Int, _sending_1: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`answer`(step: _step_49, sending: _sending_50, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`answer`(step: _step_0, sending: _sending_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1706,13 +1706,13 @@ struct SystemScheduling {
     }
 
     private static func _visitSuccessors5(
-        from state: Self, _step_52: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _step_0: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`enable`(step: _step_52, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`enable`(step: _step_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1721,13 +1721,13 @@ struct SystemScheduling {
     }
 
     private static func _visitSuccessors6(
-        from state: Self, _step_54: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _step_0: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`disable`(step: _step_54, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`disable`(step: _step_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1780,44 +1780,44 @@ struct SystemScheduling {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .input(box: let _box_24, first: let _first_25, second: let _second_26):
-            return FormalActionCall(name: "input", arguments: [try SwiftTLA._nativeFormalArgument(_box_24, { value, out in
+            case .input(box: let _box_0, first: let _first_1, second: let _second_2):
+            return FormalActionCall(name: "input", arguments: [try SwiftTLA._nativeFormalArgument(_box_0, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_first_25, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_first_1, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_second_26, { value, out in
-                            try out.integer(value)
-                        })])
-        case .accept(wire: let _wire_36):
-            return FormalActionCall(name: "accept", arguments: [try SwiftTLA._nativeFormalArgument(_wire_36, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_second_2, { value, out in
                             try out.integer(value)
                         })])
-        case .refuse(wire: let _wire_39):
-            return FormalActionCall(name: "refuse", arguments: [try SwiftTLA._nativeFormalArgument(_wire_39, { value, out in
+        case .accept(wire: let _wire_0):
+            return FormalActionCall(name: "accept", arguments: [try SwiftTLA._nativeFormalArgument(_wire_0, { value, out in
                             try out.integer(value)
                         })])
-        case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45):
-            return FormalActionCall(name: "routeReturn", arguments: [try SwiftTLA._nativeFormalArgument(_wire_42, { value, out in
+        case .refuse(wire: let _wire_0):
+            return FormalActionCall(name: "refuse", arguments: [try SwiftTLA._nativeFormalArgument(_wire_0, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_retired_43, { value, out in
+                        })])
+        case .routeReturn(wire: let _wire_0, retired: let _retired_1, operationMatches: let _operationMatches_2, recipientMatches: let _recipientMatches_3):
+            return FormalActionCall(name: "routeReturn", arguments: [try SwiftTLA._nativeFormalArgument(_wire_0, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_retired_1, { value, out in
                             try out.boolean(value)
-                        }), try SwiftTLA._nativeFormalArgument(_operationMatches_44, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_operationMatches_2, { value, out in
                             try out.boolean(value)
-                        }), try SwiftTLA._nativeFormalArgument(_recipientMatches_45, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_recipientMatches_3, { value, out in
                             try out.boolean(value)
                         })])
-        case .answer(step: let _step_49, sending: let _sending_50):
-            return FormalActionCall(name: "answer", arguments: [try SwiftTLA._nativeFormalArgument(_step_49, { value, out in
+        case .answer(step: let _step_0, sending: let _sending_1):
+            return FormalActionCall(name: "answer", arguments: [try SwiftTLA._nativeFormalArgument(_step_0, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_sending_50, { value, out in
-                            try out.integer(value)
-                        })])
-        case .enable(step: let _step_52):
-            return FormalActionCall(name: "enable", arguments: [try SwiftTLA._nativeFormalArgument(_step_52, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_sending_1, { value, out in
                             try out.integer(value)
                         })])
-        case .disable(step: let _step_54):
-            return FormalActionCall(name: "disable", arguments: [try SwiftTLA._nativeFormalArgument(_step_54, { value, out in
+        case .enable(step: let _step_0):
+            return FormalActionCall(name: "enable", arguments: [try SwiftTLA._nativeFormalArgument(_step_0, { value, out in
+                            try out.integer(value)
+                        })])
+        case .disable(step: let _step_0):
+            return FormalActionCall(name: "disable", arguments: [try SwiftTLA._nativeFormalArgument(_step_0, { value, out in
                             try out.integer(value)
                         })])
         case .pick:
@@ -1852,20 +1852,20 @@ struct SystemScheduling {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .input(box: let _box_24, first: let _first_25, second: let _second_26):
-        return try Self._visitSuccessors0(from: self, _box_24: _box_24, _first_25: _first_25, _second_26: _second_26, configuration: configuration, resuming: _cursor, visit)
-        case .accept(wire: let _wire_36):
-            return try Self._visitSuccessors1(from: self, _wire_36: _wire_36, configuration: configuration, resuming: _cursor, visit)
-        case .refuse(wire: let _wire_39):
-            return try Self._visitSuccessors2(from: self, _wire_39: _wire_39, configuration: configuration, resuming: _cursor, visit)
-        case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45):
-            return try Self._visitSuccessors3(from: self, _wire_42: _wire_42, _retired_43: _retired_43, _operationMatches_44: _operationMatches_44, _recipientMatches_45: _recipientMatches_45, configuration: configuration, resuming: _cursor, visit)
-        case .answer(step: let _step_49, sending: let _sending_50):
-            return try Self._visitSuccessors4(from: self, _step_49: _step_49, _sending_50: _sending_50, configuration: configuration, resuming: _cursor, visit)
-        case .enable(step: let _step_52):
-            return try Self._visitSuccessors5(from: self, _step_52: _step_52, configuration: configuration, resuming: _cursor, visit)
-        case .disable(step: let _step_54):
-            return try Self._visitSuccessors6(from: self, _step_54: _step_54, configuration: configuration, resuming: _cursor, visit)
+            case .input(box: let _box_0, first: let _first_1, second: let _second_2):
+        return try Self._visitSuccessors0(from: self, _box_0: _box_0, _first_1: _first_1, _second_2: _second_2, configuration: configuration, resuming: _cursor, visit)
+        case .accept(wire: let _wire_0):
+            return try Self._visitSuccessors1(from: self, _wire_0: _wire_0, configuration: configuration, resuming: _cursor, visit)
+        case .refuse(wire: let _wire_0):
+            return try Self._visitSuccessors2(from: self, _wire_0: _wire_0, configuration: configuration, resuming: _cursor, visit)
+        case .routeReturn(wire: let _wire_0, retired: let _retired_1, operationMatches: let _operationMatches_2, recipientMatches: let _recipientMatches_3):
+            return try Self._visitSuccessors3(from: self, _wire_0: _wire_0, _retired_1: _retired_1, _operationMatches_2: _operationMatches_2, _recipientMatches_3: _recipientMatches_3, configuration: configuration, resuming: _cursor, visit)
+        case .answer(step: let _step_0, sending: let _sending_1):
+            return try Self._visitSuccessors4(from: self, _step_0: _step_0, _sending_1: _sending_1, configuration: configuration, resuming: _cursor, visit)
+        case .enable(step: let _step_0):
+            return try Self._visitSuccessors5(from: self, _step_0: _step_0, configuration: configuration, resuming: _cursor, visit)
+        case .disable(step: let _step_0):
+            return try Self._visitSuccessors6(from: self, _step_0: _step_0, configuration: configuration, resuming: _cursor, visit)
         case .pick:
             return try Self._visitSuccessors7(from: self, configuration: configuration, resuming: _cursor, visit)
         }
@@ -2062,11 +2062,11 @@ struct SystemScheduling {
     }
 
     private static func _assertion13(in state: Self, configuration: Configuration, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _wire_42 in state._swiftTLADomain_routeReturn_0() {
-            for _retired_43 in Self._domain_routeReturn_1 {
-                for _operationMatches_44 in Self._domain_routeReturn_2 {
-                    for _recipientMatches_45 in Self._domain_routeReturn_3 {
-                        let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "SystemScheduling.swift", line: 365, column: 15, endLine: 365, endColumn: 16, fileID: "SwiftTLA/SystemScheduling.swift"), on: state, for: .routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45), query: query) { action, cursor, accept in
+        for _wire_0 in state._swiftTLADomain_routeReturn_0() {
+            for _retired_1 in Self._domain_routeReturn_1 {
+                for _operationMatches_2 in Self._domain_routeReturn_2 {
+                    for _recipientMatches_3 in Self._domain_routeReturn_3 {
+                        let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "SystemScheduling.swift", line: 365, column: 15, endLine: 365, endColumn: 16, fileID: "SwiftTLA/SystemScheduling.swift"), on: state, for: .routeReturn(wire: _wire_0, retired: _retired_1, operationMatches: _operationMatches_2, recipientMatches: _recipientMatches_3), query: query) { action, cursor, accept in
                             try state._visitOutcomes(for: action, resuming: cursor, accept)
                         }
                         guard _holds else {
@@ -2080,11 +2080,11 @@ struct SystemScheduling {
     }
 
     private static func _assertion14(in state: Self, configuration: Configuration, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _wire_42 in state._swiftTLADomain_routeReturn_0() {
-            for _retired_43 in Self._domain_routeReturn_1 {
-                for _operationMatches_44 in Self._domain_routeReturn_2 {
-                    for _recipientMatches_45 in Self._domain_routeReturn_3 {
-                        let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "SystemScheduling.swift", line: 366, column: 15, endLine: 366, endColumn: 16, fileID: "SwiftTLA/SystemScheduling.swift"), on: state, for: .routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45), query: query) { action, cursor, accept in
+        for _wire_0 in state._swiftTLADomain_routeReturn_0() {
+            for _retired_1 in Self._domain_routeReturn_1 {
+                for _operationMatches_2 in Self._domain_routeReturn_2 {
+                    for _recipientMatches_3 in Self._domain_routeReturn_3 {
+                        let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "SystemScheduling.swift", line: 366, column: 15, endLine: 366, endColumn: 16, fileID: "SwiftTLA/SystemScheduling.swift"), on: state, for: .routeReturn(wire: _wire_0, retired: _retired_1, operationMatches: _operationMatches_2, recipientMatches: _recipientMatches_3), query: query) { action, cursor, accept in
                             try state._visitOutcomes(for: action, resuming: cursor, accept)
                         }
                         guard _holds else {
@@ -2098,11 +2098,11 @@ struct SystemScheduling {
     }
 
     private static func _assertion15(in state: Self, configuration: Configuration, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _wire_42 in state._swiftTLADomain_routeReturn_0() {
-            for _retired_43 in Self._domain_routeReturn_1 {
-                for _operationMatches_44 in Self._domain_routeReturn_2 {
-                    for _recipientMatches_45 in Self._domain_routeReturn_3 {
-                        let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "SystemScheduling.swift", line: 367, column: 15, endLine: 367, endColumn: 16, fileID: "SwiftTLA/SystemScheduling.swift"), on: state, for: .routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45), query: query) { action, cursor, accept in
+        for _wire_0 in state._swiftTLADomain_routeReturn_0() {
+            for _retired_1 in Self._domain_routeReturn_1 {
+                for _operationMatches_2 in Self._domain_routeReturn_2 {
+                    for _recipientMatches_3 in Self._domain_routeReturn_3 {
+                        let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "SystemScheduling.swift", line: 367, column: 15, endLine: 367, endColumn: 16, fileID: "SwiftTLA/SystemScheduling.swift"), on: state, for: .routeReturn(wire: _wire_0, retired: _retired_1, operationMatches: _operationMatches_2, recipientMatches: _recipientMatches_3), query: query) { action, cursor, accept in
                             try state._visitOutcomes(for: action, resuming: cursor, accept)
                         }
                         guard _holds else {
@@ -2358,75 +2358,75 @@ struct SystemScheduling {
                                 on _load: @autoclosure () throws -> SystemScheduling,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .input(box: let _box_24, first: let _first_25, second: let _second_26):
+        case .input(box: let _box_0, first: let _first_1, second: let _second_2):
             let _model = try _load()
-            guard _model._swiftTLADomain_input_0(contains: _box_24) else {
+            guard _model._swiftTLADomain_input_0(contains: _box_0) else {
                 _refusals?.record("box is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_input_1(contains: _first_25) else {
+            guard _model._swiftTLADomain_input_1(contains: _first_1) else {
                 _refusals?.record("first is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_input_2(contains: _second_26) else {
+            guard _model._swiftTLADomain_input_2(contains: _second_2) else {
                 _refusals?.record("second is not one of its @In values")
                 return false
             }
             return true
-        case .accept(wire: let _wire_36):
+        case .accept(wire: let _wire_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_accept_0(contains: _wire_36) else {
+            guard _model._swiftTLADomain_accept_0(contains: _wire_0) else {
                 _refusals?.record("wire is not one of its @In values")
                 return false
             }
             return true
-        case .refuse(wire: let _wire_39):
+        case .refuse(wire: let _wire_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_refuse_0(contains: _wire_39) else {
+            guard _model._swiftTLADomain_refuse_0(contains: _wire_0) else {
                 _refusals?.record("wire is not one of its @In values")
                 return false
             }
             return true
-        case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45):
+        case .routeReturn(wire: let _wire_0, retired: let _retired_1, operationMatches: let _operationMatches_2, recipientMatches: let _recipientMatches_3):
             let _model = try _load()
-            guard _model._swiftTLADomain_routeReturn_0(contains: _wire_42) else {
+            guard _model._swiftTLADomain_routeReturn_0(contains: _wire_0) else {
                 _refusals?.record("wire is not one of its @In values")
                 return false
             }
-            guard Self._domain_routeReturn_1.contains(_retired_43) else {
+            guard Self._domain_routeReturn_1.contains(_retired_1) else {
                 _refusals?.record("retired is not one of its @In values")
                 return false
             }
-            guard Self._domain_routeReturn_2.contains(_operationMatches_44) else {
+            guard Self._domain_routeReturn_2.contains(_operationMatches_2) else {
                 _refusals?.record("operationMatches is not one of its @In values")
                 return false
             }
-            guard Self._domain_routeReturn_3.contains(_recipientMatches_45) else {
+            guard Self._domain_routeReturn_3.contains(_recipientMatches_3) else {
                 _refusals?.record("recipientMatches is not one of its @In values")
                 return false
             }
             return true
-        case .answer(step: let _step_49, sending: let _sending_50):
+        case .answer(step: let _step_0, sending: let _sending_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_answer_0(contains: _step_49) else {
+            guard _model._swiftTLADomain_answer_0(contains: _step_0) else {
                 _refusals?.record("step is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_answer_1(contains: _sending_50) else {
+            guard _model._swiftTLADomain_answer_1(contains: _sending_1) else {
                 _refusals?.record("sending is not one of its @In values")
                 return false
             }
             return true
-        case .enable(step: let _step_52):
+        case .enable(step: let _step_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_enable_0(contains: _step_52) else {
+            guard _model._swiftTLADomain_enable_0(contains: _step_0) else {
                 _refusals?.record("step is not one of its @In values")
                 return false
             }
             return true
-        case .disable(step: let _step_54):
+        case .disable(step: let _step_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_disable_0(contains: _step_54) else {
+            guard _model._swiftTLADomain_disable_0(contains: _step_0) else {
                 _refusals?.record("step is not one of its @In values")
                 return false
             }
@@ -2438,33 +2438,33 @@ struct SystemScheduling {
 
     fileprivate static func _visitActionCandidates(model _model: SystemScheduling, _ visit: (Action) throws -> Void) throws {
         do {
-            for _box_24 in _model._swiftTLADomain_input_0() {
-                for _first_25 in _model._swiftTLADomain_input_1() {
-                    for _second_26 in _model._swiftTLADomain_input_2() {
-                        try visit(.input(box: _box_24, first: _first_25, second: _second_26))
+            for _box_0 in _model._swiftTLADomain_input_0() {
+                for _first_1 in _model._swiftTLADomain_input_1() {
+                    for _second_2 in _model._swiftTLADomain_input_2() {
+                        try visit(.input(box: _box_0, first: _first_1, second: _second_2))
                     }
                 }
             }
         }
 
         do {
-            for _wire_36 in _model._swiftTLADomain_accept_0() {
-                try visit(.accept(wire: _wire_36))
+            for _wire_0 in _model._swiftTLADomain_accept_0() {
+                try visit(.accept(wire: _wire_0))
             }
         }
 
         do {
-            for _wire_39 in _model._swiftTLADomain_refuse_0() {
-                try visit(.refuse(wire: _wire_39))
+            for _wire_0 in _model._swiftTLADomain_refuse_0() {
+                try visit(.refuse(wire: _wire_0))
             }
         }
 
         do {
-            for _wire_42 in _model._swiftTLADomain_routeReturn_0() {
-                for _retired_43 in Self._domain_routeReturn_1 {
-                    for _operationMatches_44 in Self._domain_routeReturn_2 {
-                        for _recipientMatches_45 in Self._domain_routeReturn_3 {
-                            try visit(.routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
+            for _wire_0 in _model._swiftTLADomain_routeReturn_0() {
+                for _retired_1 in Self._domain_routeReturn_1 {
+                    for _operationMatches_2 in Self._domain_routeReturn_2 {
+                        for _recipientMatches_3 in Self._domain_routeReturn_3 {
+                            try visit(.routeReturn(wire: _wire_0, retired: _retired_1, operationMatches: _operationMatches_2, recipientMatches: _recipientMatches_3))
                         }
                     }
                 }
@@ -2472,22 +2472,22 @@ struct SystemScheduling {
         }
 
         do {
-            for _step_49 in _model._swiftTLADomain_answer_0() {
-                for _sending_50 in _model._swiftTLADomain_answer_1() {
-                    try visit(.answer(step: _step_49, sending: _sending_50))
+            for _step_0 in _model._swiftTLADomain_answer_0() {
+                for _sending_1 in _model._swiftTLADomain_answer_1() {
+                    try visit(.answer(step: _step_0, sending: _sending_1))
                 }
             }
         }
 
         do {
-            for _step_52 in _model._swiftTLADomain_enable_0() {
-                try visit(.enable(step: _step_52))
+            for _step_0 in _model._swiftTLADomain_enable_0() {
+                try visit(.enable(step: _step_0))
             }
         }
 
         do {
-            for _step_54 in _model._swiftTLADomain_disable_0() {
-                try visit(.disable(step: _step_54))
+            for _step_0 in _model._swiftTLADomain_disable_0() {
+                try visit(.disable(step: _step_0))
             }
         }
 
@@ -2951,7 +2951,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("5d572dd8b62dbef3b477756aae98b215ab0a77a1fa529a06a82ef08ad599d877", _build, [])
+        return ("6047e3e75cc87e1a7efef0065a3e3aa2e08db98b67b3e773afdc777d42d76190", _build, [])
     }
 
     @_documentation(visibility: internal)

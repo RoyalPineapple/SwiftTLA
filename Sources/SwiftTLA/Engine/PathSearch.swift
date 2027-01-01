@@ -1443,13 +1443,13 @@ struct PathSearch {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, ___binder_4_1_20_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_20_0_4_0_1_1_s0_1: StateSet, ___binder_4_1_20_0_4_0_1_2_s0_2: StateSet, ___binder_4_1_20_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_20_0_4_0_1_4_s0_4: [Bool], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _graph_0: StateGraph, _from_1: StateSet, _to_2: StateSet, _within_3: StateSet, _keeping_4: [Bool], resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`find`(graph: ___binder_4_1_20_0_4_0_1_0_s0_0, from: ___binder_4_1_20_0_4_0_1_1_s0_1, to: ___binder_4_1_20_0_4_0_1_2_s0_2, within: ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: ___binder_4_1_20_0_4_0_1_4_s0_4, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`find`(graph: _graph_0, from: _from_1, to: _to_2, within: _within_3, keeping: _keeping_4, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -1460,13 +1460,13 @@ struct PathSearch {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, ___binder_4_1_21_0_4_0_1_0_s0_38: StateGraph, ___binder_4_1_21_0_4_0_1_1_s0_39: StateSet, ___binder_4_1_21_0_4_0_1_2_s0_40: StateSet, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _graph_0: StateGraph, _from_1: StateSet, _within_2: StateSet, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`reach`(graph: ___binder_4_1_21_0_4_0_1_0_s0_38, from: ___binder_4_1_21_0_4_0_1_1_s0_39, within: ___binder_4_1_21_0_4_0_1_2_s0_40, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`reach`(graph: _graph_0, from: _from_1, within: _within_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -1477,13 +1477,13 @@ struct PathSearch {
     }
 
     private static func _visitSuccessors2(
-        from state: Self, ___binder_4_1_22_0_4_0_1_0_s0_78: StateGraph, _source_79: Int, _eligible_80: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _graph_0: StateGraph, _source_1: Int, _eligible_2: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`nearest`(graph: ___binder_4_1_22_0_4_0_1_0_s0_78, source: _source_79, eligible: _eligible_80, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`nearest`(graph: _graph_0, source: _source_1, eligible: _eligible_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -1494,13 +1494,13 @@ struct PathSearch {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, ___binder_4_1_23_0_4_0_1_0_s0_126: StateGraph, _source_127: Int, ___binder_4_1_23_0_4_0_1_2_s0_128: [Int], ___binder_4_1_23_0_4_0_1_3_s0_129: [Int], ___binder_4_1_23_0_4_0_1_4_s0_130: [Int], ___binder_4_1_23_0_4_0_1_5_s0_131: [Int], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _graph_0: StateGraph, _source_1: Int, _queue_2: [Int], _ends_3: [Int], _parent_4: [Int], _via_5: [Int], resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`reuse`(graph: ___binder_4_1_23_0_4_0_1_0_s0_126, source: _source_127, queue: ___binder_4_1_23_0_4_0_1_2_s0_128, ends: ___binder_4_1_23_0_4_0_1_3_s0_129, parent: ___binder_4_1_23_0_4_0_1_4_s0_130, via: ___binder_4_1_23_0_4_0_1_5_s0_131, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`reuse`(graph: _graph_0, source: _source_1, queue: _queue_2, ends: _ends_3, parent: _parent_4, via: _via_5, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -1511,13 +1511,13 @@ struct PathSearch {
     }
 
     private static func _visitSuccessors4(
-        from state: Self, _destination_150: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _destination_0: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`prefix`(destination: _destination_150, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`prefix`(destination: _destination_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -1682,8 +1682,8 @@ struct PathSearch {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .find(graph: let ___binder_4_1_20_0_4_0_1_0_s0_0, from: let ___binder_4_1_20_0_4_0_1_1_s0_1, to: let ___binder_4_1_20_0_4_0_1_2_s0_2, within: let ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: let ___binder_4_1_20_0_4_0_1_4_s0_4):
-            return FormalActionCall(name: "find", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_0_s0_0, { value, out in
+            case .find(graph: let _graph_0, from: let _from_1, to: let _to_2, within: let _within_3, keeping: let _keeping_4):
+            return FormalActionCall(name: "find", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1704,7 +1704,7 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_1_s0_1, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_from_1, { value, out in
                             try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1715,7 +1715,7 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_2_s0_2, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_to_2, { value, out in
                             try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1726,7 +1726,7 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_3_s0_3, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_within_3, { value, out in
                             try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1737,13 +1737,13 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_20_0_4_0_1_4_s0_4, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_keeping_4, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.boolean(value1)
                                 })
                         })])
-        case .reach(graph: let ___binder_4_1_21_0_4_0_1_0_s0_38, from: let ___binder_4_1_21_0_4_0_1_1_s0_39, within: let ___binder_4_1_21_0_4_0_1_2_s0_40):
-            return FormalActionCall(name: "reach", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_21_0_4_0_1_0_s0_38, { value, out in
+        case .reach(graph: let _graph_0, from: let _from_1, within: let _within_2):
+            return FormalActionCall(name: "reach", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1764,7 +1764,7 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_21_0_4_0_1_1_s0_39, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_from_1, { value, out in
                             try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1775,7 +1775,7 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_21_0_4_0_1_2_s0_40, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_within_2, { value, out in
                             try out.record(PathSearch._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1787,8 +1787,8 @@ struct PathSearch {
                                 }
                             }
                         })])
-        case .nearest(graph: let ___binder_4_1_22_0_4_0_1_0_s0_78, source: let _source_79, eligible: let _eligible_80):
-            return FormalActionCall(name: "nearest", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_22_0_4_0_1_0_s0_78, { value, out in
+        case .nearest(graph: let _graph_0, source: let _source_1, eligible: let _eligible_2):
+            return FormalActionCall(name: "nearest", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1809,15 +1809,15 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_source_79, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_source_1, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_eligible_80, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_eligible_2, { value, out in
                             try out.members(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
                         })])
-        case .reuse(graph: let ___binder_4_1_23_0_4_0_1_0_s0_126, source: let _source_127, queue: let ___binder_4_1_23_0_4_0_1_2_s0_128, ends: let ___binder_4_1_23_0_4_0_1_3_s0_129, parent: let ___binder_4_1_23_0_4_0_1_4_s0_130, via: let ___binder_4_1_23_0_4_0_1_5_s0_131):
-            return FormalActionCall(name: "reuse", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_0_s0_126, { value, out in
+        case .reuse(graph: let _graph_0, source: let _source_1, queue: let _queue_2, ends: let _ends_3, parent: let _parent_4, via: let _via_5):
+            return FormalActionCall(name: "reuse", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(PathSearch._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1838,27 +1838,27 @@ struct PathSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_source_127, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_source_1, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_2_s0_128, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_queue_2, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_3_s0_129, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_ends_3, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_4_s0_130, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_parent_4, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_23_0_4_0_1_5_s0_131, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_via_5, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
                         })])
-        case .prefix(destination: let _destination_150):
-            return FormalActionCall(name: "prefix", arguments: [try SwiftTLA._nativeFormalArgument(_destination_150, { value, out in
+        case .prefix(destination: let _destination_0):
+            return FormalActionCall(name: "prefix", arguments: [try SwiftTLA._nativeFormalArgument(_destination_0, { value, out in
                             try out.integer(value)
                         })])
         case .start:
@@ -1880,13 +1880,13 @@ struct PathSearch {
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .find:
-            ["__binder_4_1_20_0_4_0_1_0_s0", "__binder_4_1_20_0_4_0_1_1_s0", "__binder_4_1_20_0_4_0_1_2_s0", "__binder_4_1_20_0_4_0_1_3_s0", "__binder_4_1_20_0_4_0_1_4_s0"]
+            ["graph", "from", "to", "within", "keeping"]
         case .reach:
-            ["__binder_4_1_21_0_4_0_1_0_s0", "__binder_4_1_21_0_4_0_1_1_s0", "__binder_4_1_21_0_4_0_1_2_s0"]
+            ["graph", "from", "within"]
         case .nearest:
-            ["__binder_4_1_22_0_4_0_1_0_s0", "source", "eligible"]
+            ["graph", "source", "eligible"]
         case .reuse:
-            ["__binder_4_1_23_0_4_0_1_0_s0", "source", "__binder_4_1_23_0_4_0_1_2_s0", "__binder_4_1_23_0_4_0_1_3_s0", "__binder_4_1_23_0_4_0_1_4_s0", "__binder_4_1_23_0_4_0_1_5_s0"]
+            ["graph", "source", "queue", "ends", "parent", "via"]
         case .prefix:
             ["destination"]
         case .start:
@@ -1924,16 +1924,16 @@ struct PathSearch {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .find(graph: let ___binder_4_1_20_0_4_0_1_0_s0_0, from: let ___binder_4_1_20_0_4_0_1_1_s0_1, to: let ___binder_4_1_20_0_4_0_1_2_s0_2, within: let ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: let ___binder_4_1_20_0_4_0_1_4_s0_4):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_20_0_4_0_1_0_s0_0: ___binder_4_1_20_0_4_0_1_0_s0_0, ___binder_4_1_20_0_4_0_1_1_s0_1: ___binder_4_1_20_0_4_0_1_1_s0_1, ___binder_4_1_20_0_4_0_1_2_s0_2: ___binder_4_1_20_0_4_0_1_2_s0_2, ___binder_4_1_20_0_4_0_1_3_s0_3: ___binder_4_1_20_0_4_0_1_3_s0_3, ___binder_4_1_20_0_4_0_1_4_s0_4: ___binder_4_1_20_0_4_0_1_4_s0_4, resuming: _cursor, visit)
-        case .reach(graph: let ___binder_4_1_21_0_4_0_1_0_s0_38, from: let ___binder_4_1_21_0_4_0_1_1_s0_39, within: let ___binder_4_1_21_0_4_0_1_2_s0_40):
-            return try Self._visitSuccessors1(from: self, ___binder_4_1_21_0_4_0_1_0_s0_38: ___binder_4_1_21_0_4_0_1_0_s0_38, ___binder_4_1_21_0_4_0_1_1_s0_39: ___binder_4_1_21_0_4_0_1_1_s0_39, ___binder_4_1_21_0_4_0_1_2_s0_40: ___binder_4_1_21_0_4_0_1_2_s0_40, resuming: _cursor, visit)
-        case .nearest(graph: let ___binder_4_1_22_0_4_0_1_0_s0_78, source: let _source_79, eligible: let _eligible_80):
-            return try Self._visitSuccessors2(from: self, ___binder_4_1_22_0_4_0_1_0_s0_78: ___binder_4_1_22_0_4_0_1_0_s0_78, _source_79: _source_79, _eligible_80: _eligible_80, resuming: _cursor, visit)
-        case .reuse(graph: let ___binder_4_1_23_0_4_0_1_0_s0_126, source: let _source_127, queue: let ___binder_4_1_23_0_4_0_1_2_s0_128, ends: let ___binder_4_1_23_0_4_0_1_3_s0_129, parent: let ___binder_4_1_23_0_4_0_1_4_s0_130, via: let ___binder_4_1_23_0_4_0_1_5_s0_131):
-            return try Self._visitSuccessors3(from: self, ___binder_4_1_23_0_4_0_1_0_s0_126: ___binder_4_1_23_0_4_0_1_0_s0_126, _source_127: _source_127, ___binder_4_1_23_0_4_0_1_2_s0_128: ___binder_4_1_23_0_4_0_1_2_s0_128, ___binder_4_1_23_0_4_0_1_3_s0_129: ___binder_4_1_23_0_4_0_1_3_s0_129, ___binder_4_1_23_0_4_0_1_4_s0_130: ___binder_4_1_23_0_4_0_1_4_s0_130, ___binder_4_1_23_0_4_0_1_5_s0_131: ___binder_4_1_23_0_4_0_1_5_s0_131, resuming: _cursor, visit)
-        case .prefix(destination: let _destination_150):
-            return try Self._visitSuccessors4(from: self, _destination_150: _destination_150, resuming: _cursor, visit)
+            case .find(graph: let _graph_0, from: let _from_1, to: let _to_2, within: let _within_3, keeping: let _keeping_4):
+        return try Self._visitSuccessors0(from: self, _graph_0: _graph_0, _from_1: _from_1, _to_2: _to_2, _within_3: _within_3, _keeping_4: _keeping_4, resuming: _cursor, visit)
+        case .reach(graph: let _graph_0, from: let _from_1, within: let _within_2):
+            return try Self._visitSuccessors1(from: self, _graph_0: _graph_0, _from_1: _from_1, _within_2: _within_2, resuming: _cursor, visit)
+        case .nearest(graph: let _graph_0, source: let _source_1, eligible: let _eligible_2):
+            return try Self._visitSuccessors2(from: self, _graph_0: _graph_0, _source_1: _source_1, _eligible_2: _eligible_2, resuming: _cursor, visit)
+        case .reuse(graph: let _graph_0, source: let _source_1, queue: let _queue_2, ends: let _ends_3, parent: let _parent_4, via: let _via_5):
+            return try Self._visitSuccessors3(from: self, _graph_0: _graph_0, _source_1: _source_1, _queue_2: _queue_2, _ends_3: _ends_3, _parent_4: _parent_4, _via_5: _via_5, resuming: _cursor, visit)
+        case .prefix(destination: let _destination_0):
+            return try Self._visitSuccessors4(from: self, _destination_0: _destination_0, resuming: _cursor, visit)
         case .start:
             return try Self._visitSuccessors5(from: self, resuming: _cursor, visit)
         case .take:
@@ -2126,8 +2126,8 @@ struct PathSearch {
     }
 
     private static func _assertion1(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _destination_150 in ([] as [Int]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 90, column: 15, endLine: 90, endColumn: 16, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+        for _destination_0 in ([] as [Int]) {
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 90, column: 15, endLine: 90, endColumn: 16, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_0), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -2138,8 +2138,8 @@ struct PathSearch {
     }
 
     private static func _assertion2(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _destination_150 in ([] as [Int]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 92, column: 19, endLine: 92, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+        for _destination_0 in ([] as [Int]) {
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 92, column: 19, endLine: 92, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_0), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -2150,8 +2150,8 @@ struct PathSearch {
     }
 
     private static func _assertion3(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _destination_150 in ([] as [Int]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 93, column: 19, endLine: 93, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+        for _destination_0 in ([] as [Int]) {
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 93, column: 19, endLine: 93, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_0), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -2162,8 +2162,8 @@ struct PathSearch {
     }
 
     private static func _assertion4(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _destination_150 in ([] as [Int]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 94, column: 19, endLine: 94, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+        for _destination_0 in ([] as [Int]) {
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 94, column: 19, endLine: 94, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_0), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -2174,8 +2174,8 @@ struct PathSearch {
     }
 
     private static func _assertion5(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        for _destination_150 in ([] as [Int]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 95, column: 19, endLine: 95, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+        for _destination_0 in ([] as [Int]) {
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 95, column: 19, endLine: 95, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_0), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -2535,12 +2535,12 @@ struct PathSearch {
 
     fileprivate static func _visitActionCandidates(model _model: PathSearch, _ visit: (Action) throws -> Void) throws {
         do {
-            for ___binder_4_1_20_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                for ___binder_4_1_20_0_4_0_1_1_s0_1 in ([] as [StateSet]) {
-                    for ___binder_4_1_20_0_4_0_1_2_s0_2 in ([] as [StateSet]) {
-                        for ___binder_4_1_20_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
-                            for ___binder_4_1_20_0_4_0_1_4_s0_4 in ([] as [[Bool]]) {
-                                try visit(.find(graph: ___binder_4_1_20_0_4_0_1_0_s0_0, from: ___binder_4_1_20_0_4_0_1_1_s0_1, to: ___binder_4_1_20_0_4_0_1_2_s0_2, within: ___binder_4_1_20_0_4_0_1_3_s0_3, keeping: ___binder_4_1_20_0_4_0_1_4_s0_4))
+            for _graph_0 in ([] as [StateGraph]) {
+                for _from_1 in ([] as [StateSet]) {
+                    for _to_2 in ([] as [StateSet]) {
+                        for _within_3 in ([] as [StateSet]) {
+                            for _keeping_4 in ([] as [[Bool]]) {
+                                try visit(.find(graph: _graph_0, from: _from_1, to: _to_2, within: _within_3, keeping: _keeping_4))
                             }
                         }
                     }
@@ -2549,33 +2549,33 @@ struct PathSearch {
         }
 
         do {
-            for ___binder_4_1_21_0_4_0_1_0_s0_38 in ([] as [StateGraph]) {
-                for ___binder_4_1_21_0_4_0_1_1_s0_39 in ([] as [StateSet]) {
-                    for ___binder_4_1_21_0_4_0_1_2_s0_40 in ([] as [StateSet]) {
-                        try visit(.reach(graph: ___binder_4_1_21_0_4_0_1_0_s0_38, from: ___binder_4_1_21_0_4_0_1_1_s0_39, within: ___binder_4_1_21_0_4_0_1_2_s0_40))
+            for _graph_0 in ([] as [StateGraph]) {
+                for _from_1 in ([] as [StateSet]) {
+                    for _within_2 in ([] as [StateSet]) {
+                        try visit(.reach(graph: _graph_0, from: _from_1, within: _within_2))
                     }
                 }
             }
         }
 
         do {
-            for ___binder_4_1_22_0_4_0_1_0_s0_78 in ([] as [StateGraph]) {
-                for _source_79 in ([] as [Int]) {
-                    for _eligible_80 in ([] as [Set<Int>]) {
-                        try visit(.nearest(graph: ___binder_4_1_22_0_4_0_1_0_s0_78, source: _source_79, eligible: _eligible_80))
+            for _graph_0 in ([] as [StateGraph]) {
+                for _source_1 in ([] as [Int]) {
+                    for _eligible_2 in ([] as [Set<Int>]) {
+                        try visit(.nearest(graph: _graph_0, source: _source_1, eligible: _eligible_2))
                     }
                 }
             }
         }
 
         do {
-            for ___binder_4_1_23_0_4_0_1_0_s0_126 in ([] as [StateGraph]) {
-                for _source_127 in ([] as [Int]) {
-                    for ___binder_4_1_23_0_4_0_1_2_s0_128 in ([] as [[Int]]) {
-                        for ___binder_4_1_23_0_4_0_1_3_s0_129 in ([] as [[Int]]) {
-                            for ___binder_4_1_23_0_4_0_1_4_s0_130 in ([] as [[Int]]) {
-                                for ___binder_4_1_23_0_4_0_1_5_s0_131 in ([] as [[Int]]) {
-                                    try visit(.reuse(graph: ___binder_4_1_23_0_4_0_1_0_s0_126, source: _source_127, queue: ___binder_4_1_23_0_4_0_1_2_s0_128, ends: ___binder_4_1_23_0_4_0_1_3_s0_129, parent: ___binder_4_1_23_0_4_0_1_4_s0_130, via: ___binder_4_1_23_0_4_0_1_5_s0_131))
+            for _graph_0 in ([] as [StateGraph]) {
+                for _source_1 in ([] as [Int]) {
+                    for _queue_2 in ([] as [[Int]]) {
+                        for _ends_3 in ([] as [[Int]]) {
+                            for _parent_4 in ([] as [[Int]]) {
+                                for _via_5 in ([] as [[Int]]) {
+                                    try visit(.reuse(graph: _graph_0, source: _source_1, queue: _queue_2, ends: _ends_3, parent: _parent_4, via: _via_5))
                                 }
                             }
                         }
@@ -2585,8 +2585,8 @@ struct PathSearch {
         }
 
         do {
-            for _destination_150 in ([] as [Int]) {
-                try visit(.prefix(destination: _destination_150))
+            for _destination_0 in ([] as [Int]) {
+                try visit(.prefix(destination: _destination_0))
             }
         }
 
@@ -3017,7 +3017,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("c3616c9cf26f8e006e4259b2017f1f5f4d54da46625b01c92ce207339440748d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("98baa7395ac5dfc5240e3def5bcd73604a33ec7261310789694809c5eaad0ed5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

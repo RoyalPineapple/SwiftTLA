@@ -551,13 +551,13 @@ struct GroupJudge {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, ___binder_4_1_3_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_3_0_4_0_1_1_s0_1: Fairness, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _graph_0: StateGraph, _fairness_1: Fairness, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`load`(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`load`(graph: _graph_0, fairness: _fairness_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -568,13 +568,13 @@ struct GroupJudge {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _group_5: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _group_0: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`judge`(_group_5, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`judge`(_group_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -602,8 +602,8 @@ struct GroupJudge {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
-            return FormalActionCall(name: "load", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_3_0_4_0_1_0_s0_0, { value, out in
+            case .load(graph: let _graph_0, fairness: let _fairness_1):
+            return FormalActionCall(name: "load", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(GroupJudge._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -624,7 +624,7 @@ struct GroupJudge {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_3_0_4_0_1_1_s0_1, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_fairness_1, { value, out in
                             try out.record(GroupJudge._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -644,8 +644,8 @@ struct GroupJudge {
                                 }
                             }
                         })])
-        case .judge(group: let _group_5):
-            return FormalActionCall(name: "judge", arguments: [try SwiftTLA._nativeFormalArgument(_group_5, { value, out in
+        case .judge(group: let _group_0):
+            return FormalActionCall(name: "judge", arguments: [try SwiftTLA._nativeFormalArgument(_group_0, { value, out in
                             try out.members(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
@@ -659,7 +659,7 @@ struct GroupJudge {
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .load:
-            ["__binder_4_1_3_0_4_0_1_0_s0", "__binder_4_1_3_0_4_0_1_1_s0"]
+            ["graph", "fairness"]
         case .judge:
             ["group"]
         }
@@ -679,10 +679,10 @@ struct GroupJudge {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_3_0_4_0_1_0_s0_0: ___binder_4_1_3_0_4_0_1_0_s0_0, ___binder_4_1_3_0_4_0_1_1_s0_1: ___binder_4_1_3_0_4_0_1_1_s0_1, resuming: _cursor, visit)
-        case .judge(group: let _group_5):
-            return try Self._visitSuccessors1(from: self, _group_5: _group_5, resuming: _cursor, visit)
+            case .load(graph: let _graph_0, fairness: let _fairness_1):
+        return try Self._visitSuccessors0(from: self, _graph_0: _graph_0, _fairness_1: _fairness_1, resuming: _cursor, visit)
+        case .judge(group: let _group_0):
+            return try Self._visitSuccessors1(from: self, _group_0: _group_0, resuming: _cursor, visit)
         }
     }
 
@@ -1040,16 +1040,16 @@ struct GroupJudge {
 
     fileprivate static func _visitActionCandidates(model _model: GroupJudge, _ visit: (Action) throws -> Void) throws {
         do {
-            for ___binder_4_1_3_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                for ___binder_4_1_3_0_4_0_1_1_s0_1 in ([] as [Fairness]) {
-                    try visit(.load(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1))
+            for _graph_0 in ([] as [StateGraph]) {
+                for _fairness_1 in ([] as [Fairness]) {
+                    try visit(.load(graph: _graph_0, fairness: _fairness_1))
                 }
             }
         }
 
         do {
-            for _group_5 in ([] as [Set<Int>]) {
-                try visit(.judge(group: _group_5))
+            for _group_0 in ([] as [Set<Int>]) {
+                try visit(.judge(group: _group_0))
             }
         }
 
@@ -1242,7 +1242,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("4a05555a42cc5eeea5500c6facf568bf9340f25001140ca2c0e2f382b53f25ed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("12a89e9ace82013571f0e2b26d02eb126485ef166ff91b512767278f76708f47", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
