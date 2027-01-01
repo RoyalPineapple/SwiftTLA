@@ -75,12 +75,11 @@ extension SwiftEmitter {
     var invariantQueries: String {
         var output = ""
         guard !model.surface.isOwnPart, let authored = model.surface.authoredStruct, model.hasMachine else { return output }
-        let entries = program.behavior.invariants.compactMap { invariant -> Entry? in
-            let ordinal = invariant.id.ordinal
-            let key = program.layout.stateProperties[ordinal].declaration.name
-            guard let claim = authored.invariants[key], let query = claim.query,
-                  let property = propertyCases[invariant.id] else { return nil }
-            return Entry(ordinal: ordinal, getter: claim.getter, property: property, query: query)
+        let entries = properties.enumerated().compactMap { ordinal, property -> Entry? in
+            guard property.kind == .invariant, let claim = authored.invariants[property.name], let query = claim.query else {
+                return nil
+            }
+            return Entry(ordinal: ordinal, getter: claim.getter, property: property.identifier, query: query)
         }
         guard !entries.isEmpty else { return output }
         let owner = model.surface.typeName
@@ -120,7 +119,7 @@ extension SwiftEmitter {
                 }
                 """
             }
-        } else if complete, entries.count == program.behavior.invariants.count {
+        } else if complete, entries.count == properties.count(where: \.isStateInvariant) {
             let checks = direct.map { "if !\(owner)._readInvariant\($0.ordinal)(self) { _all = false }" }.joined(separator: "\n")
             output += """
             \(access)var satisfiesAll: \(nativeBoolType) {

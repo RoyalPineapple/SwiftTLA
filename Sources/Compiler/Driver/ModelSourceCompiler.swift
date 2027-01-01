@@ -401,7 +401,13 @@ package enum ModelSourceCompiler {
         for property in authored.properties where property.role == .invariant && !property.check.readsPrevious {
             surface.invariantLocations[property.name] = invariantLocation?(Syntax(property.declaration))
         }
+        for property in authored.properties {
+            if let label = property.displayLabel { surface.claimDisplayLabels[property.name] = label }
+        }
         for refinement in authored.refinements {
+            if let label = refinement.declaration.name.displayLabel {
+                surface.claimDisplayLabels[refinement.declaration.formalName] = label
+            }
             guard let property = refinement.variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else { continue }
             surface.refinementGetters[refinement.declaration.formalName] = property.identifier.text
         }

@@ -107,7 +107,7 @@ extension SwiftEmitter {
             \(configurationComparison)
         }
         """)
-        let stateDisplayNames = try api.variables.map { variable in
+        let stateDisplayNames = api.variables.map { variable in
             let field = checked.fields[variable.id.index]
             return "\\Self.\(variable.swiftIdentifier): \(String(reflecting: field.name.displayLabel ?? field.name.unescapedSwift))"
         }.joined(separator: ",\n")
@@ -1404,7 +1404,7 @@ extension SwiftEmitter {
     /// Whether a claim asks if an `assert` failed in a step: the check runs that step from the state it asks about.
     var checksAssertions: Bool {
         authoredProcesses.contains { $0.plan?.turnAssertions.isEmpty == false }
-            || program.behavior.invariants.contains { CompilerAssertionName.contains($0.name) }
+            || properties.contains { $0.kind == .assertion }
     }
 
     func authoredMethod(of step: GeneratedMachineAPI.Action.Step) -> MacroCompilation.Method? {
@@ -2032,12 +2032,6 @@ extension SwiftEmitter {
         }
         let constraints = model.surface.authoredStruct?.constraints ?? []
         let transitions = model.surface.authoredStruct?.actionConstraints ?? []
-        func matches(_ clauses: [CompiledClause], _ names: [(formalName: String, swiftName: String)]) -> Bool {
-            clauses.elementsEqual(names) { $0.body.matches(swift: $1.swiftName, formal: $1.formalName) }
-        }
-        guard matches(program.behavior.constraints, constraints), matches(program.behavior.actionConstraints, transitions) else {
-            throw unsupported("the checked constraints do not match the model's declarations")
-        }
         for (clauses, property) in [(constraints, "stateConstraintNames"), (transitions, "actionConstraintNames")] where !clauses.isEmpty {
             let list = try clauses.map { clause -> String in
                 guard let name = model.formalName(ofClaim: clause.formalName) else {
@@ -2087,27 +2081,24 @@ extension SwiftEmitter {
         }
         """)
         var bindsInvariants = false
-        for invariant in program.behavior.invariants {
-            let ordinal = invariant.id.ordinal
-            let property = ".\(propertyCases[invariant.id]!)"
-            var selected = "SwiftTLA._nativeSetContains(checking, \(property))"
+        for (ordinal, property) in properties.enumerated() where property.isStateInvariant {
+            let selector = ".\(property.identifier)"
+            var selected = "SwiftTLA._nativeSetContains(checking, \(selector))"
             let failed: String
-            // An assertion belongs to the point inside a step where it was written. Unlike an @Invariant, it has no
-            // getter on the author's struct: the check runs the author's step and asks whether that assertion failed.
-            let layout = program.layout.stateProperties[ordinal]
-            let function = "_assertion\(ordinal)"
-            if layout.reference == nil, CompilerAssertionName.contains(invariant.name) {
-                guard let declaration = try turnAssertion(named: invariant.name, function: function,
+            if property.kind == .assertion {
+                // An assertion belongs to the point inside a step where it was written. Unlike an @Invariant, it has no
+                // getter on the author's struct: the check runs the author's step and asks whether that assertion failed.
+                let function = "_assertion\(ordinal)"
+                guard let declaration = try turnAssertion(named: property.name, function: function,
                                                           configurationParameters: configurationParameters)
-                        ?? stepAssertion(named: invariant.name, function: function, configurationParameters: configurationParameters)
-                else { throw unsupported("the assertion \(invariant.name) without the author's step") }
+                        ?? stepAssertion(named: property.name, function: function, configurationParameters: configurationParameters)
+                else { throw unsupported("the assertion \(property.name) without the author's step") }
                 bindsInvariants = true
                 declarations += try nativeDeclarations(declaration)
                 failed = "try !Self.\(function)(in: self\(arguments), reading: query)"
             } else {
-                guard let authored = model.surface.authoredStruct, let claim = authored.invariants[layout.declaration.name],
-                      invariant.body.matches(swift: claim.getter, formal: layout.declaration.name) else {
-                    throw unsupported("the checked invariant claim \(invariant.name) has no Swift property")
+                guard let authored = model.surface.authoredStruct, let claim = authored.invariants[property.name] else {
+                    throw unsupported("the invariant \(property.name) has no Swift property")
                 }
                 let needsQuery = authored.reads.contains(claim.getter)
                 if needsQuery { bindsInvariants = true }
@@ -2120,38 +2111,34 @@ extension SwiftEmitter {
                     """)
                     if !needsQuery { value = "Self._readInvariant\(ordinal)(self)" }
                 }
-                selected = "Self._checksInvariant(\(property), named: \(String(reflecting: claim.getter)), in: checking)"
+                selected = "Self._checksInvariant(\(selector), named: \(String(reflecting: claim.getter)), in: checking)"
                 failed = "!\(value)"
             }
-            checks.append("if \(selected), \(failed) { SwiftTLA._appendNativeOutcome(&result, \(property)) }")
+            checks.append("if \(selected), \(failed) { SwiftTLA._appendNativeOutcome(&result, \(selector)) }")
         }
         func review(_ checks: [String], sharing: Bool) -> String {
             guard !checks.isEmpty else { return "return []" }
             return (sharing ? bind("self") : "") + "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result"
         }
         declarations += try nativeDeclarations("""
-        public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
+        public static var invariantProperties: [Property] { \(propertyCases(where: \.isStateInvariant)) }
         public func violatedInvariants(\(checking), atLevel level: \(nativeIntType), \(reading)) throws -> [Property] {
             \(review(checks, sharing: bindsInvariants))
         }
         """)
         var bindsReachability = false
         var reachabilityChecks: [String] = []
-        for property in program.behavior.reachabilityProperties {
-            let layout = program.layout.stateProperties[property.id.ordinal]
-            guard let authored = model.surface.authoredStruct, let claim = authored.reachable[layout.declaration.name],
-                  property.body.matches(swift: claim.getter, formal: layout.declaration.name) else {
-                throw unsupported("the checked reachable claim \(property.name) has no Swift property")
+        for property in properties where property.kind == .reachable {
+            guard let authored = model.surface.authoredStruct, let claim = authored.reachable[property.name] else {
+                throw unsupported("the reachable claim \(property.name) has no Swift property")
             }
             if authored.reads.contains(claim.getter) { bindsReachability = true }
             let value = authored.reads.expression(claim.getter, on: "self", query: "query")
-            reachabilityChecks.append(
-                "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[property.id]!)), \(value) "
-                + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[property.id]!)) }")
+            reachabilityChecks.append("if SwiftTLA._nativeSetContains(checking, .\(property.identifier)), \(value) "
+                + "{ SwiftTLA._appendNativeOutcome(&result, .\(property.identifier)) }")
         }
         declarations += try nativeDeclarations("""
-        public static var reachabilityProperties: [Property] { \
-        [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
+        public static var reachabilityProperties: [Property] { \(propertyCases { $0.kind == .reachable }) }
         public func matchedReachabilityProperties(\(checking), \(reading)) throws -> [Property] {
             \(review(reachabilityChecks, sharing: bindsReachability))
         }

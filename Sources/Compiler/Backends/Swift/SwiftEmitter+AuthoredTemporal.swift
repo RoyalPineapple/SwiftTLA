@@ -14,7 +14,7 @@ extension SwiftEmitter {
             throw unsupported("a temporal claim that is no property of the author's struct")
         }
         let function = "_temporal\(property.id.ordinal)"
-        let propertyCase = propertyCases[property.id]!
+        let propertyCase = try propertyCase(named: declared ?? property.name)
         let bound = property.bindings.map { binder($0.binder) }
         let inputs: String?
         if let labels = declared.flatMap({ authored.temporalLabels[$0] }) ?? authored.temporalLabels[property.name] {

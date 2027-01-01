@@ -4,47 +4,40 @@ import SwiftSyntax
 import SwiftTLA
 
 extension SwiftEmitter {
+    /// The `Property` enum and what the checker and reports read about each case: its name in TLC's output, the name a
+    /// report shows, the author's Swift getter and where an invariant is written.
     func propertyIdentityDeclarations() throws -> [DeclSyntax] {
-        let properties = program.layout.properties
-        let names = properties.map(model.formalName(of:))
-        let identifiers = properties.map { propertyCases[$0.id]! }
-        let cases = identifiers.map { "case \($0)" }.joined(separator: "\n")
-        let projections = zip(identifiers, names).map {
-            ".\($0.0): \(String(reflecting: $0.1))"
-        }.joined(separator: ",\n")
-        let displayNames = properties.map { program.layout.propertyDisplayName($0.id) ?? $0.declaration.name }
-        let displayProjections = zip(identifiers, displayNames).map {
-            ".\($0.0): \(String(reflecting: $0.1))"
-        }.joined(separator: ",\n")
-        let swiftNames = model.surface.authoredStruct?.claimSwiftNames ?? [:]
-        let swiftNameProjections = properties.compactMap { property -> String? in
-            guard let swiftName = swiftNames[property.declaration.name] else { return nil }
-            return ".\(propertyCases[property.id]!): \(String(reflecting: swiftName))"
+        /// The entries of a dictionary literal from each property to `value`, leaving out the properties without one.
+        func entries(_ value: (ModelProperty) -> String?) -> [String] {
+            properties.compactMap { property in value(property).map { ".\(property.identifier): \($0)" } }
         }
-        let locations = properties.compactMap { property -> String? in
-            guard property.declaration.kind == .invariant,
-                  let location = model.surface.invariantLocations[property.declaration.name] else { return nil }
-            return ".\(propertyCases[property.id]!): \(location)"
+        func dictionary(_ entries: [String]) -> String {
+            entries.isEmpty ? "[:]" : "[" + entries.joined(separator: ",\n") + "]"
+        }
+        let swiftNames = model.surface.authoredStruct?.claimSwiftNames ?? [:]
+        let cases = properties.map { "case \($0.identifier)" }.joined(separator: "\n")
+        let locations = entries { property in
+            property.kind == .invariant ? model.surface.invariantLocations[property.name] : nil
         }
         var declarations = try nativeDeclarations("""
         public enum Property: Hashable, CaseIterable, Sendable {
             \(cases)
         }
         public static var formalPropertyNames: [Property: \(nativeStringType)] {
-            [\(identifiers.isEmpty ? ":" : projections)]
+            \(dictionary(entries { String(reflecting: $0.formalName) }))
         }
         public static var propertyDisplayNames: [Property: \(nativeStringType)] {
-            [\(identifiers.isEmpty ? ":" : displayProjections)]
+            \(dictionary(entries { String(reflecting: $0.displayName) }))
         }
         public static var claimSwiftNames: [Property: \(nativeStringType)] {
-            [\(swiftNameProjections.isEmpty ? ":" : swiftNameProjections.joined(separator: ",\n"))]
+            \(dictionary(entries { swiftNames[$0.name].map { String(reflecting: $0) } }))
         }
         """)
         declarations += try valueSymmetryDeclarations()
         if !locations.isEmpty {
             declarations += try nativeDeclarations("""
             public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-                [\(locations.joined(separator: ",\n"))]
+                \(dictionary(locations))
             }
             """)
         }
@@ -218,7 +211,7 @@ extension SwiftEmitter {
         }
         if model.supportsPublicActions {
             // Each public field is written from the author's stored value by its checked type.
-            let publicFields = try model.api.variables.map { field in
+            let publicFields = model.api.variables.map { field in
                 let name = model.formalName(of: field.id)
                 let type = checked.fields[field.id.index].type
                 return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, "

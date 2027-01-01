@@ -1,4 +1,3 @@
-import Foundation
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftBasicFormat
@@ -30,7 +29,8 @@ struct SwiftEmitter {
     let ownerQueries: Bool
     /// The steps whose enabledness the generated machine answers.
     let enabledSteps: Set<GeneratedMachineAPI.Action.Step>
-    let propertyCases: [PropertyID: String]
+    /// The claims the machine reports, in the order of its `Property` enum.
+    let properties: [ModelProperty]
     /// The name the machine gives each field it keeps, by checked field.
     private let variableNames: [FieldID: String]
     /// The slots the lowered program lays out that the gate keeps no field for: the outputs of a model that holds a
@@ -184,10 +184,7 @@ struct SwiftEmitter {
         self.ownerQueries = ownerQueries
         self.model = model
         let program = model.program
-        let properties = program.layout.properties
-        let identifiers = GeneratedMachineAPI.generatedIdentifiers(
-            properties.map { $0.declaration.name }, fallback: "property")
-        propertyCases = Dictionary(uniqueKeysWithValues: zip(properties.map(\.id), identifiers))
+        properties = model.properties()
         enabledSteps = model.enabledSteps
         let types = sharedTypes ?? NativeTypeDeclarations(model: model)
         typeDeclarations = types
@@ -219,10 +216,12 @@ struct SwiftEmitter {
         try shared.declarations.flatMap(nativeDeclarations)
     }
 
-    /// The case of `Property` that names `id`.
-    func propertyCase(_ id: PropertyID) throws -> String {
-        guard let name = propertyCases[id] else { throw unsupported("a property the layout does not hold") }
-        return name
+    /// The case of `Property` for the claim the author declared as `name`.
+    func propertyCase(named name: String) throws -> String {
+        guard let property = properties.first(where: { $0.name == name }) else {
+            throw unsupported("a property the gate did not check: \(name)")
+        }
+        return property.identifier
     }
 
     func unsupported(_ operation: String) -> CompilationDiagnostic {

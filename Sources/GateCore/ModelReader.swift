@@ -1640,7 +1640,15 @@ struct ModelReader {
         }
         func readTemporal(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
             guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
-            let parameters = try domains(header.parameters(of: function, in: declaration))
+            let inputs = header.parameters(of: function, in: declaration)
+            let parameters = try domains(inputs)
+            // TLA+ binds a claim's parameters once, before the run; a domain that read state would change along it.
+            for (parameter, input) in zip(parameters, inputs) {
+                if case .members(let values) = parameter.domain, !readsOnlyValues(values) {
+                    throw expressions.refuse(input.syntax, "A `@Temporal` parameter's values come from constants and settings, "
+                        + "not state: a claim about the whole run binds its parameters once, before the run starts.")
+                }
+            }
             temporals.append(
                 .init(name: check.name, parameters: parameters, shape: try shape(body.statements, function.name),
                     span: expressions.span(function)))
