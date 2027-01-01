@@ -163,13 +163,13 @@ extension SwiftEmitter {
         var loops: [String] = []
         for (ordinal, process) in authoredProcesses.enumerated() where process.family != nil {
             guard let plan = process.plan, let action = model.processTurnActions[ordinal].first,
-                  let binding = program[action.compiledAction].bindings.first, let fields = keptFields(for: ordinal)
+                  let binding = action.bindings.first, let fields = keptFields(for: ordinal)
             else { throw unsupported("a process family without a checked domain") }
-            let values = try authoredDomain(binding, of: program[action.compiledAction], loaded: "_model").values
-            let member = binder(binding.binder)
+            let values = try authoredDomain(binding, of: action, loaded: "_model").values
+            let member = argumentName(binding)
             let entry = plan.entry.map { process.positions.cases[$0].name } ?? "finished"
             let writes = try fields.map { field in
-                guard let key = processKey(binding.binder) else {
+                guard let key = processKey(binding) else {
                     throw unsupported("a saved process field without its family key")
                 }
                 return "_model.\(localPath)\(field.property)[\(key)] = \(field.start)"
@@ -204,16 +204,16 @@ extension SwiftEmitter {
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
         for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "_model." + name) }
         return try model.insideTurnActions.enumerated().map { index, action in
-            guard let place = authoredMethod(of: action.compiledAction)?.turn,
+            guard let place = authoredMethod(of: action.step)?.turn,
                   let plan = authoredProcesses[place.process].plan else { throw unsupported("a site without a process") }
             let process = authoredProcesses[place.process]
             let turn = plan.turns[place.index]
             let suffix = positionSuffix(of: place.process)
             let slot = "_swiftTLAPosition" + suffix
             let here = position(place.index, of: place.process)
-            let binding = action.bindings.first?.binder
-            let key = binding.map { "[\(binder($0))]" } ?? ""
-            let bind = binding.map { "(\(action.bindings[0].argumentPrefix)let \(binder($0)))" } ?? ""
+            let binding = action.bindings.first
+            let key = binding.map { "[\(argumentName($0))]" } ?? ""
+            let bind = binding.map { "(\($0.argumentPrefix)let \(argumentName($0)))" } ?? ""
             let pattern = hasTurnBindings ? ".\(action.swiftIdentifier)" + bind : String(index + 1)
             var writes: [VariableID: String] = [:]
             if let slots = process.procedureSlots {
@@ -303,13 +303,12 @@ extension SwiftEmitter {
     func familyTurnSource() throws -> String {
         guard hasTurnBindings, locatesPosition, keptFields() != nil else { return "" }
         let visits = try model.insideTurnActions.enumerated().map { index, action in
-            let step = program[action.compiledAction]
             let name = action.swiftIdentifier
             let site = index + 1
-            guard let input = action.bindings.first, let binding = step.bindings.first else {
+            guard let input = action.bindings.first else {
                 return "_turns.append(.init(site: \(site), action: .\(name)))"
             }
-            let values = try authoredDomain(binding, of: step, loaded: "_model").values
+            let values = try authoredDomain(input, of: action, loaded: "_model").values
             return """
                 for _id in \(values) {
                     _turns.append(.init(site: \(site), action: .\(name)(\(input.argumentPrefix)_id)))

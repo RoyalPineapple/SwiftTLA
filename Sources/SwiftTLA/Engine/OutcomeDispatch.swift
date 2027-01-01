@@ -653,13 +653,13 @@ package struct OutcomeDispatch {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _succeeds_2: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _succeeds_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`visit`(succeeds: _succeeds_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`visit`(succeeds: _succeeds_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -717,8 +717,8 @@ package struct OutcomeDispatch {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .visit(succeeds: let _succeeds_2):
-            return FormalActionCall(name: "visit", arguments: [try SwiftTLA._nativeFormalArgument(_succeeds_2, { value, out in
+            case .visit(succeeds: let _succeeds_0):
+            return FormalActionCall(name: "visit", arguments: [try SwiftTLA._nativeFormalArgument(_succeeds_0, { value, out in
                             try out.boolean(value)
                         })])
         case .finish:
@@ -745,8 +745,8 @@ package struct OutcomeDispatch {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .visit(succeeds: let _succeeds_2):
-        return try Self._visitSuccessors0(from: self, _succeeds_2: _succeeds_2, configuration: configuration, resuming: _cursor, visit)
+            case .visit(succeeds: let _succeeds_0):
+        return try Self._visitSuccessors0(from: self, _succeeds_0: _succeeds_0, configuration: configuration, resuming: _cursor, visit)
         case .finish:
             return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
@@ -1094,9 +1094,9 @@ package struct OutcomeDispatch {
                                 on _load: @autoclosure () throws -> OutcomeDispatch,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .visit(succeeds: let _succeeds_2):
+        case .visit(succeeds: let _succeeds_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
+            guard _model._swiftTLADomain_visit_0(contains: _succeeds_0) else {
                 _refusals?.record("succeeds is not one of its @In values")
                 return false
             }
@@ -1108,8 +1108,8 @@ package struct OutcomeDispatch {
 
     fileprivate static func _visitActionCandidates(model _model: OutcomeDispatch, _ visit: (Action) throws -> Void) throws {
         do {
-            for _succeeds_2 in _model._swiftTLADomain_visit_0() {
-                try visit(.visit(succeeds: _succeeds_2))
+            for _succeeds_0 in _model._swiftTLADomain_visit_0() {
+                try visit(.visit(succeeds: _succeeds_0))
             }
         }
 
@@ -1383,7 +1383,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("3a51ef6d53d50d36a36c33c3a434e82337364a90b88f493d98c8107f913ca823", _build, [])
+        return ("bfc5903330ee99e7af62436c03f2e7ec976fb030f9aaa96f0607cc962ce21689", _build, [])
     }
 
     @_documentation(visibility: internal)

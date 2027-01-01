@@ -29,4 +29,10 @@ extension SwiftEmitter {
     /// A state where no step can be taken is a deadlock, unless the model has no steps at all: a model with state and no
     /// steps is checked on its starting states.
     var checksDeadlock: Bool { !checked.actions.isEmpty }
+
+    /// The case of the generated `Action` enum for the checked action at `index` (into `checked.actions`), with the
+    /// argument label of each of its parameters; nil for a held member's operation, which is the member's own case.
+    func actionCase(of index: Int) -> GeneratedMachineAPI.Action? {
+        model.api.actions.first { $0.checkedIndex == index }
+    }
 }

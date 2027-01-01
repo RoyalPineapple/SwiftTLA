@@ -1886,162 +1886,162 @@ struct Checker {
                                 on _load: @autoclosure () throws -> Checker,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .scopes(finite: let _finite_11, moves: let _moves_13):
+        case .scopes(finite: let _finite_0, moves: let _moves_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_scopes_0(contains: _finite_11) else {
+            guard _model._swiftTLADomain_scopes_0(contains: _finite_0) else {
                 _refusals?.record("finite is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_scopes_1(contains: _moves_13) else {
+            guard _model._swiftTLADomain_scopes_1(contains: _moves_1) else {
                 _refusals?.record("moves is not one of its @In values")
                 return false
             }
             return true
-        case .arrive(changed: let _changed_15, containsGoal: let _containsGoal_17, permitted: let _permitted_19):
+        case .arrive(changed: let _changed_0, containsGoal: let _containsGoal_1, permitted: let _permitted_2):
             let _model = try _load()
-            guard _model._swiftTLADomain_arrive_0(contains: _changed_15) else {
+            guard _model._swiftTLADomain_arrive_0(contains: _changed_0) else {
                 _refusals?.record("changed is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_arrive_1(contains: _containsGoal_17) else {
+            guard _model._swiftTLADomain_arrive_1(contains: _containsGoal_1) else {
                 _refusals?.record("containsGoal is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_arrive_2(contains: _permitted_19) else {
+            guard _model._swiftTLADomain_arrive_2(contains: _permitted_2) else {
                 _refusals?.record("permitted is not one of its @In values")
                 return false
             }
             return true
-        case .constraint(holds: let _holds_21):
+        case .constraint(holds: let _holds_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_constraint_0(contains: _holds_21) else {
+            guard _model._swiftTLADomain_constraint_0(contains: _holds_0) else {
                 _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
-        case .identity(seen: let _seen_22, moved: let _moved_24):
+        case .identity(seen: let _seen_0, moved: let _moved_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_identity_0(contains: _seen_22) else {
+            guard _model._swiftTLADomain_identity_0(contains: _seen_0) else {
                 _refusals?.record("seen is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_identity_1(contains: _moved_24) else {
+            guard _model._swiftTLADomain_identity_1(contains: _moved_1) else {
                 _refusals?.record("moved is not one of its @In values")
                 return false
             }
             return true
-        case .observedBoundary(failed: let _failed_25, leading: let _leading_27):
+        case .observedBoundary(failed: let _failed_0, leading: let _leading_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedBoundary_0(contains: _failed_25) else {
+            guard _model._swiftTLADomain_observedBoundary_0(contains: _failed_0) else {
                 _refusals?.record("failed is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_observedBoundary_1(contains: _leading_27) else {
+            guard _model._swiftTLADomain_observedBoundary_1(contains: _leading_1) else {
                 _refusals?.record("leading is not one of its @In values")
                 return false
             }
             return true
-        case .observedGoals(found: let _found_29):
+        case .observedGoals(found: let _found_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedGoals_0(contains: _found_29) else {
+            guard _model._swiftTLADomain_observedGoals_0(contains: _found_0) else {
                 _refusals?.record("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(broken: let _broken_31):
+        case .safety(broken: let _broken_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _broken_31) else {
+            guard _model._swiftTLADomain_safety_0(contains: _broken_0) else {
                 _refusals?.record("broken is not one of its @In values")
                 return false
             }
             return true
-        case .checkedStop(stopped: let _stopped_33):
+        case .checkedStop(stopped: let _stopped_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_33) else {
+            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_0) else {
                 _refusals?.record("stopped is not one of its @In values")
                 return false
             }
             return true
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_35, stoppedWithout: let _stoppedWithout_37):
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_0, stoppedWithout: let _stoppedWithout_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_35) else {
+            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_0) else {
                 _refusals?.record("stoppedWithMoves is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_37) else {
+            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_1) else {
                 _refusals?.record("stoppedWithout is not one of its @In values")
                 return false
             }
             return true
-        case .stepped(taken: let _taken_39):
+        case .stepped(taken: let _taken_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_stepped_0(contains: _taken_39) else {
+            guard _model._swiftTLADomain_stepped_0(contains: _taken_0) else {
                 _refusals?.record("taken is not one of its @In values")
                 return false
             }
             return true
-        case .analyze(input: let _input_41, formula: let _formula_42, safetyPrefixes: let _safetyPrefixes_44, fairnessAvailable: let _fairnessAvailable_46):
+        case .analyze(input: let _input_0, formula: let _formula_1, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
             let _model = try _load()
-            guard _model._swiftTLADomain_analyze_0(contains: _input_41) else {
+            guard _model._swiftTLADomain_analyze_0(contains: _input_0) else {
                 _refusals?.record("input is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_analyze_1(contains: _formula_42) else {
+            guard _model._swiftTLADomain_analyze_1(contains: _formula_1) else {
                 _refusals?.record("formula is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_analyze_2(contains: _safetyPrefixes_44) else {
+            guard _model._swiftTLADomain_analyze_2(contains: _safetyPrefixes_2) else {
                 _refusals?.record("safetyPrefixes is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_analyze_3(contains: _fairnessAvailable_46) else {
+            guard _model._swiftTLADomain_analyze_3(contains: _fairnessAvailable_3) else {
                 _refusals?.record("fairnessAvailable is not one of its @In values")
                 return false
             }
             return true
-        case .observedLeaf(node: let _node_48):
+        case .observedLeaf(node: let _node_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedLeaf_0(contains: _node_48) else {
+            guard _model._swiftTLADomain_observedLeaf_0(contains: _node_0) else {
                 _refusals?.record("node is not one of its @In values")
                 return false
             }
             return true
-        case .observedPrefix(prefix: let _prefix_50):
+        case .observedPrefix(prefix: let _prefix_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_observedPrefix_0(contains: _prefix_50) else {
+            guard _model._swiftTLADomain_observedPrefix_0(contains: _prefix_0) else {
                 _refusals?.record("prefix is not one of its @In values")
                 return false
             }
             return true
-        case .checkedPrefix(trace: let _trace_52, boundary: let _boundary_53):
+        case .checkedPrefix(trace: let _trace_0, boundary: let _boundary_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_checkedPrefix_0(contains: _trace_52) else {
+            guard _model._swiftTLADomain_checkedPrefix_0(contains: _trace_0) else {
                 _refusals?.record("trace is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_checkedPrefix_1(contains: _boundary_53) else {
+            guard _model._swiftTLADomain_checkedPrefix_1(contains: _boundary_1) else {
                 _refusals?.record("boundary is not one of its @In values")
                 return false
             }
             return true
-        case .judged(status: let _status_55, trace: let _trace_57):
+        case .judged(status: let _status_0, trace: let _trace_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_judged_0(contains: _status_55) else {
+            guard _model._swiftTLADomain_judged_0(contains: _status_0) else {
                 _refusals?.record("status is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_judged_1(contains: _trace_57) else {
+            guard _model._swiftTLADomain_judged_1(contains: _trace_1) else {
                 _refusals?.record("trace is not one of its @In values")
                 return false
             }
             return true
-        case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_59, projected: let ___binder_4_1_56_0_4_0_1_1_s0_60):
+        case .sealed(graph: let _graph_0, projected: let _projected_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_sealed_0(contains: ___binder_4_1_56_0_4_0_1_0_s0_59) else {
+            guard _model._swiftTLADomain_sealed_0(contains: _graph_0) else {
                 _refusals?.record("graph is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_sealed_1(contains: ___binder_4_1_56_0_4_0_1_1_s0_60) else {
+            guard _model._swiftTLADomain_sealed_1(contains: _projected_1) else {
                 _refusals?.record("projected is not one of its @In values")
                 return false
             }
@@ -2053,9 +2053,9 @@ struct Checker {
 
     fileprivate static func _visitActionCandidates(model _model: Checker, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
-            for _finite_11 in _model._swiftTLADomain_scopes_0() {
-                for _moves_13 in _model._swiftTLADomain_scopes_1() {
-                    try visit(.scopes(finite: _finite_11, moves: _moves_13))
+            for _finite_0 in _model._swiftTLADomain_scopes_0() {
+                for _moves_1 in _model._swiftTLADomain_scopes_1() {
+                    try visit(.scopes(finite: _finite_0, moves: _moves_1))
                 }
             }
         }
@@ -2065,25 +2065,25 @@ struct Checker {
         }
 
         do {
-            for _changed_15 in _model._swiftTLADomain_arrive_0() {
-                for _containsGoal_17 in _model._swiftTLADomain_arrive_1() {
-                    for _permitted_19 in _model._swiftTLADomain_arrive_2() {
-                        try visit(.arrive(changed: _changed_15, containsGoal: _containsGoal_17, permitted: _permitted_19))
+            for _changed_0 in _model._swiftTLADomain_arrive_0() {
+                for _containsGoal_1 in _model._swiftTLADomain_arrive_1() {
+                    for _permitted_2 in _model._swiftTLADomain_arrive_2() {
+                        try visit(.arrive(changed: _changed_0, containsGoal: _containsGoal_1, permitted: _permitted_2))
                     }
                 }
             }
         }
 
         do {
-            for _holds_21 in _model._swiftTLADomain_constraint_0() {
-                try visit(.constraint(holds: _holds_21))
+            for _holds_0 in _model._swiftTLADomain_constraint_0() {
+                try visit(.constraint(holds: _holds_0))
             }
         }
 
         do {
-            for _seen_22 in _model._swiftTLADomain_identity_0() {
-                for _moved_24 in _model._swiftTLADomain_identity_1() {
-                    try visit(.identity(seen: _seen_22, moved: _moved_24))
+            for _seen_0 in _model._swiftTLADomain_identity_0() {
+                for _moved_1 in _model._swiftTLADomain_identity_1() {
+                    try visit(.identity(seen: _seen_0, moved: _moved_1))
                 }
             }
         }
@@ -2093,22 +2093,22 @@ struct Checker {
         }
 
         do {
-            for _failed_25 in _model._swiftTLADomain_observedBoundary_0() {
-                for _leading_27 in _model._swiftTLADomain_observedBoundary_1() {
-                    try visit(.observedBoundary(failed: _failed_25, leading: _leading_27))
+            for _failed_0 in _model._swiftTLADomain_observedBoundary_0() {
+                for _leading_1 in _model._swiftTLADomain_observedBoundary_1() {
+                    try visit(.observedBoundary(failed: _failed_0, leading: _leading_1))
                 }
             }
         }
 
         do {
-            for _found_29 in _model._swiftTLADomain_observedGoals_0() {
-                try visit(.observedGoals(found: _found_29))
+            for _found_0 in _model._swiftTLADomain_observedGoals_0() {
+                try visit(.observedGoals(found: _found_0))
             }
         }
 
         do {
-            for _broken_31 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(broken: _broken_31))
+            for _broken_0 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(broken: _broken_0))
             }
         }
 
@@ -2117,8 +2117,8 @@ struct Checker {
         }
 
         do {
-            for _stopped_33 in _model._swiftTLADomain_checkedStop_0() {
-                try visit(.checkedStop(stopped: _stopped_33))
+            for _stopped_0 in _model._swiftTLADomain_checkedStop_0() {
+                try visit(.checkedStop(stopped: _stopped_0))
             }
         }
 
@@ -2127,25 +2127,25 @@ struct Checker {
         }
 
         do {
-            for _stoppedWithMoves_35 in _model._swiftTLADomain_expanded_0() {
-                for _stoppedWithout_37 in _model._swiftTLADomain_expanded_1() {
-                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_35, stoppedWithout: _stoppedWithout_37))
+            for _stoppedWithMoves_0 in _model._swiftTLADomain_expanded_0() {
+                for _stoppedWithout_1 in _model._swiftTLADomain_expanded_1() {
+                    try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_0, stoppedWithout: _stoppedWithout_1))
                 }
             }
         }
 
         do {
-            for _taken_39 in _model._swiftTLADomain_stepped_0() {
-                try visit(.stepped(taken: _taken_39))
+            for _taken_0 in _model._swiftTLADomain_stepped_0() {
+                try visit(.stepped(taken: _taken_0))
             }
         }
 
         do {
-            for _input_41 in _model._swiftTLADomain_analyze_0() {
-                for _formula_42 in _model._swiftTLADomain_analyze_1() {
-                    for _safetyPrefixes_44 in _model._swiftTLADomain_analyze_2() {
-                        for _fairnessAvailable_46 in _model._swiftTLADomain_analyze_3() {
-                            try visit(.analyze(input: _input_41, formula: _formula_42, safetyPrefixes: _safetyPrefixes_44, fairnessAvailable: _fairnessAvailable_46))
+            for _input_0 in _model._swiftTLADomain_analyze_0() {
+                for _formula_1 in _model._swiftTLADomain_analyze_1() {
+                    for _safetyPrefixes_2 in _model._swiftTLADomain_analyze_2() {
+                        for _fairnessAvailable_3 in _model._swiftTLADomain_analyze_3() {
+                            try visit(.analyze(input: _input_0, formula: _formula_1, safetyPrefixes: _safetyPrefixes_2, fairnessAvailable: _fairnessAvailable_3))
                         }
                     }
                 }
@@ -2153,37 +2153,37 @@ struct Checker {
         }
 
         do {
-            for _node_48 in _model._swiftTLADomain_observedLeaf_0() {
-                try visit(.observedLeaf(node: _node_48))
+            for _node_0 in _model._swiftTLADomain_observedLeaf_0() {
+                try visit(.observedLeaf(node: _node_0))
             }
         }
 
         do {
-            for _prefix_50 in _model._swiftTLADomain_observedPrefix_0() {
-                try visit(.observedPrefix(prefix: _prefix_50))
+            for _prefix_0 in _model._swiftTLADomain_observedPrefix_0() {
+                try visit(.observedPrefix(prefix: _prefix_0))
             }
         }
 
         do {
-            for _trace_52 in _model._swiftTLADomain_checkedPrefix_0() {
-                for _boundary_53 in _model._swiftTLADomain_checkedPrefix_1() {
-                    try visit(.checkedPrefix(trace: _trace_52, boundary: _boundary_53))
+            for _trace_0 in _model._swiftTLADomain_checkedPrefix_0() {
+                for _boundary_1 in _model._swiftTLADomain_checkedPrefix_1() {
+                    try visit(.checkedPrefix(trace: _trace_0, boundary: _boundary_1))
                 }
             }
         }
 
         do {
-            for _status_55 in _model._swiftTLADomain_judged_0() {
-                for _trace_57 in _model._swiftTLADomain_judged_1() {
-                    try visit(.judged(status: _status_55, trace: _trace_57))
+            for _status_0 in _model._swiftTLADomain_judged_0() {
+                for _trace_1 in _model._swiftTLADomain_judged_1() {
+                    try visit(.judged(status: _status_0, trace: _trace_1))
                 }
             }
         }
 
         do {
-            for ___binder_4_1_56_0_4_0_1_0_s0_59 in _model._swiftTLADomain_sealed_0() {
-                for ___binder_4_1_56_0_4_0_1_1_s0_60 in _model._swiftTLADomain_sealed_1() {
-                    try visit(.sealed(graph: ___binder_4_1_56_0_4_0_1_0_s0_59, projected: ___binder_4_1_56_0_4_0_1_1_s0_60))
+            for _graph_0 in _model._swiftTLADomain_sealed_0() {
+                for _projected_1 in _model._swiftTLADomain_sealed_1() {
+                    try visit(.sealed(graph: _graph_0, projected: _projected_1))
                 }
             }
         }
@@ -2240,8 +2240,8 @@ struct Checker {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .scopes(finite: let _finite_11, moves: let _moves_13):
-            return FormalActionCall(name: "scopes", arguments: [try SwiftTLA._nativeFormalArgument(_finite_11, { value, out in
+        case .scopes(finite: let _finite_0, moves: let _moves_1):
+            return FormalActionCall(name: "scopes", arguments: [try SwiftTLA._nativeFormalArgument(_finite_0, { value, out in
                             try out.record(Checker._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2252,7 +2252,7 @@ struct Checker {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_moves_13, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_moves_1, { value, out in
                             try out.record(Checker._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2266,8 +2266,8 @@ struct Checker {
                         })])
         case .start:
             return FormalActionCall(name: "start", arguments: [])
-        case .arrive(changed: let _changed_15, containsGoal: let _containsGoal_17, permitted: let _permitted_19):
-            return FormalActionCall(name: "arrive", arguments: [try SwiftTLA._nativeFormalArgument(_changed_15, { value, out in
+        case .arrive(changed: let _changed_0, containsGoal: let _containsGoal_1, permitted: let _permitted_2):
+            return FormalActionCall(name: "arrive", arguments: [try SwiftTLA._nativeFormalArgument(_changed_0, { value, out in
                             try out.record(Checker._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2278,7 +2278,7 @@ struct Checker {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_containsGoal_17, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_containsGoal_1, { value, out in
                             try out.record(Checker._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2289,27 +2289,27 @@ struct Checker {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_permitted_19, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_permitted_2, { value, out in
                             try out.boolean(value)
                         })])
-        case .constraint(holds: let _holds_21):
-            return FormalActionCall(name: "constraint", arguments: [try SwiftTLA._nativeFormalArgument(_holds_21, { value, out in
+        case .constraint(holds: let _holds_0):
+            return FormalActionCall(name: "constraint", arguments: [try SwiftTLA._nativeFormalArgument(_holds_0, { value, out in
                             try out.boolean(value)
                         })])
-        case .identity(seen: let _seen_22, moved: let _moved_24):
-            return FormalActionCall(name: "identity", arguments: [try SwiftTLA._nativeFormalArgument(_seen_22, { value, out in
+        case .identity(seen: let _seen_0, moved: let _moved_1):
+            return FormalActionCall(name: "identity", arguments: [try SwiftTLA._nativeFormalArgument(_seen_0, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_moved_24, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_moved_1, { value, out in
                             try out.boolean(value)
                         })])
         case .probed:
             return FormalActionCall(name: "probed", arguments: [])
-        case .observedBoundary(failed: let _failed_25, leading: let _leading_27):
-            return FormalActionCall(name: "observedBoundary", arguments: [try SwiftTLA._nativeFormalArgument(_failed_25, { value, out in
+        case .observedBoundary(failed: let _failed_0, leading: let _leading_1):
+            return FormalActionCall(name: "observedBoundary", arguments: [try SwiftTLA._nativeFormalArgument(_failed_0, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(_leading_27, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_leading_1, { value, out in
                             try out.record(Checker._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2321,8 +2321,8 @@ struct Checker {
                                 }
                             }
                         })])
-        case .observedGoals(found: let _found_29):
-            return FormalActionCall(name: "observedGoals", arguments: [try SwiftTLA._nativeFormalArgument(_found_29, { value, out in
+        case .observedGoals(found: let _found_0):
+            return FormalActionCall(name: "observedGoals", arguments: [try SwiftTLA._nativeFormalArgument(_found_0, { value, out in
                             try out.record(Checker._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2334,8 +2334,8 @@ struct Checker {
                                 }
                             }
                         })])
-        case .safety(broken: let _broken_31):
-            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_broken_31, { value, out in
+        case .safety(broken: let _broken_0):
+            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_broken_0, { value, out in
                             try out.record(Checker._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2349,24 +2349,24 @@ struct Checker {
                         })])
         case .evaluationFailed:
             return FormalActionCall(name: "evaluationFailed", arguments: [])
-        case .checkedStop(stopped: let _stopped_33):
-            return FormalActionCall(name: "checkedStop", arguments: [try SwiftTLA._nativeFormalArgument(_stopped_33, { value, out in
+        case .checkedStop(stopped: let _stopped_0):
+            return FormalActionCall(name: "checkedStop", arguments: [try SwiftTLA._nativeFormalArgument(_stopped_0, { value, out in
                             try out.boolean(value)
                         })])
         case .initialsDone:
             return FormalActionCall(name: "initialsDone", arguments: [])
-        case .expanded(stoppedWithMoves: let _stoppedWithMoves_35, stoppedWithout: let _stoppedWithout_37):
-            return FormalActionCall(name: "expanded", arguments: [try SwiftTLA._nativeFormalArgument(_stoppedWithMoves_35, { value, out in
+        case .expanded(stoppedWithMoves: let _stoppedWithMoves_0, stoppedWithout: let _stoppedWithout_1):
+            return FormalActionCall(name: "expanded", arguments: [try SwiftTLA._nativeFormalArgument(_stoppedWithMoves_0, { value, out in
                             try out.boolean(value)
-                        }), try SwiftTLA._nativeFormalArgument(_stoppedWithout_37, { value, out in
-                            try out.boolean(value)
-                        })])
-        case .stepped(taken: let _taken_39):
-            return FormalActionCall(name: "stepped", arguments: [try SwiftTLA._nativeFormalArgument(_taken_39, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_stoppedWithout_1, { value, out in
                             try out.boolean(value)
                         })])
-        case .analyze(input: let _input_41, formula: let _formula_42, safetyPrefixes: let _safetyPrefixes_44, fairnessAvailable: let _fairnessAvailable_46):
-            return FormalActionCall(name: "analyze", arguments: [try SwiftTLA._nativeFormalArgument(_input_41, { value, out in
+        case .stepped(taken: let _taken_0):
+            return FormalActionCall(name: "stepped", arguments: [try SwiftTLA._nativeFormalArgument(_taken_0, { value, out in
+                            try out.boolean(value)
+                        })])
+        case .analyze(input: let _input_0, formula: let _formula_1, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
+            return FormalActionCall(name: "analyze", arguments: [try SwiftTLA._nativeFormalArgument(_input_0, { value, out in
                             try out.record(Checker._nativeFormalRecord4) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2421,7 +2421,7 @@ struct Checker {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_formula_42, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_formula_1, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.record(Checker._nativeFormalRecord6) { ordinal1, out2 in
                                         switch ordinal1 {
@@ -2434,13 +2434,13 @@ struct Checker {
                                         }
                                     }
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(_safetyPrefixes_44, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_safetyPrefixes_2, { value, out in
                             try out.boolean(value)
-                        }), try SwiftTLA._nativeFormalArgument(_fairnessAvailable_46, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_fairnessAvailable_3, { value, out in
                             try out.boolean(value)
                         })])
-        case .observedLeaf(node: let _node_48):
-            return FormalActionCall(name: "observedLeaf", arguments: [try SwiftTLA._nativeFormalArgument(_node_48, { value, out in
+        case .observedLeaf(node: let _node_0):
+            return FormalActionCall(name: "observedLeaf", arguments: [try SwiftTLA._nativeFormalArgument(_node_0, { value, out in
                             try out.record(Checker._nativeFormalRecord7) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2464,8 +2464,8 @@ struct Checker {
                                 }
                             }
                         })])
-        case .observedPrefix(prefix: let _prefix_50):
-            return FormalActionCall(name: "observedPrefix", arguments: [try SwiftTLA._nativeFormalArgument(_prefix_50, { value, out in
+        case .observedPrefix(prefix: let _prefix_0):
+            return FormalActionCall(name: "observedPrefix", arguments: [try SwiftTLA._nativeFormalArgument(_prefix_0, { value, out in
                             try out.record(Checker._nativeFormalRecord2) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2485,8 +2485,8 @@ struct Checker {
                                 }
                             }
                         })])
-        case .checkedPrefix(trace: let _trace_52, boundary: let _boundary_53):
-            return FormalActionCall(name: "checkedPrefix", arguments: [try SwiftTLA._nativeFormalArgument(_trace_52, { value, out in
+        case .checkedPrefix(trace: let _trace_0, boundary: let _boundary_1):
+            return FormalActionCall(name: "checkedPrefix", arguments: [try SwiftTLA._nativeFormalArgument(_trace_0, { value, out in
                             try out.record(Checker._nativeFormalRecord2) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2505,13 +2505,13 @@ struct Checker {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_boundary_53, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_boundary_1, { value, out in
                             try out.integer(value)
                         })])
-        case .judged(status: let _status_55, trace: let _trace_57):
-            return FormalActionCall(name: "judged", arguments: [try SwiftTLA._nativeFormalArgument(_status_55, { value, out in
+        case .judged(status: let _status_0, trace: let _trace_1):
+            return FormalActionCall(name: "judged", arguments: [try SwiftTLA._nativeFormalArgument(_status_0, { value, out in
                             try out.projected(value.tlaValue)
-                        }), try SwiftTLA._nativeFormalArgument(_trace_57, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_trace_1, { value, out in
                             try out.record(Checker._nativeFormalRecord2) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2531,8 +2531,8 @@ struct Checker {
                                 }
                             }
                         })])
-        case .sealed(graph: let ___binder_4_1_56_0_4_0_1_0_s0_59, projected: let ___binder_4_1_56_0_4_0_1_1_s0_60):
-            return FormalActionCall(name: "sealed", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_56_0_4_0_1_0_s0_59, { value, out in
+        case .sealed(graph: let _graph_0, projected: let _projected_1):
+            return FormalActionCall(name: "sealed", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(Checker._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2553,7 +2553,7 @@ struct Checker {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_56_0_4_0_1_1_s0_60, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_projected_1, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
@@ -2602,7 +2602,7 @@ struct Checker {
         case .judged:
             ["status", "trace"]
         case .sealed:
-            ["__binder_4_1_56_0_4_0_1_0_s0", "__binder_4_1_56_0_4_0_1_1_s0"]
+            ["graph", "projected"]
         }
     }
 
@@ -4253,7 +4253,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("84a6e18c489d7465dc37f6618ddde46dfcf0b590720159a99723ce62a36644c5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("a49323225af16059e8e07db0365d99788e693d0eff224d356ab4d452fcfd0c08", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

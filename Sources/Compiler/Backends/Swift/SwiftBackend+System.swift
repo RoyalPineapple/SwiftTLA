@@ -46,7 +46,7 @@ extension SwiftBackend {
         if (!system.enabledMembers.isEmpty || system.needsEnabledReceipt) && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "A selected member turn needs an entirely owned holder.", source: host.name)
         }
-        let ownerQueries = own.map { system.queriesOwner || !$0.nativeEnabledActionIDs.isEmpty } ?? false
+        let ownerQueries = own.map { system.queriesOwner || !$0.enabledSteps.isEmpty } ?? false
         if ownerQueries && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
         }
@@ -659,7 +659,7 @@ extension SwiftBackend {
         let emitter = SwiftEmitter(model: compiled)
         var cases: [String] = []
         let inputs = try compiled.inputActions.map { api, method in
-            let formal = try compiled.formalName(of: compiled.program[api.compiledAction])
+            let formal = try compiled.formalName(of: api)
             return "\(String(reflecting: formal)): \(String(reflecting: method.name))"
         }
         let lift = emitter.usesActionAsStepInput ? "" : "._ownerAction"
