@@ -14,9 +14,9 @@ package struct SymmetryConformanceScope2: Sendable {
         }
     }
 
-    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.allCases.map { member in (member, 0) })
 
-    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.allCases) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try #when(chosen[member]! == 0)
@@ -37,9 +37,9 @@ package struct SymmetryConformanceScope3: Sendable {
         }
     }
 
-    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.allCases.map { member in (member, 0) })
 
-    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.allCases) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try #when(chosen[member]! == 0)
@@ -60,9 +60,9 @@ package struct SymmetryConformanceScope4: Sendable {
         }
     }
 
-    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.allCases.map { member in (member, 0) })
 
-    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.allCases) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try #when(chosen[member]! == 0)
@@ -83,9 +83,9 @@ package struct SymmetryConformanceScope5: Sendable {
         }
     }
 
-    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.allCases.map { member in (member, 0) })
 
-    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
+    @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.allCases) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
         try #when(chosen[member]! == 0)

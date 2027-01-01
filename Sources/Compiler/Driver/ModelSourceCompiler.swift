@@ -344,11 +344,15 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.stillSteps = checked.stillSteps.intersection(names)
         surface.authoredStruct?.refusingSteps = checked.refusingSteps.intersection(names)
         surface.authoredStruct?.writtenFields = checked.writtenFields
-        surface.zeroBasedSequenceFields = Set(authored.state.filter { field in
-            let type = field.binding.typeAnnotation?.type.as(IdentifierTypeSyntax.self)?.name.text
-                ?? field.binding.typeAnnotation?.type.as(MemberTypeSyntax.self)?.name.text
-            return type == "ZeroBasedSequence"
-        }.map(\.identifier.sourceIdentifierName))
+        // The name of the type the author wrote on a stored property, without its module or generic arguments.
+        func typeName(_ field: Gate.StoredProperty) -> String? {
+            let type = field.binding.typeAnnotation?.type
+            return type?.as(IdentifierTypeSyntax.self)?.name.text ?? type?.as(MemberTypeSyntax.self)?.name.text
+        }
+        surface.zeroBasedSequenceFields = Set(authored.state.filter { typeName($0) == "ZeroBasedSequence" }
+            .map(\.identifier.sourceIdentifierName))
+        surface.formalStringFields = Set(authored.state.filter { ["FormalString", "_NativeString"].contains(typeName($0)) }
+            .map(\.identifier.sourceIdentifierName))
         for field in authored.settings {
             let name = field.identifier.sourceIdentifierName
             if field.variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "In" }) {

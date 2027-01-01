@@ -89,8 +89,9 @@ extension SwiftEmitter {
     }
 
     /// The closure that writes the formal value of a field the machine keeps for a process, from its plan: a position is
-    /// the label of the author's `Position`, a loop counter an integer, a value from a step the sequence of at most one
-    /// value, the waiting flag a Boolean; a family's field is a function of its member. `nil` for any other field.
+    /// the label of the author's `Position`, a loop counter an integer, a value from a step the export's optional (a
+    /// sequence of at most one value when the value is itself optional), the waiting flag a Boolean; a family's field is
+    /// a function of its member. `nil` for any other field.
     func processFieldWrite(_ id: FieldID) throws -> String? {
         guard let field = processFields[id] else { return nil }
         let one: String
@@ -99,10 +100,12 @@ extension SwiftEmitter {
         case .kept(_, let local):
             if local.start != nil {
                 one = formalWrite(.int)
+            } else if local.type.isOptional {
+                // A value that may itself be `nil` is kept, and exported, as a sequence of at most one value.
+                one = formalWrite(.array(local.type))
             } else {
-                // Until the step that gives it, the value is kept as a sequence of at most one value.
-                guard case .optional(let wrapped) = local.type else { return nil }
-                one = formalWrite(.array(wrapped))
+                // Any other value is kept as a sequence of at most one value; the export keeps it as an optional.
+                one = "{ value, out in try out.projected(value.first.tlaValue) }"
             }
         case .waiting: one = formalWrite(.bool)
         }
