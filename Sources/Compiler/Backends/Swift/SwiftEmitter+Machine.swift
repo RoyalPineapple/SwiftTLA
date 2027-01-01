@@ -625,7 +625,8 @@ extension SwiftEmitter {
         let facts = model.surface.authoredStruct
         let names = model.api.variables
         let visible = Set(names.map(\.id).compactMap(loweredVariable))
-        let hidden = program.behavior.initializations.filter { !visible.contains($0.variable) }
+        let stored = Set(model.storedVariables.map(\.id))
+        let hidden = program.behavior.initializations.filter { !visible.contains($0.variable) && stored.contains($0.variable) }
         let holding = roles != nil
         var arguments = roles?.arguments ?? []
         let choices = try (facts?.startChoices ?? []).map { name in
