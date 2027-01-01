@@ -96,10 +96,10 @@ package enum MacroExpansionHost {
         "_TLAVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: ["TLAValueType"]),
         "_TLAReceiverRecordValue": MacroSpec(type: RecordValueMacro.self, conformances: [
             "_GeneratedRecordValue", "FormalRecordValue", "TLAValueType", "TLAValueConvertible",
-            "TypedExpression", "StateExprConvertible", "Swift.Hashable", "Swift.Equatable"
+            "Swift.Hashable", "Swift.Equatable"
         ]),
         "_TLAReceiverVariantValue": MacroSpec(type: VariantValueMacro.self, conformances: [
-            "TLAValueType", "TLAValueConvertible", "TypedExpression", "StateExprConvertible", "Swift.Hashable", "Swift.Equatable"
+            "TLAValueType", "TLAValueConvertible", "Swift.Hashable", "Swift.Equatable"
         ]),
         "_TLAConfiguration": MacroSpec(type: AuthoredConfigurationMacro.self, conformances: ["GeneratedModelConfiguration"]),
         "TLAName": MacroSpec(type: FormalNameMacro.self),
