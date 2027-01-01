@@ -38,7 +38,8 @@ Claim quantifiers reach it only through 3 (temporal bindings without a domain me
    `@Fair(on: \Self.x)` reads `x`. `GeneratedSurface.FairnessProjection` lists them in source order; each IR condition
    with a projection takes the first unused rule with the same action, strength and kinds of value.
 5. **Starts.** Done: a process family's hidden start (positions, kept values, waiting flag) is
-   `SwiftTLA._familyStart(<author's family domain on _model>, <entry>)`, no longer the lowered start map.
+   `SwiftTLA._familyStart(<author's family domain on _model>, <entry>)`, no longer the lowered start map; a procedure's
+   frame stack starts `[]` and a slot at its type's default (`procedureSlot` with no frame), per member for a family.
    Not done, and blocked on a decision (below): Needs a redesign, not a port: `#anyOf` in a start should take a choice cursor as `#oneOf`
    does (`_anyOf(values, choices:)`), and `_initialStates` should run the author's init under it, as steps run under
    `_AuthoredCursor`. That replaces `initialStateSource`'s IR ordering (`domainReads`, `needed`), random subsets, the
