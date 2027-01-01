@@ -2149,9 +2149,9 @@ extension SwiftEmitter {
         var temporalProperties: [String] = []
         let captures = machineCaptures.joined(separator: ", ")
         let captureList = captures.isEmpty ? "" : "[\(captures)] "
-        for property in program.behavior.temporalProperties {
+        for (ordinal, property) in properties.enumerated() where property.kind == .temporal {
             // The machine checks the author's own property.
-            let (declaration, check) = try authoredTemporalProperty(property,
+            let (declaration, check) = try authoredTemporalProperty(property, at: ordinal,
                 configurationParameters: configurationParameters, arguments: arguments)
             declarations += try nativeDeclarations(declaration)
             temporalProperties.append(check)
@@ -2170,7 +2170,7 @@ extension SwiftEmitter {
             try _temporalBindings(checking: checking).mapValues { $0.condition._predicates() }
         }
         """)
-        if program.behavior.temporalProperties.contains(where: { !$0.bindings.isEmpty }) {
+        if properties.contains(where: { $0.temporal?.parameters.isEmpty == false }) {
             declarations += try nativeDeclarations("""
             public func temporalPropertyIds(\(checking)) throws -> [Property: [\(nativeStringType)]] {
                 try _temporalBindings(checking: checking).compactMapValues { $0.ids }
