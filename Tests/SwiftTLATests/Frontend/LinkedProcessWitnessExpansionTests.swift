@@ -266,12 +266,20 @@ struct LinkedProcessWitnessExpansionTests {
                 }
             }
             """
-        let target = Gate.check(sources: [("Fixtures/WitnessStore.swift", source.description), ("Fixtures/Inventory.swift", inventory)])
-        try #require(target.diagnostics.isEmpty, "\(target.diagnostics)")
-        let bindings = try SwiftBackend.machineBindings(target, clientModule: "Fixtures")
+        let target = try gateBindings(files: [("WitnessStore.swift", "import SwiftTLA\n" + source.description),
+                                              ("Inventory.swift", "import SwiftTLA\n" + inventory)], module: "Fixtures")
+        try #require(target.status == 0, "\(target.output)")
+        let bindings = target.bindings
         let record = Gate.Record(model, file: "Fixtures/WitnessStore.swift", enclosing: [])
-        let demand = record.demandName(module: "Fixtures", operation: nil, link: "inventory")
-        #expect(bindings.contains("\(demand)(1)"))
+        // The room each turn needs on a link: the process's first turn awaits `inventory` once; `spare` is never reached.
+        func demand(_ link: String) throws -> Substring {
+            let name = record.demandName(module: "Fixtures", operation: nil, link: link)
+            let start = try #require(bindings.range(of: "func \(name)(_ _site: Swift.Int)"))
+            let end = try #require(bindings[start.upperBound...].range(of: "\n}"))
+            return bindings[start.upperBound..<end.lowerBound]
+        }
+        #expect(try demand("inventory").contains("if _site == 1 { return 1 }"))
+        #expect(try !demand("spare").contains("return 1"))
         #expect(bindings.contains("_awaits_inventory"))
         #expect(!bindings.contains("_awaits_spare"))
         #expect(bindings.components(separatedBy: "returningFrom:").count == 2)
