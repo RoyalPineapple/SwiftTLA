@@ -635,7 +635,7 @@ extension SwiftEmitter {
         // The initial value, including any string supplied by an authored default, is the value subsequent actions and
         // reports will see.
         let strings = holding ? [] : names.filter {
-            checked.fields[$0.id.index].type == .string && model.surface.authoredStateTypes[$0.argumentLabel] == .swiftString
+            checked.fields[$0.id.index].type == .string
         }
         var code = roles.map { $0.select + "\n" } ?? ""
         if choices.isEmpty {

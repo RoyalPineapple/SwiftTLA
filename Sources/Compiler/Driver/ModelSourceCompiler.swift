@@ -71,7 +71,6 @@ package enum ModelSourceCompiler {
         /// The shared declarations of linked modules that the model's types name: top-level Swift types.
         let sharedTypeNames: Set<String>
         let sharedDeclarations: [DeclSyntax]
-        var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
 
     private static func parsedModel(
@@ -196,7 +195,7 @@ package enum ModelSourceCompiler {
         // A holder's inputs call the checked operation whole; only a plain model's `@Action` bodies have arms of their own.
         let inputs = authored.holdsMembers ? [] : authored.actions.filter { !$0.isProcessTurn }
         let actionSteps = inputs.compactMap { original(Syntax($0.function)).as(FunctionDeclSyntax.self) }
-        var generated = surface(of: read, declaration: normalized, resolver: read.sourceTypeResolver, checked: checked,
+        var generated = surface(of: read, declaration: normalized, checked: checked,
                                 locate: locate, invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
                                 arms: armLocations(actions: actionSteps, processes: checked.processes, in: model, locate: armLocation),
                                 assertions: assertionLocations(checked, in: model, locate: armLocation))
@@ -302,7 +301,7 @@ package enum ModelSourceCompiler {
     /// The facts the generated Swift takes from the model's source: the author's syntax (`StructModelSyntax`) and the gate's
     /// checked result. Nothing here reads the old parser's output.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver,
+        of read: ParsedModel, declaration: some DeclGroupSyntax,
         checked: Gate.DeclarationResult, locate: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?,
         arms: [Int: String], assertions: [SourceSpan: String]
     ) -> GeneratedSurface {
@@ -345,35 +344,16 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.stillSteps = checked.stillSteps.intersection(names)
         surface.authoredStruct?.refusingSteps = checked.refusingSteps.intersection(names)
         surface.authoredStruct?.writtenFields = checked.writtenFields
-        for field in authored.state {
-            if let syntax = field.binding.typeAnnotation?.type, let authored = try? resolver.authoredSwiftType(for: syntax) {
-                surface.authoredStateTypes[field.identifier.sourceIdentifierName] = authored
-            }
-        }
+        surface.zeroBasedSequenceFields = Set(authored.state.filter { field in
+            let type = field.binding.typeAnnotation?.type.as(IdentifierTypeSyntax.self)?.name.text
+                ?? field.binding.typeAnnotation?.type.as(MemberTypeSyntax.self)?.name.text
+            return type == "ZeroBasedSequence"
+        }.map(\.identifier.sourceIdentifierName))
         for field in authored.settings {
             let name = field.identifier.sourceIdentifierName
             if field.variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "In" }) {
                 surface.constrainedConfigurationFields.insert(name)
             }
-            if let syntax = field.binding.typeAnnotation?.type, let authored = try? resolver.authoredSwiftType(for: syntax) {
-                surface.authoredConfigurationTypes[name] = authored
-            }
-        }
-        let recordIdentities = metadata.structs.values
-            .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
-            .map { SourceTypeResolver.qualifiedName(of: $0) }
-        surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
-        surface.sharedTypeNames = read.sharedTypeNames
-        for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
-        let sourceIdentities = surface.sourceSetIdentities
-        // The resolver sees a detached list of members. Keep nominal identity stable and qualify
-        // nested records with the declaring model wherever generated Swift references them.
-        let nested = Set(metadata.structQualifications.values)
-        for (type, record) in resolver.authoredRecords {
-            guard case .nominalRecord(let name, _) = type else { continue }
-            let spelling = nested.contains(record.declarationName) ? read.typeName + "." + name : name
-            surface.authoredRecords[type] = (spelling, record.fields)
-            if sourceIdentities.contains(record.declarationName) { surface.sourceSetIdentities.insert(name) }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.emitsValueStep = supportsValueStep(declaration, checked: checked)

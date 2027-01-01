@@ -33,17 +33,10 @@ package struct GeneratedSurface: Sendable {
     }
     package var actionCases: [String: ActionCase] = [:]
     package var constrainedConfigurationFields: Set<String> = []
-    /// The Swift type the author wrote on each stored property, by name, where it has an annotation.
-    package var authoredStateTypes: [String: AuthoredSwiftType] = [:]
-    /// The author's Swift type of each configuration field, by field name.
-    package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
-    package var sourceSetIdentities: Set<String> = []
+    /// The stored properties the author declares as a `ZeroBasedSequence`, by name: a write checks offsets `0..<count`.
+    package var zeroBasedSequenceFields: Set<String> = []
     /// Visible model declarations that share a name with an emitted Swift collection type or constructor.
     var shadowedSwiftCollections: Set<String> = []
-    /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
-    package var sharedTypeNames: Set<String> = []
-    /// The Swift spelling to use from generated scopes, alongside each record's declared field types.
-    var authoredRecords: [CompiledValueType: (swiftName: String, fields: [String: AuthoredSwiftType])] = [:]
     package var isParameterlessRefinementTarget = false
     /// A separately emitted operation has to call through the declaring type for private access.
     package var targetBinding = false
@@ -327,10 +320,7 @@ package final class MacroCompilation: Sendable {
         namespace && authoredHeader?.actions != nil && !api.actions.isEmpty
     }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
-    var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
-    var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
-    var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
     var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }

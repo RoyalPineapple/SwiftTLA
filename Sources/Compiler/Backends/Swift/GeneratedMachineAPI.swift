@@ -44,6 +44,9 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
         package enum Step: Hashable, Sendable {
             case checked(Int)
             case terminating
+
+            /// The name of the generated end step, in TLA+ and in Swift.
+            package static let terminatingName = "Terminating"
         }
         package let step: Step
         /// The action's own name: a process turn's label, else the author's method (`@TLAName` first).
@@ -111,7 +114,7 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
             }
         }
         if processes.contains(where: { $0.plan?.canOmitPosition == false }) {
-            steps.append((.terminating, CompilerControlSymbol.terminatingAction.rawValue, []))
+            steps.append((.terminating, Action.Step.terminatingName, []))
         }
         return steps
     }

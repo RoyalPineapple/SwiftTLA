@@ -1986,3 +1986,33 @@ struct WiredActionSurface {
         """
     }
 }
+
+/// Rewrites an authored type for one concrete holder: each generic parameter becomes its argument, and a member's
+/// `Input`/`Reply` becomes the `StepInput`/`StepReply` its specialization declares.
+final class ConcreteRecordArguments: SyntaxRewriter {
+    let substitutions: [String: TypeSyntax]
+    let modelParameters: Set<String>
+
+    init(_ substitutions: [String: TypeSyntax], modelParameters: Set<String> = []) {
+        self.substitutions = substitutions
+        self.modelParameters = modelParameters
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
+        guard let parameter = node.baseType.as(IdentifierTypeSyntax.self),
+              parameter.genericArgumentClause == nil, modelParameters.contains(parameter.name.sourceIdentifierName),
+              node.genericArgumentClause == nil else { return super.visit(node) }
+        switch node.name.sourceIdentifierName {
+        case "Input", "Reply":
+            return super.visit(node.with(\.name, .identifier("Step" + node.name.text)))
+        default:
+            return super.visit(node)
+        }
+    }
+
+    override func visit(_ node: IdentifierTypeSyntax) -> TypeSyntax {
+        if node.genericArgumentClause == nil, let type = substitutions[node.name.sourceIdentifierName] { return type }
+        return super.visit(node)
+    }
+}

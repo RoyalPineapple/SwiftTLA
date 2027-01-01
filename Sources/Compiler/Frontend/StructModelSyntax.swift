@@ -108,8 +108,6 @@ package struct StructModelSyntax {
     let actionCases: [String: GeneratedSurface.ActionCase]
     let properties: [CheckingProperty]
     let refinements: [Gate.RefinementDeclaration.Binding]
-    /// `@Fair` on the model struct: weak or strong fairness of the whole next step.
-    let nextFairness: FairnessCondition?
     /// The start of each state property that `init` sets, by name.
     let initialValues: [String: ExprSyntax]
     /// State declarations whose initializers call the model choice primitive.
@@ -577,8 +575,6 @@ package struct StructModelSyntax {
         func owner(of method: FunctionDeclSyntax) -> ProcessMethod? {
             processes.first { $0.turnsByName[method.name.text] != nil }
         }
-        let nextFairness: FairnessCondition? = header.nextFairness == .none ? nil
-            : header.nextFairness == .strong ? .strongFairnessNext : .weakFairnessNext
         var procedures: [FunctionDeclSyntax] = []
         let effects = header.output
         var state: [Gate.StoredProperty] = []
@@ -704,7 +700,7 @@ package struct StructModelSyntax {
             procedures: procedures, effectDeclaration: effects?.name, memberGetters: memberGetters,
             holdsMembers: holder != nil || header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
-            refinements: refinements, nextFairness: nextFairness,
+            refinements: refinements,
             initialValues: initialValues, initialDomains: initialDomains)
     }
 
@@ -1069,7 +1065,7 @@ final class PreviousReads: SyntaxRewriter {
 
 extension StructModelSyntax.CheckingProperty {
     func temporalMove(in owner: StructDeclSyntax) -> (name: String, declaration: String)? {
-        guard let expression = ParserSession.singleExpression(in: body),
+        guard let expression = ModelSpecificationSyntax.singleExpression(in: body),
               let move = TemporalSyntax(expression, owner: owner, parameters: parameters)?.move else { return nil }
         let name = "_swiftTLAMove_" + check.name.unescapedSwift
         return (name, move.declaration(name, parameters: parameters))

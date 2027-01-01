@@ -79,7 +79,7 @@ struct SwiftEmitter {
         // A stored zero-based sequence is checked for offsets 0..<count when written.
         zeroBasedStateFields = Set(model.api.variables.compactMap { field -> FieldID? in
             guard model.authoredHeader?.state != nil,
-                  case .zeroBasedSequence = model.surface.authoredStateTypes[field.argumentLabel] else { return nil }
+                  model.surface.zeroBasedSequenceFields.contains(field.argumentLabel) else { return nil }
             return field.id
         })
         stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map { ($0.id, $0.swiftIdentifier) })
