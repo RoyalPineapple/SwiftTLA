@@ -615,12 +615,6 @@ struct ClaimReview {
         return result
     }
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     @_documentation(visibility: internal)
     public mutating func _swiftTLAStartCopy() {
     }
@@ -1263,7 +1257,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("c6528be9dd56f85f75488c3cfc7b35da72c0eb3f557b224af5dde1e0e209efd1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("a8688779903c8231ef6f43382cf1ecd82e451804d23593594b2acd428ce3c76d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

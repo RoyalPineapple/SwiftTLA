@@ -1709,12 +1709,6 @@ struct TarjanSplitter {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     public typealias SystemModel = TarjanSplitter
 
     public typealias SystemEffects = OutputRequests
@@ -2344,7 +2338,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b078d76b61083cb36fdb967aee7f743756a7aa6d403269c5a600fe2f26101779", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4d707830a17b023ba28db934b9458ffe231c9f995fdad3548d4f9906559736d7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
