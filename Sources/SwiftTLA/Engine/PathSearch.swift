@@ -2280,12 +2280,6 @@ struct PathSearch {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     public typealias SystemModel = PathSearch
 
     public typealias SystemEffects = OutputRequests
@@ -3017,7 +3011,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("c3616c9cf26f8e006e4259b2017f1f5f4d54da46625b01c92ce207339440748d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3af16f31dc6d82263fd4691934b20d466964ae65ae1e6a9675e05e34a16c0b3e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

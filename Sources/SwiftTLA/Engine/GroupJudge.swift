@@ -885,49 +885,6 @@ struct GroupJudge {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    enum NativeUnion0: Hashable, Sendable {
-        case alternative1(Record_retry)
-        case alternative2(Record_fair)
-        case alternative3(Record_unfair)
-    }
-
-    struct Record_retry: Hashable, Sendable {
-        let `retry`: Record_group_with
-        init(`retry` _field0: Record_group_with) {
-            self.`retry` = _field0
-        }
-    }
-
-    struct Record_group_with: Hashable, Sendable {
-        let `group`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        let `with`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        init(`group` _field0: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `with` _field1: Set<SwiftTLA.TLAValue.IntegerLiteralType>) {
-            self.`group` = _field0
-            self.`with` = _field1
-        }
-    }
-
-    struct Record_fair: Hashable, Sendable {
-        let `fair`: Record_group
-        init(`fair` _field0: Record_group) {
-            self.`fair` = _field0
-        }
-    }
-
-    struct Record_group: Hashable, Sendable {
-        let `group`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        init(`group` _field0: Set<SwiftTLA.TLAValue.IntegerLiteralType>) {
-            self.`group` = _field0
-        }
-    }
-
-    struct Record_unfair: Hashable, Sendable {
-        let `unfair`: Record_group
-        init(`unfair` _field0: Record_group) {
-            self.`unfair` = _field0
-        }
-    }
-
     public typealias SystemModel = GroupJudge
 
     public typealias SystemEffects = OutputRequests
@@ -1242,7 +1199,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("4a05555a42cc5eeea5500c6facf568bf9340f25001140ca2c0e2f382b53f25ed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3ff37680f2483d1aafc91e71f73f1228f75865bfb926ae57ab1a783ee988dad9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

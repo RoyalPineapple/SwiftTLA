@@ -1022,102 +1022,6 @@ struct ClaimInspection {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    enum NativeUnion0: Hashable, Sendable {
-        case alternative1(Record_reachability)
-        case alternative2(Record_invariants)
-        case alternative3(Record_temporal)
-        case alternative4(Record_complete)
-    }
-
-    struct Record_reachability: Hashable, Sendable {
-        let `reachability`: Tuple0
-        init(`reachability` _field0: Tuple0) {
-            self.`reachability` = _field0
-        }
-    }
-
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
-    struct Record_invariants: Hashable, Sendable {
-        let `invariants`: Tuple0
-        init(`invariants` _field0: Tuple0) {
-            self.`invariants` = _field0
-        }
-    }
-
-    struct Record_temporal: Hashable, Sendable {
-        let `temporal`: Tuple0
-        init(`temporal` _field0: Tuple0) {
-            self.`temporal` = _field0
-        }
-    }
-
-    struct Record_complete: Hashable, Sendable {
-        let `complete`: Record_failed_reached
-        init(`complete` _field0: Record_failed_reached) {
-            self.`complete` = _field0
-        }
-    }
-
-    struct Record_failed_reached: Hashable, Sendable, SwiftTLA._GeneratedRecordValue {
-        let `failed`: SwiftTLA.TLAValue.BooleanLiteralType
-        let `reached`: SwiftTLA.TLAValue.BooleanLiteralType
-        init(`failed` _field0: SwiftTLA.TLAValue.BooleanLiteralType, `reached` _field1: SwiftTLA.TLAValue.BooleanLiteralType) {
-            self.`failed` = _field0
-            self.`reached` = _field1
-        }
-        static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            SwiftTLA._formalValuesEqual(lhs.`failed`, rhs.`failed`) && SwiftTLA._formalValuesEqual(lhs.`reached`, rhs.`reached`)
-        }
-        static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.record(namesWord: 0xa5f670b1d5699145, into: &hasher)
-        SwiftTLA._combineFormalHash(value.`failed`, into: &hasher)
-        SwiftTLA._combineFormalHash(value.`reached`, into: &hasher)
-        }
-        static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _formallyEqual(lhs, rhs)
-        }
-        static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            _formalHash(value, into: &hasher)
-        }
-        static var _formalKind: SwiftTLA._FormalKind {
-            .record(namesWord: 0xa5f670b1d5699145)
-        }
-        static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
-            if keyPath == \Self.`failed` {
-            return "failed"
-        }
-        if keyPath == \Self.`reached` {
-            return "reached"
-        }
-            return nil
-        }
-        static var defaultValue: Self {
-            Self(failed: Self._formalRecordDefault(for: \Self.`failed`), reached: Self._formalRecordDefault(for: \Self.`reached`))
-        }
-        static var formalValueShape: SwiftTLA.FormalValueShape {
-            .record([.init(name: "failed", shape: Self._formalRecordShape(for: \Self.`failed`)), .init(name: "reached", shape: Self._formalRecordShape(for: \Self.`reached`))])
-        }
-        var tlaValue: SwiftTLA.TLAValue {
-            .record(SwiftTLA.TLARecord([.init("failed", self.`failed`.tlaValue), .init("reached", self.`reached`.tlaValue)]))
-        }
-        init?(formalValue: SwiftTLA.TLAValue) {
-            guard case .record(let record) = formalValue,
-        record.fields.count == 2,
-        record.fields[0].name.utf8.elementsEqual("failed".utf8),
-        record.fields[1].name.utf8.elementsEqual("reached".utf8),
-        let raw0 = record.value(named: "failed"), let value0 = Self._formalRecordValue(raw0, for: \Self.`failed`),
-        let raw1 = record.value(named: "reached"), let value1 = Self._formalRecordValue(raw1, for: \Self.`reached`) else {
-            return nil
-        }
-            self.init(failed: value0, reached: value1)
-        }
-    }
-
     public typealias SystemModel = ClaimInspection
 
     public typealias SystemEffects = OutputRequests
@@ -1590,7 +1494,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("5b2ea1c00586881888a4fc4e4b0396a2dba9410d0243a02ab298a135a630142c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("565c6d17e0ed8e7567df1f524f82b45f5d5df1fbd4fe69202b03ea14a3359f2f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

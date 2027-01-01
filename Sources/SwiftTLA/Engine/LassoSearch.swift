@@ -1637,12 +1637,6 @@ struct LassoSearch {
         return result
     }
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     @_documentation(visibility: internal)
     public mutating func _swiftTLAStartCopy() {
     }
@@ -2814,7 +2808,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("4ee5f1b6fe1c90130a121613c584ab4c70a601e1b0edd45dc882c16602a1a737", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("8abe14879a9c59dd9b448c4afa17ce5b9e3b57572b5fa6bd6f34f7b6c2361c6f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

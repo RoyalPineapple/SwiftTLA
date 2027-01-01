@@ -2545,12 +2545,6 @@ struct FairCycleSearch {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     public typealias SystemModel = FairCycleSearch
 
     public typealias SystemEffects = OutputRequests
@@ -3365,7 +3359,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("63a5eb5e56478a965f5fb5a8d17e18aaac768f2b2f06de519eeff4a50d878fbf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a9972bb1459d8d667856af5602509ceb163665ce0d2ff791903a0478e4be434c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
