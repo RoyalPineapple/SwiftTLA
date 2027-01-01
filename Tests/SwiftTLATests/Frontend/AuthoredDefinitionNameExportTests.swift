@@ -1,12 +1,9 @@
 import Foundation
-import SwiftParser
-import SwiftSyntax
 import enum SwiftTLAGateCore.Gate
 @testable import UpstreamParity
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLA
-@testable import SwiftTLACompiler
 
 /// The expected text in this suite is written by hand from the models declared here.
 struct AuthoredDefinitionNameExportTests {
@@ -32,22 +29,18 @@ struct AuthoredDefinitionNameExportTests {
         #expect(!turn.bundle.tla.contains("__NamedCalls_resolvedFunction"))
     }
 
-    @Test("The Swift helper and the exported operator share the name allocated beside a property")
+    @Test("A helper named like a property is exported under the name allocated beside it")
     func resolvesAHelperBesideAProperty() throws {
-        let file = Parser.parse(source: """
-            import SwiftTLA
+        let turn = try CheckedTurn(source: """
             @TLAModel struct Same {
                 private(set) var count = 0
                 private func count(_ input: Int) -> Int { input + 1 }
                 @Action mutating func add() { count = self.count(count) }
             }
-            """)
-        let declaration = try #require(file.statements.last?.item.as(StructDeclSyntax.self))
-        let checked = Gate.check(declaration: declaration)
-        let model = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked).authored
-        let helper = try #require(try model.namedHelpers().helpers.first)
-        #expect(checked.model?.helpers.first?.name.tla == "count_function")
-        #expect(try model.helperName(helper.declaration) == "count_function")
+            """, declaration: "Same")
+        #expect(turn.checked.helpers.map(\.name.tla) == ["count_function"])
+        #expect(turn.bundle.tla.contains("count_function(input) == input + 1"), "\(turn.bundle.tla)")
+        #expect(try turn.definition("add") == "count' = count_function(count)")
     }
 
     @Test("naming a definition leaves the checked names of the export unchanged")
