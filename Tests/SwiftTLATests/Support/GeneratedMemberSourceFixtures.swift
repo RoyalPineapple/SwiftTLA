@@ -25,7 +25,7 @@ func generatedMemberSources(of model: String, in file: String) throws -> [String
 }
 
 func fixtureMachineMembers(_ declaration: any DeclGroupSyntax) throws -> [DeclSyntax] {
-    var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
+    let emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
     return try emitter.machineMembers()
 }
 

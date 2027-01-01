@@ -66,7 +66,7 @@ struct NativeCodeGenerationTests {
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        var emitter = SwiftEmitter(model: model)
+        let emitter = SwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let generated = members.map(\.description).joined(separator: "\n")
         #expect(generated.contains("func actionCandidates() throws -> [Action] { [] }"))
@@ -94,7 +94,7 @@ struct NativeCodeGenerationTests {
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        var emitter = SwiftEmitter(model: model)
+        let emitter = SwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         let generated = members.map(\.description).joined(separator: "\n")
         for forbidden in ["Self.spec", ".compile()", "CompiledRuntime", "IREvaluator",
@@ -162,7 +162,7 @@ struct NativeCodeGenerationTests {
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        var emitter = SwiftEmitter(model: model)
+        let emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         // Startup uses the authored initializer. Restoring that same field must decode both declared alternatives.
         #expect(generated.contains("let _model = NativeUnion()"))

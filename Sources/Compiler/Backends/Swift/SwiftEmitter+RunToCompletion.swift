@@ -82,7 +82,7 @@ extension SwiftEmitter {
 
     /// `runToCompletion(maximumSteps:)`, for a program that is one sequential algorithm. A run that can hold the
     /// author's struct takes its steps on it (`authoredRunDeclarations`); any other run sends each step.
-    mutating func runToCompletionDeclarations() throws -> [DeclSyntax] {
+    func runToCompletionDeclarations() throws -> [DeclSyntax] {
         guard let plan = runToCompletionPlan() else { return [] }
         if plan.steps.values.contains(where: { inPlaceTurn($0, plan: plan) != nil }) {
             return try authoredRunDeclarations(plan)
@@ -193,7 +193,7 @@ extension SwiftEmitter {
     /// author's method on `_model` (`InPlaceTurn`): it changes the collections in their own buffers, and a refusal or
     /// error leaves `_model` as it was. Any other step goes through `send`, with the state stored around it.
     /// Every way out of the run stores `_model` back.
-    private mutating func authoredRunDeclarations(_ plan: RunToCompletionPlan) throws -> [DeclSyntax] {
+    private func authoredRunDeclarations(_ plan: RunToCompletionPlan) throws -> [DeclSyntax] {
         guard model.surface.authoredStruct != nil else { return [] }
         let load = "_model = self"
         let hidden = stateMemberNames[plan.counter] == nil

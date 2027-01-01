@@ -408,7 +408,7 @@ package enum SwiftBackend {
                 path: "model.\(compilation.typeName)", expected: "a standalone model",
                 actual: "a holder's storage projection", nextSafeAction: "Emit the complete composed system.")
         }
-        var emitter = SwiftEmitter(model: compilation)
+        let emitter = SwiftEmitter(model: compilation)
         if !compilation.hasMachine {
             return try emitter.assumptionMembers()
         }

@@ -4,7 +4,7 @@ import SwiftTLA
 extension SwiftEmitter {
     /// A model with only settings and assumptions. Its check runs the author's own `@Assumption` getters on the
     /// author's struct, loaded from the configuration, so a Swift trap in them stops the check as it stops the app.
-    mutating func assumptionMembers() throws -> [DeclSyntax] {
+    func assumptionMembers() throws -> [DeclSyntax] {
         let assumptions = model.surface.authoredStruct?.assumptions ?? []
         guard checked.claims.allSatisfy({ $0.role == .assumption }), checked.temporals.isEmpty, checked.refinements.isEmpty,
               !assumptions.isEmpty else {

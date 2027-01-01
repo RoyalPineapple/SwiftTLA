@@ -18,7 +18,7 @@ private func emitter<Model>(_ model: Model.Type, in file: String = fixtures) thr
 }
 
 /// The names of the functions the machine of `emitter`'s model declares.
-private func functionNames(_ emitter: inout SwiftEmitter) throws -> Set<String> {
+private func functionNames(_ emitter: SwiftEmitter) throws -> Set<String> {
     Set(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text })
 }
 
@@ -195,17 +195,17 @@ struct SequentialRunToCompletionTests {
             try emitter(SequentialTwoArmStep.self), try emitter(SequentialTwoMemberChoice.self),
             try emitter(SequentialBlockedStep.self)
         ]
-        for var model in sequential {
-            #expect(try functionNames(&model).contains("runToCompletion"))
+        for model in sequential {
+            #expect(try functionNames(model).contains("runToCompletion"))
         }
         // Two processes each stand somewhere, so there is no single next step.
-        var processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")
-        #expect(try !functionNames(&processes).contains("runToCompletion"))
+        let processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")
+        #expect(try !functionNames(processes).contains("runToCompletion"))
         // An endless loop of one step has no place to stand.
-        var endless = try emitter(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
-        #expect(try !functionNames(&endless).contains("runToCompletion"))
-        var plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift")
-        #expect(try !functionNames(&plain).contains("runToCompletion"))
+        let endless = try emitter(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
+        #expect(try !functionNames(endless).contains("runToCompletion"))
+        let plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift")
+        #expect(try !functionNames(plain).contains("runToCompletion"))
     }
 
     @Test("a step the run takes in place writes the array in its own buffer, at one address from step to step")

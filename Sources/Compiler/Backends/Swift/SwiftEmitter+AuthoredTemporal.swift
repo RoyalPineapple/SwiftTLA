@@ -5,7 +5,7 @@ import struct SwiftTLACheckedModel.Name
 extension SwiftEmitter {
     /// The checker's test of the temporal claim `property`, the case at `ordinal` of `Property`. The gate supplies the
     /// claim's shape and parameters; the author's Swift getter supplies the values of its leaves in each state.
-    mutating func authoredTemporalProperty(
+    func authoredTemporalProperty(
         _ property: ModelProperty, at ordinal: Int, configurationParameters: String, arguments: String
     ) throws -> (declaration: String, check: String) {
         guard let authored = model.surface.authoredStruct, let name = authored.claimSwiftNames[property.name] else {

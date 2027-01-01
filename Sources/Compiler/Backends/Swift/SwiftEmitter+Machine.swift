@@ -30,7 +30,7 @@ extension SwiftEmitter {
         bindsControls ? "Self._binding(_value: \(value)\(arguments))" : value
     }
 
-    private mutating func machineStateDeclarations(
+    private func machineStateDeclarations(
         configurationParameters: String, configurationArguments: String
     ) throws -> [DeclSyntax] {
         let api = model.api
@@ -128,13 +128,13 @@ extension SwiftEmitter {
         return declarations
     }
 
-    mutating func machineMembers() throws -> [DeclSyntax] {
+    func machineMembers() throws -> [DeclSyntax] {
         var domains: [DeclSyntax] = []
         let members = try machineMembers(domains: &domains)
         return members + domains
     }
 
-    mutating func machineMembers(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
+    func machineMembers(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         var declarations = try machineBody(domains: &domains)
         declarations += actorMembers()
         if model.isSystemMember {
@@ -151,7 +151,7 @@ extension SwiftEmitter {
 
     /// The holder owns its process positions and saved locals. Dispatch a bound
     /// turn against that same value, including any calls through member accessors.
-    mutating func ownerTurnDeclarations() throws -> [DeclSyntax] {
+    func ownerTurnDeclarations() throws -> [DeclSyntax] {
         var declarations = try processReceivingDeclarations()
         let fields = keptDeclarations()
         if !fields.isEmpty { declarations += try nativeDeclarations(fields) }
@@ -426,7 +426,7 @@ extension SwiftEmitter {
         return declarations
     }
 
-    mutating func ownerDeclarations(for system: WiredSystemSyntax.System) throws -> [DeclSyntax] {
+    func ownerDeclarations(for system: WiredSystemSyntax.System) throws -> [DeclSyntax] {
         var declarations = try valueStepMembers(holder: system)
         if model.authoredHeader?.actions == nil { declarations += try actionDeclarations() }
         if let effects = model.effectsType {
@@ -443,7 +443,7 @@ extension SwiftEmitter {
         return declarations
     }
 
-    private mutating func machineBody(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
+    private func machineBody(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let configurationParameters = machineParameters
         let configurationArguments = machineArguments
         let appendedParameters = configurationParameters.isEmpty ? "" : ", \(configurationParameters)"
@@ -478,7 +478,7 @@ extension SwiftEmitter {
         return declarations
     }
 
-    private mutating func appendPublicActionMembers(
+    private func appendPublicActionMembers(
         to declarations: inout [DeclSyntax], domains: inout [DeclSyntax],
         parameters appendedParameters: String, arguments appendedArguments: String
     ) throws {
@@ -604,7 +604,7 @@ extension SwiftEmitter {
     /// (`_selectedInitial`, or a holder's `_saved` projection) supplies each chosen value, which must be one of the
     /// values its `#anyOf` offers. A choice with no value ends this start. The machine's own fields start where each
     /// process plan enters.
-    private mutating func initialStateSource(
+    private func initialStateSource(
         roles: (select: String, arguments: [String])? = nil, parameters: [String]? = nil
     ) throws -> String {
         let facts = model.surface.authoredStruct
@@ -678,7 +678,7 @@ extension SwiftEmitter {
 
     /// Supply the selected roles and the owner's own checked offers to one
     /// construction of the complete value. Child choices follow their owner.
-    mutating func ownedInitialDeclarations(for system: WiredSystemSyntax.System, memberSettings: [String: String]) throws -> [DeclSyntax] {
+    func ownedInitialDeclarations(for system: WiredSystemSyntax.System, memberSettings: [String: String]) throws -> [DeclSyntax] {
         let configuration = system.configuration.isEmpty ? "" : "let configuration = _configuration"
         let source = try SwiftBackend.initialValuesSource(system, memberSettings: memberSettings) { roles in
             let initial = try initialStateSource(roles: roles, parameters: system.startParameters)
@@ -687,7 +687,7 @@ extension SwiftEmitter {
         return try nativeDeclarations(source)
     }
 
-    mutating func initialDeclarations(parameters: String, arguments: String) throws -> [DeclSyntax] {
+    func initialDeclarations(parameters: String, arguments: String) throws -> [DeclSyntax] {
         let source = try initialStateSource()
         let appendedParameters = parameters.isEmpty ? "" : ", " + parameters
         let appendedArguments = arguments.isEmpty ? "" : ", " + arguments
@@ -993,7 +993,7 @@ extension SwiftEmitter {
 
     /// Control belongs to the same struct whether its values are the checked
     /// start bindings or cells being restored from a leaf's saved state.
-    private mutating func initialControl(receiver: String) throws -> (positions: [String], setting: [String]) {
+    private func initialControl(receiver: String) throws -> (positions: [String], setting: [String]) {
         guard let authored = model.surface.authoredStruct else { return ([], []) }
         var positions: [String] = []
         // `position` in the author's struct reads where each process stands in this state.
@@ -1050,7 +1050,7 @@ extension SwiftEmitter {
     }
 
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
-    mutating func authoredStepBody(_ action: GeneratedMachineAPI.Action) throws -> String? {
+    func authoredStepBody(_ action: GeneratedMachineAPI.Action) throws -> String? {
         guard let (name, labels, place) = authoredMethod(of: action.step) else { return nil }
         let turn = place.map { authoredProcesses[$0.process].turns[$0.index] }
         let arguments: [String] = turn != nil ? [] : zip(labels, action.bindings).map { label, binding in
@@ -1134,7 +1134,7 @@ extension SwiftEmitter {
     }
 
     /// `_visitSuccessors<number>`: the successors of the machine's step `number` (its place in `api.actions`).
-    mutating func successorFunction(
+    func successorFunction(
         _ action: GeneratedMachineAPI.Action, number: Int, configurationParameters: String
     ) throws -> DeclSyntax {
         let parameters = try action.bindings.map { binding in
@@ -1156,7 +1156,7 @@ extension SwiftEmitter {
         """)
     }
 
-    mutating func dispatchDeclarations(configurationArguments: String, domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
+    func dispatchDeclarations(configurationArguments: String, domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let modeledCases = Set(model.api.actions.map(\.swiftIdentifier))
         let hasUnmodeledCases = model.surface.actionCases.values.contains { !modeledCases.contains($0.identifier) }
         guard !model.api.actions.isEmpty else {
@@ -1483,7 +1483,7 @@ extension SwiftEmitter {
         return declarations
     }
 
-    mutating func propertyDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
+    func propertyDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
         let set = swiftCollectionName("Set")
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
@@ -1745,7 +1745,7 @@ extension SwiftEmitter {
         return promises
     }
 
-    private mutating func fairnessDeclarations(
+    private func fairnessDeclarations(
         excluding excluded: Set<Int> = [], methodName: String, suffix: String,
         configurationParameters: String, arguments: String, captureList: String
     ) throws -> [DeclSyntax] {

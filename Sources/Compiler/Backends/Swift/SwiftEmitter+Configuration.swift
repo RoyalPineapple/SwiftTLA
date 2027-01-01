@@ -16,7 +16,7 @@ extension SwiftEmitter {
 
     /// The members the author's `Configuration` (declared by `@TLAModel` from the model's settings) calls: its identity,
     /// its formal names, its projection and the `@In` check of its fields.
-    mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
+    func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
         guard hasSettings else { return [] }
         guard model.authoredHeader?.configuration != nil else {
             throw unsupported("settings without the Configuration that @TLAModel declares from the model's own settings")

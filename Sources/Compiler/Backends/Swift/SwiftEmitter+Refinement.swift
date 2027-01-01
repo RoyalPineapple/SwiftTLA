@@ -20,7 +20,7 @@ extension SwiftEmitter {
         """)
     }
 
-    mutating func refinementDeclarations() throws -> [DeclSyntax] {
+    func refinementDeclarations() throws -> [DeclSyntax] {
         var checks: [String] = []
         for refinement in model.surface.refinements {
             let property = try propertyCase(named: refinement.name)

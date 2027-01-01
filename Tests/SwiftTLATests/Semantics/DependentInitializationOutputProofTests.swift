@@ -57,7 +57,7 @@ struct DependentInitializationOutputProofTests {
         let fallible = try probe("choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([seed, seed + 9_223_372_036_854_775_807]))")
         #expect(fallible.checked.fields.contains { $0.name.swift == "seed" })
         let choiceSite = try #require(fallible.checked.fields.firstIndex { $0.name.swift == "choice" })
-        var fallibleEmitter = SwiftEmitter(model: fallible.compiled)
+        let fallibleEmitter = SwiftEmitter(model: fallible.compiled)
         let native = try #require(try fallibleEmitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
         })
@@ -81,7 +81,7 @@ struct DependentInitializationOutputProofTests {
         ] {
             let specification = try probe(start)
             let choice = try #require(specification.checked.fields.firstIndex { $0.name.swift == "choice" })
-            var emitter = SwiftEmitter(model: specification.compiled)
+            let emitter = SwiftEmitter(model: specification.compiled)
             _ = try emitter.machineMembers()
             let failures = try #require(specification.export.tla.split(separator: "\n").first {
                 $0.hasPrefix("__SwiftTLAInitialFailureEvents == ")
@@ -121,7 +121,7 @@ struct DependentInitializationOutputProofTests {
         #expect(seedType.name == "Seed")
         let namedExport = try #require(checked.models.first).exported()
         #expect(namedExport.tla.contains("seed \\in {"))
-        var namedEmitter = SwiftEmitter(model: named)
+        let namedEmitter = SwiftEmitter(model: named)
         _ = try namedEmitter.machineMembers()
 
         let mathematicalSource = authoredSource.replacingOccurrences(of: "seed = #anyOf(0...1)",
@@ -142,7 +142,7 @@ struct DependentInitializationOutputProofTests {
             .statements.first?.item.as(StructDeclSyntax.self))
         let assumptionOnly = try ModelSourceCompiler.parseForExpansion(assumptionOnlyDeclaration).model
         #expect(try checkedModel(source: assumptionOnlySource, declaration: "AssumptionOnly").fields.isEmpty)
-        var assumptionOnlyEmitter = SwiftEmitter(model: assumptionOnly)
+        let assumptionOnlyEmitter = SwiftEmitter(model: assumptionOnly)
         _ = try assumptionOnlyEmitter.machineMembers()
     }
 }

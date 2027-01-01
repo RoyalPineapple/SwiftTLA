@@ -23,7 +23,7 @@ struct NativeClaimBindingTests {
         let checked = Gate.check(declaration: declaration)
         try #require(checked.model != nil, "\(checked.unresolved)")
         let model = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked).model
-        var emitter = SwiftEmitter(model: model)
+        let emitter = SwiftEmitter(model: model)
         let source = try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         #expect(source.contains("func _assertion"))
         for getter in ["valid", "bounded"] {
@@ -87,7 +87,7 @@ struct NativeClaimBindingTests {
 
     @Test func authoredMachineClausesCallTheirGetters() throws {
         let model = try Self.compileClauses(Self.machineClauses)
-        var emitter = SwiftEmitter(model: model)
+        let emitter = SwiftEmitter(model: model)
         let source = try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
         #expect(source.contains("return _model.`valid` && _model.`small`"))
         #expect(source.contains("return self.`admitted` && self.`beforeFive`"))
@@ -97,7 +97,7 @@ struct NativeClaimBindingTests {
     @Test func statelessAssumptionsBindTheirGetters() throws {
         let declaration = try fixtureDeclaration(of: "EvenCapacity", in: "StructCheckingClauseFixtures.swift")
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        var emitter = SwiftEmitter(model: model)
+        let emitter = SwiftEmitter(model: model)
         let source = try emitter.assumptionMembers().map(\.description).joined(separator: "\n")
         #expect(source.contains("evaluateAssumptions"))
         for (capacity, satisfied) in [(0, false), (1, false), (2, true)] {

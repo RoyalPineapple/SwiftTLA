@@ -35,7 +35,7 @@ struct TemporalConjunctionCompilationTests {
             }
             """)
         let declaration = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
+        let emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
         return try emitter.propertyDeclarations(configurationParameters: "").map(\.description).joined(separator: "\n")
     }
 

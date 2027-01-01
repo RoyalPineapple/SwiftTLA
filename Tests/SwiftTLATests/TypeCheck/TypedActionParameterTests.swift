@@ -39,7 +39,7 @@ struct TypedActionParameterTests {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
         let compiled = try ModelSourceCompiler.parseForExpansion(declaration).model
-        var emitter = SwiftEmitter(model: compiled)
+        let emitter = SwiftEmitter(model: compiled)
         _ = try emitter.machineMembers()
         let api = try #require(compiled.api.actions.first)
 

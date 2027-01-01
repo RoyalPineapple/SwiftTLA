@@ -70,7 +70,7 @@ extension SwiftBackend {
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
         }
-        var emitter = SwiftEmitter(model: own, ownerQueries: ownerQueries)
+        let emitter = SwiftEmitter(model: own, ownerQueries: ownerQueries)
         var declarations = try emitter.ownerDeclarations(for: system)
         declarations += try emitter.ownedInitialDeclarations(for: system, memberSettings: memberSettings)
         declarations += try emitter.ownerTurnDeclarations()
