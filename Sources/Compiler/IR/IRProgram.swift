@@ -189,12 +189,6 @@ package struct IRProgram: Sendable {
                     path: "temporalProperties.\(property.name).bindings.\(binding.sourceName)")
             }
         }
-        for action in behavior.actions {
-            for binding in action.bindings {
-                try requireImmutableDomain(binding.domain,
-                    path: "actions.\(action.declaration.name).bindings.\(binding.sourceName).domain")
-            }
-        }
     }
 }
 
