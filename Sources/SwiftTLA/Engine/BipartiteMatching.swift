@@ -488,6 +488,12 @@ struct BipartiteMatching {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "leftCount")!, input.`leftCount`, { value, out in
                 try out.integer(value)
             })
@@ -504,7 +510,6 @@ struct BipartiteMatching {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1712,6 +1717,11 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -1814,7 +1824,7 @@ struct BipartiteMatching {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2127,7 +2137,7 @@ struct BipartiteMatching {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(leftCount: _sampled.leftCount, rightCount: _sampled.rightCount, offsets: _sampled.offsets, targets: _sampled.targets)
+        let _configuration = Configuration(leftCount: _sampled.leftCount, rightCount: _sampled.rightCount, offsets: _sampled.offsets, targets: _sampled.targets)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.leftCount == _sampled.leftCount && _mapped.rightCount == _sampled.rightCount && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets else {
@@ -2145,7 +2155,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("5ce1d2d287cbf4dcf5b0383b427ac5c7590e5a85d2e5030c758330957f536b82", _build, [])
+        return ("bd847c8a29a2fc941eff2c780e49397715e31d38c540dc157dea3907b15a20ac", _build, [])
     }
 
     @_documentation(visibility: internal)

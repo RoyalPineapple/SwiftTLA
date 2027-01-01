@@ -3377,6 +3377,22 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 1:
+            return self.`_explore`._turnRefuses(_turn._memberSite)
+        case 2:
+            return self.`_paths`._turnRefuses(_turn._memberSite)
+        case 3:
+            return self.`_replay`._turnRefuses(_turn._memberSite)
+        case 4:
+            return self.`_judge`._turnRefuses(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 1:
@@ -4045,7 +4061,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("f5466eb44b3735056f232c7325ea97848dc206faa44da73a7d857d963e8959d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("b415f53f78d0f2bcee455a5cc31bc3de569d4c482da2749ff6882a93e39b193b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

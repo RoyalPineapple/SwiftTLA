@@ -324,11 +324,6 @@
           "file": "Tests/SwiftTLATests/Semantics/FormalOperatorTests.swift",
           "suite": "FormalOperatorTests",
           "test": "resolvesImportedFormalOperators"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
-          "suite": "TLAModuleBundleTests",
-          "test": "namedModuleInstanceKeepsRecursiveCallsQualified"
         }
       ],
       "layers": [
@@ -386,18 +381,11 @@
     {
       "id": "I5v",
       "title": "Allocate legal TLA declaration names for accepted fairness-token prefixes and letterless identifiers.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
-          "suite": "TypedFiniteConstantTests",
-          "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Operator, module, constant/model-value, record-payload and explicit external-contract namespaces remain separate owned boundaries; general name correspondence remains open."
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Operator, module, constant/model-value, record-payload and explicit external-contract namespaces remain separate owned boundaries; general name correspondence remains open.",
+      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
     },
     {
       "id": "I5w",
@@ -446,100 +434,56 @@
     {
       "id": "I5y",
       "title": "Reserve predefined TLA names during physical declaration and binder allocation.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
-          "suite": "TypedFiniteConstantTests",
-          "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Constants/model values and explicit module contracts retain separate encoding obligations."
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Constants/model values and explicit module contracts retain separate encoding obligations.",
+      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
     },
     {
       "id": "I5z",
       "title": "Allocate physical formal-instance namespaces while retaining source handles and IDs.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
-          "suite": "TLAModuleBundleTests",
-          "test": "namedModuleInstanceIsBundled"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open."
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open.",
+      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
     },
     {
       "id": "I5aa",
       "title": "Allocate module-file names consistently across headers, references and export metadata.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/TLAModuleBundleTests.swift",
-          "suite": "TLAModuleBundleTests",
-          "test": "importedOperatorIsBundledAndExecutable"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open."
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open.",
+      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
     },
     {
       "id": "I5ab",
       "title": "Preserve record keys through legal TLA construction, access and configured-value transport.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/Swift/NativeCodeGenerationTests.swift",
-          "suite": "NativeCodeGenerationTests",
-          "test": "recordFieldNames"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "open",
+      "tests": [],
+      "layers": [],
       "open": "Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open.",
-      "note": "Discriminates bare from encoded field tokens, checks field values and access, and covers the empty record and eager evaluation of a failing unread field. The checked syntax assertions are not a TLC execution."
+      "note": "Discriminates bare from encoded field tokens, checks field values and access, and covers the empty record and eager evaluation of a failing unread field. The checked syntax assertions are not a TLC execution. Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
     },
     {
       "id": "I5ac",
       "title": "Preserve literal constructors in source keys and compilation fingerprints.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/CompilerPipelineCanonicalizationTests.swift",
-          "suite": "CompilerPipelineCanonicalizationTests",
-          "test": "separatesLiteralConstructorsWithIdenticalRendering"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "General source-key injectivity, source/ID/backend interpretation and all complete six-link proof rows remain open.",
-      "note": "Three pairs first establish identical formatting, then require distinct source keys. Two valid empty-collection models additionally distinguish fingerprints, with a second equivalent record compilation as the equality control."
+      "note": "Retired with the old IR source keys (PR 742): compilation identity is now a digest of the gate's checked model."
     },
     {
       "id": "I5ad",
       "title": "Preserve closed-constant source names and values through legal output symbols.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
-          "suite": "TypedFiniteConstantTests",
-          "test": "builderRetainsAndExportsAClosedTypedFiniteSet"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations."
+      "state": "open",
+      "tests": [],
+      "layers": [],
+      "open": "Identity model-value encoding, later sibling/generated/runtime namespaces and general source/backend/observation correspondence retain separate obligations.",
+      "note": "Reopened in PR 742: its only guarding test hand-built the old spec types and was deleted with them; needs a test through @TLAModel and the gate."
     },
     {
       "id": "I5ae",
@@ -621,11 +565,6 @@
           "file": "Tests/SwiftTLATests/Backends/TLA/TLAEmitterTests.swift",
           "suite": "TLAEmitterTests",
           "test": "structuredOperationSyntax"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/TLAEmitterTests.swift",
-          "suite": "TLAEmitterTests",
-          "test": "compilationRejectsMalformedCases"
         }
       ],
       "layers": [
@@ -663,19 +602,11 @@
     {
       "id": "I5ao",
       "title": "Reduce repeated native dispatcher stack storage for ordinary expression traversal.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/Swift/NativeCodeGenerationTests.swift",
-          "suite": "NativeCodeGenerationTests",
-          "test": "nestedValueEmissionFitsASecondaryThreadStack"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "General resource bounds, emitted-code equivalence and whole-language preservation still require proof.",
-      "note": "The test exercises the general native expression dispatcher with forty nested integer conditionals on a 512 KiB thread and checks all emitted branches against an independent expectation. The fixture starts with a typed tree and covers this bounded emission route."
+      "note": "Retired (PR 742): the native expression dispatcher's deep-nesting case was tested through hand-built specs; the emitter is moving off lowered expressions."
     },
     {
       "id": "I5ap",
@@ -720,13 +651,14 @@
         {
           "file": "Tests/SwiftTLATests/Semantics/UnboundedSequenceTests.swift",
           "suite": "UnboundedSequenceTests",
-          "test": "membershipAndEnumeration"
+          "test": "selectedInputAndExport"
         }
       ],
       "layers": [
         "ledger-tests"
       ],
-      "open": "Does not complete the observation contract (M0.1)."
+      "open": "Does not complete the observation contract (M0.1).",
+      "note": "Guarded through an @TLAModel model: configured and initial enumeration of an unbounded Seq domain throws nonEnumerableSequenceDomain, and the export refuses an unbounded initial domain. The closed-evaluator test was deleted with the old spec types in PR 742."
     },
     {
       "id": "M0b",
@@ -1338,36 +1270,20 @@
     {
       "id": "L3b",
       "title": "Derive scalar constructor normalization and mandatory lowerer-check coverage from actual callers.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/DSL/SpecBuilderTests.swift",
-          "suite": "SpecBuilderTests",
-          "test": "literalAndExpressionInitializersShareIdentity"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "Resolved typing, later identity transport and full L3 remain open.",
-      "note": "Checks normalized literal/typed constructor identity and placement without synthetic actions. The tests do not establish mandatory checker coverage for every caller."
+      "note": "Retired with the old spec builder and lowerer (PR 742): models are read only through the gate, so there is no builder constructor to normalize."
     },
     {
       "id": "L3c",
       "title": "Derive separation of live compiled expression occurrences and preservation of occurrence identity across copies.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/TLA/CompilerPipelineCanonicalizationTests.swift",
-          "suite": "CompilerPipelineCanonicalizationTests",
-          "test": "preservesCompiledExpressionOccurrenceIdentity"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "Cache context completeness, payload/type transport and full L3 remain open.",
-      "note": "Checks that a copy retains its occurrence, while a separately constructed node with identical operation, type and children gets a distinct occurrence and cache slot."
+      "note": "Retired with the old IR (PR 742): the emitter no longer renders compiled expression occurrences; generated code calls the author's Swift."
     },
     {
       "id": "L3d",
@@ -1390,19 +1306,11 @@
     {
       "id": "L3f",
       "title": "Derive the resolved initializer's target order and reached ID-prefix domain from the actual runtime.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Lower/InitializerDependencyOrderTests.swift",
-          "suite": "InitializerDependencyOrderTests",
-          "test": "resolvedInitializersUseTheReachedIDPrefix"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "General value typing, printed-name projections, emitted-language interpretation and complete event histories remain open.",
-      "note": "Checks the resolved returned plan and each prefix of actual evaluator results, including the first ready tie and a forward dependency. Removing the supplying ID from the final read reports exactly that missing ID."
+      "note": "Retired with the old lowerer (PR 742): starts are planned by the gate, not by the lowered initializer order."
     },
     {
       "id": "L4",

@@ -445,6 +445,12 @@ package struct FiniteDomainOperations {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "dimensions")!, input.`dimensions`, { value, out in
                 try out.integer(value)
             })
@@ -460,7 +466,6 @@ package struct FiniteDomainOperations {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "sample")!, input.`sample`, { value, out in
                 try out.boolean(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1278,6 +1283,11 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1670,7 +1680,7 @@ package struct FiniteDomainOperations {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(dimensions: _sampled.dimensions, radix: _sampled.radix, bound: _sampled.bound, requested: _sampled.requested, sample: _sampled.sample)
+        let _configuration = Configuration(dimensions: _sampled.dimensions, radix: _sampled.radix, bound: _sampled.bound, requested: _sampled.requested, sample: _sampled.sample)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.dimensions == _sampled.dimensions && _mapped.radix == _sampled.radix && _mapped.bound == _sampled.bound && _mapped.requested == _sampled.requested && _mapped.sample == _sampled.sample else {
@@ -1696,7 +1706,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("7b12c9054232e9e77c15ee07c14ebcd3762ca540b52b9b6b548e016971878ddd", _build, [])
+        return ("3d791f637e6a35aaee6c18699af70df57a2f28cf471c72f0deb25b78cad2ead8", _build, [])
     }
 
     @_documentation(visibility: internal)

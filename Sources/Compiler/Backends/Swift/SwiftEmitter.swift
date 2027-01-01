@@ -110,12 +110,12 @@ struct SwiftEmitter {
             let body = try formalValueExpression("value", type: type)
             // A process family's positions are its own `Position`: one projection reads any of them.
             let signature = if case .dictionary(let key, .controlLocation) = type {
-                "<_Position: Swift.RawRepresentable>(_ value: [\(try swiftType(key)): _Position]) throws -> SwiftTLA.TLAValue "
+                "<_Position: Swift.RawRepresentable & Swift.Sendable>(_ value: [\(try swiftType(key)): _Position]) throws -> SwiftTLA.TLAValue "
                     + "where _Position.RawValue == \(nativeStringType) { return \(body) }"
             } else {
                 "(_ value: \(try swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }"
             }
-            project = try sharedFunctionName("_nativeFormalValue", signature: signature, writer: true)
+            project = sharedFunctionName("_nativeFormalValue", signature: signature, writer: true)
             shared.projections[type] = project
         }
         return "try \(writerHome).\(project)(\(value))"
@@ -138,7 +138,7 @@ struct SwiftEmitter {
         // Each process has its own `Position`: one visit writes the label of any of them.
         guard type != .controlLocation else {
             appendWriter("""
-            private static func \(name)<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            private static func \(name)<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
                 _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
                 where _Position.RawValue == \(nativeStringType) {
             \(content)
@@ -149,7 +149,7 @@ struct SwiftEmitter {
         // A process family stores where each member stands: its own `Position` for each id.
         if case .dictionary(let key, .controlLocation) = type {
             appendWriter("""
-            private static func \(name)<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+            private static func \(name)<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
                 _ value: [\(try swiftType(key)): _Position], _ out: inout __SwiftTLAProjectionSink) throws
                 where _Position.RawValue == \(nativeStringType) {
             \(content)

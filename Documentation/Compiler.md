@@ -171,8 +171,7 @@ expects 31 states, 44 labeled edges and 38 complete schedules.
 TLAExport follows the same checked order. Starting at `count = 3`, a turn
 that runs `count += 1`, `observed = count`, then `count += observed` publishes
 `count = 8` and `observed = 4`. No observer sees `count = 4` between those
-writes. This holds for named and inferred Swift turns. The separate PlusCal
-label rule applies to the PlusCal builder. Before an operation that can trap,
+writes. This holds for named and inferred Swift turns. Before an operation that can trap,
 TLAExport records the condition under which it is safe, including the guards
 that determine whether execution reaches it.
 

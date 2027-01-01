@@ -80,8 +80,12 @@ extension SwiftEmitter {
         }
         fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
-            \(projection)
+            try _visitConfiguration(input, into: &sink)
             return try sink.projection()
+        }
+        fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+            _ input: Configuration, into sink: inout Sink) throws {
+            \(projection)
         }
         \(storedConfiguration)
         """)

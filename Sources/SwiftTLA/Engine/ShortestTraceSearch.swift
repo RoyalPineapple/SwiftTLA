@@ -636,6 +636,12 @@ package struct ShortestTraceSearch {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "stateCount")!, input.`stateCount`, { value, out in
                 try out.integer(value)
             })
@@ -657,7 +663,6 @@ package struct ShortestTraceSearch {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "goal")!, input.`goal`, { value, out in
                 try out.integer(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -2038,6 +2043,11 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 5)
     }
@@ -2159,7 +2169,7 @@ package struct ShortestTraceSearch {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2546,7 +2556,7 @@ package struct ShortestTraceSearch {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(stateCount: _sampled.stateCount, offsets: _sampled.offsets, targets: _sampled.targets, initial: _sampled.initial, goal: _sampled.goal)
+        let _configuration = Configuration(stateCount: _sampled.stateCount, offsets: _sampled.offsets, targets: _sampled.targets, initial: _sampled.initial, goal: _sampled.goal)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.stateCount == _sampled.stateCount && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets && _mapped.initial == _sampled.initial && _mapped.goal == _sampled.goal else {
@@ -2564,7 +2574,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("0d9073b15f9f0a20bf99088f3768d9c6179b302a205eb556a7c5cbb69a8a6961", _build, [])
+        return ("0ca2cde6d97d4acd3786c395bdcc3716c8803d6c75d5cf649c45a259218022ba", _build, [])
     }
 
     @_documentation(visibility: internal)

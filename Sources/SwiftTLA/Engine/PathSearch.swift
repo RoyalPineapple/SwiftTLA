@@ -2154,6 +2154,18 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2296,7 +2308,7 @@ struct PathSearch {
 
     private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
-    private static func _nativeFormalVisit5<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit5<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2837,7 +2849,6 @@ struct PathSearch {
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -2859,7 +2870,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("073d0f7f796da63291e32de581e5d8aed449febb8a194c0238a1bd0a40165f7c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("390e394774884ad7c8fd18726ed080e4ffc0d1a0c3e8ba4b0ebe8627b9820519", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

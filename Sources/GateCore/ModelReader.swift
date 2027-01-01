@@ -376,29 +376,27 @@ struct ModelReader {
                                 "The @Linked model `\(type)` must be at least as visible as its holder `\(declaration.name.text)`."))
                         }
                         let door = role.isLinked ? "$" + name : name
-                        func store(_ label: Name, _ type: ModelType, start: Expr?) throws(Refusal) -> FieldID {
-                            var value = start
-                            if let key {
-                                do { value = try .dictionaryLiteral([], key: key, value: type, at: at) } catch {
-                                    throw expressions.refuse(variable, error.description)
-                                }
-                            }
-                            let stored = key.map { ModelType.dictionary($0, type) } ?? type
-                            slots.append(Slot(name: label, type: stored, start: value.map { .value($0) }, at: at, node: variable,
-                                storage: .queue))
-                            scope.declare(field: label.swift, stored)
-                            return FieldID(slots.count - 1)
-                        }
-                        let field = try store(Name(door, tla: role.isLinked ? name : nil), .record(member.record), start: nil)
-                        guard role.isLinked else {
-                            slots[field.index].storage = .owned(member.model.fields.enumerated().compactMap { index, part in
+                        // An owned member's field holds the hidden storage of its parts; a linked member's is its door.
+                        let storage: Model.Field.Storage = role.isLinked ? .linked
+                            : .owned(member.model.fields.enumerated().compactMap { index, part in
                                 member.positions[index] == nil ? nil : part.storage
                             })
+                        let stored = key.map { ModelType.dictionary($0, .record(member.record)) } ?? .record(member.record)
+                        var empty: Model.Start?
+                        if let key {
+                            do { empty = .value(try .dictionaryLiteral([], key: key, value: .record(member.record), at: at)) } catch {
+                                throw expressions.refuse(variable, error.description)
+                            }
+                        }
+                        slots.append(Slot(name: Name(door, tla: role.isLinked ? name : nil), type: stored, start: empty, at: at,
+                            node: variable, storage: storage))
+                        scope.declare(field: door, stored, storage: storage)
+                        let field = FieldID(slots.count - 1)
+                        guard role.isLinked else {
                             owned.append(.init(name: name, field: field, member: member, node: variable, queues: nil,
                                 copies: key != nil, constructor: constructor))
                             continue
                         }
-                        slots[field.index].storage = .linked
                         // A linked member takes each message through its own machine, which tries a holder-sent value
                         // against values it does not have. Until that delivery carries the value as sent, refuse it.
                         if let sent = member.model.actions.first(where: { $0.parameters.contains { $0.domain == .sentByHolder } }),
@@ -626,7 +624,7 @@ struct ModelReader {
                 let slot = target.settings.count + index
                 if positions.contains(index), projection.fields.last?.label == "position" {
                     position = (name, field.type, field.span, slot)
-                } else if positions.contains(index) || name == "$effects" || name.contains(".") {
+                } else if positions.contains(index) || [.effects, .carried, .queue].contains(field.storage) {
                     guard let source = scope.member(name, at: expressions.span(annotation)), source.type == field.type else {
                         throw expressions.refuse(annotation, "The simpler model needs matching generated state for `\(name)`.")
                     }
@@ -660,7 +658,7 @@ struct ModelReader {
                         throw expressions.refuse(argument, "Map `\(part.name)` to one owned member, so its process and state stay together.")
                     }
                     read = .field(held.field, type, at: expressions.span(argument.expression))
-                } else if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].name.swift.hasPrefix("$") {
+                } else if part.slot >= target.settings.count, target.fields[part.slot - target.settings.count].storage == .linked {
                     let door = "$" + part.name
                     guard field.member == door,
                         let linked = scope.member(door, at: expressions.span(argument.expression)) else {
@@ -925,7 +923,7 @@ struct ModelReader {
                     // A nested receipt has already resolved its symbolic rates here.
                     targets.formUnion(held.bindings.values.map(MessageDestination.requirement))
                     held.aliasedResponses = Stmt.responseBounds(handlers: held.member.responseBodies,
-                                                               destinations: targets, bindings: held.bindings)
+                                                               destinations: targets, bindings: held.bindings, outputs: held.member.outputs)
                 }
                 holding.owned[held.name] = held
             } catch {
@@ -1269,7 +1267,7 @@ struct ModelReader {
                 }
                 fields.append(.init(name: position, type: processes.fieldType(shape), start: start, span: at,
                     storage: .position))
-                scope.declare(field: position.swift, processes.fieldType(shape))
+                scope.declare(field: position.swift, processes.fieldType(shape), storage: .position)
                 // The generated nested Position is in scope for the same claims as the field.
                 expressions.enums[shape.positions.name] = .init(type: shape.positions, isCaseIterable: true, isFiniteDomain: false)
                 if shape.family != nil, !several {
@@ -1283,14 +1281,14 @@ struct ModelReader {
                     let start = try processes.start(shape, local: index, &scope)
                     fields.append(.init(name: Name("process.\(local.storage)", tla: local.storage), type: type, start: start, span: local.span,
                         storage: .carried))
-                    scope.declare(field: "process.\(local.storage)", type)
+                    scope.declare(field: "process.\(local.storage)", type, storage: .carried)
                 }
                 if let waitingStorageName = shape.waitingStorageName {
                     let type = processes.waitingType(shape)
                     let start = try processes.startWaiting(shape, &scope)
                     let name = "process." + String(waitingStorageName.dropFirst("process_".count))
                     fields.append(.init(name: Name(name, tla: waitingStorageName), type: type, start: start, span: at, storage: .carried))
-                    scope.declare(field: name, type)
+                    scope.declare(field: name, type, storage: .carried)
                 }
             } catch { refusals.append(error) }
         }
@@ -1438,7 +1436,7 @@ struct ModelReader {
                 reset = [.assign(FieldID(fields.count), empty, at)]
                 fields.append(.init(name: Name("$effects", tla: name), type: empty.type, start: .value(empty), span: at,
                     storage: .effects))
-                scope.declare(field: "$effects", empty.type)
+                scope.declare(field: "$effects", empty.type, storage: .effects)
             } catch {
                 refusals.append(Refusal(message: error.description, span: at))
             }
@@ -2025,11 +2023,10 @@ struct ModelReader {
             return nil
         }
         var roomTargets = Set(rooms.map { MessageDestination.queue($0.field, path: $0.path) })
-        if let effects = fields.firstIndex(where: { $0.name.swift == "$effects" }) {
-            roomTargets.insert(.queue(FieldID(effects), path: []))
-        }
+        let ownOutputs = fields.firstIndex(where: { $0.storage == .effects }).map(FieldID.init)
+        if let ownOutputs { roomTargets.insert(.queue(ownOutputs, path: [])) }
         roomTargets.formUnion(holding.requiredLinks.keys.map(MessageDestination.requirement))
-        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets)
+        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets, outputs: ownOutputs)
         // The carried actions already have physical field identities. Resolve copies
         // and synchronous sends once for admission, fairness and both projections.
         var admissions: [Int: LinkedDelivery.Admission] = [:]
@@ -2119,19 +2116,22 @@ struct ModelReader {
                             if let adding = most[destination], adding > 0 {
                                 if adding > room, path.isEmpty {
                                     let link = fields[field.index].name.swift
-                                    func warning(_ count: Int, for input: String? = nil) -> Refusal {
+                                    // A step that needs more room than its link can ever hold never runs, so a claim that
+                                    // it would break is never tested. That is a build error, not a warning.
+                                    func refusal(_ count: Int, for input: String? = nil) -> Refusal {
                                         let operation = input.map { " for `\($0)`" } ?? ""
                                         return Refusal(message: "`\(action.name.swift)`\(operation) can add \(count) messages to `\(link)`, "
-                                            + "which holds \(room): the batch never fits, even when empty.", span: action.span)
+                                            + "which holds \(room), so it could never run: give the link room for \(count) or send fewer in "
+                                            + "one step.", span: action.span)
                                     }
                                     if let dispatch = admissions[index], case .enumeration(let inputs) = dispatch.head.type {
                                         for (input, row) in zip(inputs.cases, dispatch.operations) {
                                             if let count = row[destination], count > room {
-                                                warnings.append(warning(count, for: input.name))
+                                                refusals.append(refusal(count, for: input.name))
                                             }
                                         }
                                     } else {
-                                        warnings.append(warning(adding))
+                                        refusals.append(refusal(adding))
                                     }
                                 }
                                 if let dispatch = admissions[index],

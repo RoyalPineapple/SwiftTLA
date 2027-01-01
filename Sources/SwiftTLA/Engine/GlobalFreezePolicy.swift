@@ -178,6 +178,12 @@ package struct GlobalFreezePolicy {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "firstHits")!, input.`firstHits`, { value, out in
                 try out.sequence(value, { value1, out1 in
                         try out1.integer(value1)
@@ -196,7 +202,6 @@ package struct GlobalFreezePolicy {
                         try out1.boolean(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -844,6 +849,11 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1139,7 +1149,7 @@ package struct GlobalFreezePolicy {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(firstHits: _sampled.firstHits, successorLevel: _sampled.successorLevel, changed: _sampled.changed, containsGoal: _sampled.containsGoal)
+        let _configuration = Configuration(firstHits: _sampled.firstHits, successorLevel: _sampled.successorLevel, changed: _sampled.changed, containsGoal: _sampled.containsGoal)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.firstHits == _sampled.firstHits && _mapped.successorLevel == _sampled.successorLevel && _mapped.changed == _sampled.changed && _mapped.containsGoal == _sampled.containsGoal else {
@@ -1157,7 +1167,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("5b07beb07b07c1c34fb1f1c7d318fe45e198c0554f3d2a5ccfe50edb848173b4", _build, [])
+        return ("7605628f1267f40ffc4254236a083f61470799e74136e438cd569127a0664e6c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1157,6 +1157,11 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1534,7 +1539,6 @@ struct ClaimInspection {
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -1591,7 +1595,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("a92871ae46e8d023f849c9b34f0ebaf2d0503906253baaf4bcb52e8cbcfb31c3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("114eb5389bfb2dfe76f9956e778724c3d298a828a529409284e4978accb7191f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

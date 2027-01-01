@@ -178,7 +178,8 @@ extension ModelExpansion {
     private static func authoredProjection(_ fields: [InitializerField], carriesStorage: Bool) -> DeclSyntax {
         let settings = fields.filter(\.setting)
         let configuration = settings.map { "\($0.name.sourceIdentifierName): _sampled.\($0.name.text)" }.joined(separator: ", ")
-        let setup = settings.isEmpty ? "" : "let _configuration = try Configuration(\(configuration))"
+        // The settings come from the mapping's value on the sample; with no settings the sample is not read.
+        let setup = settings.isEmpty ? "" : "let _sampled = try _mapping(_sample)\nlet _configuration = Configuration(\(configuration))"
         let initial = settings.isEmpty ? "" : "configuration: _configuration"
         let same = settings.map { "_mapped.\($0.name.text) == _sampled.\($0.name.text)" }.joined(separator: " && ")
         let agree = settings.isEmpty ? "" : "guard \(same) else { throw SwiftTLA.ExplorationError.configurationMismatch }"
@@ -186,6 +187,8 @@ extension ModelExpansion {
         let copied = fields.filter { !$0.setting }.map { ", \($0.name.sourceIdentifierName): _mapped.\($0.name.text)" }.joined()
         let state = "Self(_swiftTLAFields: ()\(copied)\(mapped))"
         let factory = carriesStorage ? "try Self._machineForRefinement(\(state), carrying: _carry(_snapshot)\(mapped))" : state
+        // A model with no fields still runs the getter on every state, so its faults are found.
+        let read = settings.isEmpty && copied.isEmpty ? "_ = try _mapping(_snapshot)" : "let _mapped = try _mapping(_snapshot)"
         let storage = carriesStorage ? "@escaping (_Source) -> Self._Carried" : "(_Source) -> _Storage"
         let generic = carriesStorage ? "" : ", _Storage"
         return """
@@ -193,10 +196,9 @@ extension ModelExpansion {
                 _ _carry: \(raw: storage), _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
                 _ check: ([Self], (_Source) throws -> Self) throws -> _Result
             ) throws -> _Result {
-                let _sampled = try _mapping(_sample)
                 \(raw: setup)
                 return try check(Self.initialMachines(\(raw: initial))) { _snapshot in
-                    let _mapped = try _mapping(_snapshot)
+                    \(raw: read)
                     \(raw: agree)
                     return \(raw: factory)
                 }

@@ -936,6 +936,11 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1304,7 +1309,6 @@ package struct PublicActionVerdict {
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
-        let _sampled = try _mapping(_sample)
 
         return try check(Self.initialMachines()) { _snapshot in
             let _mapped = try _mapping(_snapshot)
@@ -1321,7 +1325,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ff160506bd7909a25d12c531e18405518098e8a4e35f20a8ebcf4623ad6b1d3e", _build, [])
+        return ("7577469f0b3ab7bf8e10a1aeaa9e44a0d71ff44cc2c756b6e63c1009106ae722", _build, [])
     }
 
     @_documentation(visibility: internal)

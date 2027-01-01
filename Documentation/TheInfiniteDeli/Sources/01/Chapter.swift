@@ -2,6 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A roll of 100 tickets. The test decides when to order and when to serve.
+/// Nothing makes anyone serve, so `lineEmpties` fails here on purpose. `StaffedDeli` fixes that.
 @TLAModel
 struct Deli {
     @Outputs
@@ -41,7 +42,8 @@ struct Deli {
     @AlwaysEventually var lineEmpties: Bool { waiting == 0 }
 }
 
-/// The counter skips a ticket.
+/// Bug on purpose: `serve()` moves the sign by 2.
+/// `signNeverGoesBack` still holds, because it is too weak. `neverSkipsATicket` and `oneTicketAtATime` catch it.
 @TLAModel
 struct SkippingDeli {
     @Outputs
@@ -81,7 +83,8 @@ struct SkippingDeli {
     }
 }
 
-/// Paying moves the sign.
+/// Bug on purpose: `order()` moves the sign as well as the ticket machine.
+/// `neverSkipsATicket` still holds, because it does not say which step may move the sign. `oneTicketAtATime` catches it.
 @TLAModel
 struct PayMovesSignDeli {
     @Outputs
@@ -118,7 +121,7 @@ struct PayMovesSignDeli {
     }
 }
 
-/// The deli hires someone to make the sandwiches.
+/// The deli hires someone to make the sandwiches. The employee goes home after the 100th sandwich.
 @TLAModel
 struct StaffedDeli {
     @Outputs
@@ -162,6 +165,7 @@ struct StaffedDeli {
 }
 
 /// On a quiet shift the next customer comes in only after the last one leaves.
+/// There is always another customer, so `staffGoHome` fails here on purpose.
 @TLAModel
 struct QuietDeli {
     private(set) var waiting = 0
@@ -184,7 +188,8 @@ struct QuietDeli {
     @EventuallyAlways var staffGoHome: Bool { waiting == 0 }
 }
 
-/// The customers never stop coming.
+/// The customers never stop coming, so the numbers never stop growing.
+/// The check stops at its state limit instead of finishing.
 @TLAModel
 struct EndlessDeli {
     @Outputs
@@ -225,6 +230,7 @@ struct EndlessDeli {
 }
 
 /// 150 sandwiches, and the customers keep coming.
+/// Bug on purpose: the counter sells a ticket with no sandwich left for it, so `enoughSandwiches` fails at customer 151.
 @TLAModel
 struct SoldOutDeli {
     @Outputs
@@ -264,7 +270,7 @@ struct SoldOutDeli {
     @Invariant var enoughSandwiches: Bool { waiting <= sandwiches }
 }
 
-/// Closing time: the counter stops taking orders when every sandwich left is spoken for.
+/// Closing time: the counter stops taking orders when every sandwich left is spoken for. Every claim holds.
 @TLAModel
 struct ClosingDeli {
     @Outputs

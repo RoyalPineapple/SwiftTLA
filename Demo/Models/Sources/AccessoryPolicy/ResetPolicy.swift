@@ -1,10 +1,11 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
-/// Apply this rule once both outboxes have drained.
+/// The rule the app and the model share: a connected accessory needs a powered hub.
+/// It lives in its own module so the app's view and the checked model call the same function.
 @TLALibrary
 public enum ResetPolicy {
-    public static func accepts(_ connected: Bool, _ powered: Bool) -> Bool {
+    public static func accepts(connected: Bool, powered: Bool) -> Bool {
         !connected || powered
     }
 }

@@ -324,10 +324,15 @@ package struct OutcomeDispatch {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "alternatives")!, input.`alternatives`, { value, out in
                 try out.integer(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1032,6 +1037,11 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1377,7 +1387,7 @@ package struct OutcomeDispatch {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(alternatives: _sampled.alternatives)
+        let _configuration = Configuration(alternatives: _sampled.alternatives)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.alternatives == _sampled.alternatives else {
@@ -1403,7 +1413,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("b10125f9ff7da82d552d8de80e62674cb28b03d88bbc5491c81ce7afa5aa7c01", _build, [])
+        return ("4e299ca34eb1a167101c679a57ecad16f26738ab362ee5a4e668414dc1989a33", _build, [])
     }
 
     @_documentation(visibility: internal)

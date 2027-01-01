@@ -268,7 +268,7 @@ and run ID, even when the artifact name contains the current run's SHA.
 
 ## Scope
 
-Production readiness requires evidence for the accepted DSL contract and every
+Production readiness requires evidence for the accepted language contract and every
 required upstream configuration. The coverage ledger retains missing implementations,
 incomplete configurations, and incomplete comparisons.
 Finite TLC comparisons supply evidence for their exact configurations, not for

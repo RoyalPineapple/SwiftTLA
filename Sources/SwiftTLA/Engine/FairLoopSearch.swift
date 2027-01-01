@@ -810,6 +810,18 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _ownTurnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 1)
     }
@@ -1461,6 +1473,20 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: _Turn) -> Swift.Bool {
+        switch _turn.box {
+        case 0:
+            return self._ownTurnRefuses(_turn)
+        case 1:
+            return self.`_splitter`._turnRefuses(_turn._memberSite)
+        case 2:
+            return self.`_judge`._turnRefuses(_turn._memberSite)
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static func _ownedAction(_ _turn: _Turn) -> _SwiftTLASystem.Action? {
         switch _turn.box {
         case 0:
@@ -1737,7 +1763,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("124fe0324238f7db5a67789b7b5cdb2edb2524a8cfcc5d36e7c56ac2604946b9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("b6d4080c76ac0914706c4053697784583606858a95e80b5c3a1d614ea8c5e0ea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

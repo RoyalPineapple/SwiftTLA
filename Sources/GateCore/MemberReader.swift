@@ -171,7 +171,7 @@ struct Member {
     var publicationCounts: [PublicationCount] = []
     /// Handler rows belong to the checked member, even if a partial declaration
     /// lacks the process layout needed to expose an executable turn descriptor.
-    var responses: [String: [MessageDestination: Int]] = [:]
+    var responses: [String: ResponseRow] = [:]
     // Only an open receiver needs to regroup checked alternatives on a later alias.
     var responseBodies: [String: [Stmt]] = [:]
 
@@ -203,11 +203,11 @@ struct Member {
             return Gate.stepValueIssue(action: input.name, result: header.result?.trimmedDescription,
                 tag: requests.tagField, fields: fields)
         }.first
-        outputs = model.fields.firstIndex { $0.name.swift == "$effects" }.map { FieldID($0) }
+        outputs = model.fields.firstIndex { $0.storage == .effects }.map { FieldID($0) }
         var fields: [ModelType.Record.Field] = []
         var positions: [Int?] = []
         for field in model.fields {
-            if field.name.swift == "$effects" {
+            if field.storage == .effects {
                 positions.append(nil)
             } else {
                 positions.append(fields.count)
@@ -238,7 +238,7 @@ struct Held {
     /// Copies of the member in a dictionary keyed by `MemberID`, rather than one member.
     var copies: Copies?
     var bindings: [String: String] = [:]
-    var aliasedResponses: [String: [MessageDestination: Int]]?
+    var aliasedResponses: [String: ResponseRow]?
     /// Immutable arguments in the holder's checked scope, in the member's setting order.
     var settings: [Expr] = []
 
@@ -475,7 +475,7 @@ struct Holding {
                 }
             } catch { throw Refusal(message: error.description, span: at) }
             fields.append(.init(name: name, type: empty.type, start: .value(empty), span: at, storage: .queue))
-            scope.declare(field: name.swift, empty.type)
+            scope.declare(field: name.swift, empty.type, storage: .queue)
             owned[wire.role]?.queues = queues
             result.append(Wire(route: wire, field: id, capacity: queues.inbox == id ? queues.widths.inbox : queues.widths.outbox))
         }
@@ -1114,7 +1114,9 @@ extension StmtReader {
     private func receipt(_ event: Expr, append: Expr, from held: Held) -> Expr {
         var result = event
         if append.reservation != .covered && holding.reservesResponse {
-            result.reservation = .event(receiver: held.name, demand: MessageDemand(copies: 1))
+            // An output whose case is written is charged for that case's handler (`Stmt.responseKey`).
+            let said: Int? = if case .enumCase(let index, _) = event.kind { index } else { nil }
+            result.reservation = .event(receiver: held.name, demand: MessageDemand(outputs: .one(said)))
         }
         return result
     }
@@ -1125,13 +1127,10 @@ extension StmtReader {
               holding.reservesResponse else { return carried }
         var demand = MessageDemand()
         let rates = held.aliasedResponses ?? held.member.responses
-        var row = child.queues
-        if let handler = rates[receiver] {
-            for (target, unit) in handler {
-                row[target] = Stmt.reserving(row[target, default: 0], rate: unit, copies: child.copies)
-            }
-        } else if let output = held.member.outputs, child.copies != 0 {
-            row[.queue(output, path: [])] = Int(Int32.max)
+        let row = child.priced(receiver, in: rates, outputs: held.member.outputs)
+        // The outputs the member says again wait for the holder's handler, path by path, each at its own case.
+        if held.member.outputs != nil, held.queues == nil, holding.answers[held.name] == nil {
+            demand.outputs = child.answered(receiver, in: rates) ?? (child.outputs.isNone ? .none : .any(Int(Int32.max)))
         }
         // Ports move with the same checked owner and bindings as the concrete sends.
         // An ordinary event crosses another handler; a linked send already has its price.
@@ -1139,10 +1138,7 @@ extension StmtReader {
             let queue: MessageDestination
             switch target {
             case .queue(let field, let path):
-                if held.member.outputs == field {
-                    if held.queues == nil, holding.answers[held.name] == nil { demand.copies = count }
-                    continue
-                }
+                if held.member.outputs == field { continue }
                 guard held.member.positions.indices.contains(field.index), let position = held.member.positions[field.index] else {
                     throw Refusal(message: "The receiver's queue is absent from the held record.", span: value.span)
                 }
@@ -1494,15 +1490,24 @@ extension StmtReader {
             var symbolic = self
             symbolic.holding.reservation = .symbolicHandler
             handlers[role] = try symbolic.take(argument, from: held, at: at, &room).body
+            // The same handler for each case it can be given: an output that sends nothing reserves nothing, so a
+            // member call is charged for the outputs it really says, not for its most costly one each time.
+            guard case .enumeration(let family) = event else { continue }
+            for index in family.cases.indices {
+                var known = scope
+                let output = Expr.local(known.bind("received", event, at: at), event, at: at)
+                handlers[Stmt.responseKey(role, said: index)] = try symbolic.take(output, from: held, at: at, &known, said: index).body
+            }
         }
         return handlers
     }
 
-    private func take(_ output: Expr, from held: Held, at: SourceSpan, _ scope: inout Scope) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) {
+    private func take(_ output: Expr, from held: Held, at: SourceSpan, _ scope: inout Scope,
+                      said known: Int? = nil) throws(Refusal) -> (bound: [Stmt], body: [Stmt]) {
         guard let method = holding.handlers[held.name] else {
             throw Refusal(message: "`\(held.name)` has outputs: take them in an `@Outputs(of: \\Self.\(held.name))` method.", span: at)
         }
-        var said: Int?
+        var said = known
         if case .enumCase(let index, _) = output.kind { said = index }
         let visit = "\(held.name).\(said.map(String.init) ?? "?")"
         guard !holding.active.contains(visit) else {

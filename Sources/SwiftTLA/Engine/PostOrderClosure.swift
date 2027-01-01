@@ -521,6 +521,12 @@ package struct PostOrderClosure {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
                 try out.integer(value)
             })
@@ -539,7 +545,6 @@ package struct PostOrderClosure {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1738,6 +1743,11 @@ package struct PostOrderClosure {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 3)
     }
@@ -1824,7 +1834,7 @@ package struct PostOrderClosure {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2148,7 +2158,7 @@ package struct PostOrderClosure {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, roots: _sampled.roots)
+        let _configuration = Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, roots: _sampled.roots)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.count == _sampled.count && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets && _mapped.roots == _sampled.roots else {
@@ -2166,7 +2176,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("6c602857ea7a8d0b1f18b9ceb018c3b8f2c65ff698e955d85aba4bccd83c7246", _build, [])
+        return ("83aae2e74a8c28a5fd79b26fa692062af9b336fd183e8b597ab7240ee9950ac2", _build, [])
     }
 
     @_documentation(visibility: internal)

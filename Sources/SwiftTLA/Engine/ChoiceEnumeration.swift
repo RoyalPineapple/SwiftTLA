@@ -376,6 +376,12 @@ package struct ChoiceEnumeration {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "offered")!, input.`offered`, { value, out in
                 try out.sequence(value, { value1, out1 in
                         try out1.integer(value1)
@@ -386,7 +392,6 @@ package struct ChoiceEnumeration {
                         try out1.integer(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1175,6 +1180,11 @@ package struct ChoiceEnumeration {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1513,7 +1523,7 @@ package struct ChoiceEnumeration {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(offered: _sampled.offered, first: _sampled.first)
+        let _configuration = Configuration(offered: _sampled.offered, first: _sampled.first)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.offered == _sampled.offered && _mapped.first == _sampled.first else {
@@ -1531,7 +1541,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f7acf413be8f4a526fb866784399e5acf875e78a4f6689171f261b0b8c31c69b", _build, [])
+        return ("f5a8cd626f01ab0e3fd415de05ddff68549612f6a7fcea2e423186e0064f1f0c", _build, [])
     }
 
     @_documentation(visibility: internal)

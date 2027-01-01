@@ -295,6 +295,12 @@ package struct ExactExplorationVerdict {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "projected")!, input.`projected`, { value, out in
                 try out.boolean(value)
             })
@@ -337,7 +343,6 @@ package struct ExactExplorationVerdict {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "deadlockDefinite")!, input.`deadlockDefinite`, { value, out in
                 try out.boolean(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1019,6 +1024,11 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1358,7 +1368,7 @@ package struct ExactExplorationVerdict {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(projected: _sampled.projected, fingerprints: _sampled.fingerprints, exhaustiveStarts: _sampled.exhaustiveStarts, configuredStarts: _sampled.configuredStarts, startsMatch: _sampled.startsMatch, exhausted: _sampled.exhausted, excluded: _sampled.excluded, traversalDependent: _sampled.traversalDependent, traversalAvailable: _sampled.traversalAvailable, missingProperties: _sampled.missingProperties, unknownProperties: _sampled.unknownProperties, needsDeadlock: _sampled.needsDeadlock, deadlockSelected: _sampled.deadlockSelected, deadlockDefinite: _sampled.deadlockDefinite)
+        let _configuration = Configuration(projected: _sampled.projected, fingerprints: _sampled.fingerprints, exhaustiveStarts: _sampled.exhaustiveStarts, configuredStarts: _sampled.configuredStarts, startsMatch: _sampled.startsMatch, exhausted: _sampled.exhausted, excluded: _sampled.excluded, traversalDependent: _sampled.traversalDependent, traversalAvailable: _sampled.traversalAvailable, missingProperties: _sampled.missingProperties, unknownProperties: _sampled.unknownProperties, needsDeadlock: _sampled.needsDeadlock, deadlockSelected: _sampled.deadlockSelected, deadlockDefinite: _sampled.deadlockDefinite)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.projected == _sampled.projected && _mapped.fingerprints == _sampled.fingerprints && _mapped.exhaustiveStarts == _sampled.exhaustiveStarts && _mapped.configuredStarts == _sampled.configuredStarts && _mapped.startsMatch == _sampled.startsMatch && _mapped.exhausted == _sampled.exhausted && _mapped.excluded == _sampled.excluded && _mapped.traversalDependent == _sampled.traversalDependent && _mapped.traversalAvailable == _sampled.traversalAvailable && _mapped.missingProperties == _sampled.missingProperties && _mapped.unknownProperties == _sampled.unknownProperties && _mapped.needsDeadlock == _sampled.needsDeadlock && _mapped.deadlockSelected == _sampled.deadlockSelected && _mapped.deadlockDefinite == _sampled.deadlockDefinite else {
@@ -1376,7 +1386,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("acee9e255bb43a2630448a298bb189e5380d7982e3b9f7d559c30c63db8eb228", _build, [])
+        return ("670ad81623c7e90171d07eab8cd2b8e2363e2ccf19fe93782522ca492aac0e7e", _build, [])
     }
 
     @_documentation(visibility: internal)

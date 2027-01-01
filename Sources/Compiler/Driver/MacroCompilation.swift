@@ -116,6 +116,10 @@ package struct GeneratedSurface: Sendable {
         /// Methods that change no field and say nothing (`Gate.DeclarationResult.stillSteps`): a turn of one that leaves
         /// its process where it stood is no step.
         package var stillSteps: Set<String> = []
+        /// Methods that can refuse (`Gate.DeclarationResult.refusingSteps`): a `#when` beyond the turn's own position
+        /// test, a choice, a send, a request or a member's step. Only a turn of one is tried on a copy before its holder
+        /// runs it.
+        package var refusingSteps: Set<String> = []
         /// For each method that says nothing and writes only stored fields, the fields it may write
         /// (`Gate.DeclarationResult.writtenFields`), by name.
         package var writtenFields: [String: Set<String>] = [:]

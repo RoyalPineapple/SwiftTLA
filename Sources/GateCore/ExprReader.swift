@@ -114,7 +114,7 @@ struct ExprReader {
     }
 
     private func refuseDoorRead(_ name: String, in scope: Scope, at site: some SyntaxProtocol) throws(Refusal) {
-        if name.hasPrefix("$"), scope.field(name + ".inbox") != nil {
+        if scope.isDoor(name) {
             throw refuse(site, "An @Linked member runs independently. Check its state there, or handle its output here.")
         }
     }
@@ -154,7 +154,7 @@ struct ExprReader {
                 if Name.unescaped(name) == "pendingDeliveries" {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
-                if name == Self.lastOutputs, let (field, type) = scope.field("$effects") {
+                if name == Self.lastOutputs, let (field, type) = scope.outputs {
                     guard readsArrival else { throw refuse(node, Self.lastOutputsOnlyInClaims) }
                     return .field(field, type, at: at)
                 }
@@ -315,7 +315,7 @@ struct ExprReader {
         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
             member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "outputs",
             scope.reference("outputs", at: at) == nil,
-            let (field, type) = scope.field("$effects"), case .array(.enumeration(let family)) = type else { return nil }
+            let (field, type) = scope.outputs, case .array(.enumeration(let family)) = type else { return nil }
         return Output(field: field, list: .field(field, type, at: at),
             value: try construct(family, member.declName.baseName.text, call, &scope))
     }
@@ -734,7 +734,7 @@ struct ExprReader {
             let optional: Expr
             if let index = node.leftOperand.as(SubscriptCallExprSyntax.self),
                index.arguments.count == 1, let argument = index.arguments.first, argument.label == nil,
-               let name = Self.doorName(index.calledExpression), scope.field(name + ".inbox") != nil,
+               let name = Self.doorName(index.calledExpression), scope.isDoor(name),
                let base = scope.member(name, at: span(index.calledExpression)), case .dictionary(let key, _) = base.type {
                 let id = try read(argument.expression, &scope, expecting: key)
                 optional = try apply(.dictLookup, [base, id], index, span(index))

@@ -174,6 +174,15 @@ for diagnostic in result.diagnostics {
     refused += 1
 }
 for warning in result.warnings { print(warning) }
+// `--set` names come from the command line, so check them against the settings the models declare: a misspelled name
+// would otherwise export the default without a word.
+if refused == 0 {
+    let declared = Set(result.models.flatMap { $0.settings.map(\.name.swift) })
+    for name in values.keys.sorted() where !declared.contains(name) {
+        print("error: --set \(name): no model declares a setting `let \(name)`")
+        refused += 1
+    }
+}
 // Independent models can share a formal name, as the fairness variants of a spec do.
 // Keep them in separate plugin folders. A refinement needs an unambiguous module beside it.
 let groups = Dictionary(grouping: result.declarations) { $0.model.name.tla ?? $0.model.name.swift }

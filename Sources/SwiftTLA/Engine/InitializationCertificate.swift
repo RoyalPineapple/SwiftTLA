@@ -447,6 +447,12 @@ package struct InitializationCertificate {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
                 try out.integer(value)
             })
@@ -478,7 +484,6 @@ package struct InitializationCertificate {
                         try out1.boolean(value1)
                     })
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1538,6 +1543,11 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -1640,7 +1650,7 @@ package struct InitializationCertificate {
             })
     }
 
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -1933,7 +1943,7 @@ package struct InitializationCertificate {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(count: _sampled.count, declared: _sampled.declared, entries: _sampled.entries, offsets: _sampled.offsets, reads: _sampled.reads, complete: _sampled.complete, independent: _sampled.independent)
+        let _configuration = Configuration(count: _sampled.count, declared: _sampled.declared, entries: _sampled.entries, offsets: _sampled.offsets, reads: _sampled.reads, complete: _sampled.complete, independent: _sampled.independent)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.count == _sampled.count && _mapped.declared == _sampled.declared && _mapped.entries == _sampled.entries && _mapped.offsets == _sampled.offsets && _mapped.reads == _sampled.reads && _mapped.complete == _sampled.complete && _mapped.independent == _sampled.independent else {
@@ -1951,7 +1961,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("0a5d077fd6682c75c3c29226de36e358f735bb3b48622f90f8d3839db1dce592", _build, [])
+        return ("708a97685827104d6f3e39e197bf4384b61b181adf6e93d5c804cb29885010ef", _build, [])
     }
 
     @_documentation(visibility: internal)

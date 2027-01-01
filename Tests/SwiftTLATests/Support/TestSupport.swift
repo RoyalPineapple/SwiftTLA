@@ -168,18 +168,21 @@ private func generatedBindings(for inputs: [URL], module: String, in directory: 
 }
 
 /// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the target's operation bindings.
-private func runGate(on inputs: [URL], module: String, bindings: URL, in directory: URL) throws -> (status: Int32, output: String) {
+private func runGate(
+    on inputs: [URL], module: String, bindings: URL, in directory: URL, arguments: [String] = []
+) throws -> (status: Int32, output: String) {
     let products = externalConsumerProducts
     let exporter = products.appendingPathComponent("swifttla-export")
     guard FileManager.default.isExecutableFile(atPath: exporter.path) else { throw CocoaError(.fileNoSuchFile) }
     let exported = directory.appendingPathComponent("Exported")
     return try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--emit-swift", bindings.path,
-                                           "--module", module] + inputs.map(\.path))
+                                           "--module", module] + arguments + inputs.map(\.path))
 }
 
 /// What the gate says of a client's files, as a package with the gate plugin would show it when it builds: the
-/// refusals, each at its authored line, with `status` 0 only when the gate accepts every model.
-func runGateOnly(files: [(name: String, source: String)]) throws -> (status: Int32, output: String) {
+/// refusals, each at its authored line, with `status` 0 only when the gate accepts every model. `arguments` go to
+/// `swifttla-export` before the files, such as `--set name=value`.
+func runGateOnly(files: [(name: String, source: String)], arguments: [String] = []) throws -> (status: Int32, output: String) {
     let fm = FileManager.default
     let directory = fm.temporaryDirectory.appendingPathComponent("generated-consumer-gate-\(UUID().uuidString)")
     try fm.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -190,7 +193,7 @@ func runGateOnly(files: [(name: String, source: String)]) throws -> (status: Int
         return input
     }
     return try runGate(on: inputs, module: "GeneratedConsumer",
-                       bindings: directory.appendingPathComponent("SwiftTLABindings.swift"), in: directory)
+                       bindings: directory.appendingPathComponent("SwiftTLABindings.swift"), in: directory, arguments: arguments)
 }
 
 private func compileAgainstTestProducts(

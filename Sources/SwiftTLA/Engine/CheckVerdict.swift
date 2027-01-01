@@ -646,6 +646,12 @@ package struct CheckVerdict {
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "maximumRequirements")!, input.`maximumRequirements`, { value, out in
                 try out.integer(value)
             })
@@ -660,7 +666,6 @@ package struct CheckVerdict {
         try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "stateLimit")!, input.`stateLimit`, { value, out in
                 try out.boolean(value)
             })
-        return try sink.projection()
     }
 
     public var configuration: Configuration {
@@ -1605,6 +1610,11 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -2123,7 +2133,7 @@ package struct CheckVerdict {
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
     ) throws -> _Result {
         let _sampled = try _mapping(_sample)
-        let _configuration = try Configuration(maximumRequirements: _sampled.maximumRequirements, claims: _sampled.claims, deadlock: _sampled.deadlock, stateLimit: _sampled.stateLimit)
+        let _configuration = Configuration(maximumRequirements: _sampled.maximumRequirements, claims: _sampled.claims, deadlock: _sampled.deadlock, stateLimit: _sampled.stateLimit)
         return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
             let _mapped = try _mapping(_snapshot)
             guard _mapped.maximumRequirements == _sampled.maximumRequirements && _mapped.claims == _sampled.claims && _mapped.deadlock == _sampled.deadlock && _mapped.stateLimit == _sampled.stateLimit else {
@@ -2141,7 +2151,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("eaefcc51cc04eb4c5e26ed772fea4ce947d101d424127e33161076a1b13bf177", _build, [])
+        return ("e0898e040205eb1e2ade07bd16309caa187c3066495ef8445b901e5e05faab66", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -237,9 +237,10 @@ package enum ModelSourceCompiler {
         var seen: Set<String> = []
         let reasons = (checked.diagnostics + checked.unresolved).map(\.message).filter { seen.insert($0).inserted }
         let because = reasons.isEmpty ? "" : ": " + reasons.joined(separator: " ")
-        let routed = Gate.Record.namesMachine(model) ? "" : " A private, fileprivate or generic model is read only "
-            + "in its own file, so the SwiftTLAGate plugin cannot write its machine either; give it internal or wider "
-            + "access and no generic parameters, or declare what it names in the same model."
+        let routed = Gate.Record.namesMachine(model) ? "" : " A private or fileprivate model, or one with a "
+            + "Sendable or Model type parameter, is read only in its own file, so the SwiftTLAGate plugin cannot write its "
+            + "machine either; give it internal or wider access and only TLAKey type parameters, or declare what it "
+            + "names in the same model."
         return SourceParseDiagnostic(message: "The gate read no model from '\(model.name.text)'\(because).\(routed)",
             source: model.name)
     }
@@ -356,6 +357,7 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.pickingSteps = checked.pickingSteps.intersection(names)
         surface.authoredStruct?.choosingInputs = checked.choosingInputs ?? names
         surface.authoredStruct?.stillSteps = checked.stillSteps.intersection(names)
+        surface.authoredStruct?.refusingSteps = checked.refusingSteps.intersection(names)
         surface.authoredStruct?.writtenFields = checked.writtenFields
         for field in authored.settings {
             let name = field.identifier.sourceIdentifierName

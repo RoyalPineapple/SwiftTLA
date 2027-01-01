@@ -110,6 +110,7 @@ extension Gate {
         package private(set) var pickingSteps: Set<String> = []
         package private(set) var choosingInputs: Set<String>?
         package private(set) var stillSteps: Set<String> = []
+        package private(set) var refusingSteps: Set<String> = []
         package private(set) var writtenFields: [String: Set<String>] = [:]
 
         /// All sites of a method must agree on what Swift can do without a trial or a comparison.
@@ -122,13 +123,24 @@ extension Gate {
                 case .state, .position, .carried, .effects: true
                 }
             }
+            // A turn's own position test, which its holder makes before it tries the turn, is not a refusal.
+            func onlyPosition(_ condition: Expr) -> Bool {
+                func plain(_ value: Expr) -> Bool {
+                    switch value.kind {
+                    case .call, .enabled, .memberEnabled: false
+                    default: value.children.allSatisfy(plain)
+                    }
+                }
+                let read = condition.readFields
+                return !read.isEmpty && read.allSatisfy { model.fields[$0].storage == .position } && plain(condition)
+            }
             let closed = model.pools.isEmpty && model.fields.allSatisfy { local($0.storage) }
             let turns = Set(model.processes.flatMap(\.steps))
             var commitments: [String: Bool] = [:]
             choosingInputs = []
             let methods = Dictionary(grouping: model.actions.indices) { model.actions[$0].name.unescapedSwift }
             for (name, indices) in methods {
-                var inPlace = true, picking = false, still = true, ownWrites = true
+                var inPlace = true, picking = false, still = true, ownWrites = true, refuses = false
                 var writes: Set<String> = []
                 for index in indices {
                     var picks = false, requests = false, asserts = false
@@ -144,12 +156,14 @@ extension Gate {
                                 case .state: writes.insert(slot.name.unescapedSwift)
                                 default: ownWrites = false
                                 }
-                            case .send: still = false; ownWrites = false
-                            case .request: still = false; requests = true
+                                if !local(slot.storage) { refuses = true }
+                            case .send: still = false; ownWrites = false; refuses = true
+                            case .request: still = false; requests = true; refuses = true
                             case .branch(_, let yes, let no, _): visit(yes); visit(no)
-                            case .pick: picks = true
+                            case .pick: picks = true; refuses = true
                             case .assertion: asserts = true
-                            case .when, .local: break
+                            case .when(let condition, _): refuses = refuses || !onlyPosition(condition)
+                            case .local: break
                             }
                         }
                     }
@@ -171,6 +185,7 @@ extension Gate {
                     if picking { pickingSteps.insert(name) } else { inPlaceSteps.insert(name) }
                 }
                 if still { stillSteps.insert(name) }
+                if refuses { refusingSteps.insert(name) }
                 if ownWrites { writtenFields[name] = writes }
             }
             for index in model.actions.indices where !turns.contains(index) {

@@ -7,13 +7,13 @@ import SwiftTLAMacros
 /// elements already consumed from each input. `pick` consumes the smaller next element into
 /// `candidate`. `append` adds the candidate to `merged` when it differs from the last merged value,
 /// which drops a value repeated inside one input as well as a value both inputs hold.
-///
 @TLAModel
 public struct SortedMerge {
     public let left: [Int]
     public let right: [Int]
     private(set) public var leftTaken = 0
     private(set) public var rightTaken = 0
+    /// The value `pick` took last. `append` reads it right after.
     private(set) public var candidate = 0
     private(set) public var merged: [Int] = []
 
