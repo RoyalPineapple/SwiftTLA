@@ -49,8 +49,8 @@ struct StructNamedHelperTests {
         #expect(tla.contains("output' = relay(3)"))
     }
 
-    @Test("An assertion cannot read an earlier write through a transitively captured field")
-    func rejectsCapturingAnEarlierWrite() {
+    @Test("A helper reached through another helper reads the action's earlier write")
+    func readsAnEarlierWriteThroughAHelperChain() throws {
         let source = """
         @TLAModel struct StaleCapture {
             private(set) var input = 2
@@ -65,13 +65,10 @@ struct StructNamedHelperTests {
             private func readInput(_ delta: Int) -> Int { input + delta }
         }
         """
-        #expect(throws: SourceParseDiagnostic.self) {
-            do {
-                _ = try CompiledModel(source: source, declarationNamed: "StaleCapture")
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message.contains("Helper 'relay' reads 'input' after this action may have written it."))
-                throw diagnostic
-            }
-        }
+        _ = try CompiledModel(source: source, declarationNamed: "StaleCapture")
+        let tla = try checkedModel(source: source, declaration: "StaleCapture").exported().tla
+        // After the write, both the assertion and the output read the new input through the helpers.
+        #expect(tla.contains("IF change THEN 7 + 3 = 7 + 3 /\\ input' = 7 /\\ output' = 7 + 3"), "\(tla)")
+        #expect(tla.contains("ELSE relay(3) = input + 3 /\\ output' = relay(3)"), "\(tla)")
     }
 }
