@@ -67,7 +67,7 @@ enum RecursiveDataProbeSource {
                 let children: [Node]
             }
 
-            var root: Node = Node(value: 0, children: [])
+            private(set) var root: Node = Node(value: 0, children: [])
 
             static func total(_ nodes: [Node]) -> Int {
                 nodes.isEmpty ? 0 : nodes[0].value + total(nodes[0].children) + total(Array(nodes.dropFirst()))

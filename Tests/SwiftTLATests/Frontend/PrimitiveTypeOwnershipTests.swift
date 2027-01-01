@@ -110,7 +110,7 @@ struct PrimitiveTypeOwnershipTests {
             @TLAModel
             struct ShadowedSwiftQualifier {
                 typealias Swift = PrimitiveLookalikes
-                var payload: \(type) = \(target.initial)
+                private(set) var payload: \(type) = \(target.initial)
 
                 @Action mutating func advance() {
                     payload = \(target.successor)

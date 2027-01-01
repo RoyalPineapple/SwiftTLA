@@ -75,7 +75,7 @@ struct StructEnablednessTests {
         ] {
             let source = """
             @TLAModel struct Bad {
-                var value = 0
+                private(set) var value = 0
                 @TLAName("Step") @Action mutating func step(@In(1...2) to target: Int) { value = target }
                 @TLAName("Pair") @Action mutating func pair(a: Bool, b: Bool) { value = 1 }
                 @TLAName("Legal") @Invariant var legal: Bool { isEnabled(\(selection)) }
