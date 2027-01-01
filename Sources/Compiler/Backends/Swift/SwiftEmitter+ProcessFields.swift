@@ -147,20 +147,6 @@ extension SwiftEmitter {
         return "SwiftTLA._familyStart(\(try familyMembers(of: field.process, loaded: loaded)), \(start))"
     }
 
-    /// The start of a procedure's frame stack (empty) or of a procedure slot (its type's default value, which no
-    /// frame has saved yet), for each member when the calling process is a family. `nil` for any other field.
-    func procedureStart(_ id: VariableID, loaded: String) throws -> String? {
-        let declaration = program.layout.variables[id.ordinal].declaration
-        guard declaration.origin == .procedureStack || declaration.origin == .compiler,
-              let stored = program.variableTypes[id] else { return nil }
-        let family = authoredProcesses.indices.first { authoredProcesses[$0].family != nil }
-        var type = stored
-        if family != nil, case .dictionary(_, let element) = stored { type = element }
-        let start = declaration.origin == .procedureStack ? "[]" : try procedureSlot(0, in: [], type: type, member: nil)
-        guard let family else { return start }
-        return "SwiftTLA._familyStart(\(try familyMembers(of: family, loaded: loaded)), \(start))"
-    }
-
     /// The ids of the members of process family `process`: the author's domain read on `loaded`.
     private func familyMembers(of process: Int, loaded: String) throws -> String {
         guard let action = model.processTurnActions[process].first, let binding = action.bindings.first else {

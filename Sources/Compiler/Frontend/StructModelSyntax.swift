@@ -187,6 +187,15 @@ package struct StructModelSyntax {
                 facts.views[property.name] = property.check.name.unescapedSwift
             }
         }
+        // A computed property always declares its type.
+        for property in model.memberBlock.members.compactMap({ $0.decl.as(VariableDeclSyntax.self) }) {
+            for binding in property.bindings {
+                guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
+                      facts.views.values.contains(Name.unescaped(name.text)),
+                      let type = binding.typeAnnotation?.type.trimmedDescription else { continue }
+                facts.viewTypes[Name.unescaped(name.text)] = type
+            }
+        }
         facts.fairnessGroups = claimProperties(.fairness)
         facts.fairnessProjections = fairnessProjections
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)

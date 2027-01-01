@@ -398,7 +398,6 @@ extension SwiftEmitter {
         guard let fields = keptFields() else {
             throw unsupported("a linked process without its held continuation")
         }
-        let held = heldStorage(fields, on: "_model")
         let storage = try processStorage(fields, on: "_model")
         guard let waitingValue = storage[waiting] else { throw unsupported("a missing linked wait field") }
         let suffix = positionSuffix(of: 0)
@@ -423,9 +422,6 @@ extension SwiftEmitter {
             let waitingKey = processKey(binding)
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
             var kept: [HiddenField: String] = [:]
-            if let slots = process.procedureSlots {
-                kept = try procedureVariables(slots, process: 0, destination: "_to", binding: binding, storage: held)
-            }
             let decision = try checkedTurn(turn, process: 0, binding: binding, here: index, receiving: true,
                                            storage: storage, services: "nil", kept: &kept)
             let updates = fields.compactMap { field in

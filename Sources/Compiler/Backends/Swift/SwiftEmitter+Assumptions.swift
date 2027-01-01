@@ -11,7 +11,6 @@ extension SwiftEmitter {
             throw unsupported("assumption-only module with no state, actions, or selected state checks")
         }
         var declarations = try configurationDeclarations(includeStoredConfiguration: false)
-        declarations += try valueTypeDeclarations()
         let configured = hasSettings
         let parameterArgument = configured ? "configuration: Configuration" : ""
         // The loading initializer the macro declares in an extension takes each setting as the author's struct

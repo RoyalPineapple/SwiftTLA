@@ -378,8 +378,6 @@ package enum ModelSourceCompiler {
             .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
             .map { SourceTypeResolver.qualifiedName(of: $0) }
         surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
-        let customEquality = CustomEqualityFinder.declarations(in: read.members, actionNamespace: read.header.actions)
-        surface.customEqualityTypes = Set(customEquality.enums.flatMap { [CompiledValueType.named($0), .named($0 + "?")] })
         surface.sharedTypeNames = read.sharedTypeNames
         for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
         let sourceIdentities = surface.sourceSetIdentities
@@ -391,9 +389,6 @@ package enum ModelSourceCompiler {
             let spelling = nested.contains(record.declarationName) ? read.typeName + "." + name : name
             surface.authoredRecords[type] = (spelling, record.fields)
             if sourceIdentities.contains(record.declarationName) { surface.sourceSetIdentities.insert(name) }
-            if customEquality.records.contains(record.declarationName) {
-                surface.customEqualityTypes.insert(type)
-            }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
         surface.emitsValueStep = supportsValueStep(declaration, checked: checked)
@@ -605,35 +600,6 @@ package enum StandardTypeExtensions {
             }
             return .skipChildren
         }
-    }
-}
-
-private enum CustomEqualityFinder {
-    /// Model declarations and action payload declarations are the two local scopes read by the type resolver.
-    static func declarations(in members: MemberBlockItemListSyntax, actionNamespace: String?) -> (enums: Set<String>, records: Set<String>) {
-        var enums: Set<String> = []
-        var records: Set<String> = []
-        func collect(in members: MemberBlockItemListSyntax, enumPrefix: String) {
-            for member in members {
-                if let record = member.decl.as(StructDeclSyntax.self), hasPossibleWitness(in: record.memberBlock.members) {
-                    records.insert(SourceTypeResolver.qualifiedName(of: record))
-                }
-                guard let enumeration = member.decl.as(EnumDeclSyntax.self) else { continue }
-                if hasPossibleWitness(in: enumeration.memberBlock.members) {
-                    enums.insert(enumPrefix + enumeration.name.text)
-                    enums.insert(enumPrefix + enumeration.name.sourceIdentifierName)
-                }
-                if enumPrefix.isEmpty, enumeration.name.text == actionNamespace {
-                    collect(in: enumeration.memberBlock.members, enumPrefix: enumeration.name.text + ".")
-                }
-            }
-        }
-        collect(in: members, enumPrefix: "")
-        return (enums, records)
-    }
-
-    private static func hasPossibleWitness(in members: MemberBlockItemListSyntax) -> Bool {
-        members.contains { $0.decl.as(FunctionDeclSyntax.self).map(Gate.mayDefineIdentity) == true }
     }
 }
 

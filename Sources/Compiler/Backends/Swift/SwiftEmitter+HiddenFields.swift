@@ -8,15 +8,13 @@ enum HiddenField: Hashable {
     case process(FieldID)
     /// The outputs the last step asked for, which the state keeps until they are delivered.
     case outputs
-    /// A procedure's frame stack or one of its argument slots. The lowered program lays these out; the checked plan
-    /// follows each call itself (`Plan.frames(at:)`), so they go with the lowered program.
-    case procedure(VariableID)
 }
 
 extension SwiftEmitter {
     /// The fields the machine keeps beside the author's stored properties, in the checked model's order: for each process,
-    /// where it stands (unless its plan never needs it), the values it keeps and whether it waits; then the outputs; then
-    /// any procedure frames.
+    /// where it stands (unless its plan never needs it), the values it keeps and whether it waits; then the outputs. A
+    /// procedure's saved frame is no field: the gate's plan inlines each call, so where the process stands says which call
+    /// it is in, and the export keeps no frame either.
     var hiddenFields: [HiddenField] {
         var fields: [HiddenField] = []
         for process in authoredProcesses {
@@ -26,7 +24,6 @@ extension SwiftEmitter {
             if let waiting = plan.waiting { fields.append(.process(waiting)) }
         }
         if hasOutputs { fields.append(.outputs) }
-        fields += program.layout.variables.filter(isProcedureSlot).map { .procedure($0.id) }
         return fields
     }
 
@@ -41,21 +38,17 @@ extension SwiftEmitter {
         switch field {
         case .process(let id): variable(id)
         case .outputs: Self.outputs
-        case .procedure(let id): slotName(id)
         }
     }
 
     /// The Swift type of hidden field `field`: what a process keeps as the author's struct stores it
-    /// (`processFieldType`), the outputs as the library observes them, or a procedure slot's lowered type.
+    /// (`processFieldType`), or the outputs as the library observes them.
     func type(of field: HiddenField) throws -> String {
         switch field {
         case .process(let id):
             guard let type = try processFieldType(id) else { throw unsupported("a process field without a Swift type") }
             return type
         case .outputs: return "[SwiftTLA.TransitionEffectObservation]"
-        case .procedure(let id):
-            guard let type = program.variableTypes[id] else { throw unsupported("a procedure slot without a type") }
-            return try swiftType(type)
         }
     }
 
@@ -64,17 +57,15 @@ extension SwiftEmitter {
         switch field {
         case .process(let id): try stateValue(id, prefix: prefix)
         case .outputs: prefix + Self.outputs
-        case .procedure(let id): try stateValue(of: id, prefix: prefix)
         }
     }
 
     /// The start of hidden field `field`, for each member of a process family read on `loaded`: where the process enters,
-    /// what it keeps before its first turn, not waiting, no outputs, or an empty procedure frame.
+    /// what it keeps before its first turn, not waiting, or no outputs.
     func start(of field: HiddenField, loaded: String) throws -> String {
         let start = switch field {
         case .process(let id): try processFieldStart(id, loaded: loaded)
         case .outputs: "[]"
-        case .procedure(let id): try procedureStart(id, loaded: loaded)
         }
         guard let start else { throw unsupported("a hidden field with a start that no process plan gives") }
         return start
@@ -104,17 +95,7 @@ extension SwiftEmitter {
     /// for one of the author's stored properties. It goes with the lowered program.
     func hiddenField(of variable: CompiledVariableLayout) -> HiddenField? {
         if variable.declaration.name == TransitionEffectCall.root { return .outputs }
-        if isProcedureSlot(variable) { return .procedure(variable.id) }
         guard let field = model.field(of: variable.id), processFields[field] != nil else { return nil }
         return .process(field)
-    }
-
-    /// A procedure's frame stack, or one of its numbered argument slots.
-    private func isProcedureSlot(_ variable: CompiledVariableLayout) -> Bool {
-        switch variable.declaration.origin {
-        case .procedureStack: true
-        case .compiler: authoredProcesses.contains { $0.procedureSlots?[variable.declaration.name] != nil }
-        default: false
-        }
     }
 }
