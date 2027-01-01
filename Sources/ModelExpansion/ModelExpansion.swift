@@ -181,7 +181,7 @@ extension ModelExpansion {
                        !Gate.Record.namesMachine(model) || !host.lexicalContext.allSatisfy({ Gate.Record.namesMachine($0) }) {
                         throw SourceParseDiagnostic(message: "An inherited isEnabled query across files requires the SwiftTLAGate "
                             + "plugin to name this holder. Give the holder and enclosing types internal or wider access "
-                            + "and no unbound generic parameters, or declare the owned roles inside this model.", source: model.name)
+                            + "and only TLAKey type parameters, or declare the owned roles inside this model.", source: model.name)
                     }
                 } catch let diagnostic as SourceParseDiagnostic {
                     context.diagnose(parserDiagnostic(diagnostic, in: declaration))

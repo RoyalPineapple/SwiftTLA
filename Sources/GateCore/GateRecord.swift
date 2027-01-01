@@ -43,8 +43,11 @@ extension Gate {
         package static func namesMachine(_ declaration: some SyntaxProtocol) -> Bool {
             let item = Syntax(declaration)
             guard item.is(StructDeclSyntax.self) || item.is(EnumDeclSyntax.self) else { return true }
-            guard item.as(StructDeclSyntax.self)?.genericParameterClause == nil,
-                  item.as(EnumDeclSyntax.self)?.genericParameterClause == nil else { return false }
+            // An extension of a model whose type parameters are all keys sees them by name, with their constraints.
+            if let model = item.as(StructDeclSyntax.self), model.genericParameterClause != nil {
+                guard let parameters = try? Gate.typeParameters(model), !parameters.isTemplate else { return false }
+            }
+            guard item.as(EnumDeclSyntax.self)?.genericParameterClause == nil else { return false }
             return canExtend(item)
         }
 
