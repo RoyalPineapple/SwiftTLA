@@ -344,7 +344,7 @@ struct LibraryDeclarationTests {
         let source = """
             @TLAModel struct ReadingClient {
                 \(declaration)
-                var count: Int = 0
+                private(set) var count: Int = 0
                 @Action mutating func advance() { count = ReadingLibrary.advance(count) }
             }
             """

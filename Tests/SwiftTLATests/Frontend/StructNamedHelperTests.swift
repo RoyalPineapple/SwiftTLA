@@ -53,8 +53,8 @@ struct StructNamedHelperTests {
     func rejectsCapturingAnEarlierWrite() {
         let source = """
         @TLAModel struct StaleCapture {
-            var input = 2
-            var output = 0
+            private(set) var input = 2
+            private(set) var output = 0
             @TLAName("Run") @Action mutating func run() throws {
                 let change = try #oneOf([true, false])
                 if change { input = 7 }

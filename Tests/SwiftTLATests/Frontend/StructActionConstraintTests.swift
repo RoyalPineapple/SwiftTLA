@@ -62,7 +62,7 @@ struct StructActionConstraintTests {
     func rejectsUnsupportedDeclaration(_ member: String, _ diagnostic: String) {
         let source = """
         @TLAModel struct InvalidTransitionConstraint {
-            var count = 0
+            private(set) var count = 0
             var doubled: Int { count * 2 }
             @TLAName("Advance") @Action mutating func advance() { count += 1 }
             \(member)

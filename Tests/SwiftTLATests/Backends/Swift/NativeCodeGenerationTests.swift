@@ -61,7 +61,7 @@ struct NativeCodeGenerationTests {
     func actionlessModelsOmitDispatch() throws {
         let source = Parser.parse(source: """
         struct StateOnly {
-            var count: Int = 0
+            private(set) var count: Int = 0
         }
         """)
         let declaration = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
@@ -85,7 +85,7 @@ struct NativeCodeGenerationTests {
     func emittedMachineExecutesSwift() throws {
         let source = Parser.parse(source: """
         struct NativeCounter {
-            var count: Int = 0
+            private(set) var count: Int = 0
             @Action mutating func advance() throws {
                 try #when(count < 3)
                 count += 1
@@ -154,7 +154,7 @@ struct NativeCodeGenerationTests {
                 case outside
             }
             typealias Value = OneOf<Left, Right>
-            var value: Value = OneOf<Left, Right>.first(Left.left)
+            private(set) var value: Value = OneOf<Left, Right>.first(Left.left)
             @Action mutating func advance() {
                 value = OneOf<Left, Right>.second(Right.right)
             }
