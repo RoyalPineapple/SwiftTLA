@@ -1,3 +1,5 @@
+import Crypto
+import Foundation
 import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
 import SwiftTLA
@@ -238,16 +240,9 @@ package final class MacroCompilation: Sendable {
     /// neither (the own part of a model whose only own steps are `@Outputs` methods),
     /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
     /// model with a process, where the process stands: the system keeps that as it is.
-    /// The process's turns are the member's inside steps.
-    package var isSystemMember: Bool {
-        guard namespace else { return false }
-        let state = Set(api.variables.map(\.id))
-        let hasProcess = surface.authoredStruct?.processes.isEmpty == false
-        return program.layout.variables.allSatisfy { variable in
-            state.contains(variable.id) || hasProcess
-                || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectCall.root)
-        }
-    }
+    /// The process's turns are the member's inside steps. The gate's checked fields are only those: stored state, the
+    /// outputs, member storage (an own part's) and a process's position and kept values, so every struct model is one.
+    package var isSystemMember: Bool { namespace }
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
     /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
@@ -293,6 +288,8 @@ package final class MacroCompilation: Sendable {
     package let checked: SwiftTLACheckedModel.Model
     /// The export's name for each declaration of `checked` (`MacroCompilation+FormalNames.swift`).
     package let formalNames: FormalNames
+    /// What a validation scenario was generated from (`_compilationIdentity`): a digest of the gate's checked model.
+    package let identity: CompilationIdentity
 
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         guard let checked = surface.checked else {
@@ -310,6 +307,10 @@ package final class MacroCompilation: Sendable {
                 path: "model.\(surface.typeName)", expected: "a model the TLA+ export can name",
                 actual: String(describing: error), nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
         }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let digest = SHA256.hash(data: (try? encoder.encode(checked)) ?? Data())
+        identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
@@ -631,7 +632,12 @@ package final class MacroCompilation: Sendable {
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
 
-    var requiresOldestFirst: Bool { program.behavior.fairness.contains(where: \.isStrong) }
+    /// Some fairness is strong: an action's or a process's (`@Fair(.strong)`), a `@Fairness` group's or the model's own.
+    var requiresOldestFirst: Bool {
+        let strong: Set<Model.Fairness> = [.strong, .strongEach]
+        return checked.actions.contains { strong.contains($0.fairness) } || strong.contains(checked.nextFairness)
+            || checked.fairnessGroups.contains(where: \.strong)
+    }
     var directOwner: Bool { surface.isOwnPart }
     /// Only actual snapshot storage travels through a refinement. A single
     /// unconditional loop can have a process without a stored program counter.
@@ -643,8 +649,10 @@ package final class MacroCompilation: Sendable {
     package var carriesStorage: Bool { !carriedFields.isEmpty }
     package var projectsState: Bool { !program.layout.variables.isEmpty }
 
+    /// The model has state or steps: the gate's fields (the author's, a process's position and kept locals, the
+    /// outputs) or actions (inputs and process turns).
     package var hasMachine: Bool {
-        !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
+        !checked.fields.isEmpty || !checked.actions.isEmpty || effectsType != nil
     }
 
     /// Use the registered type of the authored actions. A holder's Machine.Action

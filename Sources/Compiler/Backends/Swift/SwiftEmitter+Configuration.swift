@@ -74,7 +74,7 @@ extension SwiftEmitter {
         """
         return try nativeDeclarations("""
         \(validator)
-        fileprivate static var _configurationIdentity: String { \(String(reflecting: program.identity.value)) }
+        fileprivate static var _configurationIdentity: String { \(String(reflecting: model.identity.value)) }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\(formalNames)]
         }

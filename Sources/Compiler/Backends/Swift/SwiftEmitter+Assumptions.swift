@@ -34,7 +34,7 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public static var _assumptionNames: [\(nativeStringType)] { [\(names)] }
         public static var _modelDeclarationName: String { \(String(reflecting: model.typeName)) }
-        public static var _compilationIdentity: String { \(String(reflecting: program.identity.value)) }
+        public static var _compilationIdentity: String { \(String(reflecting: model.identity.value)) }
         """)
         declarations += try sharedHelperDeclarations()
         return declarations

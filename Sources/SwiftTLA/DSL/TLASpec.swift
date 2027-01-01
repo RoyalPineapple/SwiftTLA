@@ -129,22 +129,6 @@ extension ActionParameter: ActionParameterDescriptor, TypedExpression {
   public var expr: Expr<Domain> { Expr(.variable(name)) }
   public var stateExpr: StateExpr { expr.stateExpr }
 }
-package func formalActionCall(named name: String, arguments: [TLAValue]) -> String {
-  arguments.isEmpty ? name : "\(name)(\(arguments.map(\.description).joined(separator: ", ")))"
-}
-
-/// One formal action with concrete argument values at a source or tool boundary.
-public struct FormalActionCall: Codable, Sendable, Hashable, CustomStringConvertible {
-  public let name: String
-  public let arguments: [TLAValue]
-  public init(name: String, arguments: [TLAValue] = []) {
-    self.name = name
-    self.arguments = arguments
-  }
-  public var description: String {
-    formalActionCall(named: name, arguments: arguments)
-  }
-}
 package struct NamedAction: Sendable, CustomStringConvertible, Equatable {
   package let name: String
   package let body: ActionExpr
@@ -277,32 +261,6 @@ extension Array where Element == ConstantDecl {
     filter { current in !replacements.contains { $0.name == current.name } } + replacements
   }
 }
-public enum StandardModule: String, Sendable, Hashable, CaseIterable {
-  case integers = "Integers"
-  case naturals = "Naturals"
-  case finiteSets = "FiniteSets"
-  case sequences = "Sequences"
-  case tlc = "TLC"
-  case randomization = "Randomization"
-
-  package var exportedDeclarationNames: Set<String> {
-    switch self {
-    case .integers: DeclarationNames.integers
-    case .naturals: ["Nat"]
-    case .finiteSets: DeclarationNames.finiteSets
-    case .sequences: DeclarationNames.sequences
-    case .tlc: DeclarationNames.tlc
-    case .randomization: ["RandomSubset", "RandomSetOfSubsets", "TestRandomSetOfSubsets"]
-    }
-  }
-}
-
-package func canonicalStandardModules(_ modules: [StandardModule]) -> [StandardModule] {
-  modules.reduce(into: []) { orderedModules, module in
-    if orderedModules.contains(module) == false { orderedModules.append(module) }
-  }
-}
-
 public struct TLASpec: Sendable {
   package enum AlgorithmPhase: Sendable, Equatable {
     case source
