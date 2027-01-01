@@ -1,4 +1,3 @@
-import Crypto
 import Foundation
 import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
@@ -270,11 +269,7 @@ package final class MacroCompilation: Sendable {
                 actual: String(describing: error), nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
         }
         // The identity follows what the model says, not where it was written: spans are left out.
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        encoder.userInfo[.omitsSourceSpans] = true
-        let digest = SHA256.hash(data: try encoder.encode(checked))
-        identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
+        identity = CompilationIdentity(value: try ModelDigest.of(checked))
         self.surface = surface
         let authored = surface.authoredStruct
         // The authored copy says which processes are the struct's own; their facts come from the checked model.
