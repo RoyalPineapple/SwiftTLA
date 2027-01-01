@@ -1645,7 +1645,7 @@ extension StmtReader {
     }
 
     private func malformed<T>(_ node: some SyntaxProtocol, _ make: () throws(Expr.Malformed) -> T) throws(Refusal) -> T {
-        do { return try make() } catch { throw expressions.refuse(node, "This does not type-check in the subset: \(error.description).") }
+        do { return try make() } catch { throw expressions.refuse(node, .typeMismatch(error.description)) }
     }
 }
 

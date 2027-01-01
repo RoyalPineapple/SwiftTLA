@@ -18,7 +18,7 @@ struct TemporalReader {
             return read
         }
         if name == "alwaysStep" {
-            let form = "Write `.alwaysStep(on: value) { before, after in condition }`."
+            let form = Refusal.Reason.alwaysStepShape
             guard arguments.count == 1, arguments[0].label?.text == "on", let closure = call.trailingClosure,
                   let signature = closure.signature, signature.capture == nil, signature.effectSpecifiers == nil else {
                 throw expressions.refuse(call, form)

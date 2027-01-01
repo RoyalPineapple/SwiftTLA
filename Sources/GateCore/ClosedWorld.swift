@@ -61,6 +61,10 @@ struct ClosedWorld {
         refusals.append(Refusal(message: message, span: span(node)))
     }
 
+    private mutating func refuse(_ node: some SyntaxProtocol, _ reason: Refusal.Reason) {
+        refusals.append(Refusal(reason, span: span(node)))
+    }
+
     /// Every `typealias` of the file by its bare name, wherever it is written.
     private(set) var aliases: [String: TypeSyntax] = [:]
     /// What each name of the module stands for: an alias's type, or the protocols a protocol refines. Another file's
@@ -136,12 +140,8 @@ struct ClosedWorld {
         let implements = Implements(viewMode: .sourceAccurate)
         implements.walk(tree)
         for (attribute, owner, member) in implements.found {
-            refuse(attribute, Self.handWritten(owner: owner, member: member, through: " through `@_implements`"))
+            refuse(attribute, .handWrittenIdentity(owner: owner, member: member, throughImplements: true))
         }
-    }
-
-    static func handWritten(owner: String, member: String, through: String = "") -> String {
-        "`\(owner)` has a hand-written `\(member)`\(through); remove it and let Swift synthesize it."
     }
 
     static let hidingAssertMessage = "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it."
@@ -510,7 +510,7 @@ struct ClosedWorld {
                 let name = function.name.spelling
                 if ["hash", "=="].contains(name), !Gate.mayDefineIdentity(function) { continue }
                 let spelled = ["hash": "hash(into:)", "_rawHashValue": "_rawHashValue(seed:)"][name] ?? name
-                refuse(function.name, Self.handWritten(owner: owner, member: spelled))
+                refuse(function.name, .handWrittenIdentity(owner: owner, member: spelled, throughImplements: false))
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
@@ -518,7 +518,7 @@ struct ClosedWorld {
                     // A raw value is ordinary Swift on a type the check never compares.
                     guard Self.identityProperties.contains(spelled),
                           !["rawValue", "_rawValue"].contains(spelled) || isCompared(owner) else { continue }
-                    refuse(name, Self.handWritten(owner: owner, member: spelled))
+                    refuse(name, .handWrittenIdentity(owner: owner, member: spelled, throughImplements: false))
                 }
             } else {
                 scan(member.decl, inExtension: true)

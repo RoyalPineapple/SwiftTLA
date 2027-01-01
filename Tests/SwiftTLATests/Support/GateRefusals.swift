@@ -27,8 +27,13 @@ func gateRefusals(in source: String, shared: [String] = []) throws -> [GateRefus
     let lines = SourceLocationConverter(fileName: "Model.swift", tree: file)
     // A refusal a sibling file might resolve is still a refusal when the model is read alone.
     return try (checked.diagnostics + checked.unresolved).map { diagnostic in
-        let id = diagnostic.diagMessage.diagnosticID.id
-        let rule = try #require(GateRule(rawValue: id), "The gate reported an id no rule has: \(id)")
+        let id = diagnostic.diagMessage.diagnosticID
+        let rule = try #require(GateRule.allCases.first { $0.messageID == id }, "The gate reported an id no rule has: \(id)")
         return GateRefusal(rule, line: diagnostic.location(converter: lines).line)
     }
+}
+
+extension GateRule {
+    /// The id the macro reports this rule under.
+    var messageID: MessageID { MessageID(domain: "SwiftTLA", id: rawValue) }
 }

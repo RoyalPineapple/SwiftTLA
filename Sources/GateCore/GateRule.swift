@@ -49,6 +49,21 @@ package enum GateRule: String, Sendable, CaseIterable {
     case optionalTry = "optional-try"
 
     // Expressions.
+    case typeMismatch = "type-mismatch"
+    case resultType = "result-type"
+
+    // Types of values.
+    case handWrittenIdentity = "hand-written-identity"
+    case valueStructMember = "value-struct-member"
+    case domainType = "domain-type"
+
+    // Members.
+    case memberSetting = "member-setting"
+    case memberBuiltTwice = "member-built-twice"
+
+    // Claims.
+    case alwaysStepShape = "always-step-shape"
+    case stateDependentAssumption = "state-dependent-assumption"
     case unorderedFirst = "unordered-first"
 }
 
@@ -70,6 +85,15 @@ extension Refusal {
         case unknownCall(String)
         case localShape
         case optionalTry(String)
+        case typeMismatch(String)
+        case resultType(expected: String, found: String)
+        case alwaysStepShape
+        case stateDependentAssumption
+        case domainType(String)
+        case memberSetting(String)
+        case memberBuiltTwice
+        case handWrittenIdentity(owner: String, member: String, throughImplements: Bool)
+        case valueStructMember
         case unorderedFirst(kind: String)
 
         var rule: GateRule {
@@ -89,6 +113,15 @@ extension Refusal {
             case .unknownCall: .unknownCall
             case .localShape: .localShape
             case .optionalTry: .optionalTry
+            case .typeMismatch: .typeMismatch
+            case .resultType: .resultType
+            case .alwaysStepShape: .alwaysStepShape
+            case .stateDependentAssumption: .stateDependentAssumption
+            case .domainType: .domainType
+            case .memberSetting: .memberSetting
+            case .memberBuiltTwice: .memberBuiltTwice
+            case .handWrittenIdentity: .handWrittenIdentity
+            case .valueStructMember: .valueStructMember
             case .unorderedFirst: .unorderedFirst
             }
         }
@@ -112,6 +145,18 @@ extension Refusal {
                 "A step has no loop: it is one atomic change. Write the values it leaves, or let a process take one turn at a time."
             case .optionalTry(let spelling):
                 "`\(spelling)` is not in the subset: a step says no with `try #when(condition)`, and `try` alone passes that on."
+            case .typeMismatch(let detail): "This does not type-check in the subset: \(detail)."
+            case .resultType(let expected, let found): "This gives \(found), and it should give \(expected)."
+            case .handWrittenIdentity(let owner, let member, let throughImplements):
+                "`\(owner)` has a hand-written `\(member)`\(throughImplements ? " through `@_implements`" : ""); "
+                    + "remove it and let Swift synthesize it."
+            case .valueStructMember: "A struct of values holds only stored properties, written `var name: Type`."
+            case .memberBuiltTwice: "Construct each model member once, here or in `init`."
+            case .memberSetting(let name): "Supply the member's `\(name)` setting where you build it."
+            case .domainType(let name): "The values in `@In` on `\(name)` are a finite collection of the field's type."
+            case .stateDependentAssumption:
+                "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`."
+            case .alwaysStepShape: "Write `.alwaysStep(on: value) { before, after in condition }`."
             case .localShape: "A local is `let name = value` in the subset; a model changes only its own properties."
             case .unorderedFirst(let kind):
                 "A \(kind) has no first member: its order can change between runs. Use `#choose(from:) { test }` to pick one fixed member."

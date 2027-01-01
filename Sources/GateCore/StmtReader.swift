@@ -512,7 +512,7 @@ struct StmtReader {
                     }
                     return [.assign(target.id, whole, at)]
                 } catch {
-                    throw expressions.refuse(infix, "This does not type-check in the subset: \(error.description).")
+                    throw expressions.refuse(infix, .typeMismatch(error.description))
                 }
             }
         }
@@ -582,7 +582,7 @@ struct StmtReader {
                 let changed = try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(op, [old, operand], at: at) }
                 return [.assign(target.id, changed, at)]
             } catch let error as Expr.Malformed {
-                throw expressions.refuse(call, "This does not type-check in the subset: \(error.description).")
+                throw expressions.refuse(call, .typeMismatch(error.description))
             } catch let error as Refusal {
                 throw error
             } catch { throw expressions.refuse(call, "This statement is not in the subset.") }
@@ -735,7 +735,7 @@ struct StmtReader {
                 let test = try Expr.apply(.not, [empty], at: at)
                 return (pick.map(\.statements) ?? []) + [.branch(test, then: then, else: otherwise, at)]
             } catch let error as Expr.Malformed {
-                throw expressions.refuse(binding, "This does not type-check in the subset: \(error.description).")
+                throw expressions.refuse(binding, .typeMismatch(error.description))
             } catch let error as Refusal {
                 throw error
             } catch { throw expressions.refuse(binding, "This `if let` is not in the subset.") }
@@ -751,7 +751,7 @@ struct StmtReader {
         do {
             return .assign(target.id, try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(op, [old] + operands, at: at) }, at)
         } catch {
-            throw expressions.refuse(node, "This does not type-check in the subset: \(error.description).")
+            throw expressions.refuse(node, .typeMismatch(error.description))
         }
     }
 
@@ -1104,7 +1104,13 @@ struct RecordReader {
                 let name = binding.pattern.as(IdentifierPatternSyntax.self).map({ Name.unescaped($0.identifier.text) }), binding.accessorBlock == nil,
                 binding.initializer == nil, let annotation = binding.typeAnnotation,
                 !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
-            else { throw expressions.refuse(member.decl, "A struct of values holds only stored properties, written `var name: Type`.") }
+            else {
+                if let method = member.decl.as(FunctionDeclSyntax.self), ["hash", "=="].contains(method.name.text) {
+                    throw expressions.refuse(method.name, .handWrittenIdentity(owner: declaration.name.text,
+                        member: method.name.text == "hash" ? "hash(into:)" : "==", throughImplements: false))
+                }
+                throw expressions.refuse(member.decl, .valueStructMember)
+            }
             fields.append(.init(name: name, type: try types.read(annotation.type)))
         }
         guard !fields.isEmpty else { throw expressions.refuse(declaration.name, "A struct of values has at least one stored property.") }

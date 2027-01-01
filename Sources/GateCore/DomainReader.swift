@@ -16,7 +16,10 @@ extension ExprReader {
             }
             values = ExprSyntax(MemberAccessExprSyntax(base: DeclReferenceExprSyntax(baseName: .keyword(.self)), name: property))
         }
-        var members = try self.read(values, &scope, expecting: .set(type))
+        var members: Expr
+        do { members = try self.read(values, &scope, expecting: .set(type)) } catch where error.rule == .typeMismatch {
+            throw refuse(only, .domainType(name))
+        }
         if case .range = members.type { members = try self.apply(.rangeMembers, [members], only, members.span) }
         if case .array = members.type {
             do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
@@ -24,7 +27,7 @@ extension ExprReader {
             }
         }
         guard members.type == .set(type) else {
-            throw self.refuse(only, "`\(name)` is \(type) but its values are \(members.type).")
+            throw self.refuse(only, .domainType(name))
         }
         return members
     }
