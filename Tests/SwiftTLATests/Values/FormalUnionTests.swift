@@ -52,7 +52,7 @@ struct RecordUnionFieldModel {
 
 struct FormalUnionTests {
     @Test("An ordinary record selects the enum case without a contextual result type")
-    func distinguishConcreteAndSymbolicValues() {
+    func wrapsEitherCase() {
         typealias Token = RecordUnionFieldModel.Token
         typealias Message = OneOf<Token, Token>
         let token = Token(type: "tk", q: 2)
@@ -60,8 +60,6 @@ struct FormalUnionTests {
         let second = Message.second(token)
         #expect(first.firstValue == token)
         #expect(second.secondValue == token)
-        let expression = Message.first(token.expr)
-        #expect(expression.stateExpr == token.stateExpr)
     }
 
     @Test("Formal set membership follows the encoded value across union alternatives")

@@ -22,5 +22,3 @@ extension Set: TLAValueType, TLAValueConvertible where Element: TLAValueType {
         }
     }
 }
-
-extension Set: FormalSetValue where Element: TLAValueType {}

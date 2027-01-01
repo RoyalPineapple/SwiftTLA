@@ -157,15 +157,6 @@ public struct PartialFunction<Domain: FiniteTLAValueDomain, Range: TLAValueType>
 }
 // swiftlint:enable identifier_name
 
-public protocol FormalSetValue: TLAValueType {
-  associatedtype Element: TLAValueType
-}
-
-public protocol FormalTupleValue: TLAValueType {}
-public protocol FormalSequenceValue: FormalTupleValue {
-  associatedtype Element: TLAValueType
-}
-
 // Swift tuple equality keeps source issues visible until the compiler checks the literal.
 // The existing formal hash can still serve Swift Hashable: unequal values may share a hash.
 // Composite values compare validity during the traversal they already need for equality.
@@ -233,8 +224,6 @@ public struct Pair<First: TLAValueType, Second: TLAValueType>: TLAValueType, Has
 
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 }
-
-extension Pair: FormalTupleValue {}
 
 extension Pair: _SourceValueEquality {
   package func sourceEquals(_ other: Self) -> Bool { self == other }
@@ -304,8 +293,6 @@ public struct Triple<First: TLAValueType, Second: TLAValueType, Third: TLAValueT
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 }
 
-extension Triple: FormalTupleValue {}
-
 extension Triple: _SourceValueEquality {
   package func sourceEquals(_ other: Self) -> Bool { self == other }
 }
@@ -366,8 +353,6 @@ public struct Quadruple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 }
-
-extension Quadruple: FormalTupleValue {}
 
 extension Quadruple: _SourceValueEquality {
   package func sourceEquals(_ other: Self) -> Bool { self == other }
@@ -439,8 +424,6 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 
   public func hash(into hasher: inout Hasher) { Self._formalHash(self, into: &hasher) }
 }
-
-extension Quintuple: FormalTupleValue {}
 
 extension Quintuple: _SourceValueEquality {
   package func sourceEquals(_ other: Self) -> Bool { self == other }
@@ -536,19 +519,4 @@ extension ZeroBasedSequence: Sequence, ExpressibleByDictionaryLiteral, _NativeFu
   public mutating func removeValue(forKey key: Int) -> Value? {
     _indexedValues.removeValue(forKey: key)
   }
-}
-
-public protocol FormalZeroBasedSequenceValue: TLAValueType {}
-extension ZeroBasedSequence: FormalZeroBasedSequenceValue {}
-
-package enum BoundedSequenceKind: String {
-  case sequences = "Sequences"
-  case zeroBased = "ZeroBasedSequences"
-  case sorted = "SortedSequences"
-}
-
-package enum SequenceTraversal { case allSatisfy, contains, map }
-
-public enum SequenceFoldDirection: Hashable, Sendable {
-  case left, right
 }

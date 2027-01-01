@@ -16,7 +16,7 @@ struct FormalValueProjectionTests {
             #expect(values[3] == sequence)
             let keys = try #require([ZeroBasedSequence<Int>: Int](formalValue: .function([empty: .int(3)])))
             #expect(keys[sequence] == 3)
-            let rotation = try #require(ZSequences.Rotation<Int>(formalValue: .record(TLARecord([
+            let rotation = try #require(ZeroBasedSequenceOperators.Rotation<Int>(formalValue: .record(TLARecord([
                 .init("shift", .int(0)), .init("seq", empty)
             ]))))
             #expect(rotation.shift == 0 && rotation.seq == sequence)

@@ -33,5 +33,3 @@ extension Array: _NativeSetIdentity, FormalCollectionElement where Element: Form
         for element in value { Element.hash(element, into: &hasher) }
     }
 }
-
-extension Array: FormalTupleValue, FormalSequenceValue where Element: TLAValueType {}
