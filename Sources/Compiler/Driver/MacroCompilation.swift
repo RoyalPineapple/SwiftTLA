@@ -22,8 +22,6 @@ package struct GeneratedSurface: Sendable {
     /// and their types from here. For the own part of a model with members it is the whole model's.
     package var checked: SwiftTLACheckedModel.Model?
     package var implementationDependencies: [String: String]?
-    /// The model is an enum namespace whose generated machine is the nested `Machine`.
-    package var namespace = false
     /// One case per formal action. Keep the Swift identifier exactly as declared,
     /// including any backticks needed when the generated machine references it.
     package struct ActionCase: Sendable, Equatable {
@@ -68,8 +66,6 @@ package struct GeneratedSurface: Sendable {
         /// The target model's Swift type.
         package let target: String
         package let behavior: SwiftTLACheckedModel.Model.Refinement.Behavior
-        /// The getter gives the target's process positions itself (`position:`).
-        package let givesPositions: Bool
     }
     /// The refinements, in the order the author declared them.
     package var refinements: [Refinement] = []
@@ -158,7 +154,9 @@ package struct GeneratedSurface: Sendable {
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
-        /// The process functions in reading order and the continuations the parser resolved for both backends.
+        /// The author's `@Process` functions in reading order, as the gate checked them. Only which processes the struct
+        /// declares, and in what order, is read from this copy: the emitter takes every process fact from the checked
+        /// model (`MacroCompilation.ownProcesses`), and the Swift-only spellings from `processFamilyTypes` and the syntax.
         package var processes: [SwiftTLACheckedModel.Model.Process] = []
         /// The type annotation of each stored state property that has one, by name, as the author wrote it.
         package var stateTypes: [String: String] = [:]
@@ -238,14 +236,9 @@ package final class MacroCompilation: Sendable {
     typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
     let inputActions: [Input]
     package let terminalActionName: String?
+    /// The model's own processes (not its members'), in the order the author declared them, as the checked model states them.
+    package let ownProcesses: [SwiftTLACheckedModel.Model.Process]
 
-    /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
-    /// neither (the own part of a model whose only own steps are `@Outputs` methods),
-    /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
-    /// model with a process, where the process stands: the system keeps that as it is.
-    /// The process's turns are the member's inside steps. The gate's checked fields are only those: stored state, the
-    /// outputs, member storage (an own part's) and a process's position and kept values, so every struct model is one.
-    package var isSystemMember: Bool { namespace }
     let api: GeneratedMachineAPI
     /// The steps whose enabledness the generated machine answers: those the model reads.
     var enabledSteps: Set<GeneratedMachineAPI.Action.Step> {
@@ -282,7 +275,11 @@ package final class MacroCompilation: Sendable {
         identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
         self.surface = surface
         let authored = surface.authoredStruct
-        let processes = authored?.processes ?? []
+        // The authored copy says which processes are the struct's own; their facts come from the checked model.
+        let processes = (authored?.processes ?? []).map { process in
+            checked.processes.first { $0.path.isEmpty && $0.name.swift == process.name.swift } ?? process
+        }
+        ownProcesses = processes
         api = try GeneratedMachineAPI(checked: checked, methods: Set((authored?.actions ?? [:]).keys),
             processes: processes, actionCases: surface.actionCases)
         var places: [Int: ProcessTurn] = [:]
@@ -318,14 +315,13 @@ package final class MacroCompilation: Sendable {
 
     var branchLocations: [Int: String] { surface.branchLocations }
     var supportsPublicActions: Bool {
-        namespace && authoredHeader?.actions != nil && !api.actions.isEmpty
+        authoredHeader?.actions != nil && !api.actions.isEmpty
     }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
     var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
-    var namespace: Bool { surface.namespace }
 
     /// Some fairness is strong: an action's or a process's (`@Fair(.strong)`), a `@Fairness` group's or the model's own.
     var requiresOldestFirst: Bool {
@@ -416,14 +412,11 @@ package enum SwiftBackend {
         var members = try emitter.machineMembers(domains: &domains)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
         members += domains
-        guard compilation.namespace else { return members }
         var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
         // A holder calls its child's authored actions even when the child needs
         // a machine to run its own process. Reuse the same facts as value dispatch.
-        if compilation.isSystemMember {
-            let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
-            declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
-        }
+        let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
+        declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
         if compilation.requiresOldestFirst {
             declarations.append("public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType { true }")
         }

@@ -34,8 +34,8 @@ extension SwiftEmitter {
         var entries: [GeneratedMachineAPI.Action.Step: Int] = [:]
         var end: Int?
         func pattern(_ name: String) -> String { ".`\(Name.unescaped(name))`" }
-        if let process = authoredProcesses.first {
-            guard authoredProcesses.count == 1, process.family == nil else { return nil }
+        if let process = ownProcesses.first {
+            guard ownProcesses.count == 1, process.family == nil else { return nil }
             guard let position = self.counter(of: 0) else { return nil }
             counter = position
             let cases = process.positions.cases
@@ -159,12 +159,12 @@ extension SwiftEmitter {
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
     /// machine's state is the struct's stored properties and, for a process, where the process stands.
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
-        guard let authored = model.surface.authoredStruct,
-              authored.processes.first?.plan?.storesFrames != true,
+        guard model.surface.authoredStruct != nil,
+              ownProcesses.first?.plan?.storesFrames != true,
               plan.steps.values.allSatisfy({ authoredMethod(of: $0.step) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
-        return authored.processes.isEmpty == counterInState
+        return ownProcesses.isEmpty == counterInState
             && hiddenFields.allSatisfy { $0 == .process(plan.counter) }
     }
 
@@ -176,7 +176,7 @@ extension SwiftEmitter {
               authored.inPlaceSteps.contains(name) || authored.pickingSteps.contains(name),
               !asksEnabledness(step) else { return nil }
         let picks = !authored.inPlaceSteps.contains(name)
-        if let process = authored.processes.first {
+        if let process = ownProcesses.first {
             guard let place, place.process == 0 else { return nil }
             switch process.turns[place.index].resultKind {
             case .unit, .boolean: break
@@ -235,7 +235,7 @@ extension SwiftEmitter {
                 """)
                 continue
             }
-            guard let checked = authoredProcesses[place.process].plan else {
+            guard let checked = ownProcesses[place.process].plan else {
                 throw unsupported("an in-place process turn without a checked plan")
             }
             var saved: [HiddenField: String] = [:]

@@ -148,9 +148,11 @@ extension StructModelSyntax {
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
+        // `exposesPosition`: this model is a family target another model's refinement can give positions to
+        // (`refinementPositionType`). The refining side's `Model.Refinement.mapsPosition` says whether one does.
         func declarations(
             _ turns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>,
-            mapsPosition: Bool, several: Bool, access: String
+            exposesPosition: Bool, several: Bool, access: String
         ) -> String {
             let steps = turns.filter { $0.processTurn?.isImplicit == false && turnsByName[$0.function.name.text] != nil }
             var source = StructModelSyntax.asyncSignatures(for: function, procedures: procedures.filter { owns($0.name.text) },
@@ -163,7 +165,7 @@ extension StructModelSyntax {
             let cases = positions.map { step in "case " + step.name + " = " + String(reflecting: step.text) }.joined(separator: "\n")
             // Only a refinement initializer exposes Position in its signature.
             source += """
-            \(mapsPosition ? access : "")enum \(position.type): SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
+            \(exposesPosition ? access : "")enum \(position.type): SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
                 \(cases)
             }
 

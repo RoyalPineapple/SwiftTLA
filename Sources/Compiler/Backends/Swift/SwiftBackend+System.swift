@@ -67,9 +67,6 @@ extension SwiftBackend {
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
             return try nativeDeclarations(surface + source + "\n" + fields + "\n" + SwiftEmitter.noCopyFamily)
         }
-        guard own.isSystemMember else {
-            throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
-        }
         let emitter = SwiftEmitter(model: own, ownerQueries: ownerQueries)
         var declarations = try emitter.ownerDeclarations(for: system)
         declarations += try emitter.ownedInitialDeclarations(for: system, memberSettings: memberSettings)

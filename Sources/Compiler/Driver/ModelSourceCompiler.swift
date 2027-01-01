@@ -20,7 +20,7 @@ package enum ModelSourceCompiler {
     }
 
     package static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
-        if declaration.is(EnumDeclSyntax.self) || isStructModel(declaration),
+        if isStructModel(declaration),
            let attribute = modelAttribute(in: declaration),
            let flag = attribute.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "refinementTarget" }) {
             return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
@@ -322,7 +322,6 @@ package enum ModelSourceCompiler {
                 surface.implementationDependencies = nil
             }
         }
-        surface.namespace = read.authored.holdsMembers || declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
             declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
@@ -381,8 +380,7 @@ package enum ModelSourceCompiler {
             guard let property = refinement.variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else { continue }
             let declaration = refinement.declaration
             surface.refinements.append(.init(name: declaration.formalName, getter: property.identifier.text,
-                target: declaration.target, behavior: declaration.behavior,
-                givesPositions: declaration.fields.contains { $0.label == "position" }))
+                target: declaration.target, behavior: declaration.behavior))
         }
         surface.effectsType = read.effects
         surface.authoredHeader = read.header
@@ -492,7 +490,6 @@ public struct CompiledModel: Sendable {
         // Keep the declaration attached so source locations still refer to the caller's file.
         let models = file.statements.compactMap { item -> (any DeclGroupSyntax & NamedDeclSyntax)? in
             if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }
-            if let model = item.item.as(EnumDeclSyntax.self), model.name.text == name { return model }
             return nil
         }
         guard models.count == 1, let declaration = models.first else {

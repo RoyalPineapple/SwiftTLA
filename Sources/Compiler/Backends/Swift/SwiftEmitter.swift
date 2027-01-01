@@ -64,7 +64,7 @@ struct SwiftEmitter {
         self.model = model
         properties = model.properties()
         enabledSteps = model.enabledSteps
-        let processes = model.surface.authoredStruct?.processes ?? []
+        let processes = model.ownProcesses
         processFields = Self.processFields(processes)
         let kept = processFields
         variableNames = Dictionary(uniqueKeysWithValues: model.checked.fields.indices.map { index in
