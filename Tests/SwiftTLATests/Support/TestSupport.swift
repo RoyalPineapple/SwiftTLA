@@ -56,13 +56,26 @@ private let strictExternalConsumers: Set<String> = ["GeneratedTypedSurface", "In
 /// The clean build of that package from outside, through SwiftPM, runs once in CI's portable job.
 private func compileExternalConsumer(_ product: String, run: Bool, arguments: [String] = []) throws -> (status: Int32, output: String) {
     let directory = externalConsumerPackage.appendingPathComponent("Sources/\(product)")
-    let inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    var inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
-    return try compileAgainstTestProducts(
+    // Each of the package's targets runs the gate plugin, as a client's package does.
+    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("external-consumer-gate-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: scratch) }
+    let gate = try generatedBindings(for: inputs, module: product, in: scratch)
+    if let bindings = gate.bindings { inputs.append(bindings) }
+    let compiled = try compileAgainstTestProducts(
         // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
         inputs: inputs, moduleName: product, parseAsLibrary: false,
         strict: strictExternalConsumers.contains(product),
         packageInternal: false, run: run, arguments: arguments)
+    return withRefusals(gate.refusals, compiled)
+}
+
+/// A package's build: the gate plugin's refusals come first, and any refusal fails the build even when the compiler
+/// alone would accept the files.
+private func withRefusals(_ refusals: String, _ compiled: (status: Int32, output: String)) -> (status: Int32, output: String) {
+    (refusals.isEmpty || compiled.status != 0 ? compiled.status : 1, refusals + compiled.output)
 }
 
 func buildExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
@@ -149,22 +162,31 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
         try file.source.write(to: input, atomically: true, encoding: .utf8)
         return input
     }
-    if benchmark?.linksSwiftTLA != false, let bindings = try generatedBindings(for: inputs, module: "GeneratedConsumer", in: directory) {
-        inputs.append(bindings)
+    var refusals = ""
+    // Only a target with a model runs the gate plugin; plain Swift beside the tests builds as Swift alone.
+    if benchmark?.linksSwiftTLA != false, files.contains(where: { $0.source.contains("@TLAModel") }) {
+        let gate = try generatedBindings(for: inputs, module: "GeneratedConsumer", in: directory)
+        if let bindings = gate.bindings { inputs.append(bindings) }
+        refusals = gate.refusals
     }
-    return try compileAgainstTestProducts(
+    let compiled = try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
         packageInternal: packageInternal, run: run,
         benchmark: benchmark, recordBuild: recordBuild)
+    return withRefusals(refusals, compiled)
 }
 
 /// The bindings the gate plugin compiles into a target, written by `swifttla-export` as the plugin runs it: a client
-/// built here goes through the gate as a package's target does. Nil when the gate refuses the sources, so the compile
-/// shows the macro's own diagnostics.
-private func generatedBindings(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
+/// built here goes through the gate as a package's target does. When the gate refuses the sources there are no
+/// bindings, and `refusals` is what the gate said, which a package's build shows; the compile then shows the macro's
+/// own diagnostics after it.
+private func generatedBindings(
+    for inputs: [URL], module: String, in directory: URL
+) throws -> (bindings: URL?, refusals: String) {
     let bindings = directory.appendingPathComponent("SwiftTLABindings.swift")
     let run = try runGate(on: inputs, module: module, bindings: bindings, in: directory)
-    return run.status == 0 && FileManager.default.fileExists(atPath: bindings.path) ? bindings : nil
+    guard run.status == 0, FileManager.default.fileExists(atPath: bindings.path) else { return (nil, run.output) }
+    return (bindings, "")
 }
 
 /// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the target's operation bindings.

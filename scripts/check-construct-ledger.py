@@ -179,7 +179,7 @@ class SuiteDecl:
 
 
 TYPE_DECL = re.compile(
-    r"\b(?:struct|class|enum|actor|extension)\s+([A-Za-z_][A-Za-z0-9_.]*)[^{;]*\{"
+    r"(?<!import )\b(?:struct|class|enum|actor|extension)\s+([A-Za-z_][A-Za-z0-9_.]*)[^{;]*\{"
 )
 FUNC_DECL = re.compile(r"\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^>]*>)?\s*\(")
 

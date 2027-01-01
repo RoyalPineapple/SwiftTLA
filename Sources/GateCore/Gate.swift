@@ -1,6 +1,7 @@
 import SwiftOperators
 import SwiftParser
 import SwiftSyntax
+import SwiftDiagnostics
 import SwiftTLACheckedModel
 import SwiftTLACompilerStack
 
@@ -131,6 +132,23 @@ public enum Gate {
         }
     }
 
+    /// One model of a whole source file, read as the SwiftTLAGate plugin reads the target: every sibling
+    /// declaration is in scope. The result refers to the file's own tree and offsets. A refusal anywhere in
+    /// the file comes back instead, so a caller reports the refusal the plugin would.
+    package static func checkedDeclaration(
+        named name: String, in tree: SourceFileSyntax, file: String, linked: [String] = []
+    ) -> (diagnostics: [Diagnostic], declaration: DeclarationResult?) {
+        CompilerStack.run {
+            var found: DeclarationResult?
+            // Linked libraries are the target's own declarations to the macro, so the whole read sees them the same way.
+            let libraries = linked.enumerated().map { ("Linked\($0.offset).swift", parse($0.element)) }
+            let result = read(trees: [(file, tree)] + libraries, values: [:], copies: [:], libraries: [:]) { _, checked in
+                if checked.header?.name.swift == name { found = checked }
+            }
+            return (result.diagnostics, result.diagnostics.isEmpty ? found : nil)
+        }
+    }
+
     static func parse(_ source: String) -> SourceFileSyntax {
         CompilerStack.run(required: CompilerStack.parserStack) {
             var parser = Parser(source, maximumNestingLevel: CompilerStack.maximumNestingLevel)
@@ -218,7 +236,7 @@ public enum Gate {
                             if header.parameters.isTemplate {
                                 templateModules[name, default: []].insert(module)
                                 rejected[module, default: [:]][name] = checks.issues.map {
-                                    Diagnostic(ExprReader(file: file).refuse($0.node, $0.message), locations[file])
+                                    Diagnostic(ExprReader(file: file).refuse($0.node, authored($0)), locations[file])
                                 }
                             } else { valid = false }
                             continue
@@ -366,7 +384,7 @@ public enum Gate {
             do {
                 headers[declaration.id] = try modelHeader(declaration)
             } catch {
-                let refusal = ExprReader(file: file).refuse(error.source, error.message)
+                let refusal = ExprReader(file: file).refuse(error.source, error.reason)
                 diagnostics.append(Diagnostic(refusal, locations[file]))
                 continue
             }
@@ -418,7 +436,7 @@ public enum Gate {
                 let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nested,
                                                         parameters: header.parameters)
                 for issue in issues {
-                    let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
+                    let refusal = ExprReader(file: file).refuse(issue.node, authored(issue))
                     diagnostics.append(Diagnostic(refusal, locations[file]))
                 }
                 if header.parameters.isTemplate {
@@ -693,6 +711,8 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
         case error, warning
     }
 
+    /// The rule the refusal names, the same id the macro reports.
+    package let rule: GateRule
     public let message: String
     public let span: SourceSpan
     public let line: Int
@@ -701,6 +721,7 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 
     /// Line and column are 0 when the gate holds no converter for the refusal's file.
     init(_ refusal: Refusal, _ locations: SourceLocationConverter?, severity: Severity = .error) {
+        rule = refusal.rule
         message = refusal.message
         span = refusal.span
         self.severity = severity
@@ -714,11 +735,25 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 
 /// Why a piece of Swift is outside the subset, and where it is.
 struct Refusal: Error {
-    let message: String
+    let reason: Reason
     let span: SourceSpan
     /// Whether a sibling declaration can affect this refusal.
     enum Evidence { case unresolved, missingName, targetName, writeOrder }
     var evidence: Evidence = .unresolved
+
+    init(_ reason: Reason, span: SourceSpan, evidence: Evidence = .unresolved) {
+        self.reason = reason
+        self.span = span
+        self.evidence = evidence
+    }
+
+    /// A refusal whose rule has no case of its own yet.
+    init(message: String, span: SourceSpan, evidence: Evidence = .unresolved) {
+        self.init(.unsorted(message), span: span, evidence: evidence)
+    }
+
+    var rule: GateRule { reason.rule }
+    var message: String { reason.message }
 }
 
 extension Gate {
@@ -757,5 +792,13 @@ extension Gate {
             result.insert(type)
         }
         return result
+    }
+}
+
+extension Gate {
+    /// An authoring check's refusal keeps the rule its check named.
+    static func authored(_ issue: SwiftDiagnostics.Diagnostic) -> Refusal.Reason {
+        guard let message = issue.diagMessage as? AuthoringMessage else { return .unsorted(issue.message) }
+        return .checked(message.rule, message.message)
     }
 }

@@ -399,7 +399,7 @@ struct StmtReader {
         if let declaration = item.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let value = binding.initializer?.value
-            else { throw expressions.refuse(item, "A local is `let name = value` in the subset; a model changes only its own properties.") }
+            else { throw expressions.refuse(item, .localShape) }
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
             if let pick = try choice(value, as: name, expecting: expected, &scope) { return pick.statements }
@@ -432,8 +432,18 @@ struct StmtReader {
             return [.when(try expressions.read(condition, &scope, expecting: .bool), at)]
         }
         if item.item.is(ThrowStmtSyntax.self) { throw expressions.refuse(item, Gate.refusalShape) }
+        if item.item.is(ForStmtSyntax.self) || item.item.is(WhileStmtSyntax.self) || item.item.is(RepeatStmtSyntax.self) {
+            throw expressions.refuse(item, .loopInStep)
+        }
         guard var expression else { throw expressions.refuse(item, "This kind of statement is not in the subset.") }
-        if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
+        if let attempt = expression.as(TryExprSyntax.self), let mark = attempt.questionOrExclamationMark {
+            throw expressions.refuse(attempt, .optionalTry("try" + mark.text))
+        }
+        if let attempt = expression.as(TryExprSyntax.self) { expression = attempt.expression }
+        if expression.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+            == "forEach" {
+            throw expressions.refuse(item, .loopInStep)
+        }
 
         if let macro = expression.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.when {
             guard let condition = Gate.whenCondition(macro) else {
@@ -506,7 +516,7 @@ struct StmtReader {
                     }
                     return [.assign(target.id, whole, at)]
                 } catch {
-                    throw expressions.refuse(infix, "This does not type-check in the subset: \(error.description).")
+                    throw expressions.refuse(infix, .typeMismatch(error.description))
                 }
             }
         }
@@ -514,6 +524,10 @@ struct StmtReader {
         if let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
             let base = access.base, call.trailingClosure == nil {
             let name = access.declName.baseName.text
+            // `self.name(...)` that no earlier reading took is a call to a method the model does not have as a helper.
+            if base.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                throw expressions.refuse(call, .unknownCall(name))
+            }
             let target = try place(base, &scope)
             do {
                 let labels = call.arguments.map { $0.label?.text }
@@ -572,10 +586,14 @@ struct StmtReader {
                 let changed = try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(op, [old, operand], at: at) }
                 return [.assign(target.id, changed, at)]
             } catch let error as Expr.Malformed {
-                throw expressions.refuse(call, "This does not type-check in the subset: \(error.description).")
+                throw expressions.refuse(call, .typeMismatch(error.description))
             } catch let error as Refusal {
                 throw error
             } catch { throw expressions.refuse(call, "This statement is not in the subset.") }
+        }
+        if let call = expression.as(FunctionCallExprSyntax.self),
+            let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text {
+            throw expressions.refuse(call, .unknownCall(name))
         }
         throw expressions.refuse(item, "This kind of statement is not in the subset.")
     }
@@ -721,7 +739,7 @@ struct StmtReader {
                 let test = try Expr.apply(.not, [empty], at: at)
                 return (pick.map(\.statements) ?? []) + [.branch(test, then: then, else: otherwise, at)]
             } catch let error as Expr.Malformed {
-                throw expressions.refuse(binding, "This does not type-check in the subset: \(error.description).")
+                throw expressions.refuse(binding, .typeMismatch(error.description))
             } catch let error as Refusal {
                 throw error
             } catch { throw expressions.refuse(binding, "This `if let` is not in the subset.") }
@@ -737,7 +755,7 @@ struct StmtReader {
         do {
             return .assign(target.id, try target.replacing { (old: Expr) throws(Expr.Malformed) in try .apply(op, [old] + operands, at: at) }, at)
         } catch {
-            throw expressions.refuse(node, "This does not type-check in the subset: \(error.description).")
+            throw expressions.refuse(node, .typeMismatch(error.description))
         }
     }
 
@@ -789,9 +807,11 @@ struct StmtReader {
         let name = node.as(DeclReferenceExprSyntax.self)?.baseName.text ?? Gate.explicitField(node)?.text
         if name == nil, let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
             let outer = try place(base, &scope)
-            guard case .record(let declared) = outer.type, !declared.isTuple,
-                let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(access.declName.baseName.text) })
-            else { throw refusal }
+            guard case .record(let declared) = outer.type, !declared.isTuple else { throw refusal }
+            let member = access.declName.baseName.text
+            guard let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(member) }) else {
+                throw expressions.refuse(access.declName, .unknownMember(type: declared.name, member: member))
+            }
             return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
         }
         // `d[k]` as the whole target, and `d[k]!` on the way to a part of the value.
@@ -938,7 +958,7 @@ struct TypeReader {
                 throw expressions.refuse(node, "Ambiguous linked Swift type '\(named.name.text)'. Imported declarations include \(matches).")
             }
         }
-        var failure = expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+        var failure = expressions.refuse(node, .typeOutsideSubset(node.trimmedDescription))
         if node.is(IdentifierTypeSyntax.self) { failure.evidence = .targetName }
         throw failure
     }
@@ -1091,7 +1111,13 @@ struct RecordReader {
                 let name = binding.pattern.as(IdentifierPatternSyntax.self).map({ Name.unescaped($0.identifier.text) }), binding.accessorBlock == nil,
                 binding.initializer == nil, let annotation = binding.typeAnnotation, variable.attributes.isEmpty,
                 !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
-            else { throw expressions.refuse(member.decl, "A struct of values holds only stored properties, written `var name: Type`.") }
+            else {
+                if let method = member.decl.as(FunctionDeclSyntax.self), ["hash", "=="].contains(method.name.text) {
+                    throw expressions.refuse(method.name, .handWrittenIdentity(owner: declaration.name.text,
+                        member: method.name.text == "hash" ? "hash(into:)" : "==", throughImplements: false))
+                }
+                throw expressions.refuse(member.decl, .valueStructMember)
+            }
             fields.append(.init(name: name, type: try types.read(annotation.type)))
         }
         guard !fields.isEmpty else { throw expressions.refuse(declaration.name, "A struct of values has at least one stored property.") }

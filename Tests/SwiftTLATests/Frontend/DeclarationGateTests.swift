@@ -6,6 +6,7 @@ import SwiftSyntax
 import SwiftTLAExport
 import Testing
 import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.GateRule
 
 struct DeclarationGateTests {
     private func read(_ source: String) throws -> Gate.DeclarationResult {
@@ -57,18 +58,13 @@ struct DeclarationGateTests {
             """
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: declaration)
-        let message = "A process family needs a fixed population. Give it a domain with `@In(...)`."
         #expect(checked.processes.isEmpty)
-        #expect(checked.unresolved.first?.message == message)
+        // The process's parameter, on line 3, has no domain.
+        #expect(try gateRefusals(in: source) == [GateRefusal(.processFamilyDomain, line: 3)])
         let module = Gate.check(source: source, file: "Family.swift")
         #expect(module.models.isEmpty)
-        #expect(module.diagnostics.first?.message == message)
-        do {
-            _ = try ModelSourceCompiler.parseForExpansion(declaration, checked: checked)
-            Issue.record("The native compiler accepted a family with no population")
-        } catch let error as SourceParseDiagnostic {
-            #expect(error.message == message)
-        }
+        #expect(module.diagnostics.map(\.rule) == [.processFamilyDomain])
+        #expect(throws: SourceParseDiagnostic.self) { try ModelSourceCompiler.parseForExpansion(declaration, checked: checked) }
     }
 
     @Test func anUnknownSiblingDoesNotHideAnInvalidProcessSignature() throws {

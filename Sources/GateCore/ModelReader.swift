@@ -346,7 +346,7 @@ struct ModelReader {
                         } else {
                             let assigned = initialization.members[Name.unescaped(name)]
                             guard binding.initializer == nil || assigned == nil else {
-                                throw expressions.refuse(variable, "Construct each model member once, here or in `init`.")
+                                throw expressions.refuse(variable, .memberBuiltTwice)
                             }
                             let source = binding.initializer?.value ?? assigned.map(ExprSyntax.init)
                             if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
@@ -781,7 +781,7 @@ struct ModelReader {
                             continue
                         }
                         guard let argument = made.settings[address] else {
-                            throw expressions.refuse(node, "Supply the member's '\(setting.name.swift)' setting.")
+                            throw expressions.refuse(node, .memberSetting(setting.name.swift))
                         }
                         let value = try expressions.read(argument.expression, &scope, expecting: setting.type)
                         guard value.type == setting.type, readsOnlyValues(value) else {
@@ -1067,7 +1067,7 @@ struct ModelReader {
             if empty || statement || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
                 let name = function.name.text
                 guard statements.mutations[name] == nil else {
-                    throw expressions.refuse(function.name, "Give each mutating helper its own name.")
+                    throw expressions.refuse(function.name, .mutatingHelperName)
                 }
                 statements.mutations[name] = try MutatingHelper(function, expressions: expressions)
                 return
@@ -1082,8 +1082,7 @@ struct ModelReader {
                 let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
                 function.genericParameterClause == nil
             else {
-                throw expressions.refuse(function.name,
-                    "A function that is not an `@Action` returns a value and changes nothing, in the subset.")
+                throw expressions.refuse(function.name, .helperResult)
             }
             var parameters: [(name: String, type: ModelType)] = []
             var labels: [String?] = []
@@ -1166,7 +1165,7 @@ struct ModelReader {
                     } else if case .value(let fixed) = start {
                         value = fixed
                     } else {
-                        refusals.append(expressions.refuse(slot.node, "Choose a preferred start for `\(slot.name.swift)`."))
+                        refusals.append(expressions.refuse(slot.node, .preferredStartMissing(field: slot.name.swift)))
                     }
                 }
                 fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at, preferred: value,
@@ -1413,7 +1412,7 @@ struct ModelReader {
                 }) else { continue }
                 let name = helper.name.swift
                 refusals.append(
-                    expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
+                    expressions.refuse(node, .helperCycle(name)))
             }
             checked.removeAll()
         }
@@ -1625,15 +1624,11 @@ struct ModelReader {
             if role == .assumption {
                 checkHelpers()
                 guard readsOnlyValues(condition) else {
-                    throw expressions.refuse(body,
-                        "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
+                    throw expressions.refuse(body, .stateDependentAssumption)
                 }
             }
             claimIndices[check.member] = claims.count
             claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
-        }
-        for variable in others {
-            do { try readClaim(variable) } catch { refusals.append(error) }
         }
         func readActionConstraint(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
             guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
@@ -1644,8 +1639,14 @@ struct ModelReader {
             claimIndices[check.member] = claims.count
             claims.append(.init(name: check.name, role: .actionConstraint, condition: condition, span: expressions.span(function)))
         }
-        for (function, check) in actionConstraints {
-            do { try readActionConstraint(function, check) } catch { refusals.append(error) }
+        // Claims keep the order the author wrote them in, whether a property or an `@ActionConstraint` method.
+        let claimDeclarations = others.map { (at: $0.position, variable: Optional($0), constraint: Int?.none) }
+            + actionConstraints.indices.map { (at: actionConstraints[$0].0.position, variable: VariableDeclSyntax?.none, constraint: Optional($0)) }
+        for declaration in claimDeclarations.sorted(by: { $0.at < $1.at }) {
+            do throws(Refusal) {
+                if let variable = declaration.variable { try readClaim(variable) }
+                if let index = declaration.constraint { try readActionConstraint(actionConstraints[index].0, actionConstraints[index].1) }
+            } catch { refusals.append(error) }
         }
         func readTemporal(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
             guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
@@ -2461,7 +2462,7 @@ struct ModelReader {
         _ attributes: AttributeListSyntax, _ expressions: ExprReader, acceptsLabel: Bool
     ) throws(Refusal) -> (formal: String?, label: String?) {
         do { return try Gate.spellings(attributes, acceptsLabel: acceptsLabel) } catch {
-            throw expressions.refuse(error.source, error.message)
+            throw expressions.refuse(error.source, error.reason)
         }
     }
 }

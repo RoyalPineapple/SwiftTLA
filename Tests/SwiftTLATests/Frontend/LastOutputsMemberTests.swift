@@ -192,7 +192,9 @@ struct LastOutputsMemberTests {
         #expect(client.status != 0, "\(client.output)")
         #expect(client.output.contains("A model with members keeps no outputs in its state, so a claim cannot read them."),
             "\(client.output)")
-        #expect(client.output.contains("LampL reads `lastOutputs` in a claim, so it cannot be a member yet"), "\(client.output)")
-        #expect(client.output.contains("DevL reads `lastOutputs` in a claim, so it cannot be a member yet"), "\(client.output)")
+        // The gate refuses each holder at the member's claim that reads the outputs.
+        #expect(client.output.contains("`neverLit` of `lamp` reads its outputs; that is not exported yet."), "\(client.output)")
+        #expect(client.output.contains("`neverConfirmed` of `device` reads its outputs; that is not exported yet."),
+            "\(client.output)")
     }
 }

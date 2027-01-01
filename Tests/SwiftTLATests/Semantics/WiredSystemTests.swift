@@ -1,6 +1,8 @@
 @testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.GateRule
 import Testing
 
 struct WiredSystemTests {
@@ -182,9 +184,9 @@ struct WiredSystemTests {
         let result = try typeCheck(WiredSystemSourceFixture.source(outside: [Self.worker],
             stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var worker = Worker()",
             extra: "@Action mutating func finish() throws { try worker.finish() }"))
-        // The member cannot be made without its Configuration, and Swift says so first.
+        // The member cannot be made without its Configuration: the gate says so at the member.
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("missing argument for parameter 'limit'"), "\(result.output)")
+        #expect(result.output.contains("error: Supply the member's 'limit' setting."), "\(result.output)")
     }
 
     /// A model with a Configuration: `limit` is a `let` without a value.
@@ -285,10 +287,11 @@ struct WiredSystemTests {
         let gate = try runGateOnly(files: [("System.swift", source)])
         #expect(gate.status != 0)
         #expect(gate.output.contains("error: `device` has outputs: take them in an `@Outputs(of: \\Self.device)` method."), "\(gate.output)")
+        // Built as a package builds it, the gate's refusal is what the author reads first.
         let result = try typeCheck(source)
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("does not conform to protocol"), "\(result.output)")
-        #expect(result.output.contains("note: protocol requires nested type 'accepted'"), "\(result.output)")
+        #expect(result.output.contains("error: `device` has outputs: take them in an `@Outputs(of: \\Self.device)` method."),
+            "\(result.output)")
     }
 
     @Test("Checked by Swift: only the model's own actions are its inputs")
@@ -357,12 +360,15 @@ struct WiredSystemTests {
     }
 
     @Test("A member with a Configuration built without its fields is reported at the member")
-    func memberWithConfiguration() {
-        expectDiagnostic(WiredSystemSourceFixture.source(
+    func memberWithConfiguration() throws {
+        let source = WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, Self.worker],
             stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var worker = Worker()",
-            extra: "@Action mutating func finish() throws { try worker.finish() }"),
-            "The member 'worker' has a Configuration. Build it with a value for each configuration field")
+            extra: "@Action mutating func finish() throws { try worker.finish() }")
+        let refusal = try #require(Gate.check(source: source, file: "Linked.swift").diagnostics.first)
+        #expect(refusal.rule == .memberSetting)
+        let built = try #require(source.range(of: "Worker()"))
+        #expect(refusal.line == source[..<built.lowerBound].count { $0 == "\n" } + 1)
     }
 
     @Test("A claim is not named after a built-in check")

@@ -183,8 +183,8 @@ struct StructFairnessTests {
             #expect(!result.models.contains { $0.name.swift == "Owner" })
             let error = try #require(result.diagnostics.first { $0.message.contains(reason) }, "\(result.diagnostics)")
             #expect(String(decoding: Array((child + owner).utf8)[error.span.utf8], as: UTF8.self) == argument)
-            let local = try #require(context.diagnostics.first { $0.message.contains(reason) }, "\(context.diagnostics)")
-            #expect(local.node.trimmedDescription == argument)
+            // The macro alone can't see `Counter`, so it leaves the verdict to the target's gate.
+            #expect(context.diagnostics.isEmpty, "\(context.diagnostics)")
         }
     }
 

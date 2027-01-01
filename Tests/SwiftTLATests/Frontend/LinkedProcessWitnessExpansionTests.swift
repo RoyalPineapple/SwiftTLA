@@ -253,12 +253,28 @@ struct LinkedProcessWitnessExpansionTests {
         let expansion = members.map(\.trimmedDescription).joined(separator: "\n")
         #expect(context.diagnostics.isEmpty)
         #expect(expansion.contains("_SwiftTLAService_spare"))
+        // The holder's machine, with its reply wires, is what the gate plugin binds for the whole target: only the
+        // reachable await of `inventory` has one.
+        let inventory = """
+            @TLAModel
+            struct Inventory {
+                private(set) var available = true
+                @Action mutating func reserve() -> Bool {
+                    let accepted = available
+                    available = false
+                    return accepted
+                }
+            }
+            """
+        let target = Gate.check(sources: [("Fixtures/WitnessStore.swift", source.description), ("Fixtures/Inventory.swift", inventory)])
+        try #require(target.diagnostics.isEmpty, "\(target.diagnostics)")
+        let bindings = try SwiftBackend.machineBindings(target, clientModule: "Fixtures")
         let record = Gate.Record(model, file: "Fixtures/WitnessStore.swift", enclosing: [])
         let demand = record.demandName(module: "Fixtures", operation: nil, link: "inventory")
-        #expect(expansion.contains("\(demand)(1)"))
-        #expect(expansion.contains("_awaits_inventory"))
-        #expect(!expansion.contains("_awaits_spare"))
-        #expect(expansion.components(separatedBy: "returningFrom:").count == 2)
+        #expect(bindings.contains("\(demand)(1)"))
+        #expect(bindings.contains("_awaits_inventory"))
+        #expect(!bindings.contains("_awaits_spare"))
+        #expect(bindings.components(separatedBy: "returningFrom:").count == 2)
     }
 
     @Test func onlyProceduresAwaitedByTheProcessMayReachLinkedServices() throws {

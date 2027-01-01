@@ -15,7 +15,7 @@ enum WiredSystemSourceFixture {
                 outputs.pairRequest()
             }
             @Action mutating func paired() throws {
-                try #when(waiting)
+                assert(waiting)
                 waiting = false
             }
         }
@@ -27,7 +27,7 @@ enum WiredSystemSourceFixture {
             @Outputs enum Output: Hashable, Sendable { case accepted }
             fileprivate(set) var checking = false
             @Action mutating func pairRequested() throws {
-                try #when(!checking)
+                assert(!checking)
                 checking = true
                 outputs.accepted()
             }
@@ -48,9 +48,10 @@ enum WiredSystemSourceFixture {
         """
 
     /// The phone's input, and an `@Outputs` method for each member: the phone's request reaches the device, the
-    /// device's answer the phone.
+    /// device's answer the phone. The input says no before the phone changes, so the deliveries after it cannot:
+    /// a member asserts what its caller guarantees.
     static let tapPair = """
-        @Action mutating func tapPair() throws { try phone.tapPair() }
+        @Action mutating func tapPair() throws { try #when(!device.checking); try phone.tapPair() }
         """
 
     static let phoneSaid = """

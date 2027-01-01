@@ -1,4 +1,5 @@
 import SwiftTLAExport
+import SwiftTLAGateCore
 import Foundation
 import SortAlgorithmsExampleModel
 import SwiftParser
@@ -98,7 +99,9 @@ struct PrimitiveChoiceProcessBindingTests {
                 }
             }
             """
-        try requiresRejection(source, model: "ProgressAliasBindingModel", token: written, reason: "'Progress' is declared in this scope.")
+        // The gate refuses a generic enum of the model's own, so a user's `Progress` never stands in for the library's.
+        try requiresRejection(source, model: "ProgressAliasBindingModel", token: "Progress",
+                              reason: "A generic enum is not in the subset.")
     }
 
     @Test("The original merge comparison advances on true, false and absent without changing the array frame")
@@ -217,13 +220,9 @@ struct PrimitiveChoiceProcessBindingTests {
             #expect(diagnostic.source == token)
             #expect(diagnostic.message.contains(reason))
         }
-        let file = Parser.parse(source: source)
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == model })
-        let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
-        let context = BasicMacroExpansionContext()
-        let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
-            conformingTo: [], in: context)
-        #expect(members.isEmpty)
-        #expect(context.diagnostics.contains { $0.message.contains(reason) })
+        // The gate, which a package's plugin runs before the compiler, refuses the model with the same reason.
+        let checked = Gate.check(source: source, file: "\(model).swift")
+        #expect(!checked.models.contains { $0.name.swift == model })
+        #expect(checked.diagnostics.contains { $0.message.contains(reason) })
     }
 }

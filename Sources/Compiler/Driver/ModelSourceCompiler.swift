@@ -149,6 +149,12 @@ package enum ModelSourceCompiler {
         }
     }
 
+    fileprivate static func composedModel(_ model: StructDeclSyntax) -> SourceParseDiagnostic {
+        SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
+            + "through its authored model value. For TLA+ export, use the module gate through "
+            + "`swifttla-export`.", source: model.name)
+    }
+
     fileprivate static func verifiedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?,
@@ -174,9 +180,7 @@ package enum ModelSourceCompiler {
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
         if own == nil, try WiredSystemSyntax.read(model, checked: checked) != nil {
-            throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
-                + "through its authored model value. For TLA+ export, use the module gate through "
-                + "`swifttla-export`.", source: model.name)
+            throw composedModel(model)
         }
         let throwing = ThrowingActionSyntax(model)
         let normalized = throwing?.declaration ?? model
@@ -408,13 +412,15 @@ public struct CompiledModel: Sendable {
         try self.init(declaration: original, fileName: fileName, fileID: fileID, links: LinkedDeclarations(linked))
     }
 
+    /// With `checked`, the gate read the declaration's whole file, so the declaration stays in that file.
     package init<D: DeclGroupSyntax & NamedDeclSyntax>(
-        declaration original: D, fileName: String = "<source>", fileID: String? = nil, links: LinkedDeclarations
+        declaration original: D, fileName: String = "<source>", fileID: String? = nil, links: LinkedDeclarations,
+        checked: Gate.DeclarationResult? = nil
     ) throws {
         let declaration = try AuthoredSwiftSource.complete(original)
         try ModelSourceCompiler.requireStructAuthoring(declaration)
         let converter = SourceLocationConverter(fileName: fileName, tree: original.root)
-        let base = original.position.utf8Offset
+        let base = checked == nil ? original.position.utf8Offset : 0
         let portable = fileID ?? "\(declaration.name.text)/\(AuthoredBranchLocation.baseName(of: fileName))"
         func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String {
             let start = converter.location(for: .init(utf8Offset: base + first.positionAfterSkippingLeadingTrivia.utf8Offset))
@@ -423,10 +429,10 @@ public struct CompiledModel: Sendable {
                 endLine: finish.line, endColumn: finish.column, fileID: portable)
         }
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
-        let verified = try ModelSourceCompiler.verifiedModel(declaration.detached,
+        let verified = try ModelSourceCompiler.verifiedModel(checked == nil ? declaration.detached : declaration,
             linked: links,
             armLocation: { location(from: $0, through: $1) },
-            invariantLocation: { location(from: $0, through: $0) })
+            invariantLocation: { location(from: $0, through: $0) }, checked: checked)
         compilation = verified.model
         let sourceHost = Self.typePath(containing: Syntax(original))
         sourceMachinePath = sourceHost
@@ -439,8 +445,45 @@ public struct CompiledModel: Sendable {
     ) throws {
         self = try AuthoredSwiftSource.withCompilerStack {
             let declaration = try Self.sourceDeclaration(in: source, named: name)
-            return try Self(declaration: declaration, fileName: fileName, fileID: fileID, linked: linked)
+            do {
+                return try Self(declaration: declaration, fileName: fileName, fileID: fileID, linked: linked)
+            } catch {
+                switch Self.targetRead(of: declaration, named: name, fileName: fileName, linked: linked) {
+                case .refused(let refusal): throw refusal
+                case .read(let checked):
+                    return try Self(declaration: declaration, fileName: fileName, fileID: fileID,
+                                    links: LinkedDeclarations(linked), checked: checked)
+                case nil: throw error
+                }
+            }
         }
+    }
+
+    /// A model read alone may stop at names its siblings declare. The SwiftTLAGate plugin reads the whole target,
+    /// so the source driver reads the whole file the same way and reports the plugin's refusal at its own node.
+    private enum TargetRead {
+        case refused(SourceParseDiagnostic)
+        case read(Gate.DeclarationResult)
+    }
+
+    private static func targetRead(
+        of declaration: some DeclGroupSyntax, named name: String, fileName: String, linked: [any TLALinked.Type]
+    ) -> TargetRead? {
+        guard let model = declaration.as(StructDeclSyntax.self), let file = declaration.root.as(SourceFileSyntax.self),
+              case let texts = LinkedDeclarations(linked).gateSourceTexts,
+              Gate.check(declaration: model.detached, shared: Gate.declarations(texts)).needsTargetNames,
+              case let target = Gate.checkedDeclaration(named: name, in: file, file: fileName, linked: texts) else { return nil }
+        if let first = target.diagnostics.first,
+           let token = file.token(at: AbsolutePosition(utf8Offset: first.span.utf8.lowerBound)) {
+            // The refusal names a span; report the widest node that starts there and fits in it.
+            var node = Syntax(token)
+            while let parent = node.parent, parent.positionAfterSkippingLeadingTrivia == node.positionAfterSkippingLeadingTrivia,
+                  parent.endPositionBeforeTrailingTrivia.utf8Offset <= first.span.utf8.upperBound {
+                node = parent
+            }
+            return .refused(SourceParseDiagnostic(message: first.message, source: node))
+        }
+        return target.declaration.map(TargetRead.read)
     }
 
     package static func sourceDeclaration(in source: String, named name: String) throws -> any DeclGroupSyntax & NamedDeclSyntax {

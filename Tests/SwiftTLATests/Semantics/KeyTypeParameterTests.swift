@@ -6,16 +6,6 @@ import SwiftTLAGateCore
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
-/// The diagnostic the compiler gives for `source`, or nil when it compiles.
-private func diagnostic(_ source: String) throws -> CompilationDiagnostic? {
-    do {
-        _ = try ModelSourceCompiler.parseForExpansion(try modelDeclaration(source)).model
-        return nil
-    } catch let diagnostic as CompilationDiagnostic {
-        return diagnostic
-    }
-}
-
 /// The message the compiler gives for `source`, from either kind of source diagnostic.
 private func rejection(_ source: String) throws -> String? {
     do {
@@ -287,9 +277,9 @@ struct KeyTypeParameterTests {
         let source = try keyedVisit(
             replacing: "last.append(key)",
             with: "last.append(#choose(from: keys) { other in !seen.contains(other) })")
-        let found = try #require(try diagnostic(source))
-        #expect(found.code == .orderDependentTypeParameterUse, "\(found)")
-        #expect(found.actual.contains("CHOOSE over a set of Key"), "\(found)")
+        let choose = try #require(source.range(of: "#choose(from: keys)"))
+        let line = source[..<choose.lowerBound].count { $0 == "\n" } + 1
+        #expect(try gateRefusals(in: source) == [GateRefusal(.typeMismatch, line: line)])
     }
 
     @Test("A model cannot hide a random draw over any key type", arguments: [("Key", "keys"), ("Int", "Set<Int>([1, 2])")])

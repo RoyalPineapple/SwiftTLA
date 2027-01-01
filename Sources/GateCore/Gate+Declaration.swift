@@ -347,7 +347,7 @@ extension Gate {
         // A labeled attribute argument starts with its label. Only an
         // expression should grow the highlight beyond the first token.
         if !node.is(ExprSyntax.self) { node = token }
-        return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
+        return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(rule: refusal.rule, message: refusal.message))
     }
 
     /// The macro sees nested model declarations even when siblings in the
@@ -369,8 +369,9 @@ extension Gate {
     }
 
     private struct BodyIssue: DiagnosticMessage {
+        let rule: GateRule
         let message: String
-        var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: "model-body") }
+        var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: rule.rawValue) }
         var severity: DiagnosticSeverity { .error }
     }
 }

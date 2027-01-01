@@ -1,6 +1,7 @@
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import enum SwiftTLAGateCore.GateRule
 
 /// A Swift `Set` or `Dictionary` has no fixed first member: two equal values can list their members in different
 /// orders. The reader rejects `.first` on one and points to `#choose(from:) { test }`, TLA+'s `CHOOSE`.
@@ -23,26 +24,21 @@ struct UnorderedFirstMemberTests {
     }
 
     @Test("The first member of a Set field, a Dictionary field or its keys is an error at the call", arguments: [
-        ("chosen = members.first!", "members.first", "Set"),
-        ("chosen = members.first(where: { $0 > 2 })!", "members.first(where: { $0 > 2 })", "Set"),
-        ("chosen = members.first { $0 > 2 }!", "members.first { $0 > 2 }", "Set"),
-        ("chosen = self.members.first { $0 > 2 }!", "self.members.first { $0 > 2 }", "Set"),
-        ("chosen = table.first!.key", "table.first", "Dictionary"),
-        ("chosen = table.first(where: { $0.value > 2 })!.key", "table.first(where: { $0.value > 2 })", "Dictionary"),
-        ("chosen = table.first { $0.value > 2 }!.key", "table.first { $0.value > 2 }", "Dictionary"),
-        ("chosen = table.keys.first!", "table.keys.first", "Dictionary"),
-        ("chosen = table.keys.first(where: { $0 > 2 })!", "table.keys.first(where: { $0 > 2 })", "Dictionary"),
-        ("chosen = table.keys.first { $0 > 2 }!", "table.keys.first { $0 > 2 }", "Dictionary")
+        "chosen = members.first!",
+        "chosen = members.first(where: { $0 > 2 })!",
+        "chosen = members.first { $0 > 2 }!",
+        "chosen = self.members.first { $0 > 2 }!",
+        "chosen = table.first!.key",
+        "chosen = table.first(where: { $0.value > 2 })!.key",
+        "chosen = table.first { $0.value > 2 }!.key",
+        "chosen = table.keys.first!",
+        "chosen = table.keys.first(where: { $0 > 2 })!",
+        "chosen = table.keys.first { $0 > 2 }!"
     ])
-    func rejectsUnorderedFirst(statement: String, call: String, kind: String) throws {
-        do {
-            _ = try CompiledModel(source: Self.source(statement), declarationNamed: "Pick")
-            Issue.record("Accepted \(statement)")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "A \(kind) has no first member: its order can change between runs. "
-                + "Use `#choose(from:) { test }` to pick one fixed member.", "\(diagnostic)")
-            #expect(diagnostic.source == call)
-        }
+    func rejectsUnorderedFirst(statement: String) throws {
+        // The statement is on line 7 of the model, where the gate refuses the call to `first`.
+        #expect(try gateRefusals(in: Self.source(statement)) == [GateRefusal(.unorderedFirst, line: 7)])
+        #expect(throws: SourceParseDiagnostic.self) { try CompiledModel(source: Self.source(statement), declarationNamed: "Pick") }
     }
 
     @Test("The first member of an Array field or a range is not this error", arguments: [

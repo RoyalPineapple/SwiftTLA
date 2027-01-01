@@ -1,5 +1,6 @@
 import SwiftTLAExport
 import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.GateRule
 import Foundation
 import SwiftTLA
 import SwiftTLACompiler
@@ -82,17 +83,14 @@ struct ThrowingActionSyntaxTests {
     }
 
     @Test("try? and try! keep their own meaning and are not read as a plain try", arguments: ["try?", "try!"])
-    func optionalAndForcedTryAreNotBlanked(spelling: String) {
+    func optionalAndForcedTryAreNotBlanked(spelling: String) throws {
         let source = Self.model(effects: " throws", "let choice = \(spelling) #oneOf([1, 2])\nn = choice")
         let result = Gate.check(source: source, file: "ThrowingProbe.swift")
         #expect(result.models.isEmpty)
         #expect(!result.diagnostics.isEmpty)
-        #expect {
-            try CompiledModel(source: Self.model(effects: " throws", "        \(spelling) #when(n < 3)\n        n = 1"),
-                declarationNamed: "ThrowingProbe")
-        } throws: { error in
-            String(describing: error).contains("could not be decoded: '\(spelling) #when(n < 3)'")
-        }
+        // The body starts on line 7 of the model source.
+        let refused = try gateRefusals(in: Self.model(effects: " throws", "        \(spelling) #when(n < 3)\n        n = 1"))
+        #expect(refused == [GateRefusal(.optionalTry, line: 7)])
     }
 
     @Test(arguments: ["Refusal", "SwiftTLA.Refusal"])
