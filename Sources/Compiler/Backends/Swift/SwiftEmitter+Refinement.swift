@@ -3,13 +3,12 @@ import SwiftTLA
 
 extension SwiftEmitter {
     func parameterlessRefinementTarget() throws -> [DeclSyntax] {
-        let hidden = program.layout.variables.filter { !$0.exposesPublicState }
+        let hidden = hiddenFields
         if hidden.isEmpty {
             return try nativeDeclarations("public typealias Configuration = SwiftTLA.EmptyModelConfiguration")
         }
         // The machine stores the family's positions as the author's struct does, so the target takes them as given.
-        guard hidden.count == 1, let pc = hidden.first.flatMap({ model.field(of: $0.id) }),
-              case .position(let ordinal)? = processFields[pc],
+        guard hidden.count == 1, case .process(let pc)? = hidden.first, case .position(let ordinal)? = processFields[pc],
               authoredProcesses[ordinal].family != nil, let type = try processFieldType(pc) else {
             throw unsupported("refinement target requires a mapping for every hidden variable")
         }
