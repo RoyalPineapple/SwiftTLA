@@ -42,8 +42,6 @@ package struct GeneratedSurface: Sendable {
     package var sharedTypeNames: Set<String> = []
     /// The Swift spelling to use from generated scopes, alongside each record's declared field types.
     var authoredRecords: [CompiledValueType: (swiftName: String, fields: [String: AuthoredSwiftType])] = [:]
-    /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
-    package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
     /// A separately emitted operation has to call through the declaring type for private access.
     package var targetBinding = false
@@ -213,13 +211,6 @@ package struct GeneratedSurface: Sendable {
 
 extension SwiftTLACheckedModel.Model.Process {
     var turns: [Plan.Turn] { plan?.turns ?? [] }
-
-    /// The names used by the PlusCal snapshot for a procedure's numbered arguments.
-    var procedureSlots: [String: Int]? {
-        guard let plan, plan.storesFrames else { return nil }
-        let count = plan.turns.compactMap { $0.frame?.arguments.count }.max() ?? 0
-        return Dictionary(uniqueKeysWithValues: (0..<count).map { (AlgorithmProcedureParameterModel.rootName(at: $0), $0) })
-    }
 }
 
 /// The emitter's one input: the compiled program and the surface the parse read from the Swift source.
@@ -249,15 +240,6 @@ package final class MacroCompilation: Sendable {
     /// outputs, member storage (an own part's) and a process's position and kept values, so every struct model is one.
     package var isSystemMember: Bool { namespace }
     let api: GeneratedMachineAPI
-    /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
-    /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
-    /// spelling decides. Every other collection type keeps the default: formal identity exactly when its
-    /// members contain one of the model's own types.
-    package let swiftCollections: Set<CompiledValueType>
-    package let formalCollections: Set<CompiledValueType>
-    /// The integer-keyed function types the author stores only as `ZeroBasedSequence`; generated code computes with it.
-    package let zeroBasedCollections: Set<CompiledValueType>
-
     /// The steps whose enabledness the generated machine answers: those the model reads.
     var enabledSteps: Set<GeneratedMachineAPI.Action.Step> {
         let read = checked.actionsWhoseEnablednessIsRead
@@ -326,194 +308,6 @@ package final class MacroCompilation: Sendable {
         inputActions = inputs
         terminalActionName = terminal
         processTurnActions = ordered.map { $0.compactMap { $0 } }
-        (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
-        try Self.rejectCustomEquality(program: program, surface: surface)
-        try Self.rejectFormalCollisions(program: program, surface: surface)
-    }
-
-    /// The machine computes with Swift `Set` and `Dictionary`, so every member of a set and every key and value
-    /// of a function in the model must have Swift equality that is its TLA+ equality.
-    private static func rejectFormalCollisions(program: IRProgram, surface: GeneratedSurface) throws {
-        var pending = Array(program.variableTypes.values) + Array(program.bindingTypes.values)
-        var visited: Set<CompiledValueType> = []
-        while let type = pending.popLast() {
-            guard visited.insert(type).inserted else { continue }
-            pending.append(contentsOf: type.components)
-            let members: [CompiledValueType] = switch type {
-            case .set(let element): [element]
-            case .dictionary(let key, let value): [key, value]
-            default: []
-            }
-            if let member = members.first(where: { !swiftEqualityIsFormal($0, program: program, surface: surface) }) {
-                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                    path: "types.\(type.swiftType)", expected: "members whose Swift == is their TLA+ equality",
-                    actual: "\(member.swiftType) has distinct Swift values with one TLA+ value",
-                    nextSafeAction: "Make every distinct Swift value of \(member.swiftType) a distinct TLA+ value.")
-            }
-        }
-    }
-
-    /// A value in model state compares by its formal identity, so a type whose Swift equality is the author's own
-    /// cannot be stored: generated code could not keep both.
-    private static func rejectCustomEquality(program: IRProgram, surface: GeneratedSurface) throws {
-        guard !surface.customEqualityTypes.isEmpty else { return }
-        var pending = Array(program.variableTypes.values) + Array(program.bindingTypes.values)
-        var visited: Set<CompiledValueType> = []
-        while let type = pending.popLast() {
-            guard visited.insert(type).inserted else { continue }
-            let name: String? = switch type {
-            case .named(let name): name.hasSuffix("?") ? String(name.dropLast()) : name
-            case .nominalRecord(let name, _): name
-            default: nil
-            }
-            if let name, surface.customEqualityTypes.contains(type) {
-                // Only the model's own declarations are listed. A struct model's members are read apart from the struct,
-                // so their resolved names lack the owner; name the type as Swift does.
-                let qualified = name.hasPrefix(surface.typeName + ".") ? name : surface.typeName + "." + name
-                throw CompilationDiagnostic(code: .customEqualityInModelState, stage: .validation,
-                    path: "types.\(qualified)", expected: "a type that compares by its formal identity",
-                    actual: "\(name) writes its own == or hash(into:)",
-                    nextSafeAction: "Remove the hand-written == and hash(into:) from \(name); "
-                        + "model state compares every value by its formal identity.")
-            }
-            pending.append(contentsOf: type.components)
-        }
-    }
-
-    private enum CollectionSpelling { case swift, formal, zeroBased }
-
-    /// Collects the author's spelling of every set and dictionary type in the model's State, Configuration and
-    /// records. A type spelled one way everywhere is computed that way, when its Swift form is sound: a Swift
-    /// `Set` or `Dictionary` only of members whose Swift equality is their formal equality.
-    private static func collectionSpellings(program: IRProgram, surface: GeneratedSurface) throws
-        -> (swift: Set<CompiledValueType>, formal: Set<CompiledValueType>, zeroBased: Set<CompiledValueType>) {
-        var spellings: [CompiledValueType: Set<CollectionSpelling>] = [:]
-        var visitedRecords: Set<CompiledValueType> = []
-        func walk(_ type: CompiledValueType, _ authored: AuthoredSwiftType) {
-            switch (type, authored) {
-            case (.set(let element), .swiftSet(let member)):
-                spellings[type, default: []].insert(.swift)
-                walk(element, member)
-            case (.set(let element), .formalSet(let member)):
-                spellings[type, default: []].insert(.formal)
-                walk(element, member)
-            // A `TotalMap` stores a Swift `Dictionary`, and the machine computes with that dictionary.
-            case (.dictionary(let key, let value), .swiftDictionary(let keyType, let valueType)),
-                 (.dictionary(let key, let value), .totalMap(let keyType, let valueType)):
-                spellings[type, default: []].insert(.swift)
-                walk(key, keyType)
-                walk(value, valueType)
-            case (.dictionary(let key, let value), .formalDictionary(let keyType, let valueType)):
-                spellings[type, default: []].insert(.formal)
-                walk(key, keyType)
-                walk(value, valueType)
-            case (.dictionary(_, let value), .zeroBasedSequence(let element)):
-                spellings[type, default: []].insert(.zeroBased)
-                walk(value, element)
-            case (.array(let element), .array(let member)):
-                walk(element, member)
-            case (.tuple(let elements), .tuple(let members)) where elements.count == members.count:
-                for (element, member) in zip(elements, members) { walk(element, member) }
-            case (.oneOf(let first, let second), .oneOf(let firstType, let secondType)):
-                walk(first, firstType)
-                walk(second, secondType)
-            case (.nominalRecord(_, let fields), .nominal):
-                guard visitedRecords.insert(type).inserted, let authoredFields = surface.authoredRecords[type]?.fields else { return }
-                for field in fields {
-                    if let fieldType = authoredFields[field.name] { walk(field.type, fieldType) }
-                }
-            default: break
-            }
-        }
-        if surface.authoredHeader?.state != nil {
-            for variable in program.layout.variables {
-                if let authored = variable.authoredSwiftType, let type = program.variableTypes[variable.id] { walk(type, authored) }
-            }
-        }
-        for parameter in program.layout.parameters {
-            if let authored = surface.authoredConfigurationTypes[parameter.reference.name],
-               let type = program.bindingTypes[parameter.binder] { walk(type, authored) }
-        }
-        for record in surface.authoredRecords.keys { walk(record, .nominal("")) }
-        // The first conflict in spelling order, so the same model always reports the same one.
-        if let (type, spelled) = spellings.filter({ $0.value.count > 1 }).min(by: { $0.key.swiftType < $1.key.swiftType }) {
-            let names = spelled.map { spelling -> String in
-                switch spelling {
-                case .swift: "a Swift Set, Dictionary or TotalMap"
-                case .formal: "a FormalSet or FormalDictionary"
-                case .zeroBased: "a ZeroBasedSequence"
-                }
-            }.sorted()
-            throw CompilationDiagnostic(code: .mixedCollectionSpelling, stage: .validation,
-                path: "types.\(type.swiftType)", expected: "one spelling of each collection type in a model",
-                actual: names.joined(separator: " and "),
-                nextSafeAction: "Spell every \(type.swiftType) in this model's State, Configuration and records the same way.")
-        }
-        var swift: Set<CompiledValueType> = [], formal: Set<CompiledValueType> = [], zeroBased: Set<CompiledValueType> = []
-        for (type, spelled) in spellings {
-            if spelled == [.zeroBased] {
-                zeroBased.insert(type)
-                continue
-            }
-            if spelled == [.formal] {
-                formal.insert(type)
-                continue
-            }
-            // `rejectFormalCollisions` has checked that the members' Swift equality is their formal equality.
-            swift.insert(type)
-        }
-        return (swift, formal, zeroBased)
-    }
-
-    /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.
-    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface) -> Bool {
-        var visiting: Set<String> = []
-        return swiftEqualityIsFormal(type, program: program, surface: surface, visiting: &visiting)
-    }
-
-    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface,
-                                              visiting: inout Set<String>) -> Bool {
-        switch type {
-        // A type parameter is bound to a value type whose Swift equality is its formal equality.
-        case .int, .bool, .string, .modelValue, .parameter, .controlLocation, .finite: return true
-        // Types the emitter declares itself compare structurally, as the machine always has.
-        case .record(let fields):
-            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
-        case .union(let alternatives):
-            return alternatives.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting) }
-        case .named(let name):
-            guard !surface.customEqualityTypes.contains(type) else { return false }
-            // An enum with payloads is a record tagged with its case: distinct tags, and payloads that compare
-            // formally, make Swift's equality its formal equality. A variant that holds itself is assumed to,
-            // while its own payloads are checked.
-            if let variant = program.enums.variants[name] {
-                guard Set(variant.cases.map(\.tag)).count == variant.cases.count else { return false }
-                guard visiting.insert(name).inserted else { return true }
-                defer { visiting.remove(name) }
-                return variant.cases.flatMap(\.payload).allSatisfy {
-                    swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting)
-                }
-            }
-            // Two cases with one formal value are distinct Swift values.
-            guard let cases = program.enums.cases[name] else { return false }
-            return Set(cases.map(\.value)).count == cases.count
-        case .nominalRecord(_, let fields):
-            guard !surface.customEqualityTypes.contains(type), surface.authoredRecords[type] != nil else { return false }
-            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
-        case .array(let element), .set(let element):
-            return swiftEqualityIsFormal(element, program: program, surface: surface, visiting: &visiting)
-        case .dictionary(let key, let value):
-            return swiftEqualityIsFormal(key, program: program, surface: surface, visiting: &visiting)
-                && swiftEqualityIsFormal(value, program: program, surface: surface, visiting: &visiting)
-        case .tuple(let elements):
-            return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting) }
-        case .oneOf(let first, let second):
-            // Two alternatives never equal in Swift must never hold one formal value.
-            return swiftEqualityIsFormal(first, program: program, surface: surface, visiting: &visiting)
-                && swiftEqualityIsFormal(second, program: program, surface: surface, visiting: &visiting)
-                && (try? CompiledValueType.preservingUnion(first, second, namedDomains: program.enums.domains)) != nil
-        default: return false
-        }
     }
 
     var branchLocations: [Int: String] { surface.branchLocations }
@@ -521,8 +315,6 @@ package final class MacroCompilation: Sendable {
         namespace && authoredHeader?.actions != nil && !api.actions.isEmpty
     }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
-    /// Every record the model declares is stored as the author's own struct.
-    var authoredStorageRecords: Set<CompiledValueType> { Set(surface.authoredRecords.keys) }
     var sourceSetIdentities: Set<String> { surface.sourceSetIdentities }
     var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
@@ -570,11 +362,18 @@ package final class MacroCompilation: Sendable {
     /// unconditional loop can have a process without a stored program counter.
     var carriedFields: [CompiledVariableLayout] {
         guard surface.authoredStruct != nil, !surface.isOwnPart else { return [] }
-        return program.layout.variables.filter { !$0.exposesPublicState }
+        return storedVariables.filter { !$0.exposesPublicState }
+    }
+
+    /// The lowered variables the machine stores: each field of the checked model, and the journal of a step's effects.
+    /// A procedure's saved frame (its stack of calls and its argument slots) has no checked field: the gate's plan
+    /// inlines each call, so where the process stands says which call it is in. The export keeps no frame either.
+    var storedVariables: [CompiledVariableLayout] {
+        program.layout.variables.filter { field(of: $0.id) != nil || $0.declaration.name == TransitionEffectCall.root }
     }
 
     package var carriesStorage: Bool { !carriedFields.isEmpty }
-    package var projectsState: Bool { !program.layout.variables.isEmpty }
+    package var projectsState: Bool { !storedVariables.isEmpty }
 
     /// The model has state or steps: the gate's fields (the author's, a process's position and kept locals, the
     /// outputs) or actions (inputs and process turns).
@@ -587,16 +386,6 @@ package final class MacroCompilation: Sendable {
     var inputActionType: String {
         if surface.isOwnPart, let actions = authoredHeader?.actions { return actions }
         return "Action"
-    }
-
-    package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
-        var pending = [type]
-        while let value = pending.popLast() {
-            if case .nominalRecord = value { return true }
-            if case .named(let name) = value, program.enums.cases[name] != nil { return true }
-            pending.append(contentsOf: value.components)
-        }
-        return false
     }
 
     /// The stored properties the State macro compares by formal value: those of an enum with aliased cases

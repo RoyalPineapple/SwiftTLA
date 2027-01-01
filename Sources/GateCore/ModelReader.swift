@@ -2264,6 +2264,13 @@ struct ModelReader {
                     }
                 }
             }
+            // A Swift `Set` or `Dictionary` keeps two cases that are one formal value apart, where the check keeps one.
+            let typed = fields.map { ($0.type, $0.span) } + settings.map { ($0.type, $0.span) }
+                + actions.flatMap { $0.parameters.map { ($0.type, $0.span) } }
+            if let (_, span) = typed.first(where: { !$0.0.collectsFormally }) {
+                throw Refusal(message: "A Set or Dictionary here holds an enum with two cases written the same outside "
+                    + "Swift: Swift would keep both where the check keeps one. Give each case a distinct spelling.", span: span)
+            }
             // Checked on its own, a model admits each step over every queue in its state. Held by
             // another model, its steps are the holder's, which admits them over the whole step.
             func made(_ actions: [Model.Action]) throws -> Model {

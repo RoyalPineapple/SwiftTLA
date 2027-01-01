@@ -23,7 +23,7 @@ extension SwiftEmitter {
 
     /// Only a saved control slot requires rebuilding a value after an authored call.
     private var bindsControls: Bool {
-        startsOwnedFamilies || program.layout.variables.contains { field in
+        startsOwnedFamilies || model.storedVariables.contains { field in
             !isAuthoredState(field.id)
                 && (field.declaration.name != TransitionEffectCall.root || model.effectsType != nil)
         }
@@ -43,7 +43,7 @@ extension SwiftEmitter {
         declarations += try configurationDeclarations()
         declarations += try propertyIdentityDeclarations()
         declarations += try validationDeclarations()
-        let hiddenVariables = program.layout.variables.filter { !isAuthoredState($0.id) }
+        let hiddenVariables = model.storedVariables.filter { !isAuthoredState($0.id) }
         let storage = try refinementStorage(parameters: appendedParameters, arguments: appendedArguments)
         // Every public field and every uniquely represented control slot already
         // belongs to the authored value. Only a distinct lowered control location
@@ -141,7 +141,6 @@ extension SwiftEmitter {
     mutating func machineMembers(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         var declarations = try machineBody(domains: &domains)
         declarations += actorMembers()
-        declarations += try valueTypeDeclarations()
         if model.isSystemMember {
             declarations += try systemMemberDeclarations()
             declarations += try processReceivingDeclarations()
@@ -157,8 +156,7 @@ extension SwiftEmitter {
     /// The holder owns its process positions and saved locals. Dispatch a bound
     /// turn against that same value, including any calls through member accessors.
     mutating func ownerTurnDeclarations() throws -> [DeclSyntax] {
-        var declarations = try valueTypeDeclarations()
-        declarations += try processReceivingDeclarations()
+        var declarations = try processReceivingDeclarations()
         let fields = keptDeclarations()
         if !fields.isEmpty { declarations += try nativeDeclarations(fields) }
         let turns = try checkedMemberTurns()
@@ -194,7 +192,7 @@ extension SwiftEmitter {
     /// claims read.
     private func systemMemberDeclarations() throws -> [DeclSyntax] {
         let step: String
-        let hidden = program.layout.variables.filter { !isAuthoredState($0.id) }
+        let hidden = model.storedVariables.filter { !isAuthoredState($0.id) }
         let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectCall.root }
         // Retain other controls such as the member’s process position.
         let noRequests = hidden.map { ", \(slotName($0.id)): " + ($0.id == slot?.id ? "[]" : "self.\(slotName($0.id))") }
@@ -539,7 +537,7 @@ extension SwiftEmitter {
             // including Never when it only consumes replies.
             declarations += try outputDeclarations()
         }
-        if let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
+        if let slot = model.storedVariables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
             if let effects = model.effectsType {
                 declarations += try nativeDeclarations("""
                 public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
@@ -580,362 +578,11 @@ extension SwiftEmitter {
         """)
     }
 
-    func addStructuralIdentity(
-        to declarations: inout [DeclSyntax], fields: [(name: String, type: CompiledValueType)] = [],
-        cases: [(name: String, types: [CompiledValueType])] = []
-    ) throws {
-        let identity = try structuralIdentityMembers(fields: fields, cases: cases)
-        guard !identity.isEmpty else { return }
-        let first = declarations.first
-        guard var block = first?.as(StructDeclSyntax.self)?.memberBlock
-                ?? first?.as(EnumDeclSyntax.self)?.memberBlock,
-              identity.count == 2,
-              identity.allSatisfy({ $0.is(FunctionDeclSyntax.self) && !$0.hasError }) else {
-            let missing = identity.flatMap { $0.tokens(viewMode: .all) }
-                .filter { $0.presence == .missing }.prefix(8).map { String(describing: $0.tokenKind) }
-            let name = first?.as(StructDeclSyntax.self)?.name.text
-                ?? first?.as(EnumDeclSyntax.self)?.name.text ?? "value"
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                path: "native.\(name).identity", expected: "two complete generated equality and hashing methods",
-                actual: "members=\(identity.count), missing tokens=\(missing)",
-                nextSafeAction: "Report this native code generation failure.")
-        }
-        for member in identity {
-            block.members.append(MemberBlockItemSyntax(decl: member.with(\.leadingTrivia, .newlines(1))))
-        }
-        if var value = first?.as(StructDeclSyntax.self) {
-            value.memberBlock = block
-            declarations[0] = DeclSyntax(value)
-        } else if var value = first?.as(EnumDeclSyntax.self) {
-            value.memberBlock = block
-            declarations[0] = DeclSyntax(value)
-        }
-    }
-
     /// Selection compares authored fields alone. Search identity also includes
     /// control positions, suspended frames and the exact arriving effects.
     private var publicIdentity: [(path: String, comparison: IdentityMembers.Comparison)] {
         let formal = Set(model.authoredStateIdentityFields)
         return model.api.variables.map { ($0.swiftIdentifier, formal.contains($0.argumentLabel) ? .formal : .swift) }
-    }
-
-    private func structuralIdentityMembers(
-        fields: [(name: String, type: CompiledValueType)],
-        cases: [(name: String, types: [CompiledValueType])]
-    ) throws -> [DeclSyntax] {
-        guard fields.contains(where: { program.enums.hasAliasedCases($0.type) })
-                || cases.contains(where: { $0.types.contains(where: program.enums.hasAliasedCases) }) else { return [] }
-        let bodies = try structuralIdentityBodies(fields: fields, cases: cases)
-        return IdentityMembers.members(bodies)
-    }
-
-    private func structuralIdentityBodies(
-        fields: [(name: String, type: CompiledValueType)],
-        cases: [(name: String, types: [CompiledValueType])], value: CompiledValueType? = nil
-    ) throws -> (equality: String, hashing: String) {
-        let hasherType = "SwiftTLA._NativeMachineOperations.StateHasher"
-        var types: [CompiledValueType] = []
-        var indices: [CompiledValueType: Int] = [:]
-        func index(_ type: CompiledValueType) -> Int {
-            if let known = indices[type] { return known }
-            let result = types.count
-            indices[type] = result
-            types.append(type)
-            return result
-        }
-        func equal(_ type: CompiledValueType, _ lhs: String, _ rhs: String) -> String {
-            program.enums.hasAliasedCases(type) ? "_identityEqual\(index(type))(\(lhs), \(rhs))" : "(\(lhs) == \(rhs))"
-        }
-        func hash(_ type: CompiledValueType, _ value: String, into hasher: String) -> String {
-            program.enums.hasAliasedCases(type)
-                ? "_identityHash\(index(type))(\(value), into: &\(hasher))" : "\(hasher).combine(\(value))"
-        }
-        func member(_ name: String) -> String {
-            name.hasPrefix("`") ? name : "`" + name + "`"
-        }
-        let equality: String
-        let hashing: String
-        if let value {
-            equality = "return " + equal(value, "lhs", "rhs")
-            hashing = hash(value, "value", into: "hasher")
-        } else {
-            func typed(_ type: CompiledValueType) -> IdentityMembers.Comparison {
-                .init(equal: { equal(type, $0, $1) }, hash: { hash(type, $0, into: "hasher") })
-            }
-            if cases.isEmpty {
-                (equality, hashing) = IdentityMembers.structBodies(fields.map { (member($0.name), typed($0.type)) })
-            } else {
-                (equality, hashing) = IdentityMembers.enumBodies(cases.map { ($0.name, $0.types.map(typed)) })
-            }
-        }
-        var equalityHelpers: [String] = []
-        var hashHelpers: [String] = []
-        var cursor = 0
-        while cursor < types.count {
-            let type = types[cursor]
-            let equalityBody: String
-            let hashBody: String
-            if let members = type.recordFields {
-                equalityBody = members.enumerated().map { index, member in
-                    let left = fieldRead("lhs", type: type, index: index)
-                    let right = fieldRead("rhs", type: type, index: index)
-                    return "guard \(equal(member.type, left, right)) else { return false }"
-                }.joined(separator: "\n") + "\nreturn true"
-                hashBody = members.enumerated().map { index, member in
-                    hash(member.type, fieldRead("value", type: type, index: index), into: "hasher")
-                }.joined(separator: "\n")
-            } else {
-                switch type {
-                // An enum with payloads is Hashable in the author's own Swift, and equal values write equal records.
-                case .named(let name) where program.enums.variants[name] != nil:
-                    equalityBody = "return lhs == rhs"
-                    hashBody = "hasher.combine(value)"
-                case .named(let name):
-                    let rank = "\(model.typeName).\(try enumRankName(name))"
-                    equalityBody = "return \(rank)(lhs) == \(rank)(rhs)"
-                    hashBody = "hasher.combine(\(rank)(value))"
-                case .tuple(let elements):
-                    equalityBody = elements.enumerated().map {
-                        "guard \(equal($0.element, fieldRead("lhs", type: type, index: $0.offset), fieldRead("rhs", type: type, index: $0.offset))) else { return false }"
-                    }.joined(separator: "\n") + "\nreturn true"
-                    hashBody = elements.enumerated().map {
-                        hash($0.element, fieldRead("value", type: type, index: $0.offset), into: "hasher")
-                    }.joined(separator: "\n")
-                case .array(let element):
-                    equalityBody = "return lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { pair in \(equal(element, "pair.0", "pair.1")) }"
-                    hashBody = "hasher.combine(value.count); for element in value { \(hash(element, "element", into: "hasher")) }"
-                case .set(let element):
-                    equalityBody = """
-                    guard lhs.count == rhs.count else { return false }
-                    var remaining = rhs.map { $0 }
-                    for a in lhs {
-                        guard let index = remaining.firstIndex(where: { b in \(equal(element, "a", "b")) }) else { return false }
-                        remaining.remove(at: index)
-                    }
-                    return true
-                    """
-                    hashBody = """
-                    var unorderedHash = 0
-                    for element in value {
-                        var memberHasher = \(hasherType)()
-                        \(hash(element, "element", into: "memberHasher"))
-                        unorderedHash ^= memberHasher.finalize()
-                    }
-                    hasher.combine(value.count)
-                    hasher.combine(unorderedHash)
-                    """
-                case .dictionary(let key, let value):
-                    equalityBody = """
-                    guard lhs.count == rhs.count else { return false }
-                    var remaining = rhs.map { $0 }
-                    for a in lhs {
-                        guard let index = remaining.firstIndex(where: { b in \(equal(key, "a.key", "b.key")) && \(equal(value, "a.value", "b.value")) }) else { return false }
-                        remaining.remove(at: index)
-                    }
-                    return true
-                    """
-                    hashBody = """
-                    var unorderedHash = 0
-                    for entry in value {
-                        var memberHasher = \(hasherType)()
-                        \(hash(key, "entry.key", into: "memberHasher"))
-                        \(hash(value, "entry.value", into: "memberHasher"))
-                        unorderedHash ^= memberHasher.finalize()
-                    }
-                    hasher.combine(value.count)
-                    hasher.combine(unorderedHash)
-                    """
-                case .oneOf, .union:
-                    equalityBody = "switch (lhs, rhs) {\n" + type.unionAlternatives!.enumerated().map {
-                        "case (.\(unionCase(type, index: $0.offset))(let a), .\(unionCase(type, index: $0.offset))(let b)): return \(equal($0.element, "a", "b"))"
-                    }.joined(separator: "\n") + "\ndefault: return false\n}"
-                    hashBody = "switch value {\n" + type.unionAlternatives!.enumerated().map {
-                        "case .\(unionCase(type, index: $0.offset))(let payload): hasher.combine(\($0.offset)); \(hash($0.element, "payload", into: "hasher"))"
-                    }.joined(separator: "\n") + "\n}"
-                default: throw unsupported("record identity")
-                }
-            }
-            let name = try swiftType(type)
-            equalityHelpers.append("""
-            func _identityEqual\(cursor)(_ lhs: \(name), _ rhs: \(name)) -> \(nativeBoolType) {
-                \(equalityBody)
-            }
-            """)
-            hashHelpers.append("""
-            func _identityHash\(cursor)(_ value: \(name), into hasher: inout \(hasherType)) {
-                \(hashBody)
-            }
-            """)
-            cursor += 1
-        }
-        // shortcut: structural set/map equality scans members; use compiler-owned collection keys if profiling shows this dominates.
-        return (equality: equalityHelpers.joined(separator: "\n") + "\n" + equality,
-            hashing: hashHelpers.joined(separator: "\n") + "\n" + hashing)
-    }
-
-    private func hasDistinctRecordShapes(_ union: CompiledValueType) -> Bool {
-        var pending = [union]
-        var shapes = Set<Set<String>>()
-        while let branch = pending.popLast() {
-            switch branch {
-            case .oneOf(let first, let second):
-                pending.append(first)
-                pending.append(second)
-            case .nominalRecord(_, let fields):
-                guard shapes.insert(Set(fields.map(\.name))).inserted else { return false }
-            default: return false
-            }
-        }
-        return true
-    }
-
-    /// The identity of a set element or dictionary key or value of `type` is the source type itself:
-    /// `_SetIdentityN` is a typealias of `swiftType(type)`, not a generated structural identity.
-    func identityIsSourceType(_ type: CompiledValueType) -> Bool {
-        var pending = [type]
-        while let member = pending.popLast() {
-            switch member {
-            case .bool, .int, .string: continue
-            case .tuple(let fields) where fields.count == 2
-                && NativeTypeDeclarations.usesPublicTuple(member, authoredRecords: model.authoredStorageRecords):
-                pending.append(contentsOf: fields)
-            case .named(let name) where model.sourceSetIdentities.contains(name): continue
-            case .nominalRecord(let name, _) where model.sourceSetIdentities.contains(name) &&
-                (NativeTypeDeclarations.supportsPublicValueType(member) || model.authoredStorageRecords.contains(member)): continue
-            case .oneOf where NativeTypeDeclarations.supportsPublicValueType(member) && hasDistinctRecordShapes(member): continue
-            case .oneOf(let left, let right):
-                guard NativeTypeDeclarations.supportsPublicValueType(member, authoredRecords: model.authoredStorageRecords),
-                      (try? CompiledValueType.preservingUnion(left, right, namedDomains: program.enums.domains)) != nil else { return false }
-                pending.append(left)
-                pending.append(right)
-            case .array(let element):
-                pending.append(element)
-            case .set(let element) where nativeSetIdentity(for: member) != nil:
-                pending.append(element)
-            case .dictionary(let key, let value) where nativeDictionaryIdentities(for: member) != nil:
-                pending.append(key)
-                pending.append(value)
-            default: return false
-            }
-        }
-        return true
-    }
-
-    func valueTypeDeclarations() throws -> [DeclSyntax] {
-        var declarations: [DeclSyntax] = []
-        var publicTypes: Set<CompiledValueType> = []
-        var storedTypes: Set<CompiledValueType> = []
-        var stored: [CompiledValueType] = []
-        var pending: [CompiledValueType] = []
-        pending += program.layout.variables.filter(\.exposesPublicState).compactMap { program.variableTypes[$0.id] }
-        pending += program.layout.parameters.compactMap { program.bindingTypes[$0.binder] }
-        stored += program.variableTypes.values
-        for action in program.behavior.actions {
-            pending += action.bindings.compactMap { program.bindingTypes[$0.binder] }
-        }
-        while let type = pending.popLast() {
-            guard publicTypes.insert(type).inserted else { continue }
-            pending += type.components
-        }
-        while let type = stored.popLast() {
-            guard storedTypes.insert(type).inserted else { continue }
-            stored += type.components
-        }
-        func access(_ type: CompiledValueType) -> String {
-            if publicTypes.contains(type) { return "public " }
-            if storedTypes.contains(type) { return "" }
-            return model.surface.isOwnPart ? "fileprivate " : "private "
-        }
-        for (index, element) in typeDeclarations.identityElements.enumerated() {
-            var identityEmitter = self
-            // The policy's Element alias must not capture a source enum named Element.
-            identityEmitter.sourceNominalPrefix = model.typeName
-            if identityIsSourceType(element) {
-                declarations += try nativeDeclarations("\(access(element))typealias _SetIdentity\(index) = \(try identityEmitter.swiftType(element))")
-                continue
-            }
-            let bodies = try identityEmitter.structuralIdentityBodies(fields: [], cases: [], value: element)
-            let exposed = publicTypes.contains(element)
-            let typeAccess = access(element)
-            let memberAccess = exposed ? "public " : ""
-            declarations += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            \(typeAccess)enum _SetIdentity\(index): SwiftTLA._NativeSetIdentity {
-                \(memberAccess)typealias Element = \(try identityEmitter.swiftType(element))
-                \(memberAccess)static func equal(_ lhs: Element, _ rhs: Element) -> \(nativeBoolType) {
-                    \(bodies.equality)
-                }
-                \(memberAccess)static func hash(_ value: Element, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-                    \(bodies.hashing)
-                }
-            }
-            """)
-        }
-        let modelValues = typeDeclarations.modelValueCases.sorted { $0.key < $1.key }
-        if !modelValues.isEmpty {
-            declarations += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            public enum _ModelValue: \(nativeStringType), Hashable, Sendable {
-                \(modelValues.map { "case \($0.value) = \(String(reflecting: $0.key))" }.joined(separator: "\n"))
-            }
-            """)
-        }
-        for (index, type) in typeDeclarations.unions.enumerated() {
-            guard let alternatives = type.unionAlternatives else { throw unsupported("native union alternatives") }
-            let typeAccess = access(type)
-            let cases = try alternatives.enumerated().map {
-                "case \(unionCase(type, index: $0.offset))(\(try swiftType($0.element)))"
-            }.joined(separator: "\n")
-            var value = try nativeDeclarations("""
-            \(typeAccess)enum NativeUnion\(index): Hashable, Sendable {
-                \(cases)
-            }
-            """)
-            try addStructuralIdentity(to: &value, cases: alternatives.enumerated().map {
-                (name: unionCase(type, index: $0.offset), types: [$0.element])
-            })
-            declarations += value
-        }
-        for type in typeDeclarations.records {
-            let elements: [CompiledValueType]
-            switch type {
-            case .tuple(let items): elements = items
-            case .record(let fields), .nominalRecord(_, let fields): elements = fields.map(\.type)
-            default: throw unsupported("record declaration")
-            }
-            let memberAccess = publicTypes.contains(type) ? "public " : ""
-            let fields = try elements.enumerated().map { "\(memberAccess)let \(fieldName(type, index: $0.offset)): \(try swiftType($0.element))" }.joined(separator: "\n")
-            let parameters = try elements.enumerated().map { "\(fieldName(type, index: $0.offset)) _field\($0.offset): \(try swiftType($0.element))" }.joined(separator: ", ")
-            let assignments = elements.indices.map { "self.\(fieldName(type, index: $0)) = _field\($0)" }.joined(separator: "\n")
-            let typeAccess = access(type)
-            let formalFields: [String]
-            switch type {
-            case .record(let fields), .nominalRecord(_, let fields):
-                formalFields = elements.allSatisfy { [.int, .bool, .string].contains($0) } ? fields.map(\.name) : []
-            default:
-                formalFields = []
-            }
-            let formalConformance = formalFields.isEmpty ? "" : ", SwiftTLA._GeneratedRecordValue"
-            let formalMembers = formalFields.isEmpty ? "" : "\n" + nativeRecordValueMembers(fields: formalFields, access: memberAccess)
-            var value = try nativeDeclarations("""
-            \(typeAccess)struct \(typeDeclarations.names[type]!): Hashable, Sendable\(formalConformance) {
-                \(fields)
-                \(memberAccess)init(\(parameters)) { \(assignments) }\(formalMembers)
-            }
-            """)
-            try addStructuralIdentity(to: &value, fields: elements.enumerated().map {
-                (name: fieldName(type, index: $0.offset, escaped: false), type: $0.element)
-            })
-            declarations += value
-        }
-        for (index, members) in typeDeclarations.finiteValues.enumerated() {
-            declarations += try nativeDeclarations("""
-            public enum NativeValue\(index): Hashable, Sendable {
-                \(members.indices.map { "case \(finiteCaseName(members, index: $0))" }.joined(separator: "\n"))
-            }
-            """)
-        }
-        return declarations
     }
 
     func actionDeclarations() throws -> [DeclSyntax] {
@@ -991,7 +638,10 @@ extension SwiftEmitter {
         for field in choices {
             let selected: String
             if holding {
-                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(loweredVariable(of: field.id)!.ordinal))"
+                guard let index = model.storedVariables.firstIndex(where: { $0.id == loweredVariable(of: field.id) }) else {
+                    throw unsupported("a chosen start without its stored field")
+                }
+                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
                 selected = "try SwiftTLA._restoredStart(_saved, \(token))"
             } else {
                 guard let member = stateMemberNames[field.id] else { throw unsupported("a chosen start without its field") }
@@ -1036,8 +686,7 @@ extension SwiftEmitter {
                 continue
             }
             guard case .value = entry.initialization,
-                  let start = try model.field(of: id).flatMap({ try processFieldStart($0, loaded: "_model") })
-                    ?? procedureStart(id, loaded: "_model") else {
+                  let start = try model.field(of: id).flatMap({ try processFieldStart($0, loaded: "_model") }) else {
                 throw unsupported("a hidden field with a start that no process plan gives")
             }
             code += "let \(slotName(id)): \(try hiddenFieldType(program.layout.variables[id.ordinal])) = \(start)\n"
@@ -1127,14 +776,14 @@ extension SwiftEmitter {
         """)
         // The selected constructor derives process frames and empty outboxes. Never
         // enumerate alternatives for a hidden field with its own start choice.
-        let visible = Set(program.layout.variables.map(\.id).filter(isAuthoredState))
+        let visible = Set(model.storedVariables.map(\.id).filter(isAuthoredState))
         let hiddenOffer = program.behavior.initializations.contains { entry in
             if case .memberOf = entry.initialization { return !visible.contains(entry.variable) }
             return false
         }
-        let hasControls = visible.count != program.layout.variables.count
+        let hasControls = visible.count != model.storedVariables.count
         if (!hasControls || model.isSystemMember) && !hiddenOffer && visible.allSatisfy(isAuthoredState) {
-            let bindings = try program.layout.variables.enumerated().compactMap { index, variable -> String? in
+            let bindings = try model.storedVariables.enumerated().compactMap { index, variable -> String? in
                 guard visible.contains(variable.id) else { return nil }
                 let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
                 let type = try stateFieldType(named: variable.declaration.name).swift
@@ -1161,7 +810,7 @@ extension SwiftEmitter {
             \(member)
             @_documentation(visibility: internal)
             public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
-                guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
+                guard _saved.entries.count == \(model.storedVariables.count) else { return nil }
                 \(bindings)
                 \(restore)
             }
@@ -1368,7 +1017,7 @@ extension SwiftEmitter {
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "\(receiver).\(localPath)\($0.property) = \(slotName($0.variable))" }
         if startsOwnedFamilies { setting.append("\(receiver).\(localPath)_swiftTLAFamiliesStarted = true") }
-        if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
+        if model.effectsType != nil, let slot = model.storedVariables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
             setting.append("\(receiver)._swiftTLAArriving = \(slotName(slot.id))")
         }
         return (positions, setting)
@@ -1400,109 +1049,6 @@ extension SwiftEmitter {
 
     func authoredMethod(of step: GeneratedMachineAPI.Action.Step) -> MacroCompilation.Method? {
         model.methods[step]
-    }
-
-    typealias ProcedureFrame = SwiftTLACheckedModel.Model.Process.Plan.Frame
-
-    /// A frame saves its caller's arguments. The newest enclosing call with
-    /// that parameter owns its value, or the slot still has its initial value.
-    func procedureSlot(
-        _ index: Int, in frames: ArraySlice<ProcedureFrame>, type: CompiledValueType, member: String?
-    ) throws -> String {
-        guard let caller = frames.first(where: { $0.arguments.indices.contains(index) }) else {
-            guard let initial = AlgorithmProcedureParameterModel.initialValue(for: type) else {
-                throw unsupported("a procedure slot without a default value")
-            }
-            return try literal(.init(formal: initial), as: type)
-        }
-        switch caller.arguments[index].kind {
-        case .parameter:
-            guard let member else { throw unsupported("a procedure argument that names a process outside a process family") }
-            return member
-        case .int(let number): return try literal(.integer(number), as: type)
-        case .bool(let flag): return try literal(.boolean(flag), as: type)
-        case .string(let text): return try literal(.string(text), as: type)
-        default: throw unsupported("a procedure parameter that varies between calls")
-        }
-    }
-
-    /// The gate has already followed each call and its return. Materialize
-    /// the checked frames at the destination of the author's turn.
-    func procedureVariables(
-        _ slots: [String: Int], process ordinal: Int,
-        destination: String, binding: GeneratedMachineAPI.Binding?, storage: [VariableID: String]? = nil
-    ) throws -> [VariableID: String] {
-        let member = binding.map(argumentName)
-        guard let plan = authoredProcesses[ordinal].plan else { throw unsupported("a procedure without a checked plan") }
-        let reached = try plan.turns.indices.compactMap { index -> (location: Int, frames: [ProcedureFrame])? in
-            guard plan.turns[index].frame != nil else { return nil }
-            guard let frames = plan.frames(at: index) else { throw unsupported("cyclic return sites") }
-            return (index, frames)
-        }
-        var values: [VariableID: String] = [:]
-        for variable in program.layout.variables {
-            let isStack = variable.declaration.origin == .procedureStack
-            let slot = variable.declaration.origin == .compiler ? slots[variable.declaration.name] : nil
-            guard isStack || slot != nil, let stored = program.variableTypes[variable.id] else { continue }
-            var type = stored
-            let entry = processKey(binding)
-            if entry != nil, case .dictionary(_, let element) = stored { type = element }
-            func value(_ frames: [ProcedureFrame]) throws -> String {
-                if isStack {
-                    return try procedureStack(frames, slots: slots, type: type, member: member, process: ordinal)
-                }
-                guard let slot else { throw unsupported("procedure slot '\(variable.declaration.name)'") }
-                return try procedureSlot(slot, in: frames[...], type: type, member: member)
-            }
-            let cases = try reached.map { "case \(position($0.location, of: ordinal)): return \(try value($0.frames))" }
-            let chosen = """
-                (try { () throws -> \(try swiftType(type)) in
-                    switch \(destination) {
-                    \(cases.joined(separator: "\n"))
-                    default: return \(try value([]))
-                    }
-                }())
-                """
-            if let entry {
-                let current: String
-                if let storage {
-                    guard let field = storage[variable.id] else { throw unsupported("a missing family procedure field") }
-                    current = field
-                } else {
-                    current = "state." + self.slotName(variable.id)
-                }
-                values[variable.id] = "SwiftTLA._nativeFunctionUpdated(\(current), at: \(entry), to: \(chosen))"
-            } else {
-                values[variable.id] = chosen
-            }
-        }
-        return values
-    }
-
-    /// The procedure stack with `frames`, the newest first, as a sequence of frame records of type `type`.
-    private func procedureStack(
-        _ frames: [ProcedureFrame], slots: [String: Int],
-        type: CompiledValueType, member: String?, process: Int
-    ) throws -> String {
-        guard case .array(let record) = type, let fields = record.recordFields else { throw unsupported("procedure stack type") }
-        if frames.isEmpty { return "\(try swiftType(type))()" }
-        let records = try frames.enumerated().map { depth, frame in
-            let arguments = try fields.enumerated().map { index, field -> String in
-                switch field.name {
-                case CompilerControlSymbol.procedure.rawValue:
-                    return fieldArgument(try literal(.string(frame.procedure), as: field.type), type: record, index: index)
-                case CompilerControlSymbol.programCounter.rawValue:
-                    // The frame returns to the turn it resumes, or to `.finished`.
-                    return fieldArgument(position(frame.resume, of: process), type: record, index: index)
-                default:
-                    guard let slot = slots[field.name] else { throw unsupported("procedure frame field '\(field.name)'") }
-                    let value = try procedureSlot(slot, in: frames.dropFirst(depth + 1), type: field.type, member: member)
-                    return fieldArgument(value, type: record, index: index)
-                }
-            }
-            return "\(try swiftType(record))(\(arguments.joined(separator: ", ")))"
-        }
-        return "[\(records.joined(separator: ", "))]"
     }
 
     /// Whether the method of `action` can ask `isEnabled(.action(...))`. A sibling can keep a turn's body unresolved.
@@ -1539,15 +1085,15 @@ extension SwiftEmitter {
         // What the successor snapshot holds for each variable outside State.
         var kept: [VariableID: String] = [:]
         // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
-        let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectCall.root }
+        let effects = model.storedVariables.first { $0.declaration.name == TransitionEffectCall.root }
         // A finished process's own step changes nothing, so it keeps the requests of the step before it.
         if let effects { kept[effects.id] = action.isTermination ? "state." + slotName(effects.id) : "_effects" }
         for plan in authoredProcesses.compactMap(\.plan) {
-            for field in program.layout.variables where plan.locals.contains(where: { $0.storageName == field.declaration.name }) {
+            for field in model.storedVariables where plan.locals.contains(where: { $0.storageName == field.declaration.name }) {
                 kept[field.id] = "state." + slotName(field.id)
             }
             if let waitingName = plan.waitingStorageName,
-               let waiting = program.layout.variables.first(where: { $0.declaration.name == waitingName }) {
+               let waiting = model.storedVariables.first(where: { $0.declaration.name == waitingName }) {
                 kept[waiting.id] = "state." + slotName(waiting.id)
             }
         }
@@ -1587,19 +1133,8 @@ extension SwiftEmitter {
                     destination = step.destination
                     pends = step.pends
                     kept[loweredVariable(of: counter)!] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
-                    // The procedure stack and the parameter slots follow the location the turn leads to.
-                    if let slots = process.procedureSlots {
-                        kept.merge(try procedureVariables(slots, process: ordinal, destination: "_to", binding: binding)) { $1 }
-                    }
                 } else {
                     kept[loweredVariable(of: counter)!] = slot
-                    // A step that is no turn of the process leaves its calls as they are.
-                    if let slots = process.procedureSlots {
-                        for variable in program.layout.variables where variable.declaration.origin == .procedureStack
-                            || (variable.declaration.origin == .compiler && slots[variable.declaration.name] != nil) {
-                            kept[variable.id] = "state." + self.slotName(variable.id)
-                        }
-                    }
                 }
             }
         } else if let turn, let place {
@@ -1612,7 +1147,7 @@ extension SwiftEmitter {
         // Every step runs under the check's record of its asserts; a turn's claims know its own.
         var assertion = ""
         if turn != nil, let place, turnAsserts(place) { assertion = "sites: \(assertionSites(place)), " }
-        let hidden = try program.layout.variables.filter { !isAuthoredState($0.id) }.map { field in
+        let hidden = try model.storedVariables.filter { !isAuthoredState($0.id) }.map { field in
             guard let value = kept[field.id] else { throw unsupported("a missing control value after an authored call") }
             return ", \(slotName(field.id)): \(value)"
         }.joined()
@@ -1622,7 +1157,7 @@ extension SwiftEmitter {
         var waits = ""
         if pends {
             var same = ["Self._sameFields(candidate, state)"]
-            for field in program.layout.variables where !isAuthoredState(field.id) {
+            for field in model.storedVariables where !isAuthoredState(field.id) {
                 if field.id == effects?.id {
                     same.append("_effects.isEmpty")
                 } else {
@@ -1816,7 +1351,7 @@ extension SwiftEmitter {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         """ : ""
-        let effects = program.layout.variables.contains { $0.declaration.name == TransitionEffectCall.root }
+        let effects = model.storedVariables.contains { $0.declaration.name == TransitionEffectCall.root }
             ? "Self._effectObservations(in: next)" : "[]"
         let replyTransport = hasReplies && model.isSystemMember ? """
         public static var _hasReplies: \(nativeBoolType) { true }
@@ -2171,10 +1706,10 @@ extension SwiftEmitter {
             captureList: captureList)
         // Clearing the requests the step before made is no move for fairness; making one is (`moves` in the export).
         if model.surface.authoredStruct != nil,
-           let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
+           let effects = model.storedVariables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
            !isAuthoredState(effects.id) {
             var changed = ["!Self._sameFields(before, after)"]
-            for field in program.layout.variables where !isAuthoredState(field.id) && field.id != effects.id {
+            for field in model.storedVariables where !isAuthoredState(field.id) && field.id != effects.id {
                 changed.append("before.\(slotName(field.id)) != after.\(slotName(field.id))")
             }
             changed.append("!after.\(slotName(effects.id)).isEmpty")
@@ -2287,7 +1822,7 @@ extension SwiftEmitter {
         if owner, promises.contains(where: { $0.projection?.on == false }) {
             // The unprojected move test for a preserving clause covers only
             // this role's variables, even when the same turn mutates a child.
-            let moves = try program.layout.variables.map { field -> String in
+            let moves = try model.storedVariables.map { field -> String in
                 if field.declaration.name == TransitionEffectCall.root {
                     guard let said = heldControl(field, on: "after") else { throw unsupported("an unbound output field") }
                     return "!\(said).isEmpty"

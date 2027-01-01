@@ -163,6 +163,40 @@ public indirect enum ModelType: Hashable, Sendable, Codable {
         if case .enumeration(let declared) = self { declared.hasAliasedCases } else { false }
     }
 
+    /// Swift's `==` on a value of this type is its formal equality: no part of it is an enum with aliased cases, whose
+    /// two Swift cases are one formal value.
+    public var hasFormalSwiftEquality: Bool { parts.allSatisfy { !$0.hasAliasedCases } }
+
+    /// Every member of a set and every key and value of a dictionary inside this type has formal Swift equality
+    /// (`hasFormalSwiftEquality`): a Swift `Set` or `Dictionary` of it holds one entry for each formal value.
+    public var collectsFormally: Bool {
+        parts.allSatisfy { part in
+            switch part {
+            case .set(let member): member.hasFormalSwiftEquality
+            case .dictionary(let key, let value), .totalMap(let key, let value):
+                key.hasFormalSwiftEquality && value.hasFormalSwiftEquality
+            default: true
+            }
+        }
+    }
+
+    /// This type and every type inside it, each once. A recursive enum is named, not entered.
+    private var parts: [ModelType] {
+        var found: [ModelType] = [], pending = [self]
+        while let type = pending.popLast() {
+            guard !found.contains(type) else { continue }
+            found.append(type)
+            switch type {
+            case .set(let inner), .array(let inner), .optional(let inner): pending.append(inner)
+            case .dictionary(let key, let value), .totalMap(let key, let value): pending += [key, value]
+            case .enumeration(let declared): pending += declared.cases.flatMap { $0.fields.map(\.type) }
+            case .record(let declared): pending += declared.fields.map(\.type)
+            case .bool, .int, .string, .range, .recursiveEnum, .identifier, .key: break
+            }
+        }
+        return found
+    }
+
     /// An enum whose cases carry no payloads, such as `enum Light { case red, green }`: its values are its cases.
     public var isPlainEnumeration: Bool {
         guard case .enumeration(let declared) = self else { return false }

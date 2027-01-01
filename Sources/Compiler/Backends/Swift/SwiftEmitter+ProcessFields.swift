@@ -59,7 +59,7 @@ extension SwiftEmitter {
     /// Where process `process` stands, when the machine keeps it beside the author's state.
     func counter(of process: Int) -> FieldID? {
         let position = authoredProcesses[process].position
-        return program.layout.variables.contains { model.field(of: $0.id) == position } ? position : nil
+        return model.storedVariables.contains { model.field(of: $0.id) == position } ? position : nil
     }
 
     /// The Swift type of a field the machine keeps for a process, as the author's struct stores it: the author's
@@ -133,9 +133,10 @@ extension SwiftEmitter {
     /// The Swift type of a field the machine keeps beside the author's State.
     func hiddenFieldType(_ field: CompiledVariableLayout) throws -> String {
         if field.declaration.name == TransitionEffectCall.root { return "[SwiftTLA.TransitionEffectObservation]" }
-        if let id = model.field(of: field.id), let type = try processFieldType(id) { return type }
-        guard let type = program.variableTypes[field.id] else { throw unsupported("a hidden field without a type") }
-        return try swiftType(type)
+        guard let id = model.field(of: field.id), let type = try processFieldType(id) else {
+            throw unsupported("a hidden field that no process plan keeps")
+        }
+        return type
     }
 
     /// The start of a field the machine keeps for one process outside a family, from the plan: where the process
@@ -152,20 +153,6 @@ extension SwiftEmitter {
         }
         guard authoredProcesses[field.process].family != nil else { return start }
         return "SwiftTLA._familyStart(\(try familyMembers(of: field.process, loaded: loaded)), \(start))"
-    }
-
-    /// The start of a procedure's frame stack (empty) or of a procedure slot (its type's default value, which no
-    /// frame has saved yet), for each member when the calling process is a family. `nil` for any other field.
-    func procedureStart(_ id: VariableID, loaded: String) throws -> String? {
-        let declaration = program.layout.variables[id.ordinal].declaration
-        guard declaration.origin == .procedureStack || declaration.origin == .compiler,
-              let stored = program.variableTypes[id] else { return nil }
-        let family = authoredProcesses.indices.first { authoredProcesses[$0].family != nil }
-        var type = stored
-        if family != nil, case .dictionary(_, let element) = stored { type = element }
-        let start = declaration.origin == .procedureStack ? "[]" : try procedureSlot(0, in: [], type: type, member: nil)
-        guard let family else { return start }
-        return "SwiftTLA._familyStart(\(try familyMembers(of: family, loaded: loaded)), \(start))"
     }
 
     /// The ids of the members of process family `process`: the author's domain read on `loaded`.

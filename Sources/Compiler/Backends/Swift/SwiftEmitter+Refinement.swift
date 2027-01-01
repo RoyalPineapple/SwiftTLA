@@ -3,7 +3,7 @@ import SwiftTLA
 
 extension SwiftEmitter {
     func parameterlessRefinementTarget() throws -> [DeclSyntax] {
-        let hidden = program.layout.variables.filter { !$0.exposesPublicState }
+        let hidden = model.storedVariables.filter { !$0.exposesPublicState }
         if hidden.isEmpty {
             return try nativeDeclarations("public typealias Configuration = SwiftTLA.EmptyModelConfiguration")
         }

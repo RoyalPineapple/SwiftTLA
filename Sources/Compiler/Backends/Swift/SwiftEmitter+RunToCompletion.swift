@@ -247,7 +247,7 @@ extension SwiftEmitter {
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
         return authored.processes.isEmpty == counterInState
-            && program.layout.variables.allSatisfy { isAuthoredState($0.id) || model.field(of: $0.id) == plan.counter }
+            && model.storedVariables.allSatisfy { isAuthoredState($0.id) || model.field(of: $0.id) == plan.counter }
     }
 
     /// How the run takes `step` on the author's struct it holds, or nil when the step runs on a copy through `send`:

@@ -39,7 +39,7 @@ extension SwiftEmitter {
         var storage = plan.forwarded.merging(plan.locals.map { ($0.field, $0.storageName) }) { name, _ in name }
         if let waiting = plan.waiting, let name = plan.waitingStorageName { storage[waiting] = name }
         return try storage.mapValues { name in
-            guard let field = program.layout.variables.first(where: { $0.declaration.name == name }) else {
+            guard let field = model.storedVariables.first(where: { $0.declaration.name == name }) else {
                 throw unsupported("a missing process local")
             }
             return field.id
@@ -402,7 +402,7 @@ extension SwiftEmitter {
         // Only a model with one process awaits a linked member.
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1, let process = authored.processes.first,
               let plan = process.plan, let waitingName = plan.waitingStorageName else { return [] }
-        guard let waiting = program.layout.variables.first(where: {
+        guard let waiting = model.storedVariables.first(where: {
                   $0.declaration.name == waitingName
               }) else { throw unsupported("a linked process without its continuation storage") }
         guard let fields = keptFields() else {
@@ -436,9 +436,6 @@ extension SwiftEmitter {
             let waitingKey = processKey(binding)
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
             var kept: [VariableID: String] = [:]
-            if let slots = process.procedureSlots {
-                kept = try procedureVariables(slots, process: 0, destination: "_to", binding: binding, storage: storage)
-            }
             let decision = try checkedTurn(turn, process: 0, binding: binding, here: index, receiving: true,
                                            storage: storage, services: "nil", kept: &kept)
             let updates = fields.compactMap { field in
