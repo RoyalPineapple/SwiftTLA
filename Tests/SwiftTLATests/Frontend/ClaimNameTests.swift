@@ -1,4 +1,5 @@
 import Testing
+import enum SwiftTLAGateCore.GateRule
 import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -51,16 +52,25 @@ struct ClaimNameTests {
         }
     }
 
-    @Test("Two claims with one formal name are rejected")
-    func rejectsDuplicateNames() {
-        let source = Self.model("""
-            @Action mutating func step() { value = 1 - value }
-            @TLAName("Safe") @Invariant var low: Bool { value <= 1 }
-            @TLAName("Safe") @Invariant var high: Bool { value >= 0 }
-            """)
-        #expect { _ = try CompiledModel(source: source, declarationNamed: "Named") } throws: { error in
-            guard let diagnostic = error as? CompilationDiagnostic else { return false }
-            return diagnostic.code == .duplicateInvariant && diagnostic.path == "invariants.Safe"
-        }
+    // The model's members start on line 3: the second declaration of the name is on line 5.
+    @Test("Two claims, or two actions, with one formal name are refused at the second", arguments: [
+        """
+        @Action mutating func step() { value = 1 - value }
+        @TLAName("Safe") @Invariant var low: Bool { value <= 1 }
+        @TLAName("Safe") @Invariant var high: Bool { value >= 0 }
+        """,
+        """
+        @Action mutating func step() { value = 1 - value }
+        @Invariant var low: Bool { value <= 1 }
+        @TLAName("low") @Reachable var high: Bool { value == 1 }
+        """,
+        """
+        @Action mutating func step() { value = 1 - value }
+        @TLAName("Step") @Action mutating func up() { value = 1 }
+        @TLAName("Step") @Action mutating func down() { value = 0 }
+        """,
+    ])
+    func rejectsSharedFormalNames(members: String) {
+        #expect(targetRefusals(in: Self.model(members)) == [GateRefusal(.sharedFormalName, line: 5)])
     }
 }
