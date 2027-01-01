@@ -65,13 +65,15 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let variables: [Variable]
     package let actions: [Action]
 
-    /// `actionCases` spells each action's case as the author declared it, by action name.
+    /// The author's stored properties are the checked fields with `.state` storage. `actionCases` spells each
+    /// action's case as the author declared it, by action name.
     package init(
         checked: Model, methods: Set<String>,
         processes: [Model.Process], actionCases: [String: GeneratedSurface.ActionCase] = [:]
     ) throws {
-        let variables = try checked.fields.indices.filter { checked.fields[$0].storage == .state }.map { index in
-            try Variable(name: checked.fields[index].name.unescapedSwift, id: FieldID(index))
+        let fields = checked.fields
+        let variables = try fields.indices.filter { fields[$0].storage == .state }.map { index in
+            try Variable(name: fields[index].name.unescapedSwift, id: FieldID(index))
         }
         let steps = Self.ownSteps(of: checked, methods: methods, processes: processes)
         let actionIdentifiers = Self.generatedIdentifiers(steps.map(\.name), fallback: "action",

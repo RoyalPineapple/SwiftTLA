@@ -829,7 +829,7 @@ extension SwiftEmitter {
         var storedTypes: Set<CompiledValueType> = []
         var stored: [CompiledValueType] = []
         var pending: [CompiledValueType] = []
-        pending += model.api.variables.compactMap { loweredVariable(of: $0.id).flatMap { program.variableTypes[$0] } }
+        pending += program.layout.variables.filter(\.exposesPublicState).compactMap { program.variableTypes[$0.id] }
         pending += program.layout.parameters.compactMap { program.bindingTypes[$0.binder] }
         stored += program.variableTypes.values
         for action in program.behavior.actions {
