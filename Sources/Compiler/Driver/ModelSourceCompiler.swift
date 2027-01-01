@@ -349,6 +349,8 @@ package enum ModelSourceCompiler {
             let type = field.binding.typeAnnotation?.type
             return type?.as(IdentifierTypeSyntax.self)?.name.text ?? type?.as(MemberTypeSyntax.self)?.name.text
         }
+        surface.zeroBasedSequenceFields = Set(authored.state.filter { typeName($0) == "ZeroBasedSequence" }
+            .map(\.identifier.sourceIdentifierName))
         surface.formalStringFields = Set(authored.state.filter { ["FormalString", "_NativeString"].contains(typeName($0)) }
             .map(\.identifier.sourceIdentifierName))
         for field in authored.settings {

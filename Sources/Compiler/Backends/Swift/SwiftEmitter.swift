@@ -19,6 +19,8 @@ let nativeStateProjectionPrefix = "_projected"
 struct SwiftEmitter {
     var branchLocations: [Int: String] { model.branchLocations }
     let model: MacroCompilation
+    /// The author's stored properties whose zero-based sequence must keep its keys `0..<count`.
+    let zeroBasedStateFields: Set<FieldID>
     /// The Swift name of each of the author's stored properties, by checked field.
     let stateMemberNames: [FieldID: String]
 
@@ -73,6 +75,12 @@ struct SwiftEmitter {
             if let field = kept[id] { return (id, Self.processFieldName(field, processes: processes)) }
             if model.checked.fields[index].storage == .effects { return (id, Self.outputs) }
             return (id, "_value_" + model.checked.fields[index].name.unescapedSwift)
+        })
+        // A stored zero-based sequence must keep its keys 0..<count.
+        zeroBasedStateFields = Set(model.api.variables.compactMap { field -> FieldID? in
+            guard model.authoredHeader?.state != nil,
+                  model.surface.zeroBasedSequenceFields.contains(field.argumentLabel) else { return nil }
+            return field.id
         })
         stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map { ($0.id, $0.swiftIdentifier) })
     }
