@@ -1180,13 +1180,45 @@ struct ExprReader {
     /// `Dictionary.all(from: keys, to: values)`.
     private func dictionary(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
         let at = span(call)
-        var zeroBasedElement: ModelType?
+        var zeroBasedElement: ModelType?, elementSpelling = ""
         if let generic = call.calledExpression.as(GenericSpecializationExprSyntax.self),
             generic.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ZeroBasedSequence",
             generic.genericArgumentClause.arguments.count == 1, case .type(let element)? = generic.genericArgumentClause.arguments.first?.argument {
             zeroBasedElement = try TypeReader(expressions: self).read(element)
+            elementSpelling = element.trimmedDescription
         }
-        if zeroBasedElement != nil || ["Dictionary", "Swift.Dictionary"].contains(call.calledExpression.trimmedDescription) {
+        // A zero-based sequence is made with keys `0..<count`: empty, or from its count and each offset's element.
+        if let element = zeroBasedElement {
+            let form = "Make a `ZeroBasedSequence` from an array, `ZeroBasedSequence<\(elementSpelling)>([a, b])`, or with "
+                + "`ZeroBasedSequence<\(elementSpelling)>(count: n) { offset in value }`, so its keys are `0..<n`."
+            if call.arguments.isEmpty, call.trailingClosure == nil {
+                return try malformed(call) { () throws(Expr.Malformed) in try .dictionaryLiteral([], key: .int, value: element, at: at) }
+            }
+            // `ZeroBasedSequence<Element>([a, b])`: the array's elements at offsets `0..<count`.
+            if call.arguments.count == 1, let only = call.arguments.first, only.label == nil, call.trailingClosure == nil {
+                let elements = try read(only.expression, &scope, expecting: .array(element))
+                let size = try apply(.arrayCount, [elements], only.expression, at)
+                let keys = try asSet(try apply(.halfOpenRange, [.int(0, at: at), size], only.expression, at), at: only.expression)
+                return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+                    let id = inner.bind("offset", .int, at: at)
+                    let value = try apply(.arraySubscript, [elements, .local(id, .int, at: at)], only.expression, at)
+                    return try malformed(call) { () throws(Expr.Malformed) in try .dictionaryFrom(id, over: keys, value: value, at: at) }
+                }
+            }
+            guard call.arguments.count == 1, let count = call.arguments.first, count.label?.text == "count",
+                let closure = call.trailingClosure, call.additionalTrailingClosures.isEmpty, closure.statements.count == 1,
+                let body = closure.statements.first?.item.as(ExprSyntax.self)
+            else { throw refuse(call, form) }
+            let name = try closureParameter(closure)
+            let size = try read(count.expression, &scope, expecting: .int)
+            let keys = try asSet(try apply(.halfOpenRange, [.int(0, at: at), size], count.expression, at), at: count.expression)
+            return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+                let id = inner.bind(name, .int, at: span(closure))
+                let value = try read(body, &inner, expecting: element)
+                return try malformed(call) { () throws(Expr.Malformed) in try .dictionaryFrom(id, over: keys, value: value, at: at) }
+            }
+        }
+        if ["Dictionary", "Swift.Dictionary"].contains(call.calledExpression.trimmedDescription) {
             let form = "Write `Dictionary(uniqueKeysWithValues: keys.map { key in (key, value) })`, with `keys` a set."
             guard call.arguments.count == 1, let only = call.arguments.first, only.label?.text == "uniqueKeysWithValues",
                 let mapped = only.expression.as(FunctionCallExprSyntax.self), let access = mapped.calledExpression.as(MemberAccessExprSyntax.self),
@@ -1202,10 +1234,10 @@ struct ExprReader {
             // The enum reader verified the whole finite domain is listed once.
             if case .allCases = keys.kind { keys = try asSet(keys, at: base) }
             // Each key is a member of a set, so no key comes twice.
-            guard case .set(let key) = keys.type, zeroBasedElement == nil || key == .int else { throw refuse(base, form) }
+            guard case .set(let key) = keys.type else { throw refuse(base, form) }
             return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
                 let id = inner.bind(name, key, at: span(closure))
-                let value = try read(second.expression, &inner, expecting: zeroBasedElement)
+                let value = try read(second.expression, &inner)
                 return try malformed(call) { () throws(Expr.Malformed) in try .dictionaryFrom(id, over: keys, value: value, at: at) }
             }
         }

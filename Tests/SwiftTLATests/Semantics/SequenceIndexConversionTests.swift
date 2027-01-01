@@ -17,7 +17,7 @@ struct SequenceIndexConversionTests {
 
     @Test("direct Swift rotation preserves repeated values, negative offsets and empty input")
     func typedRotationInSwift() {
-        let source: ZeroBasedSequence<Int> = [0: 3, 1: 1, 2: 3]
+        let source = ZeroBasedSequence<Int>([3, 1, 3])
         let negative = ZeroBasedSequenceOperators.rotation(of: source, leftBy: -1)
         let wrapped = ZeroBasedSequenceOperators.rotation(of: source, leftBy: 4)
         #expect((0..<3).map { negative.element(at: $0) } == [3, 3, 1])

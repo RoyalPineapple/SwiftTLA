@@ -365,6 +365,10 @@ import Testing
         ("@In(0...2) private(set) var extra = 0",
             "`@In` gives the values of a configuration `let` or a parameter. A state `var` starts at its value, or at each of "
                 + "`#anyOf(values)`.", "@In(0...2)"),
+        ("private(set) var seq = ZeroBasedSequence<Int>(uniqueKeysWithValues: [(1, 5)])",
+            "Make a `ZeroBasedSequence` from an array, `ZeroBasedSequence<Int>([a, b])`, or with "
+                + "`ZeroBasedSequence<Int>(count: n) { offset in value }`, so its keys are `0..<n`.",
+            "ZeroBasedSequence<Int>(uniqueKeysWithValues: [(1, 5)])"),
         ("private(set) var count: Int = 0\n    static var initial: Self { .init(count: 1, count: 2) }", "Name each initial State field once.", "count: 2"),
         ("enum Phase: Int, CaseIterable { case waiting = true }\n    private(set) var count = 0",
             "An integer enum is `Int, CaseIterable` with decimal case values.", "Phase"),

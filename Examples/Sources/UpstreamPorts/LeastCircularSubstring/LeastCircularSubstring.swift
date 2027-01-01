@@ -109,7 +109,7 @@ package struct LeastCircularSubstringModel {
 
     @TLAName("Correctness") @Invariant var foundLeastRotation: Bool {
         // The configured corpus supplies the contiguous zero-based domain.
-        let sequence = ZeroBasedSequence<Int>(uniqueKeysWithValues: input.keys.map { index in (index, Self.character(at: index, of: input)) })
+        let sequence = ZeroBasedSequence<Int>(count: input.count) { index in Self.character(at: index, of: input) }
         let candidate = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: bestStart)
         return position != .finished || input.keys.allSatisfy { shift in
             let other = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: shift)

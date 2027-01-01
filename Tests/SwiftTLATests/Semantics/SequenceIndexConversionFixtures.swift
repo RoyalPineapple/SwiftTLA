@@ -7,11 +7,11 @@ import SwiftTLAMacros
 struct AuthoredSequenceStorageModel {
     typealias Offsets = ZeroBasedSequence<Int>
 
-    private(set) var zero: Offsets = [0: 3, 1: 1, 2: 3]
+    private(set) var zero: Offsets = ZeroBasedSequence<Int>([3, 1, 3])
     private(set) var one: [Int] = [3, 1, 3]
     private(set) var marked: Bool = #anyOf(Set([false, true]))
 
-    static var initial: Self { .init(zero: [0: 3, 1: 1, 2: 3], one: [3, 1, 3], marked: false) }
+    static var initial: Self { .init(zero: ZeroBasedSequence<Int>([3, 1, 3]), one: [3, 1, 3], marked: false) }
 
     @Action mutating func rotate() {
         zero = ZeroBasedSequenceOperators.rotation(of: zero, leftBy: 1)
