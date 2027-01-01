@@ -169,9 +169,9 @@ extension SwiftEmitter {
             if !family.isEmpty { declarations += try nativeDeclarations(family) }
             declarations += try nativeDeclarations(heldTurnSource(turns: turns.count))
         }
-        if !program.behavior.fairness.isEmpty {
+        if model.promisesFairness {
             let configured = hasSettings
-            declarations += try fairnessDeclarations(program.behavior.fairness,
+            declarations += try fairnessDeclarations(
                 methodName: "_ownerConditions", suffix: "Owner",
                 configurationParameters: configured ? ", configuration: \(SwiftBackend.systemSpecificationName).Configuration" : "",
                 arguments: configured ? ", configuration: configuration" : "",
@@ -1179,23 +1179,22 @@ extension SwiftEmitter {
         return declarations
     }
 
-    /// The author's rule that `condition` came from: the first rule not yet `used`, in source order, with the same
-    /// action, strength and kinds of value.
-    private func fairnessProjection(
-        _ condition: CompiledFairnessCondition, used: inout Set<Int>
+    /// The author's rule behind a projected promise: the first rule not yet `used`, in source order, on the same action
+    /// (`nil` for Next), with the same strength and the same kinds of value.
+    private func fairnessRule(
+        _ projection: FairnessPromise.Projection, action: Int?, strong: Bool, used: inout Set<Int>
     ) throws -> GeneratedSurface.FairnessProjection {
-        let action: String?
-        switch condition.scope {
-        case .next: action = nil
-        case .action(let id), .eachAction(let id):
-            action = authoredMethod(of: model.api.actions[id.ordinal].step).map { $0.name.filter { $0 != "`" } }
-        default: throw unsupported("a fairness projection of an action group")
+        let method = try action.map { index -> String in
+            guard let action = actionCase(of: index), let method = authoredMethod(of: action.step) else {
+                throw unsupported("a projected promise on an action the author did not write")
+            }
+            return method.name.filter { $0 != "`" }
         }
         let rules = model.surface.authoredStruct?.fairnessProjections ?? []
         guard let index = rules.indices.first(where: { index in
             let rule = rules[index]
-            return !used.contains(index) && rule.action == action && rule.strong == condition.isStrong
-                && (rule.on != nil) == (condition.projection != nil) && (rule.preserving != nil) == (condition.preserved != nil)
+            return !used.contains(index) && rule.action == method && rule.strong == strong
+                && (rule.on != nil) == projection.on && (rule.preserving != nil) == projection.preserving
         }) else { throw unsupported("a fairness projection without its rule in the model") }
         used.insert(index)
         return rules[index]
@@ -2188,7 +2187,7 @@ extension SwiftEmitter {
             }
             """)
         }
-        declarations += try fairnessDeclarations(program.behavior.fairness,
+        declarations += try fairnessDeclarations(
             methodName: "fairnessConditions", suffix: "Default",
             configurationParameters: configurationParameters, arguments: arguments,
             captureList: captureList)
@@ -2207,8 +2206,8 @@ extension SwiftEmitter {
             }
             """)
         }
-        for (index, profile) in program.behavior.fairnessProfiles.enumerated() {
-            declarations += try fairnessDeclarations(profile.fairness,
+        for (index, profile) in checked.fairnessProfiles.enumerated() {
+            declarations += try fairnessDeclarations(excluding: Set(profile.actions),
                 methodName: "_fairnessProfile\(index)Conditions", suffix: "Profile\(index)",
                 configurationParameters: configurationParameters, arguments: arguments,
                 captureList: captureList)
@@ -2238,14 +2237,67 @@ extension SwiftEmitter {
         return declarations
     }
 
+    /// The fairness promises of the machine's own steps: one for the fair steps of each process, each fair action's,
+    /// Next's, and each `@Fairness` rule. A profile leaves out the promises of the
+    /// actions it `excluding`.
+    private func fairnessPromises(excluding excluded: Set<Int>) throws -> [FairnessPromise] {
+        var promises: [FairnessPromise] = []
+        // A held member keeps its own promises (`_memberFairness`): the machine promises only for its own steps.
+        let own = Set(checked.actions.indices.filter { actionCase(of: $0) != nil })
+        // A process keeps one promise for all its fair steps, taken by the same copy (`obligations` in the export).
+        var merged: Set<Int> = []
+        for process in checked.processes where process.path.isEmpty {
+            let steps = process.steps.filter { index in
+                let action = checked.actions[index]
+                return action.fairness != .none && action.fairnessProjection == nil && !action.isServiceReply
+                    && !excluded.contains(index)
+            }
+            guard let first = steps.first else { continue }
+            merged.formUnion(steps)
+            let fairness = checked.actions[first].fairness
+            promises.append(.init(steps: process.family == nil ? .any(steps) : .eachParticipant(steps),
+                strong: fairness == .strong || fairness == .strongEach))
+        }
+        for (index, action) in checked.actions.enumerated() where own.contains(index) && !merged.contains(index)
+            && !excluded.contains(index) {
+            let projection = action.fairnessProjection.map { _ in FairnessPromise.Projection(on: true, preserving: false) }
+            switch action.fairness {
+            case .none: continue
+            case .weak, .strong:
+                promises.append(.init(steps: .any([index]), strong: action.fairness == .strong, projection: projection,
+                    consumesReply: action.isServiceReply))
+            case .weakEach, .strongEach:
+                promises.append(.init(steps: .eachCall(index), strong: action.fairness == .strongEach, projection: projection))
+            }
+        }
+        if checked.nextFairness != .none {
+            promises.append(.init(steps: .next, strong: checked.nextFairness == .strong))
+        }
+        for group in checked.fairnessGroups {
+            switch group.target {
+            case .families:
+                promises.append(.init(steps: .any(group.actions), strong: group.strong))
+            case .each:
+                let retained = group.actions.filter { !excluded.contains($0) }
+                if !retained.isEmpty { promises.append(.init(steps: .eachParticipant(retained), strong: group.strong)) }
+            case .projected(let parameter, let on, let preserving):
+                guard parameter == nil else { throw unsupported("a projected promise for each participant") }
+                promises.append(.init(steps: group.actions.first.map { .any([$0]) } ?? .next, strong: group.strong,
+                    projection: .init(on: on != nil, preserving: preserving != nil)))
+            case .excluding:
+                continue
+            }
+        }
+        return promises
+    }
+
     private mutating func fairnessDeclarations(
-        _ conditions: [CompiledFairnessCondition], methodName: String, suffix: String,
+        excluding excluded: Set<Int> = [], methodName: String, suffix: String,
         configurationParameters: String, arguments: String, captureList: String
     ) throws -> [DeclSyntax] {
         var declarations: [DeclSyntax] = []
         // A composed owner's predicates read the authored value itself. The
-        // standalone emitter reads its snapshot. The checked action catalog,
-        // binder loops, strengths and projection expressions are shared.
+        // standalone emitter reads its snapshot.
         let owner = readsOwnedValue
         let stateType = owner ? model.typeName : "Self"
         let member = model.isSystemMember && methodName == "fairnessConditions"
@@ -2253,7 +2305,8 @@ extension SwiftEmitter {
         var usedProjections: Set<Int> = []
         // Only the machine's own `fairnessConditions()` has a state; a member's and an owner's are static.
         let onState = !owner && !member
-        if owner, conditions.contains(where: { $0.preserved != nil && $0.projection == nil }) {
+        let promises = try fairnessPromises(excluding: excluded)
+        if owner, promises.contains(where: { $0.projection?.on == false }) {
             // The unprojected move test for a preserving clause covers only
             // this role's variables, even when the same turn mutates a child.
             let moves = try program.layout.variables.map { field -> String in
@@ -2273,15 +2326,20 @@ extension SwiftEmitter {
         let states = "in state: \(stateType), nextState: \(stateType)\(configurationParameters)"
         var fairness: [String] = []
         var configuredFairness: [String] = []
-        // Generated API actions retain the compiled catalog's order and IDs.
-        let actions = model.api.actions
-        for (index, condition) in conditions.enumerated() {
-            let name: String
-            let matcher: String
+        func action(_ index: Int) throws -> GeneratedMachineAPI.Action {
+            guard let action = actionCase(of: index) else { throw unsupported("a fairness promise on a held member's operation") }
+            return action
+        }
+        /// `.name(label: value, ...)`, the case of `action` called with `values` in the order of its parameters.
+        func callCase(_ action: GeneratedMachineAPI.Action, _ values: [String]) -> String {
+            let arguments = zip(action.bindings, values).map { "\($0.argumentPrefix)\($1)" }
+            return ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
+        }
+        for (index, promise) in promises.enumerated() {
             let changes: String
-            if condition.projection != nil || condition.preserved != nil {
+            if let projection = promise.projection {
                 // The author's own `on:` and `preserving:` values, read on the states before and after the step.
-                let rule = try fairnessProjection(condition, used: &usedProjections)
+                let rule = try fairnessRule(projection, action: promise.steps.action, strong: promise.strong, used: &usedProjections)
                 let changed = rule.on.map { "state.\($0) != nextState.\($0)" }
                     ?? (owner ? "try Self._moves(from: state, to: nextState)" : "Self._moves(from: state, to: nextState)")
                 let preserved = rule.preserving.map { "state.\($0) == nextState.\($0)" }
@@ -2293,98 +2351,62 @@ extension SwiftEmitter {
                 }
                 """)
                 changes = "{ \(captureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)) }"
-            } else if case .action(let id) = condition.scope, isServiceReply(model.api.actions[id.ordinal].step) {
+            } else if promise.consumesReply {
                 // Every taken alternative at this site consumes a reply, including
                 // a typed error or a poll that returns to the same snapshot.
                 changes = "{ _, _ in true }"
             } else {
                 changes = "nil"
             }
-            switch condition.scope {
+            let name: String
+            let matcher: String
+            switch promise.steps {
             case .next:
                 name = "Next"
                 matcher = "{ _ in true }"
-            case .action(let id):
-                let action = actions[id.ordinal]
-                name = try model.formalName(of: program[id])
-                matcher = "{ action in if case .\(action.swiftIdentifier) = action { return true }; return false }"
-            case .actionGroup(let ids):
-                name = try ids.map { try model.formalName(of: program[$0]) }.joined(separator: " or ")
-                let cases = ids.map { id -> String in
-                    let action = actions[id.ordinal]
-                    return "if case .\(action.swiftIdentifier) = action { return true }"
-                }.joined(separator: "; ")
+            case .any(let indices):
+                let actions = try indices.map(action)
+                name = actions.map(\.name).joined(separator: " or ")
+                let cases = actions.map { "if case .\($0.swiftIdentifier) = action { return true }" }.joined(separator: "; ")
                 matcher = "{ action in \(cases); return false }"
-            case .actionCall(let call):
-                let action = actions[call.action.ordinal]
-                // The resolved call lists its arguments in the order of the action's parameters.
-                let resolved = program[call.action].bindings
-                let arguments = try zip(action.bindings, call.arguments).map { binding, value in
-                    let type = program.bindingTypes[resolved[binding.parameter].binder]!
-                    return "\(binding.argumentPrefix)\(try literal(value, as: type))"
+            case .eachCall(let index):
+                // One promise for each call: every argument ranges over its parameter's values.
+                let action = try action(index)
+                let values = action.bindings.indices.map { "_argument\($0)" }
+                let loops = try action.bindings.indices.map {
+                    "for \(values[$0]) in \(try fairnessDomain(action[$0], of: action, onState: onState)) {"
                 }
-                let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
-                name = FormalActionCall(
-                    name: try model.formalName(of: program[call.action]),
-                    arguments: try call.arguments.map { try $0.rendered(using: program.layout) }
-                ).description
-                matcher = "{ \(captureList)action in action == \(value) }"
-            case .eachAction(let id):
-                let action = actions[id.ordinal]
-                let bindings = program[id].bindings
-                var loops: [String] = []
-                var arguments: [String] = []
-                for (index, binding) in bindings.enumerated() {
-                    loops.append("for \(binder(binding.binder)) in \(try fairnessDomain(action[index], of: action, onState: onState)) {")
-                    arguments.append("\(action[index].argumentPrefix)\(binder(binding.binder))")
-                }
-                let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                 configuredFairness.append(loops.joined(separator: "\n") + "\n" + """
-                let _action: Action = \(value)
+                let _action: Action = \(callCase(action, values))
                 _fairness.append((name: try \(call)(for: _action).description,
-                    isStrong: \(condition.isStrong), matches: { [ _action ] in $0 == _action }, changes: \(changes)))
+                    isStrong: \(promise.strong), matches: { [ _action ] in $0 == _action }, changes: \(changes)))
                 """ + String(repeating: "\n}", count: loops.count))
                 continue
-            case .eachActionGroup(let group):
-                let catalog = program.behavior.actions
-                let actor = catalog[group.population]
-                let outer = binder(actor.binder)
-                var members: [String] = []
-                for member in group.members {
-                    let action = actions[member.action.ordinal]
-                    let values = [(member.actor, outer)] + member.suffix.map { ($0, binder(catalog[$0].binder)) }
-                    let arguments = values.map { slot, value in
-                        let binding = action[slot.index]
-                        return "\(binding.argumentPrefix)\(value)"
+            case .eachParticipant(let indices):
+                // One promise for each participant, the first argument of every action; each action's other arguments
+                // range over their values.
+                let actions = try indices.map(action)
+                var calls: [String] = []
+                for action in actions {
+                    let values = ["_participant"] + action.bindings.indices.dropFirst().map { "_argument\($0)" }
+                    var add = "_actions.append(\(callCase(action, values)))"
+                    for position in action.bindings.indices.dropFirst().reversed() {
+                        add = "for \(values[position]) in \(try fairnessDomain(action[position], of: action, onState: onState)) {\n\(add)\n}"
                     }
-                    let call = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
-                    var add = "_actions.append(\(call))"
-                    for slot in member.suffix.reversed() {
-                        let binding = catalog[slot]
-                        let owner = actions[slot.action.ordinal]
-                        let domain = try fairnessDomain(owner[slot.index], of: owner, onState: onState)
-                        add = "for \(binder(binding.binder)) in \(domain) {\n\(add)\n}"
-                    }
-                    let localActor = catalog[member.actor].binder
-                    if !member.suffix.isEmpty, localActor != actor.binder {
-                        let local = binder(localActor)
-                        add = "do {\nlet \(local) = \(outer)\n_ = \(local)\n\(add)\n}"
-                    }
-                    members.append(add)
+                    calls.append(add)
                 }
                 configuredFairness.append("""
-                for \(outer) in \(try fairnessDomain(actions[group.population.action.ordinal][group.population.index],
-                    of: actions[group.population.action.ordinal], onState: onState)) {
-                    _ = \(outer)
+                for _participant in \(try fairnessDomain(actions[0][0], of: actions[0], onState: onState)) {
                     var _actions: [Action] = []
-                    \(members.joined(separator: "\n"))
+                    \(calls.joined(separator: "\n"))
                     _fairness.append((name: try _actions.map { try \(call)(for: $0).description }.joined(separator: " or "),
-                        isStrong: \(condition.isStrong), matches: { [ _actions ] in _actions.contains($0) }, changes: \(changes)))
+                        isStrong: \(promise.strong), matches: { [ _actions ] in _actions.contains($0) }, changes: \(changes)))
                 }
                 """)
                 continue
             }
-            fairness.append("(name: \(String(reflecting: name + (condition.projection == nil ? "" : " [projection \(index)]"))), isStrong: \(condition.isStrong), matches: \(matcher), changes: \(changes))")
+            let label = promise.projection == nil ? name : name + " [projection \(index)]"
+            fairness.append("(name: \(String(reflecting: label)), isStrong: \(promise.strong), matches: \(matcher), changes: \(changes))")
         }
         let conditionType = owner ? "SwiftTLA.MachineFairnessCondition<\(stateType), Action>" : "MachineFairnessCondition<Self, Action>"
         // Bind fairness to the declared settings. An empty copy family still
