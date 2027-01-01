@@ -14,6 +14,10 @@ extension ExprReader {
             guard let property = Gate.modelPropertyName(in: values, model: modelName) else {
                 throw refuse(values, "Name a property of this model, as in `@In(\\Self.values)`.")
             }
+            // Only what is declared before this one is in scope; the path itself is where the author looks.
+            guard scope.member(property.text, at: span(values)) != nil else {
+                throw refuse(values, .domainField(of: name, names: property.text))
+            }
             values = ExprSyntax(MemberAccessExprSyntax(base: DeclReferenceExprSyntax(baseName: .keyword(.self)), name: property))
         }
         var members: Expr

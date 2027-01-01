@@ -2,6 +2,7 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
+import enum SwiftTLAGateCore.GateRule
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -81,48 +82,40 @@ struct HelperFunctionContractTests {
 
     // MARK: - The rules of a helper body
 
-    /// Compiles a one-step model that calls `Self.twice(level)` and declares `helper`.
-    static func diagnostic(helper: String) throws -> SourceParseDiagnostic? {
-        let source = """
-        struct Shelf {
+    /// The refusals for a one-step model that calls `Self.twice(level)` and declares `helper` on line 3.
+    static func refusals(helper: String) -> [GateRefusal] {
+        targetRefusals(in: """
+        @TLAModel struct Shelf {
             private(set) var level: Int = 0
             \(helper)
             @Action mutating func fill() { level = Self.twice(level) }
         }
-        """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        do {
-            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
-            return nil
-        } catch let diagnostic as SourceParseDiagnostic {
-            return diagnostic
-        }
+        """)
     }
 
     @Test("a helper body that mutates or loops is rejected with the body rule", arguments: [
-        "static func twice(_ value: Int) -> Int { var result = value; result += value; return result }",
-        "static func twice(_ value: Int) -> Int { for _ in 0..<1 {}; return value * 2 }",
+        ("static func twice(_ value: Int) -> Int { var result = value; result += value; return result }", GateRule.localShape),
+        ("static func twice(_ value: Int) -> Int { for _ in 0..<1 {}; return value * 2 }", GateRule.helperBodyShape),
     ])
-    func bodyRule(helper: String) throws {
-        let diagnostic = try #require(try Self.diagnostic(helper: helper))
-        #expect(diagnostic.message.contains("Helper function 'twice' must hold `let` declarations followed by one returned expression"))
+    func bodyRule(helper: String, rule: GateRule) {
+        #expect(Self.refusals(helper: helper) == [GateRefusal(rule, line: 3)])
     }
 
     @Test("an inout parameter is rejected with the parameter rule")
-    func parameterRule() throws {
-        let diagnostic = try #require(try Self.diagnostic(helper: "static func twice(_ value: inout Int) -> Int { value * 2 }"))
-        #expect(diagnostic.message.contains("Helper function 'twice' parameter 'value'"))
+    func parameterRule() {
+        let refusals = Self.refusals(helper: "static func twice(_ value: inout Int) -> Int { value * 2 }")
+        #expect(refusals.first == GateRefusal(.typeOutsideSubset, line: 3))
     }
 
     @Test("a helper with a supported body compiles")
-    func supportedHelperCompiles() throws {
-        #expect(try Self.diagnostic(helper: "static func twice(_ value: Int) -> Int { let doubled = value * 2\nreturn doubled }") == nil)
+    func supportedHelperCompiles() {
+        #expect(Self.refusals(helper: "static func twice(_ value: Int) -> Int { let doubled = value * 2\nreturn doubled }").isEmpty)
     }
 
     @Test("nested integer additions in a helper local keep their Int type")
     func nestedIntegerLocalCompiles() throws {
         let sum = (0..<10).reduce("value") { expression, _ in "(\(expression) + 1)" }
         let helper = "static func twice(_ value: Int) -> Int { let total = \(sum)\nreturn total }"
-        #expect(try Self.diagnostic(helper: helper) == nil)
+        #expect(Self.refusals(helper: helper).isEmpty)
     }
 }

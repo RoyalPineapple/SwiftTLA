@@ -1058,7 +1058,7 @@ struct ModelReader {
             if empty || statement || function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.mutating) }) {
                 let name = function.name.text
                 guard statements.mutations[name] == nil else {
-                    throw expressions.refuse(function.name, "Give each mutating helper its own name.")
+                    throw expressions.refuse(function.name, .mutatingHelperName)
                 }
                 statements.mutations[name] = try MutatingHelper(function, expressions: expressions)
                 return
@@ -1404,7 +1404,7 @@ struct ModelReader {
                 }) else { continue }
                 let name = helper.name.swift
                 refusals.append(
-                    expressions.refuse(node, "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."))
+                    expressions.refuse(node, .helperCycle(name)))
             }
             checked.removeAll()
         }

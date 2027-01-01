@@ -95,7 +95,7 @@ struct RoomFirstGateTests {
         let result = Gate.check(source: source, file: "Door.swift")
         #expect(!result.models.contains { $0.name.swift == "Door" })
         let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
-        #expect(diagnostic.message == "This kind of statement is not in the subset.")
+        #expect(diagnostic.rule == .loopInStep)
         #expect(loop.contains(Self.line(of: diagnostic, in: source)))
     }
 

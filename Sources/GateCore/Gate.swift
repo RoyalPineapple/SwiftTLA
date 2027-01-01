@@ -1,6 +1,7 @@
 import SwiftOperators
 import SwiftParser
 import SwiftSyntax
+import SwiftDiagnostics
 import SwiftTLACheckedModel
 import SwiftTLACompilerStack
 
@@ -233,7 +234,7 @@ public enum Gate {
                             if header.parameters.isTemplate {
                                 templateModules[name, default: []].insert(module)
                                 rejected[module, default: [:]][name] = checks.issues.map {
-                                    Diagnostic(ExprReader(file: file).refuse($0.node, $0.message), locations[file])
+                                    Diagnostic(ExprReader(file: file).refuse($0.node, authored($0)), locations[file])
                                 }
                             } else { valid = false }
                             continue
@@ -381,7 +382,7 @@ public enum Gate {
             do {
                 headers[declaration.id] = try modelHeader(declaration)
             } catch {
-                let refusal = ExprReader(file: file).refuse(error.source, error.message)
+                let refusal = ExprReader(file: file).refuse(error.source, error.reason)
                 diagnostics.append(Diagnostic(refusal, locations[file]))
                 continue
             }
@@ -433,7 +434,7 @@ public enum Gate {
                 let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nested,
                                                         parameters: header.parameters)
                 for issue in issues {
-                    let refusal = ExprReader(file: file).refuse(issue.node, issue.message)
+                    let refusal = ExprReader(file: file).refuse(issue.node, authored(issue))
                     diagnostics.append(Diagnostic(refusal, locations[file]))
                 }
                 if header.parameters.isTemplate {
@@ -789,5 +790,13 @@ extension Gate {
             result.insert(type)
         }
         return result
+    }
+}
+
+extension Gate {
+    /// An authoring check's refusal keeps the rule its check named.
+    static func authored(_ issue: SwiftDiagnostics.Diagnostic) -> Refusal.Reason {
+        guard let message = issue.diagMessage as? AuthoringMessage else { return .unsorted(issue.message) }
+        return .checked(message.rule, message.message)
     }
 }

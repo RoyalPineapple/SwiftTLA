@@ -79,7 +79,7 @@ struct TypedFacadeContractTests {
     let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
     for (token, reason) in [
       ("person = 2", "Value of type 'Car' has no member 'person'."),
-      (wrongDomain, "The domain of 'person' is a finite collection of the parameter's type."),
+      (wrongDomain, "The values in `@In` on `person` are a finite collection of its type."),
     ] {
       let row = try #require(lines.firstIndex { $0.contains(token) })
       let start = try #require(lines[row].firstRange(of: token)?.lowerBound)

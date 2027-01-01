@@ -440,6 +440,10 @@ struct StmtReader {
             throw expressions.refuse(attempt, .optionalTry("try" + mark.text))
         }
         if let attempt = expression.as(TryExprSyntax.self) { expression = attempt.expression }
+        if expression.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+            == "forEach" {
+            throw expressions.refuse(item, .loopInStep)
+        }
 
         if let macro = expression.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.when {
             guard let condition = Gate.whenCondition(macro) else {
@@ -806,7 +810,7 @@ struct StmtReader {
             guard case .record(let declared) = outer.type, !declared.isTuple else { throw refusal }
             let member = access.declName.baseName.text
             guard let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(member) }) else {
-                throw expressions.refuse(access.declName, "Value of type '\(declared.name)' has no member '\(member)'.")
+                throw expressions.refuse(access.declName, .unknownMember(type: declared.name, member: member))
             }
             return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
         }
@@ -954,7 +958,7 @@ struct TypeReader {
                 throw expressions.refuse(node, "Ambiguous linked Swift type '\(named.name.text)'. Imported declarations include \(matches).")
             }
         }
-        var failure = expressions.refuse(node, "The type `\(node.trimmedDescription)` is not in the subset.")
+        var failure = expressions.refuse(node, .typeOutsideSubset(node.trimmedDescription))
         if node.is(IdentifierTypeSyntax.self) { failure.evidence = .targetName }
         throw failure
     }

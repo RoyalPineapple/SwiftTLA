@@ -1591,7 +1591,7 @@ extension StmtReader {
     /// `.name`, `.name(let a, _)` or `.name(label: let a)`: the case, and the names its values get.
     func caseHead(_ pattern: PatternSyntax, _ family: ModelType.Enumeration) throws(Refusal)
         -> (Int, LabeledExprListSyntax?) {
-        let form = "Write a case as `.name` or `.name(let value)`."
+        let form = Refusal.Reason.casePatternShape
         guard let expression = pattern.as(ExpressionPatternSyntax.self)?.expression else { throw expressions.refuse(pattern, form) }
         var access = expression.as(MemberAccessExprSyntax.self)
         var arguments: LabeledExprListSyntax?
@@ -1609,7 +1609,7 @@ extension StmtReader {
             return fields.count == labels.count && zip(fields, labels).allSatisfy { $1 == nil || $0.name == $1 }
         }
         guard matching.count == 1, let index = matching.first else {
-            throw expressions.refuse(pattern, "`\(family.name)` has no single case `.\(name)` with these values.")
+            throw expressions.refuse(pattern, .caseValues(family: family.name, name: name))
         }
         return (index, arguments)
     }
@@ -1619,7 +1619,7 @@ extension StmtReader {
     /// multiple cases would require another test and separate exhaustiveness.
     func casePattern(_ pattern: PatternSyntax, _ family: ModelType.Enumeration, of subject: Expr) throws(Refusal)
         -> (Int, [(value: Expr, name: String)]) {
-        let form = "Write a case as `.name` or `.name(let value)`."
+        let form = Refusal.Reason.casePatternShape
         let (index, arguments) = try caseHead(pattern, family)
         var bindings: [(value: Expr, name: String)] = []
         for (position, argument) in (arguments ?? []).enumerated() {

@@ -49,7 +49,7 @@ struct MutatingHelper {
             guard parameter.attributes.isEmpty, parameter.ellipsis == nil, parameter.defaultValue == nil,
                   !parameter.type.is(AttributedTypeSyntax.self), parameter.modifiers.isEmpty,
                   name != "_", !parameters.contains(where: { $0.name == name }) else {
-                throw expressions.refuse(parameter, "A mutating helper takes named value parameters without defaults.")
+                throw expressions.refuse(parameter, .helperParameterShape)
             }
             let label = parameter.firstName.text == "_" ? nil : parameter.firstName.text
             parameters.append(Parameter(label: label, name: name, type: try types.read(parameter.type)))
@@ -84,17 +84,17 @@ extension StmtReader {
         guard let method = mutations[name] else { return nil }
         var reader = self
         guard reader.expanding.insert(name).inserted else {
-            throw expressions.refuse(call, "The helper `\(name)` calls itself, directly or through another helper.")
+            throw expressions.refuse(call, .helperCycle(name))
         }
         guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               call.arguments.map({ $0.label?.text }) == method.parameters.map(\.label) else {
-            throw expressions.refuse(call, "Pass each argument of `\(name)` with its declared label.")
+            throw expressions.refuse(call, .argumentLabel(name))
         }
         var values: [Expr] = []
         for (argument, parameter) in zip(call.arguments, method.parameters) {
             let value = try expressions.read(argument.expression, &scope, expecting: parameter.type)
             guard value.type == parameter.type else {
-                throw expressions.refuse(argument, "The parameter `\(parameter.name)` of `\(name)` takes a \(parameter.type).")
+                throw expressions.refuse(argument, .argumentType(function: name, parameter: parameter.name, type: parameter.type.swiftSpelling))
             }
             values.append(value)
         }

@@ -37,3 +37,8 @@ extension GateRule {
     /// The id the macro reports this rule under.
     var messageID: MessageID { MessageID(domain: "SwiftTLA", id: rawValue) }
 }
+
+/// The refusals the whole-target gate reports for `source` read as one file, the check the build plugin runs.
+func targetRefusals(in source: String) -> [GateRefusal] {
+    Gate.check(source: source, file: "Model.swift").diagnostics.map { GateRefusal($0.rule, line: $0.line) }
+}
