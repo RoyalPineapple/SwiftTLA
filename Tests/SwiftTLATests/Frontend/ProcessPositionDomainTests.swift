@@ -26,7 +26,7 @@ extension ProcessPositionDomainTests {
     func scopedPositionLabels() throws {
         typealias Machine = ScopedProcessPositionFixture
         var machine = try Machine(configuredWith: .init())
-        let position = try #require(TLAStateProjection.Token(validating: "pc"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
         let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))
         let rows: [(action: Machine.Action, location: String, value: Int, goals: [Machine.Property])] = [

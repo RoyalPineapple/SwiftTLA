@@ -201,7 +201,7 @@ struct GeneratorDriverAgreementTests {
     func holderProcessProjection() throws {
         var machine = try _CheckedSubject<TallyDesk>(configuredWith: .init())
         var held = try machine._systemModel()
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         for (ticks, label) in ["tick", "tock", "Done"].enumerated() {
             let loaded = try machine._systemModel()
             #expect(loaded.ticks == ticks && held.ticks == ticks)

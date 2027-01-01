@@ -22,7 +22,7 @@ struct BakeryPopulationBoundaryTests {
         var machine = starts[0]
         let before = machine.snapshot
         let projected = try machine.formalProjection(of: before)
-        #expect(Set(projected.entries.map(\.token.description)) == ["pc", "num", "flag", "unchecked", "max", "nxt"])
+        #expect(Set(projected.entries.map(\.token.description)) == ["position", "num", "flag", "unchecked", "max", "nxt"])
         #expect(projected.entries.allSatisfy { $0.value == .function([:]) })
         #expect(try machine.fairnessConditions().isEmpty)
         #expect(try machine.actionCandidates() == [.Terminating])
@@ -70,7 +70,7 @@ struct BakeryPopulationBoundaryTests {
         // e2 has no peer to scan, so it only completes. Hand-derived from Bakery.tla's Next.
         #expect(counts == ["ncs": 1, "e1": 4, "e2": 1, "e3": 6, "e4": 4, "w1": 1, "cs": 1, "exit": 6])
 
-        let counter = try #require(TLAStateProjection.Token(validating: "pc"))
+        let counter = try #require(TLAStateProjection.Token(validating: "position"))
         var entry = try #require(starts.first)
         #expect(try entry.formalProjection(of: entry.snapshot).value(for: counter) == .function([.int(1): .string("ncs")]))
         let fairness = try entry.fairnessConditions()
@@ -110,7 +110,7 @@ struct BakeryPopulationBoundaryTests {
         start = try successor(of: start, after: scan, enabling: choose)
 
         let entry: [String: TLAValue] = [
-            "pc": .function([.int(1): .string("e3")]),
+            "position": .function([.int(1): .string("e3")]),
             "num": .function([.int(1): .int(0)]),
             "flag": .function([.int(1): .bool(true)]),
             "unchecked": .function([.int(1): .set([])]),
@@ -125,7 +125,7 @@ struct BakeryPopulationBoundaryTests {
         var pendingOne = entry
         pendingOne["num"] = .function([.int(1): .int(1)])
         var completed = pendingOne
-        completed["pc"] = .function([.int(1): .string("e4")])
+        completed["position"] = .function([.int(1): .string("e4")])
         let expected = [entry, pendingOne, completed]
         let actual = try successors.map { try fields(of: $0) }
         #expect(actual.count == expected.count)

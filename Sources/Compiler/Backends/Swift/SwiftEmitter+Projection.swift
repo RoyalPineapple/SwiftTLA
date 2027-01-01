@@ -4,6 +4,14 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import typealias SwiftTLACheckedModel.FieldID
 
+extension HiddenField {
+    /// The export keeps a process's fields and the outputs. It keeps no procedure frames, which go with the lowered
+    /// program.
+    var isProjected: Bool {
+        if case .procedure = self { false } else { true }
+    }
+}
+
 extension SwiftEmitter {
     /// One token table for the fields the state projects: the author's stored properties in the checked model's
     /// order, then the fields the machine keeps beside them (`hiddenFields`).
@@ -21,7 +29,7 @@ extension SwiftEmitter {
     /// The fields the state projects, in the order of the token table.
     var projectedFields: [ProjectedField] {
         checked.fields.indices.map(FieldID.init).filter { stateMemberNames[$0] != nil }.map(ProjectedField.authored)
-            + hiddenFields.map(ProjectedField.hidden)
+            + hiddenFields.filter(\.isProjected).map(ProjectedField.hidden)
     }
 
     /// The place of checked field `id` in the token table (`formalTokens`).
@@ -40,7 +48,7 @@ extension SwiftEmitter {
         case .hidden(.outputs):
             checked.fields.indices.first { checked.fields[$0].storage == .effects }
                 .map { model.formalName(of: FieldID($0)) } ?? "requestedEffects"
-        case .hidden(.procedure(let id)): model.formalName(of: id)
+        case .hidden(.procedure): preconditionFailure("the export keeps no procedure frames")
         }
     }
 
@@ -51,9 +59,7 @@ extension SwiftEmitter {
             guard let write = try processFieldWrite(id) else { throw unsupported("a process field without a formal value") }
             return write
         case .outputs: return "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
-        case .procedure(let id):
-            guard let type = program.variableTypes[id] else { throw unsupported("a procedure slot without a type") }
-            return try formalVisit(type)
+        case .procedure: throw unsupported("a procedure frame, which the export does not keep")
         }
     }
 

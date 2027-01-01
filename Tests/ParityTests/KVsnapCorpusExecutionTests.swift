@@ -23,7 +23,7 @@ struct KVsnapCorpusExecutionTests {
         var native = try KVsnapModel(configuredWith: .init())
         let projection = try native.formalProjection(of: native.snapshot)
         #expect(Set(projection.entries.map { $0.token.description }) == [
-            "pc", "store", "tx", "missed", "snapshotStore", "read_keys", "write_keys", "ops"
+            "position", "store", "tx", "missed", "snapshotStore", "read_keys", "write_keys", "ops"
         ])
         #expect(native.tx.isEmpty)
         #expect(Set(native.store.keys) == [.k1, .k2])
@@ -74,7 +74,7 @@ struct KVsnapCorpusExecutionTests {
     func conflictingCommitFinishesWithoutWrites() throws {
         typealias Model = KVsnapModel
         let writeKeys = try #require(TLAStateProjection.Token(validating: "write_keys"))
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         enum StartError: Error { case noWriterOfFirstKey(Model.Transaction) }
         func start(_ transaction: Model.Transaction, from machine: Model) throws -> Model {
             let starts = try machine.successors().filter { $0.action == .start(process: transaction) }
