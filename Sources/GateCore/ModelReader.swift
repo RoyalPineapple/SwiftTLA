@@ -1212,7 +1212,9 @@ struct ModelReader {
                 let parameters = function.signature.parameterClause.parameters
                 let family = try domains(header.parameters(of: function, in: declaration)).first
                 if case .members(let members)? = family?.domain, !members.readFields.isEmpty {
-                    throw expressions.refuse(parameters, "A process family's members come from constants and settings, not state.")
+                    var refusal = expressions.refuse(parameters, "A process family's members come from constants and settings, not state.")
+                    refusal.evidence = .local
+                    throw refusal
                 }
                 guard several || scope.field("position") == nil else {
                     throw expressions.refuse(function.name, "`position` is where the process waits; name the property something else.")
@@ -2444,7 +2446,9 @@ struct ModelReader {
         _ attributes: AttributeListSyntax, _ expressions: ExprReader, acceptsLabel: Bool
     ) throws(Refusal) -> (formal: String?, label: String?) {
         do { return try Gate.spellings(attributes, acceptsLabel: acceptsLabel) } catch {
-            throw expressions.refuse(error.source, error.reason)
+            var refusal = expressions.refuse(error.source, error.reason)
+            refusal.evidence = .local
+            throw refusal
         }
     }
 }
