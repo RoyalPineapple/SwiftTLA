@@ -225,6 +225,45 @@ struct StructFairnessTests {
         #expect(try !progresses(machine.snapshot, crashed.snapshot))
     }
 
+    @Test("A rule for each participant reads the parameter it names, not the action's first")
+    func participantIsTheRulesParameter() throws {
+        let machine = try FairHandOff(configuredWith: .init())
+        let conditions = try machine.fairnessConditions()
+        // One promise for each client, as the export's `\A participant \in Client`.
+        #expect(conditions.count == 2)
+        var handed = machine
+        try handed.step(.hand(urgent: false, to: .left))
+        var changed = 0
+        for condition in conditions {
+            #expect(condition.matches(.hand(urgent: false, to: .right)))
+            let changes = try #require(condition.changes)
+            if try changes(machine.snapshot, handed.snapshot) { changed += 1 }
+        }
+        #expect(changed == 1)
+    }
+
+    @Test("A rule's `@In` participant makes a promise for each of its values and no other")
+    func participantDomain() throws {
+        let machine = try FairTwoClients(configuredWith: .init())
+        let conditions = try machine.fairnessConditions()
+        #expect(conditions.count == 2)
+        var middle = machine
+        try middle.step(.hand(to: .middle))
+        var left = machine
+        try left.step(.hand(to: .left))
+        var changedByMiddle = 0, changedByLeft = 0
+        for condition in conditions {
+            let changes = try #require(condition.changes)
+            if try changes(machine.snapshot, middle.snapshot) { changedByMiddle += 1 }
+            if try changes(machine.snapshot, left.snapshot) { changedByLeft += 1 }
+        }
+        #expect(changedByMiddle == 0)
+        #expect(changedByLeft == 1)
+        let source = try fixtureDeclaration(of: "FairTwoClients", in: "StructFairnessFixtures.swift")
+        let tla = try checkedModel(source: source.description, declaration: "FairTwoClients").exported().tla
+        #expect(tla.contains(#"\A participant \in {left, right} : WF_"#), "\(tla)")
+    }
+
     @Test("A group cannot change a seat, repeat an action or mix populations", arguments: [
         ".strong(anyOf: [.take(seat: seat + 1)])",
         ".weak(anyOf: [.take(seat: seat), .take(seat: seat)])",

@@ -47,6 +47,34 @@ struct FairProjection {
     }
 }
 
+/// The rule's participant is the action's second parameter, of another type than the first, which `@In` narrows.
+@TLAModel
+struct FairHandOff {
+    enum Client: CaseIterable, Sendable { case left, right }
+
+    private(set) var done: [Client: Bool] = [.left: false, .right: false]
+
+    @Action mutating func hand(@In([false]) urgent: Bool, to: Client) { done[to] = true }
+
+    @Fairness func progress(to: Client) -> FairnessRule<Action> {
+        .weak(.hand, on: done[to]!)
+    }
+}
+
+/// The rule is a promise for two of the three clients only.
+@TLAModel
+struct FairTwoClients {
+    enum Client: CaseIterable, Sendable { case left, right, middle }
+
+    private(set) var done: [Client: Bool] = [.left: false, .right: false, .middle: false]
+
+    @Action mutating func hand(to: Client) { done[to] = true }
+
+    @Fairness func progress(@In([Client.left, Client.right]) to: Client) -> FairnessRule<Action> {
+        .weak(.hand, on: done[to]!)
+    }
+}
+
 @TLAModel
 struct FairStep {
     private(set) var value = 0

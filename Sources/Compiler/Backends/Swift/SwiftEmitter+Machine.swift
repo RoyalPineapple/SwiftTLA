@@ -815,6 +815,28 @@ extension SwiftEmitter {
         return "\(admissionOwner).\(StructModelSyntax.fixedDomainFunctionName(function))(\(settings.joined(separator: ", ")))"
     }
 
+    /// The values of a fairness rule's participant: the author's `@In(values)` as the macro writes it
+    /// (`StructModelSyntax.domainFunctions`), or every value of its Bool or plain enum type.
+    private func participantDomain(
+        _ participant: Model.Parameter, of rule: GeneratedSurface.FairnessProjection, onState: Bool
+    ) throws -> String {
+        guard let (type, function) = rule.participant else {
+            throw unsupported("a fairness rule for each participant without the participant's Swift type")
+        }
+        guard let function else {
+            guard let values = everyValue(of: EmitterType(participant.type, authored: type)) else {
+                throw unsupported("a fairness participant with neither `@In` nor a finite type")
+            }
+            return values
+        }
+        if onState { return "self.\(function)()" }
+        let settings = try checkedSettings.map { setting in
+            let name = try nativeSourceIdentifier(setting.name.unescapedSwift)
+            return "\(name): configuration.\(name)"
+        }
+        return "\(admissionOwner).\(StructModelSyntax.fixedDomainFunctionName(function))(\(settings.joined(separator: ", ")))"
+    }
+
     /// The values of one action parameter on the author's struct, and whether a value is one of them.
     struct AuthoredDomain {
         let parameter: String
@@ -1726,7 +1748,7 @@ extension SwiftEmitter {
                 if !retained.isEmpty { promises.append(.init(steps: .eachParticipant(retained), strong: group.strong)) }
             case .projected(let parameter, let on, let preserving):
                 promises.append(.init(steps: group.actions.first.map { .any([$0]) } ?? .next, strong: group.strong,
-                    projection: .init(on: on != nil, preserving: preserving != nil), forEachParticipant: parameter != nil))
+                    projection: .init(on: on != nil, preserving: preserving != nil), participant: parameter))
             case .excluding:
                 continue
             }
@@ -1783,10 +1805,10 @@ extension SwiftEmitter {
         }
         for (index, promise) in promises.enumerated() {
             let changes: String
-            if let projection = promise.projection, promise.forEachParticipant {
+            if let projection = promise.projection, let participant = promise.participant {
                 // The author's values for one participant, read on the states before and after the step.
-                guard let first = promise.steps.action, let action = actionCase(of: first), let participant = action.bindings.first else {
-                    throw unsupported("a projected promise for each participant without an action that takes the participant")
+                guard let first = promise.steps.action, let action = actionCase(of: first) else {
+                    throw unsupported("a projected promise for each participant without its action")
                 }
                 let rule = try fairnessRule(projection, action: first, strong: promise.strong, used: &usedProjections)
                 let changed = rule.on.map { "state.\($0)(_participant) != nextState.\($0)(_participant)" }
@@ -1794,7 +1816,7 @@ extension SwiftEmitter {
                 let preserved = rule.preserving.map { " && state.\($0)(_participant) == nextState.\($0)(_participant)" } ?? ""
                 let label = "\(action.name) [projection \(index)]"
                 configuredFairness.append("""
-                for _participant in \(try fairnessDomain(participant, of: action, onState: onState)) {
+                for _participant in \(try participantDomain(participant, of: rule, onState: onState)) {
                     _fairness.append((name: \(String(reflecting: label)), isStrong: \(promise.strong),
                         matches: { action in if case .\(action.swiftIdentifier) = action { return true }; return false },
                         changes: { [_participant] state, nextState in \(changed)\(preserved) }))
