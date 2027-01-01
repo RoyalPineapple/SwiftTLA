@@ -1089,7 +1089,7 @@ struct RecordReader {
                 ["hash", "=="].contains(method.name.text), !Gate.mayDefineIdentity(method) { continue }
             guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindings.count == 1, let binding = variable.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self).map({ Name.unescaped($0.identifier.text) }), binding.accessorBlock == nil,
-                binding.initializer == nil, let annotation = binding.typeAnnotation,
+                binding.initializer == nil, let annotation = binding.typeAnnotation, variable.attributes.isEmpty,
                 !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
             else { throw expressions.refuse(member.decl, "A struct of values holds only stored properties, written `var name: Type`.") }
             fields.append(.init(name: name, type: try types.read(annotation.type)))

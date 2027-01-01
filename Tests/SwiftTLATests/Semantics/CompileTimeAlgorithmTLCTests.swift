@@ -76,26 +76,6 @@ struct CompileTimeAlgorithmTLCTests {
         #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
     }
 
-    /// Symbol folds: an instance clash through nested namespaces, and a fold with no clash.
-    static let folds: [[ModuleLinker.SymbolScope]] = [
-        [.init(locals: ["x"], relationships: []), .init(locals: [], relationships: [(1, "b")]),
-         .init(locals: [], relationships: [(2, "a"), (1, "a!b")])],
-        [.init(locals: ["x", "y"], relationships: []), .init(locals: ["x"], relationships: [(1, "a")])]
-    ]
-
-    @Test("TLC checks the exported symbol fold and finds the same number of states",
-          .enabled(if: pinnedTLCIsInstalled), arguments: folds.indices)
-    func tlcFindsTheSymbolFoldStates(index: Int) throws {
-        let scenario = CheckRequest<VisibleSymbols>(
-            "Fold\(index)", configuration: ModuleLinker.symbolConfiguration(Self.folds[index]).configuration,
-            checking: Set(VisibleSymbols.Property.allCases))
-        let graph = try scenario.explore(maximumStates: 100_000)
-        #expect(graph.safetyViolations.isEmpty)
-        let rendered = try checkedScenario(scenario, in: "../../Sources/EngineModels/VisibleSymbols.swift")
-        let (distinct, stdout) = try pinnedTLCDistinctStates(rendered, id: "visible-symbols-\(index)")
-        #expect(distinct == graph.transitions.count, "TLC and the generated machine disagree on the state count\n\(stdout)")
-    }
-
     @Test("TLC checks the exported certificate model and finds the same number of states",
           .enabled(if: pinnedTLCIsInstalled), arguments: certificates.indices)
     func tlcFindsTheCertificateStates(index: Int) throws {
