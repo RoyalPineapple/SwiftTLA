@@ -410,7 +410,12 @@ struct ModelReader {
                     }
                     var declared: ModelType?
                     if let annotation = binding.typeAnnotation { declared = try types.read(annotation.type) }
-                    let label = try ModelReader.propertyName(name, variable.attributes, expressions)
+                    // A bad spelling is refused here, and the property still declares its name for the code that reads it.
+                    let label: Name
+                    do { label = try ModelReader.propertyName(name, variable.attributes, expressions) } catch {
+                        refusals.append(error)
+                        label = Name(name)
+                    }
                     switch Gate.Storage(variable, binding) {
                     case nil:
                         throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
@@ -1007,7 +1012,7 @@ struct ModelReader {
                 case .actionConstraint: actionConstraints.append((function, check))
                 case .fairness: fairnessFunctions.append((function, check))
                 case .temporal: temporalFunctions.append((function, check))
-                default: throw expressions.refuse(function, check.role.methodForm)
+                default: throw expressions.refuse(function, .checkingShape(check.role.methodForm))
                 }
                 return
             }
@@ -1574,7 +1579,7 @@ struct ModelReader {
                 case .eventuallyAlways: shape = .eventuallyAlways(condition)
                 case .leadsTo:
                     // The key path's own name, read where the author wrote it.
-                    guard let source = check.source else { throw expressions.refuse(variable, check.role.propertyForm) }
+                    guard let source = check.source else { throw expressions.refuse(variable, .checkingShape(check.role.propertyForm)) }
                     let start = try reader.read(ExprSyntax(source), &scope, expecting: .bool)
                     guard start.type == .bool else {
                         throw expressions.refuse(source, "`\(source.baseName.text)` is \(start.type), not a Bool.")
@@ -1595,7 +1600,7 @@ struct ModelReader {
                 return
             default: break
             }
-            guard let role = check.role.claimRole else { throw expressions.refuse(variable, check.role.propertyForm) }
+            guard let role = check.role.claimRole else { throw expressions.refuse(variable, .checkingShape(check.role.propertyForm)) }
             if role == .invariant, check.readsPrevious {
                 claims.append(try moveClaim(body, variable, label))
                 return
@@ -1622,7 +1627,7 @@ struct ModelReader {
             claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
         }
         func readActionConstraint(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
-            guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
+            guard let body = function.body else { throw expressions.refuse(function.name, .checkingShape(check.role.methodForm)) }
             var reader = expressions
             reader.readsNext = true
             scope.parameters = []
@@ -1640,7 +1645,7 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
         func readTemporal(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
-            guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
+            guard let body = function.body else { throw expressions.refuse(function.name, .checkingShape(check.role.methodForm)) }
             let parameters = try domains(header.parameters(of: function, in: declaration))
             temporals.append(
                 .init(name: check.name, parameters: parameters, shape: try shape(body.statements, function.name),
@@ -2291,8 +2296,7 @@ struct ModelReader {
                 let queues = Set(pendingFields.map { $0.field.index })
                 let reads = model.helperReads
                 for action in model.actions where action.calledHelpers.contains(where: { !reads[$0].isDisjoint(with: queues) }) {
-                    throw Refusal(message: "The action '\(action.name.swift)' reads pendingDeliveries or isIdle through a helper. "
-                        + "Only a claim can inspect them.", span: action.span)
+                    throw Refusal(.wireObservationThroughHelper(action.name.swift), span: action.span)
                 }
             }
             // Every link the model's own steps can send on, by its property's name (`svc` for `@Linked var svc`), and

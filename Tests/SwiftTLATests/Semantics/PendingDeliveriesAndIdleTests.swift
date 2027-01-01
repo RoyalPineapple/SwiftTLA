@@ -277,9 +277,11 @@ struct PendingDeliveriesAndIdleTests {
 
     @Test("An own action does not read pendingDeliveries or isIdle: they are for the claims")
     func actionReadsObservation() {
-        expectDiagnostic(WiredSystemSourceFixture.source(
+        let source = WiredSystemSourceFixture.source(
             stored: WiredSystemSourceFixture.stored + "\nprivate(set) var count = 0",
-            extra: "@Action mutating func reset() throws { try #when(isIdle); count = 0 }"),
-            "The action 'reset' reads pendingDeliveries or isIdle")
+            extra: "@Action mutating func reset() throws { try #when(isIdle); count = 0 }")
+        let line = source.split(separator: "\n", omittingEmptySubsequences: false).firstIndex { $0.contains("func reset()") }
+        let refusals = targetRefusals(in: source)
+        #expect(refusals.contains(GateRefusal(.wireObservation, line: (line ?? -1) + 1)), "\(refusals)")
     }
 }
