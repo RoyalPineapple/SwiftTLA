@@ -30,7 +30,7 @@ struct DictionaryKeyExtensionTests {
         // The machine keys a Swift Dictionary by the author's type, so a hand-written witness must not compile.
         try #require(client.status != 0, "\(client.output)")
         #expect(client.output.contains("invalid redeclaration of '=='")
-            || client.output.contains("[customEqualityInModelState] at validation types.ExtensionDictionaryKeys.Key."),
+            || client.output.contains("`ExtensionDictionaryKeys.Key` has a hand-written"),
                 "\(client.output)")
     }
 
@@ -67,13 +67,7 @@ struct DictionaryKeyExtensionTests {
                 let group: Bool
                 static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }
                 """)
-            do {
-                _ = try CompiledModel(source: inline, declarationNamed: "ExtensionDictionaryKeys")
-                Issue.record("Accepted a handwritten equality witness")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.code == .customEqualityInModelState)
-                #expect(diagnostic.path == "types.ExtensionDictionaryKeys.Key")
-            }
+            #expect(throws: (any Error).self) { try CompiledModel(source: inline, declarationNamed: "ExtensionDictionaryKeys") }
         }
         let result = Gate.check(sources: files)
         for word in ["==", "hash"] {

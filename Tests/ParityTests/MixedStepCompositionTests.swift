@@ -16,7 +16,7 @@ struct MixedStepCompositionTests {
         let reset = try #require(try advanced.successors(for: .reset).first)
         #expect(reset.value == 0)
         #expect(reset.snapshot != initial.snapshot)
-        let position = try #require(TLAStateProjection.Token(validating: "pc"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
         let advancedSlot = try #require(TLAStateProjection.Token(validating: "advanced"))
         let initialProjection = try initial.formalProjection(of: initial.snapshot)
         let resetProjection = try reset.formalProjection(of: reset.snapshot)

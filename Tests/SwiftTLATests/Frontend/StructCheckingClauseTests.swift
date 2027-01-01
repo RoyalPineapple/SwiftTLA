@@ -70,7 +70,7 @@ struct StructCheckingClauseTests {
     func rejectsStateRead() throws {
         let source = """
         @TLAModel struct Bad {
-            var n = 0
+            private(set) var n = 0
             var empty: Bool { n == 0 }
             @Assumption var legal: Bool { empty }
             @TLAName("Inc") @Action mutating func inc() { n += 1 }
@@ -95,7 +95,7 @@ struct StructCheckingClauseTests {
     func invalidShape(rule: String) {
         let source = """
         @TLAModel struct Bad {
-            var n = 0
+            private(set) var n = 0
             \(rule)
             @TLAName("Inc") @Action mutating func inc() { n += 1 }
         }

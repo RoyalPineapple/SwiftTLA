@@ -267,3 +267,18 @@ extension EnumEncodingTests {
         #expect(!mode.hasAliasedCases)
     }
 }
+
+extension EnumEncodingTests {
+    @Test func aSetOfAnEnumWithAliasedCasesIsRefused() {
+        let source = """
+            @TLAModel struct Marks {
+                enum Status: String { case on = "e\\u{301}", off, alias = "é" }
+                private(set) var seen: Set<Status> = []
+                @Action mutating func see(status: Status) { seen.insert(status) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Marks.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains { $0.message.hasPrefix("A Set or Dictionary here holds an enum with two cases") })
+    }
+}

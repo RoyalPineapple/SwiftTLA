@@ -102,7 +102,7 @@ struct VariantPatternContractTests {
                     case commit
                 }
                 struct Reply: Hashable, Sendable { let bal: Int; let val: Outcome }
-                var msgs: Set<Message> = []
+                private(set) var msgs: Set<Message> = []
                 static func probe(_ msgs: Set<Message>, _ m: Message, _ i: Manager) -> \(result) { \(body) }
                 @Action mutating func keep() throws {
                     try #when(Self.probe(msgs, Message.commit, Manager.r1) == Self.probe(msgs, Message.commit, Manager.r1))

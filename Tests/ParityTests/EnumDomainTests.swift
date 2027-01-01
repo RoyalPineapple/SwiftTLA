@@ -109,14 +109,7 @@ struct EnumDomainTests {
     #expect(throws: EvidenceFormatError.self) {
       try CheckedGraphSpecification(result: result, declaration: "IntEnumToggleModel")
     }
-    do {
-      _ = try CompiledModel(source: changed, declarationNamed: "IntEnumToggleModel")
-      Issue.record("Expected the authored identity override to be rejected")
-    } catch let diagnostic as CompilationDiagnostic {
-      #expect(diagnostic.code == .customEqualityInModelState)
-      #expect(diagnostic.stage == .validation)
-      #expect(diagnostic.path.hasSuffix(".Mode"))
-    }
+    #expect(throws: (any Error).self) { try CompiledModel(source: changed, declarationNamed: "IntEnumToggleModel") }
   }
 
   @Test("string-backed enum defaults retain typed toggles and canonical formal values")

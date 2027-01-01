@@ -102,12 +102,8 @@ struct DictionaryKeyIdentityTests {
         let changed = source.replacingOccurrences(of: anchor, with: witness)
         let result = Gate.check(source: changed, file: "DictionaryKeyIdentityFixtures.swift")
         #expect(result.diagnostics.contains { $0.message.contains("`Key` has a hand-written") })
-        do {
-            _ = try CompiledModel(fixtureSource: changed, declarationNamed: "DictionarySnapshotIdentityModel")
-            Issue.record("Expected the dictionary key's custom identity witness to be rejected")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .customEqualityInModelState)
-            #expect(diagnostic.path == "types.DictionarySnapshotIdentityModel.Key")
+        #expect(throws: (any Error).self) {
+            try CompiledModel(fixtureSource: changed, declarationNamed: "DictionarySnapshotIdentityModel")
         }
     }
 

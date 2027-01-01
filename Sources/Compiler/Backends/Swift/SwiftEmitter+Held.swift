@@ -32,7 +32,7 @@ extension SwiftEmitter {
     func processStorage(_ fields: [KeptField], on value: String) throws -> [FieldID: String] {
         var storage: [FieldID: String] = [:]
         for case (.process(let id), let read) in heldStorage(fields, on: value) { storage[id] = read }
-        for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "\(value).\(name)") }
+        for (field, name) in stateMemberNames { storage[field] = "\(value).\(name)" }
         return storage
     }
 
@@ -69,43 +69,6 @@ extension SwiftEmitter {
         if let waiting = plan.waiting {
             fields.append(.init(field: .process(waiting), property: "_swiftTLAWaiting",
                 type: "SwiftTLA.TLAValue.BooleanLiteralType", start: "false", indexed: false))
-        }
-        // A stack and its argument slots are compiler fields, not source locals.
-        // Store their native values so equality, export and resumption see the same continuation.
-        if let slots = process.procedureSlots {
-            for variable in program.layout.variables {
-                let stack = variable.declaration.origin == .procedureStack
-                let slot = variable.declaration.origin == .compiler ? slots[variable.declaration.name] : nil
-                guard stack || slot != nil else { continue }
-                guard let compiled = program.variableTypes[variable.id] else { return nil }
-                // The family stores one stack and one set of arguments per process.
-                // The snapshot loader fills the maps over the same domain as the counter.
-                let key: String?, value: CompiledValueType
-                if process.family != nil {
-                    guard case .dictionary(let domain, let element) = compiled,
-                          let native = try? swiftType(domain) else { return nil }
-                    key = native
-                    value = element
-                } else {
-                    key = nil
-                    value = compiled
-                }
-                let property: String, type: String, initial: String
-                if stack {
-                    guard case .array(let frame) = value, let record = try? swiftType(frame) else { return nil }
-                    property = "_swiftTLAStack"
-                    type = "[\(keptOwner).\(record)]"
-                    initial = "[]"
-                } else {
-                    guard let slot, let native = try? swiftType(value) else { return nil }
-                    property = "_swiftTLAArgument\(slot)"
-                    type = native
-                    guard let zero = try? procedureSlot(slot, in: [], type: value, member: nil) else { return nil }
-                    initial = zero
-                }
-                fields.append(.init(field: .procedure(variable.id), property: property,
-                    type: key.map { "[\($0): \(type)]" } ?? type, start: initial, indexed: key != nil))
-            }
         }
         return fields
     }
@@ -198,12 +161,10 @@ extension SwiftEmitter {
     /// Reuse the checked call, saved reads and destination of the native step.
     /// Action bindings select the same member's counter and locals.
     private func checkedHeldTurnCases(fields: [KeptField]) throws -> [(current: String, take: String, refuses: Bool)] {
-        let held = heldStorage(fields, on: "_model")
         let storage = try processStorage(fields, on: "_model")
         return try model.insideTurnActions.enumerated().map { index, action in
             guard let place = authoredMethod(of: action.step)?.turn,
                   let plan = authoredProcesses[place.process].plan else { throw unsupported("a site without a process") }
-            let process = authoredProcesses[place.process]
             let turn = plan.turns[place.index]
             let suffix = positionSuffix(of: place.process)
             let slot = "_swiftTLAPosition" + suffix
@@ -213,9 +174,6 @@ extension SwiftEmitter {
             let bind = binding.map { "(\($0.argumentPrefix)let \(argumentName($0)))" } ?? ""
             let pattern = hasTurnBindings ? ".\(action.swiftIdentifier)" + bind : String(index + 1)
             var writes: [HiddenField: String] = [:]
-            if let slots = process.procedureSlots {
-                writes = try procedureVariables(slots, process: place.process, destination: "_to", binding: binding, storage: held)
-            }
             // A declaration without a proof of early refusal keeps the attempt local to this binding.
             let authored = model.surface.authoredStruct
             let method = turn.name

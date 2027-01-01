@@ -44,7 +44,7 @@ struct GuardedStepExecutionTests {
             let arguments: TLAValue = .function([
                 current: .int(live ? 1 : 0), other: .int(siblingLive ? 1 : 0),
             ])
-            #expect(fields["pc"] == positions)
+            #expect(fields["position"] == positions)
             #expect(fields["stack"] == stacks)
             #expect(fields["parameter0"] == arguments)
             #expect(held.value == value)
@@ -98,7 +98,7 @@ struct GuardedStepExecutionTests {
                     }
                     var fields: [String: TLAValue] = [
                         "entryReady": .int(entry), "bodyReady": .int(ready), "value": .int(value),
-                        "pc": perNode { .string($0.rawValue) },
+                        "position": perNode { .string($0.rawValue) },
                         "stack": perNode { .tuple($0.active ? [frame] : []) },
                         "parameter0": perNode { .int($0.active ? 1 : 0) }
                     ]
@@ -191,7 +191,7 @@ struct GuardedStepExecutionTests {
             // The product totalizes a completed process family. Frames.tla
             // counts process turns only, so check that extra row separately.
             let done = TLAValue.function([.string("first"): .string("Done"), .string("second"): .string("Done")])
-            if source.entries.contains(where: { $0.token.description == "pc" && $0.value == done }) {
+            if source.entries.contains(where: { $0.token.description == "position" && $0.value == done }) {
                 terminals += 1
                 try #require(remaining.count == 1)
                 let terminal = remaining.removeFirst()
@@ -265,7 +265,7 @@ struct GuardedStepExecutionTests {
             let current = TLAValue.string(node.rawValue)
             let idle = TLAValue.string(node == .first ? "second" : "first")
             let frame = TLAValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .int(0)])
-            #expect(fields["pc"] == .function([current: .string("prepare"), idle: .string("enter")]))
+            #expect(fields["position"] == .function([current: .string("prepare"), idle: .string("enter")]))
             #expect(fields["stack"] == .function([current: .tuple([frame]), idle: .tuple([])]))
             #expect(fields["parameter0"] == .function([current: .int(1), idle: .int(0)]))
             let prepare = GuardedProcesses.Action.procedure_choose_prepare(process: node)

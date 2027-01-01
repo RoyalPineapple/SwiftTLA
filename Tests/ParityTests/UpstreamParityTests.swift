@@ -169,7 +169,7 @@ struct UpstreamParityTests {
         let owner = try #require(TLAStateProjection.Token(validating: "k"))
         let firstFlag = try #require(TLAStateProjection.Token(validating: "b"))
         let secondFlag = try #require(TLAStateProjection.Token(validating: "c"))
-        let control = try #require(TLAStateProjection.Token(validating: "pc"))
+        let control = try #require(TLAStateProjection.Token(validating: "position"))
         let temporary = try #require(TLAStateProjection.Token(validating: "temp"))
         for population in [
             Set<DijkstraMutexModel.Process>([.one, .two, .three]),

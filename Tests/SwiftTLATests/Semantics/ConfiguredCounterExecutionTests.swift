@@ -42,7 +42,7 @@ struct ConfiguredCounterExecutionTests {
                 #expect(transitionBefore == before)
                 let expected = try projection([
                     ("value", .int(value)), ("previous", .int(value - 1)), ("copied", .int(value)),
-                    ("pc", .function([.string("only"): .string(value == limit ? "Done" : "advance")]))
+                    ("position", .function([.string("only"): .string(value == limit ? "Done" : "advance")]))
                 ])
                 #expect(try machine.formalProjection(of: machine.snapshot) == expected)
             }

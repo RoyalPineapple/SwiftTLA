@@ -98,7 +98,8 @@ final class Translator {
         if let edge, recursive[index] == nil {
             declarations += prepare(index, target: edge.target, rule: edge.rule)
             if paired {
-                declarations += prepare(edge.target, target: index, rule: edge.rule)
+                let rule = model.helpers[edge.target].recursiveEdge(at: edge.target, helper: { model.helpers[$0] })?.rule ?? edge.rule
+                declarations += prepare(edge.target, target: index, rule: rule)
             }
         }
         if let entry = recursive[index] {
@@ -147,7 +148,7 @@ final class Translator {
         if let caller = scope.caller, let origin = recursive[caller], origin.target == index {
             let current = scope.parameters
             switch origin.rule {
-            case .subtree: break
+            case .subtree, .checkedByPeer: break
             case .subtracting(let position):
                 modules.insert(.finiteSets)
                 let count = TLAName(known: "Cardinality")

@@ -45,7 +45,7 @@ struct StructActionHelperTests {
     func rejectsUnsupportedCalls(_ call: String, _ helpers: String, _ diagnostic: String) {
         let source = """
         @TLAModel struct InvalidActionHelper {
-            var input = 0
+            private(set) var input = 0
             @TLAName("Run") @Action mutating func run() {
                 \(call)
             }

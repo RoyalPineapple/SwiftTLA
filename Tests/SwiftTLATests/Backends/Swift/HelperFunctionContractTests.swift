@@ -85,7 +85,7 @@ struct HelperFunctionContractTests {
     static func diagnostic(helper: String) throws -> SourceParseDiagnostic? {
         let source = """
         struct Shelf {
-            var level: Int = 0
+            private(set) var level: Int = 0
             \(helper)
             @Action mutating func fill() { level = Self.twice(level) }
         }

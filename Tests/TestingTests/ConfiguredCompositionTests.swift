@@ -95,7 +95,7 @@ struct ConfiguredCompositionTests {
             #expect(local.value(named: "service") == nil && local.value(named: "factor") == nil)
             #expect(local.value(named: "position") == exported["position"])
             #expect(model._finished == (model.answer == 3 * factor))
-            let position = try #require(fields["pc"])
+            let position = try #require(fields["position"])
             #expect(exported["position"] == position)
             #expect(exported["pc"] == nil && local.value(named: "pc") == nil)
             #expect(exported["lamp"] == model.lamp._linkedFormal)

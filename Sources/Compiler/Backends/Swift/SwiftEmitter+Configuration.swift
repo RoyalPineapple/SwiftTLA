@@ -14,22 +14,6 @@ extension SwiftEmitter {
         !hasSettings ? [] : ["configuration"]
     }
 
-    /// The configuration field `field` is stored as a Swift type other than the one a lowered expression computes with.
-    /// Only lowered expressions read it: the `@In` check of a setting (`_validateConfiguration`) and a setting read inside
-    /// an action domain (NOTES-types.md). The projection and comparison of the configuration read the author's value.
-    func needsConfigurationProjection(_ field: String) -> Bool {
-        guard let authored = model.authoredConfigurationTypes[field],
-              let parameter = program.layout.parameters.first(where: { $0.reference.name == field }),
-              let type = program.bindingTypes[parameter.binder] else { return false }
-        if case .builder = authored { return false }
-        return authored != computedSwiftType(type)
-    }
-
-    func nativeConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
-        guard needsConfigurationProjection(field) else { return value }
-        return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(try swiftType(type)))"
-    }
-
     /// The members the author's `Configuration` (declared by `@TLAModel` from the model's settings) calls: its identity,
     /// its formal names, its projection and the `@In` check of its fields.
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {

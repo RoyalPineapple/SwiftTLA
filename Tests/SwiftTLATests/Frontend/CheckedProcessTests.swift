@@ -153,7 +153,7 @@ import Testing
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))
         let projected = try machine.formalProjection(of: machine.snapshot)
-        #expect(Set(projected.entries.map(\.token.description)) == ["pc", "reserved", "observed"])
+        #expect(Set(projected.entries.map(\.token.description)) == ["position", "reserved", "observed"])
         try machine.step(.record(process: 2))
         try machine.step(.record(process: 1))
         #expect(machine.observed == [5, 4])

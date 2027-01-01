@@ -17,7 +17,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let ids = 0..<5
         #expect(start.flags == TotalMap(keys: ids, repeating: 0))
         #expect(start.observations == TotalMap(keys: ids, repeating: 0))
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a")) })
         #expect(projected.value(for: pc) == .function(positions))
@@ -46,7 +46,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
         let ids = 0..<8
         #expect(start.flags == TotalMap(keys: ids, repeating: Set([0])))
         #expect(start.observations == TotalMap(keys: ids, repeating: 0))
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         let projected = try start.formalProjection(of: start.snapshot)
         let positions = Dictionary(uniqueKeysWithValues: ids.map { (TLAValue.int($0), TLAValue.string("a1")) })
         #expect(projected.value(for: pc) == .function(positions))
@@ -69,7 +69,7 @@ struct TeachingConcurrencyCorpusStateGraphTests {
     @Test("SimpleRegular keeps both reads during a write and terminates only after both processes finish")
     func interleavedRead() throws {
         let machine = try TeachingSimpleRegularModel(configuredWith: .init(processCount: 2))
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         var writing = machine
         let readFirst = TeachingSimpleRegularModel.Action.readPredecessor(process: 0)
         try writing.step(.beginWrite(process: 0))
