@@ -1616,8 +1616,7 @@ struct ModelReader {
             if role == .assumption {
                 checkHelpers()
                 guard readsOnlyValues(condition) else {
-                    throw expressions.refuse(body,
-                        "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.")
+                    throw expressions.refuse(body, .stateDependentAssumption)
                 }
             }
             claimIndices[check.member] = claims.count

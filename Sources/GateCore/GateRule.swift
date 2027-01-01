@@ -63,6 +63,7 @@ package enum GateRule: String, Sendable, CaseIterable {
 
     // Claims.
     case alwaysStepShape = "always-step-shape"
+    case stateDependentAssumption = "state-dependent-assumption"
     case unorderedFirst = "unordered-first"
 }
 
@@ -87,6 +88,7 @@ extension Refusal {
         case typeMismatch(String)
         case resultType(expected: String, found: String)
         case alwaysStepShape
+        case stateDependentAssumption
         case domainType(String)
         case memberSetting(String)
         case memberBuiltTwice
@@ -114,6 +116,7 @@ extension Refusal {
             case .typeMismatch: .typeMismatch
             case .resultType: .resultType
             case .alwaysStepShape: .alwaysStepShape
+            case .stateDependentAssumption: .stateDependentAssumption
             case .domainType: .domainType
             case .memberSetting: .memberSetting
             case .memberBuiltTwice: .memberBuiltTwice
@@ -151,6 +154,8 @@ extension Refusal {
             case .memberBuiltTwice: "Construct each model member once, here or in `init`."
             case .memberSetting(let name): "Supply the member's `\(name)` setting where you build it."
             case .domainType(let name): "The values in `@In` on `\(name)` are a finite collection of the field's type."
+            case .stateDependentAssumption:
+                "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`."
             case .alwaysStepShape: "Write `.alwaysStep(on: value) { before, after in condition }`."
             case .localShape: "A local is `let name = value` in the subset; a model changes only its own properties."
             case .unorderedFirst(let kind):
