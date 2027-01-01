@@ -14,12 +14,11 @@ let nativeStringValueType = "Swift.String"
 /// Generated lazy locals that hold a snapshot's projected state variables begin with this prefix.
 let nativeStateProjectionPrefix = "_projected"
 
-/// Translates the resolved compiler program into typed Swift expressions.
+/// Writes the generated Swift of one model from the gate's checked model and the author's source.
 /// This object exists only while expanding the macro.
 struct SwiftEmitter {
     var branchLocations: [Int: String] { model.branchLocations }
     let model: MacroCompilation
-    var program: IRProgram { model.program }
     /// The Swift name of each of the author's stored properties, by checked field.
     let stateMemberNames: [FieldID: String]
     /// The author's stored properties whose zero-based sequence is checked for offsets `0..<count` when written.
@@ -66,7 +65,6 @@ struct SwiftEmitter {
     init(model: MacroCompilation, ownerQueries: Bool = false) {
         self.ownerQueries = ownerQueries
         self.model = model
-        let program = model.program
         properties = model.properties()
         enabledSteps = model.enabledSteps
         let processes = model.surface.authoredStruct?.processes ?? []
@@ -142,10 +140,6 @@ struct SwiftEmitter {
         }
         return prefix + field
     }
-
-    }
-
-    func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
 
     /// The generated local that holds the argument for `binding`.
     func argumentName(_ binding: GeneratedMachineAPI.Binding) -> String { "_\(binding.name)_\(binding.parameter)" }

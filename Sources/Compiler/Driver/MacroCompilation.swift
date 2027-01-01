@@ -61,8 +61,20 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     /// The `@TLAName(label:)` of each claim and refinement that has one, by the name the author declared.
     package var claimDisplayLabels: [String: String] = [:]
-    /// The author's property behind each refinement, by the refinement's formal name. The generated check calls it.
-    package var refinementGetters: [String: String] = [:]
+    /// A refinement the author declared (`@Refinement`): the check calls the author's property, which builds the target.
+    package struct Refinement: Sendable {
+        /// The refinement's formal name, which names its `Property` case.
+        package let name: String
+        /// The author's property that builds the target from this model's state.
+        package let getter: String
+        /// The target model's Swift type.
+        package let target: String
+        package let behavior: SwiftTLACheckedModel.Model.Refinement.Behavior
+        /// The getter gives the target's process positions itself (`position:`).
+        package let givesPositions: Bool
+    }
+    /// The refinements, in the order the author declared them.
+    package var refinements: [Refinement] = []
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
     /// The checked operations belong to the value that holds the children.

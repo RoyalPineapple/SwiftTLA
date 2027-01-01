@@ -68,22 +68,15 @@ extension SwiftEmitter {
                 if terminal { end = end == nil ? entry : -1 }
             }
         }
+        // Each action starts at one place of its own and takes no argument, and one action ends the algorithm.
         var steps: [Int: GeneratedMachineAPI.Action] = [:]
-        var owners: [Int: String] = [:]
+        var taken: Set<Int> = []
         for api in model.api.actions {
-            let name = api.name
-            guard let location = entries[api.step], let entry = locations.first(where: { $0.index == location }) else {
-                return nil
-            }
-            if let owner = owners[location] {
-                return nil
-            }
-            owners[location] = name
-            guard api.bindings.isEmpty else { return nil }
+            guard let location = entries[api.step], locations.contains(where: { $0.index == location }),
+                  taken.insert(location).inserted, api.bindings.isEmpty else { return nil }
             if location != end { steps[location] = api }
         }
-        guard let end else { return nil }
-        guard end >= 0 else { return nil }
+        guard let end, end >= 0 else { return nil }
         return .init(counter: counter, end: end, steps: steps, locations: locations)
     }
 

@@ -21,11 +21,9 @@ extension SwiftEmitter {
         guard model.authoredHeader?.configuration != nil else {
             throw unsupported("settings without the Configuration that @TLAModel declares from the model's own settings")
         }
-        let parameters = program.layout.parameters
-        let formalNames = try parameters.map { parameter in
-            let formalName = try model.formalName(of: parameter)
-            return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), "
-                + "formalName: \(String(reflecting: formalName)))"
+        let names = checkedSettings.map(\.name.unescapedSwift)
+        let formalNames = zip(names, model.formalNames.settings).map { name, formal in
+            "\\Configuration.`\(name)`: .init(swiftName: \(String(reflecting: name)), formalName: \(String(reflecting: formal.text)))"
         }.joined(separator: ",\n")
         // Each setting is written from the author's stored value by its checked type.
         // Its token is the setting's exported name.
@@ -34,14 +32,14 @@ extension SwiftEmitter {
             return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: formal.text)))!, "
                 + "input.`\(name)`, \(formalWrite(setting.type)))"
         }.joined(separator: "\n")
-        let settings = parameters.map { "\($0.reference.name): self.`\($0.reference.name)`" }.joined(separator: ", ")
+        let settings = names.map { "\($0): self.`\($0)`" }.joined(separator: ", ")
         let storedConfiguration = includeStoredConfiguration ? """
             public var configuration: Configuration { \(model.constrainedConfigurationFields.isEmpty ? "" : "try! ")Configuration(\(settings)) }
             public var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }
             """ : ""
         var body: [String] = []
         // A setting's `@In(values)` is the author's own expression, in the static test the macro writes beside it.
-        for setting in parameters.map(\.reference.name) where model.constrainedConfigurationFields.contains(setting) {
+        for setting in names where model.constrainedConfigurationFields.contains(setting) {
             let value = "input.`\(setting)`"
             body.append("""
             guard Self.\(StructModelSyntax.settingDomainFunctionName(setting))(contains: \(value)) else {
