@@ -2625,9 +2625,9 @@ struct Checker {
                 continue
             }
             let _model = Checker(_swiftTLAMembers: _members, budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`, temporalClaims: configuration.`temporalClaims`)
-            let _value__swiftTLA_effects_12: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_12
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -4253,7 +4253,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("a49323225af16059e8e07db0365d99788e693d0eff224d356ab4d452fcfd0c08", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("22ecaa743f77d72c1227eba31ac7b4352c2665f65ce50a0a3557694edf7681fa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

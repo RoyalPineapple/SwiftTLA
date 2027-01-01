@@ -3,24 +3,10 @@ import SwiftTLACheckedModel
 
 extension SwiftEmitter {
     var holdsControls: Bool {
-        program.layout.variables.allSatisfy {
-            isAuthoredState($0.id) || heldControl($0, on: "_model") != nil
-        }
+        hiddenFields.allSatisfy { heldControl($0, on: "_model") != nil }
     }
 
     var positionOwner: String { model.surface.isOwnPart ? model.typeName : "Self" }
-
-    /// Read control fields for execution, identity and projection from the same storage.
-    func heldControl(_ field: CompiledVariableLayout, on value: String, arriving: Bool = false) -> String? {
-        if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
-            guard model.effectsType != nil else { return "[SwiftTLA.TransitionEffectObservation]()" }
-            return arriving ? "\(value)._swiftTLAArriving ?? []" : "SwiftTLA._heldOutputs(\(value)._swiftTLAOutputs)"
-        }
-        if case .position(let ordinal)? = model.field(of: field.id).flatMap({ processFields[$0] }) {
-            return storedPositions(of: ordinal, on: value)
-        }
-        return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\(localPath)\($0.property)" }
-    }
 
     /// A value the one process keeps between its turns (`let n = try await pick()`, a loop counter), stored in the
     /// author's struct beside its position, `_swiftTLAKept_<name>`, in the machine's own representation. A machine
@@ -28,12 +14,26 @@ extension SwiftEmitter {
     /// another, whose machine is only a template, keeps it between steps; and a turn taken on the struct in place
     /// reads its arguments from it and keeps its result in it.
     struct KeptField {
-        let variable: VariableID
+        let field: HiddenField
         let property: String
         let type: String
         /// One member's initial value. The map itself starts empty until the population is bound.
         let start: String
         let indexed: Bool
+    }
+
+    /// Where the author's struct `value` keeps each of `fields`.
+    func heldStorage(_ fields: [KeptField], on value: String) -> [HiddenField: String] {
+        Dictionary(uniqueKeysWithValues: fields.map { ($0.field, "\(value).\(localPath)\($0.property)") })
+    }
+
+    /// What a process reads between its turns, from the author's struct `value`: each stored property, as the machine
+    /// computes with it, and each value the process keeps (`keptFields`).
+    func processStorage(_ fields: [KeptField], on value: String) throws -> [FieldID: String] {
+        var storage: [FieldID: String] = [:]
+        for case (.process(let id), let read) in heldStorage(fields, on: value) { storage[id] = read }
+        for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "\(value).\(name)") }
+        return storage
     }
 
     /// Where process `ordinal` stands, read from the author's struct `value`: the machine keys a family by the same
@@ -60,17 +60,14 @@ extension SwiftEmitter {
         let suffix = positionSuffix(of: ordinal)
         var fields: [KeptField] = []
         for local in plan.locals {
-            guard let variable = program.layout.variables.first(where: { $0.declaration.name == local.storageName }),
-                  let type = try? hiddenFieldType(variable) else { return nil }
+            guard let type = try? processFieldType(local.field) else { return nil }
             // A kept value without a lower bound is a sequence until the step that gives it (`processFieldType`).
             let start = local.start.map(String.init) ?? "[]"
-            fields.append(.init(variable: variable.id, property: "_swiftTLAKept" + suffix + "_" + local.name,
+            fields.append(.init(field: .process(local.field), property: "_swiftTLAKept" + suffix + "_" + local.name,
                 type: type, start: start, indexed: process.family != nil))
         }
-        if plan.waiting != nil {
-            guard let name = plan.waitingStorageName,
-                  let variable = program.layout.variables.first(where: { $0.declaration.name == name }) else { return nil }
-            fields.append(.init(variable: variable.id, property: "_swiftTLAWaiting",
+        if let waiting = plan.waiting {
+            fields.append(.init(field: .process(waiting), property: "_swiftTLAWaiting",
                 type: "SwiftTLA.TLAValue.BooleanLiteralType", start: "false", indexed: false))
         }
         // A stack and its argument slots are compiler fields, not source locals.
@@ -106,7 +103,7 @@ extension SwiftEmitter {
                     guard let zero = try? procedureSlot(slot, in: [], type: value, member: nil) else { return nil }
                     initial = zero
                 }
-                fields.append(.init(variable: variable.id, property: property,
+                fields.append(.init(field: .procedure(variable.id), property: property,
                     type: key.map { "[\($0): \(type)]" } ?? type, start: initial, indexed: key != nil))
             }
         }
@@ -201,11 +198,8 @@ extension SwiftEmitter {
     /// Reuse the checked call, saved reads and destination of the native step.
     /// Action bindings select the same member's counter and locals.
     private func checkedHeldTurnCases(fields: [KeptField]) throws -> [(current: String, take: String, refuses: Bool)] {
-        var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
-        for (field, name) in stateMemberNames {
-            guard let variable = loweredVariable(of: field) else { continue }
-            storage[variable] = try nativeStateValue(field, from: "_model." + name)
-        }
+        let held = heldStorage(fields, on: "_model")
+        let storage = try processStorage(fields, on: "_model")
         return try model.insideTurnActions.enumerated().map { index, action in
             guard let place = authoredMethod(of: action.step)?.turn,
                   let plan = authoredProcesses[place.process].plan else { throw unsupported("a site without a process") }
@@ -218,9 +212,9 @@ extension SwiftEmitter {
             let key = binding.map { "[\(argumentName($0))]" } ?? ""
             let bind = binding.map { "(\($0.argumentPrefix)let \(argumentName($0)))" } ?? ""
             let pattern = hasTurnBindings ? ".\(action.swiftIdentifier)" + bind : String(index + 1)
-            var writes: [VariableID: String] = [:]
+            var writes: [HiddenField: String] = [:]
             if let slots = process.procedureSlots {
-                writes = try procedureVariables(slots, process: place.process, destination: "_to", binding: binding, storage: storage)
+                writes = try procedureVariables(slots, process: place.process, destination: "_to", binding: binding, storage: held)
             }
             // A declaration without a proof of early refusal keeps the attempt local to this binding.
             let authored = model.surface.authoredStruct
@@ -233,7 +227,7 @@ extension SwiftEmitter {
             let step = try checkedTurn(turn, process: place.process, binding: binding, here: place.index,
                 on: target, storage: storage, services: "_services", kept: &writes)
             let save = fields.compactMap { field in
-                writes[field.variable].map { "\(target).\(localPath)\(field.property) = \($0)" }
+                writes[field.field].map { "\(target).\(localPath)\(field.property) = \($0)" }
             }.joined(separator: "\n")
             // The checked destinations decide whether this turn can stutter. A
             // turn that advances needs no copy of the value it is about to edit.

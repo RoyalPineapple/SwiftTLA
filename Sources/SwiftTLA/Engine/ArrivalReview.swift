@@ -1104,9 +1104,9 @@ struct ArrivalReview {
                 continue
             }
             let _model = ArrivalReview(_swiftTLAMembers: _members, usesView: configuration.`usesView`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`)
-            let _value__swiftTLA_effects_6: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_6
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -1934,7 +1934,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("8c970bbe5fa4c1ad2760ef0a78eea549c2a6ca3e4d9034b6cc6a7b58a99c64bd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("7f0640494610ff1fe2de47959ddb8e9c7d10d599b11ea4293a416630893e255d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

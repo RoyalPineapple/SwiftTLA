@@ -23,10 +23,7 @@ extension SwiftEmitter {
 
     /// Only a saved control slot requires rebuilding a value after an authored call.
     private var bindsControls: Bool {
-        startsOwnedFamilies || program.layout.variables.contains { field in
-            !isAuthoredState(field.id)
-                && (field.declaration.name != TransitionEffectCall.root || model.effectsType != nil)
-        }
+        startsOwnedFamilies || hiddenFields.contains { $0 != .outputs || model.effectsType != nil }
     }
 
     func bindingControls(_ value: String, _ arguments: String) -> String {
@@ -43,15 +40,14 @@ extension SwiftEmitter {
         declarations += try configurationDeclarations()
         declarations += try propertyIdentityDeclarations()
         declarations += try validationDeclarations()
-        let hiddenVariables = program.layout.variables.filter { !isAuthoredState($0.id) }
         let storage = try refinementStorage(parameters: appendedParameters, arguments: appendedArguments)
         // Every public field and every uniquely represented control slot already
         // belongs to the authored value. Only a distinct lowered control location
         // with no corresponding Swift representation needs a separate slot.
         var controls = "", fields = "", assignments = ""
-        for field in hiddenVariables {
-            let name = slotName(field.id)
-            let type = try hiddenFieldType(field)
+        for field in hiddenFields {
+            let name = slot(of: field)
+            let type = try type(of: field)
             controls += ", \(name): \(type)"
             if let read = heldControl(field, on: "self", arriving: true) {
                 fields += "var \(name): \(type) { \(read) }\n"
@@ -87,8 +83,8 @@ extension SwiftEmitter {
         """)
         // The fields kept beside the author's state (where each process stands, its kept values, the waiting flag, the
         // arriving outputs) hold the author's values and the library's: their Swift equality is their identity.
-        let hiddenIdentity = hiddenVariables.map { field -> (path: String, comparison: IdentityMembers.Comparison) in
-            let name = slotName(field.id)
+        let hiddenIdentity = hiddenFields.map { field -> (path: String, comparison: IdentityMembers.Comparison) in
+            let name = slot(of: field)
             return (name.hasPrefix("`") ? name : "`" + name + "`", .swift)
         }
         declarations += IdentityMembers.members(IdentityMembers.structBodies(publicIdentity + hiddenIdentity))
@@ -196,28 +192,25 @@ extension SwiftEmitter {
     /// claims read.
     private func systemMemberDeclarations() throws -> [DeclSyntax] {
         let step: String
-        let hidden = program.layout.variables.filter { !isAuthoredState($0.id) }
-        let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectCall.root }
         // Retain other controls such as the member’s process position.
-        let noRequests = hidden.map { ", \(slotName($0.id)): " + ($0.id == slot?.id ? "[]" : "self.\(slotName($0.id))") }
+        let noRequests = hiddenFields.map { ", \(slot(of: $0)): " + ($0 == .outputs ? "[]" : "self.\(slot(of: $0))") }
             .joined()
-        if slot != nil {
+        if hasOutputs {
             step = "(\(bindingControls("self", noRequests)), "
                 + "Self._effectObservations(in: self))"
         } else {
             step = "(self, [])"
         }
         let settings = !hasSettings ? "SwiftTLA.TLAStateProjection(validating: [])" : "configuration.formalParameters()"
-        let reduction = !model.surface.isOwnPart && hidden.allSatisfy({ $0.id == slot?.id }) ? """
+        let reduction = !model.surface.isOwnPart && hiddenFields.allSatisfy({ $0 == .outputs }) ? """
             @_documentation(visibility: internal)
             public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? { try \(settings) }
             """ : ""
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
         // Save process positions and suspended frames directly on the member.
-        let stored = hidden.map { field -> String in
-            let unchanged = "self." + slotName(field.id)
-            let value = field.id == slot?.id ? "[]" : (heldControl(field, on: "_model") ?? unchanged)
-            return ", \(slotName(field.id)): \(value)"
+        let stored = hiddenFields.map { field -> String in
+            let value = field == .outputs ? "[]" : (heldControl(field, on: "_model") ?? "self." + slot(of: field))
+            return ", \(slot(of: field)): \(value)"
         }.joined()
         // One inside step for each turn of the process, in the order of its turns: each candidate of the turn's action.
         let turns = try checkedMemberTurns()
@@ -253,8 +246,8 @@ extension SwiftEmitter {
             """
         }
         let canHold = holdsControls
-        let held = try canHold ? heldSource(capturesOutputs: slot != nil && model.effectsType != nil, turns: turns.count) : ""
-        let restore = !canHold || slot != nil || startsOwnedFamilies ? """
+        let held = try canHold ? heldSource(capturesOutputs: model.effectsType != nil, turns: turns.count) : ""
+        let restore = !canHold || hasOutputs || startsOwnedFamilies ? """
             @_documentation(visibility: internal)
             public func _systemStored(_ _model: Self) throws -> Self {
                 \(bindingControls("_model", stored))
@@ -541,17 +534,17 @@ extension SwiftEmitter {
             // including Never when it only consumes replies.
             declarations += try outputDeclarations()
         }
-        if let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
+        if hasOutputs {
             if let effects = model.effectsType {
                 declarations += try nativeDeclarations("""
                 public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-                    try snapshot.\(slotName(slot.id)).map(\(effects).describe)
+                    try snapshot.\(Self.outputs).map(\(effects).describe)
                 }
                 """)
             }
             declarations += try nativeDeclarations("""
             private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-                snapshot.\(slotName(slot.id))
+                snapshot.\(Self.outputs)
             }
             """)
         }
@@ -986,8 +979,6 @@ extension SwiftEmitter {
     ) throws -> String {
         let facts = model.surface.authoredStruct
         let names = model.api.variables
-        let visible = Set(names.map(\.id).compactMap(loweredVariable))
-        let hidden = program.behavior.initializations.filter { !visible.contains($0.variable) }
         let holding = roles != nil
         var arguments = roles?.arguments ?? []
         let choices = try (facts?.startChoices ?? []).map { name in
@@ -1000,7 +991,7 @@ extension SwiftEmitter {
         for field in choices {
             let selected: String
             if holding {
-                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(loweredVariable(of: field.id)!.ordinal))"
+                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(formalTokenIndex(of: field.id)))"
                 selected = "try SwiftTLA._restoredStart(_saved, \(token))"
             } else {
                 guard let member = stateMemberNames[field.id] else { throw unsupported("a chosen start without its field") }
@@ -1036,20 +1027,10 @@ extension SwiftEmitter {
             code += "\(value) = SwiftTLA._nativeSwiftString(\(value))\n"
         }
         if !holding { code += "if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) { continue }\n" }
-        for entry in hidden {
-            let id = entry.variable
-            if program.layout.variables[id.ordinal].declaration.name == TransitionEffectCall.root {
-                // A holder's start reads them only to say what it is arriving with.
-                guard bindsControls, !holding || model.effectsType != nil else { continue }
-                code += "let \(slotName(id)): [SwiftTLA.TransitionEffectObservation] = []\n"
-                continue
-            }
-            guard case .value = entry.initialization,
-                  let start = try model.field(of: id).flatMap({ try processFieldStart($0, loaded: "_model") })
-                    ?? procedureStart(id, loaded: "_model") else {
-                throw unsupported("a hidden field with a start that no process plan gives")
-            }
-            code += "let \(slotName(id)): \(try hiddenFieldType(program.layout.variables[id.ordinal])) = \(start)\n"
+        for field in hiddenFields {
+            // A holder's start reads the outputs only to say what it is arriving with.
+            if field == .outputs, !bindsControls || holding && model.effectsType == nil { continue }
+            code += "let \(slot(of: field)): \(try type(of: field)) = \(try start(of: field, loaded: "_model"))\n"
         }
         if holding {
             let controls = try initialControl(receiver: "_root")
@@ -1061,7 +1042,7 @@ extension SwiftEmitter {
                 code += "\nresult.append(_root)\n"
             }
         } else {
-            let controls = hidden.map { ", \(slotName($0.variable)): \(slotName($0.variable))" }.joined()
+            let controls = hiddenFields.map { ", \(slot(of: $0)): \(slot(of: $0))" }.joined()
             code += "SwiftTLA._appendNativeOutcome(&result, \(bindingControls("_model", controls)))\n"
         }
         return code
@@ -1134,21 +1115,14 @@ extension SwiftEmitter {
                 Self._initialStates(_selectedInitial: initial as Self?, _checking: false\(appendedArguments)) as [Self])
         }
         """)
-        // The selected constructor derives process frames and empty outboxes. Never
-        // enumerate alternatives for a hidden field with its own start choice.
-        let visible = Set(program.layout.variables.map(\.id).filter(isAuthoredState))
-        let hiddenOffer = program.behavior.initializations.contains { entry in
-            if case .memberOf = entry.initialization { return !visible.contains(entry.variable) }
-            return false
-        }
-        let hasControls = visible.count != program.layout.variables.count
-        if (!hasControls || model.isSystemMember) && !hiddenOffer && visible.allSatisfy(isAuthoredState) {
-            let bindings = try program.layout.variables.enumerated().compactMap { index, variable -> String? in
-                guard visible.contains(variable.id) else { return nil }
-                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
-                let type = try stateFieldType(named: variable.declaration.name).swift
-                guard let field = model.field(of: variable.id) else { throw unsupported("a restored field the gate did not check") }
-                return "guard let _decoded\(field.index) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
+        // The selected constructor derives where each process stands and the empty outputs: a saved state restores only
+        // the author's stored properties, and the machine's own fields must come out the same.
+        let hasControls = !hiddenFields.isEmpty
+        if !hasControls || model.isSystemMember {
+            let bindings = model.api.variables.map { field in
+                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(formalTokenIndex(of: field.id)))"
+                let type = stateFieldType(field.id).swift
+                return "guard let _decoded\(field.id.index) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
             // Each field is restored as the author's own type: the struct takes it as it is.
             let state = restoredFields(model.api.variables.map { "\($0.argumentLabel): _decoded\($0.id.index)" }.joined(separator: ", "))
@@ -1170,7 +1144,7 @@ extension SwiftEmitter {
             \(member)
             @_documentation(visibility: internal)
             public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
-                guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
+                guard _saved.entries.count == \(formalTokenCount) else { return nil }
                 \(bindings)
                 \(restore)
             }
@@ -1378,11 +1352,9 @@ extension SwiftEmitter {
             positions.append("\(receiver)._swiftTLAPosition\(positionSuffix(of: ordinal)) = \(variable(counter))")
         }
         // The struct keeps the process's kept values beside its position (`keptFields`).
-        var setting = (keptFields() ?? []).map { "\(receiver).\(localPath)\($0.property) = \(slotName($0.variable))" }
+        var setting = (keptFields() ?? []).map { "\(receiver).\(localPath)\($0.property) = \(slot(of: $0.field))" }
         if startsOwnedFamilies { setting.append("\(receiver).\(localPath)_swiftTLAFamiliesStarted = true") }
-        if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
-            setting.append("\(receiver)._swiftTLAArriving = \(slotName(slot.id))")
-        }
+        if model.effectsType != nil { setting.append("\(receiver)._swiftTLAArriving = \(Self.outputs)") }
         return (positions, setting)
     }
 
@@ -1442,8 +1414,8 @@ extension SwiftEmitter {
     /// the checked frames at the destination of the author's turn.
     func procedureVariables(
         _ slots: [String: Int], process ordinal: Int,
-        destination: String, binding: GeneratedMachineAPI.Binding?, storage: [VariableID: String]? = nil
-    ) throws -> [VariableID: String] {
+        destination: String, binding: GeneratedMachineAPI.Binding?, storage: [HiddenField: String]? = nil
+    ) throws -> [HiddenField: String] {
         let member = binding.map(argumentName)
         guard let plan = authoredProcesses[ordinal].plan else { throw unsupported("a procedure without a checked plan") }
         let reached = try plan.turns.indices.compactMap { index -> (location: Int, frames: [ProcedureFrame])? in
@@ -1451,7 +1423,7 @@ extension SwiftEmitter {
             guard let frames = plan.frames(at: index) else { throw unsupported("cyclic return sites") }
             return (index, frames)
         }
-        var values: [VariableID: String] = [:]
+        var values: [HiddenField: String] = [:]
         for variable in program.layout.variables {
             let isStack = variable.declaration.origin == .procedureStack
             let slot = variable.declaration.origin == .compiler ? slots[variable.declaration.name] : nil
@@ -1478,14 +1450,14 @@ extension SwiftEmitter {
             if let entry {
                 let current: String
                 if let storage {
-                    guard let field = storage[variable.id] else { throw unsupported("a missing family procedure field") }
+                    guard let field = storage[.procedure(variable.id)] else { throw unsupported("a missing family procedure field") }
                     current = field
                 } else {
                     current = "state." + self.slotName(variable.id)
                 }
-                values[variable.id] = "SwiftTLA._nativeFunctionUpdated(\(current), at: \(entry), to: \(chosen))"
+                values[.procedure(variable.id)] = "SwiftTLA._nativeFunctionUpdated(\(current), at: \(entry), to: \(chosen))"
             } else {
-                values[variable.id] = chosen
+                values[.procedure(variable.id)] = chosen
             }
         }
         return values
@@ -1548,21 +1520,11 @@ extension SwiftEmitter {
             let value = argumentName(binding)
             return label.map { "\($0): \(value)" } ?? value
         }
-        // What the successor snapshot holds for each variable outside State.
-        var kept: [VariableID: String] = [:]
-        // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
-        let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectCall.root }
-        // A finished process's own step changes nothing, so it keeps the requests of the step before it.
-        if let effects { kept[effects.id] = action.isTermination ? "state." + slotName(effects.id) : "_effects" }
-        for plan in authoredProcesses.compactMap(\.plan) {
-            for field in program.layout.variables where plan.locals.contains(where: { $0.storageName == field.declaration.name }) {
-                kept[field.id] = "state." + slotName(field.id)
-            }
-            if let waitingName = plan.waitingStorageName,
-               let waiting = program.layout.variables.first(where: { $0.declaration.name == waitingName }) {
-                kept[waiting.id] = "state." + slotName(waiting.id)
-            }
-        }
+        // What the successor keeps in each field beside the author's: as it was, unless the step moves it.
+        var kept = Dictionary(uniqueKeysWithValues: hiddenFields.map { ($0, "state." + slot(of: $0)) })
+        // The requests a run made through `effects` become the state's outputs. A finished process's own step changes
+        // nothing, so it keeps the outputs of the step before it.
+        if hasOutputs, !action.isTermination { kept[.outputs] = "_effects" }
         // A process's generated termination guard has no authored method body.
         let inputs = action.isTermination ? "" : Self.attemptArguments(arguments)
         let invoke = "_attempt.`\(name)`(\(inputs))"
@@ -1574,45 +1536,32 @@ extension SwiftEmitter {
             let operation = try model.formalName(of: action)
             call = "_reply = try SwiftTLA._linkedResult(\(invoke), operation: \(String(reflecting: operation)))"
         }
-        let counters = authoredProcesses.indices.compactMap { ordinal in counter(of: ordinal).map { (ordinal, $0) } }
-        if !counters.isEmpty {
-            for (ordinal, counter) in counters {
-                let process = authoredProcesses[ordinal]
-                let slot = "state." + variable(counter)
-                if let turn, let place, place.process == ordinal {
-                    let here = position(place.index, of: ordinal)
-                    guard action.bindings.count == (process.family == nil ? 0 : 1) else {
-                        throw unsupported("a process turn without its checked family binding")
-                    }
-                    let binding = action.bindings.first
-                    let key = processKey(binding)
-                    entry = """
-                        guard \(turnPosition(slot, key: key, at: here)) else {
-                            _cursor?.refusals?.record("The process is not at this step")
-                            return
-                        }
-                        """
-                    let services = turn.isServiceReply ? "try _request(\(String(reflecting: turn.name)))" : "nil"
-                    let step = try checkedTurn(turn, process: ordinal, binding: binding, here: place.index, services: services, kept: &kept)
-                    entry += "\n" + step.entry
-                    call = step.call
-                    destination = step.destination
-                    pends = step.pends
-                    kept[loweredVariable(of: counter)!] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
-                    // The procedure stack and the parameter slots follow the location the turn leads to.
-                    if let slots = process.procedureSlots {
-                        kept.merge(try procedureVariables(slots, process: ordinal, destination: "_to", binding: binding)) { $1 }
-                    }
-                } else {
-                    kept[loweredVariable(of: counter)!] = slot
-                    // A step that is no turn of the process leaves its calls as they are.
-                    if let slots = process.procedureSlots {
-                        for variable in program.layout.variables where variable.declaration.origin == .procedureStack
-                            || (variable.declaration.origin == .compiler && slots[variable.declaration.name] != nil) {
-                            kept[variable.id] = "state." + self.slotName(variable.id)
-                        }
-                    }
+        if let turn, let place, let counter = counter(of: place.process) {
+            let ordinal = place.process
+            let process = authoredProcesses[ordinal]
+            let slot = "state." + variable(counter)
+            let here = position(place.index, of: ordinal)
+            guard action.bindings.count == (process.family == nil ? 0 : 1) else {
+                throw unsupported("a process turn without its checked family binding")
+            }
+            let binding = action.bindings.first
+            let key = processKey(binding)
+            entry = """
+                guard \(turnPosition(slot, key: key, at: here)) else {
+                    _cursor?.refusals?.record("The process is not at this step")
+                    return
                 }
+                """
+            let services = turn.isServiceReply ? "try _request(\(String(reflecting: turn.name)))" : "nil"
+            let step = try checkedTurn(turn, process: ordinal, binding: binding, here: place.index, services: services, kept: &kept)
+            entry += "\n" + step.entry
+            call = step.call
+            destination = step.destination
+            pends = step.pends
+            kept[.process(counter)] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
+            // The procedure stack and the parameter slots follow the location the turn leads to.
+            if let slots = process.procedureSlots {
+                kept.merge(try procedureVariables(slots, process: ordinal, destination: "_to", binding: binding)) { $1 }
             }
         } else if let turn, let place {
             // Omitting the counter does not omit the checked arguments, including
@@ -1624,27 +1573,18 @@ extension SwiftEmitter {
         // Every step runs under the check's record of its asserts; a turn's claims know its own.
         var assertion = ""
         if turn != nil, let place, turnAsserts(place) { assertion = "sites: \(assertionSites(place)), " }
-        let hidden = try program.layout.variables.filter { !isAuthoredState($0.id) }.map { field in
-            guard let value = kept[field.id] else { throw unsupported("a missing control value after an authored call") }
-            return ", \(slotName(field.id)): \(value)"
-        }.joined()
+        let hidden = hiddenFields.map { ", \(slot(of: $0)): \(kept[$0]!)" }.joined()
         let successor = bindingControls("_next", hidden)
         // A pending turn that changes nothing is no step: the process waits (`ProcessReader.pendingWaits` in the export).
         // Its outputs are a change; the requests the state kept from the step before are not.
         var waits = ""
         if pends {
-            var same = ["Self._sameFields(candidate, state)"]
-            for field in program.layout.variables where !isAuthoredState(field.id) {
-                if field.id == effects?.id {
-                    same.append("_effects.isEmpty")
-                } else {
-                    same.append("candidate.\(slotName(field.id)) == state.\(slotName(field.id))")
-                }
+            let same = ["Self._sameFields(candidate, state)"] + hiddenFields.map { field in
+                field == .outputs ? "_effects.isEmpty" : "candidate.\(slot(of: field)) == state.\(slot(of: field))"
             }
-            if let effects, isAuthoredState(effects.id) { throw unsupported("requests kept in State") }
             waits = "\nif case .pending = _turn, \(same.joined(separator: ", ")) { return }"
         }
-        let visitor = effects == nil ? ") { _next, _choices in" : """
+        let visitor = !hasOutputs ? ") { _next, _choices in" : """
             , said: { SwiftTLA._takeSaid(&$0) }, effects: { _next, _effects, _choices in
             """
         return """
@@ -1656,7 +1596,7 @@ extension SwiftEmitter {
             \(destination)
             let candidate = \(successor)\(waits)
             try visit(candidate, \(reply ? "_reply" : "nil"), _choices)
-        }\(effects == nil ? "" : ")")
+        }\(hasOutputs ? ")" : "")
         """
     }
 
@@ -1828,8 +1768,7 @@ extension SwiftEmitter {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         """ : ""
-        let effects = program.layout.variables.contains { $0.declaration.name == TransitionEffectCall.root }
-            ? "Self._effectObservations(in: next)" : "[]"
+        let effects = hasOutputs ? "Self._effectObservations(in: next)" : "[]"
         let replyTransport = hasReplies && model.isSystemMember ? """
         public static var _hasReplies: \(nativeBoolType) { true }
         public static func _hasReply(_ action: Action) -> \(nativeBoolType) {
@@ -2182,14 +2121,10 @@ extension SwiftEmitter {
             configurationParameters: configurationParameters, arguments: arguments,
             captureList: captureList)
         // Clearing the requests the step before made is no move for fairness; making one is (`moves` in the export).
-        if model.surface.authoredStruct != nil,
-           let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
-           !isAuthoredState(effects.id) {
-            var changed = ["!Self._sameFields(before, after)"]
-            for field in program.layout.variables where !isAuthoredState(field.id) && field.id != effects.id {
-                changed.append("before.\(slotName(field.id)) != after.\(slotName(field.id))")
-            }
-            changed.append("!after.\(slotName(effects.id)).isEmpty")
+        if model.surface.authoredStruct != nil, hasOutputs {
+            let changed = ["!Self._sameFields(before, after)"]
+                + hiddenFields.filter { $0 != .outputs }.map { "before.\(slot(of: $0)) != after.\(slot(of: $0))" }
+                + ["!after.\(Self.outputs).isEmpty"]
             declarations += try nativeDeclarations("""
             public static func _moves(from before: Self, to after: Self) -> \(nativeBoolType) {
                 before != after && (\(changed.joined(separator: " || ")))
@@ -2299,14 +2234,17 @@ extension SwiftEmitter {
         if owner, promises.contains(where: { $0.projection?.on == false }) {
             // The unprojected move test for a preserving clause covers only
             // this role's variables, even when the same turn mutates a child.
-            let moves = try program.layout.variables.map { field -> String in
-                if field.declaration.name == TransitionEffectCall.root {
+            let stored = try model.api.variables.map { field in
+                "\(try stateValue(field.id, prefix: "before.")) != \(try stateValue(field.id, prefix: "after."))"
+            }
+            let hidden = try hiddenFields.map { field in
+                if field == .outputs {
                     guard let said = heldControl(field, on: "after") else { throw unsupported("an unbound output field") }
                     return "!\(said).isEmpty"
                 }
-                guard let id = model.field(of: field.id) else { throw unsupported("a moved field the gate did not check") }
-                return "\(try stateValue(id, prefix: "before.")) != \(try stateValue(id, prefix: "after."))"
+                return "\(try value(of: field, prefix: "before.")) != \(try value(of: field, prefix: "after."))"
             }
+            let moves = stored + hidden
             declarations += try nativeDeclarations("""
             private static func _moves(from before: Self, to after: Self) throws -> \(nativeBoolType) {
                 \(moves.isEmpty ? "false" : moves.joined(separator: " || "))

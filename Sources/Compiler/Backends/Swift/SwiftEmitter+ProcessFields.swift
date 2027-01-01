@@ -56,10 +56,11 @@ extension SwiftEmitter {
         return positionType(of: ordinal) + ".`" + Name.unescaped(name) + "`"
     }
 
-    /// Where process `process` stands, when the machine keeps it beside the author's state.
+    /// Where process `process` stands, when the machine keeps it beside the author's state: unless its plan never needs
+    /// it.
     func counter(of process: Int) -> FieldID? {
-        let position = authoredProcesses[process].position
-        return program.layout.variables.contains { model.field(of: $0.id) == position } ? position : nil
+        let process = authoredProcesses[process]
+        return process.plan?.canOmitPosition == false ? process.position : nil
     }
 
     /// The Swift type of a field the machine keeps for a process, as the author's struct stores it: the author's
@@ -128,14 +129,6 @@ extension SwiftEmitter {
         default:
             return "try \(out).function(\(entries), key: { member, key in try key.projected(member.tlaValue) }, value: \(value))"
         }
-    }
-
-    /// The Swift type of a field the machine keeps beside the author's State.
-    func hiddenFieldType(_ field: CompiledVariableLayout) throws -> String {
-        if field.declaration.name == TransitionEffectCall.root { return "[SwiftTLA.TransitionEffectObservation]" }
-        if let id = model.field(of: field.id), let type = try processFieldType(id) { return type }
-        guard let type = program.variableTypes[field.id] else { throw unsupported("a hidden field without a type") }
-        return try swiftType(type)
     }
 
     /// The start of a field the machine keeps for one process outside a family, from the plan: where the process
