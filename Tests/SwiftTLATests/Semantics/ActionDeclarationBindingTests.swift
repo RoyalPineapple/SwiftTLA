@@ -19,7 +19,7 @@ struct ActionDeclarationBindingTests {
         let turn = try CheckedTurn(machine: ActionDeclarationBindingModel.self, in: "ActionDeclarationBindingFixtures.swift")
         #expect(turn.checked.actions.map(\.name.swift) == ["putFirst", "putSecond", "reset"])
         #expect(turn.checked.actions.map(\.fairness) == [.none, .weak, .none])
-        #expect(turn.bundle.tla.contains("WF_vars(putSecond)"))
+        #expect(turn.bundle.tla.contains("WF_value(putSecond)"))
         #expect(!turn.bundle.tla.contains("SF_vars("))
     }
 

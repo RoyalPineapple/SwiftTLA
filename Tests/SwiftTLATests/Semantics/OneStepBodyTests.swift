@@ -298,7 +298,12 @@ struct OneStepBodyTests {
         let turn = try #require(machine.functions["_heldTake"])
         #expect(MachineFunctions.count(turn, "`sample`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`record`", on: "_model") == 1)
-        #expect(MachineFunctions.count(turn, "`write`", on: "_model") == (framed ? 1 : 0))
+        // A procedure's step runs through its entry, which binds the call's arguments and calls the author's method.
+        #expect(MachineFunctions.count(turn, "`_swiftTLAEnter_write`", firstArgument: ["&", "_model"]) == (framed ? 1 : 0))
+        if framed {
+            let entry = try #require(machine.functions["_swiftTLAEnter_write"])
+            #expect(MachineFunctions.count(entry, "write", on: "_swiftTLAModel") == 1)
+        }
         #expect(machine.functions["_heldStep"] == nil)
     }
 

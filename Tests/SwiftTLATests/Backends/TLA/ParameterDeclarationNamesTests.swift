@@ -130,8 +130,9 @@ import Testing
         #expect(try generatedIdentity(in: first.generated) == generatedIdentity(in: second.generated))
         #expect(first.setting == name)
         #expect(second.setting == name)
-        #expect(first.generated.contains("Visit limit"))
-        #expect(second.generated.contains("Maximum visits"))
+        // The label is presentation: the `Configuration` macro writes it from the source, not the model's members.
+        #expect(!first.generated.contains("Visit limit"))
+        #expect(!second.generated.contains("Maximum visits"))
     }
 
     @Test("An accepted keyword parameter uses its legal constant in declarations and reads",

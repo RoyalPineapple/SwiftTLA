@@ -1,4 +1,5 @@
 import SwiftTLAExport
+import SwiftTLAGateCore
 import Foundation
 import SortAlgorithmsExampleModel
 import SwiftParser
@@ -217,13 +218,9 @@ struct PrimitiveChoiceProcessBindingTests {
             #expect(diagnostic.source == token)
             #expect(diagnostic.message.contains(reason))
         }
-        let file = Parser.parse(source: source)
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == model })
-        let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
-        let context = BasicMacroExpansionContext()
-        let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
-            conformingTo: [], in: context)
-        #expect(members.isEmpty)
-        #expect(context.diagnostics.contains { $0.message.contains(reason) })
+        // The gate, which a package's plugin runs before the compiler, refuses the model with the same reason.
+        let checked = Gate.check(source: source, file: "\(model).swift")
+        #expect(!checked.models.contains { $0.name.swift == model })
+        #expect(checked.diagnostics.contains { $0.message.contains(reason) })
     }
 }
