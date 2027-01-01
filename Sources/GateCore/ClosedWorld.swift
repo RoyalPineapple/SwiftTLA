@@ -395,7 +395,10 @@ struct ClosedWorld {
             }
         } else if let alias = node.as(TypeAliasDeclSyntax.self) {
             let name = alias.name.text
-            if Self.standardTypes.contains(name) || Self.literalTypes.contains(name) {
+            if name == "Swift" {
+                refuse(alias.name, "`typealias Swift` shadows the `Swift` module qualifier, so `Swift.Int` or `Swift.assert` "
+                    + "can name something else: give the alias a name of its own.")
+            } else if Self.standardTypes.contains(name) || Self.literalTypes.contains(name) {
                 refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module: "
                     + "give the alias a name of its own.")
             }

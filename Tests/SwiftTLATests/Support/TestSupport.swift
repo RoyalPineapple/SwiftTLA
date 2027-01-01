@@ -58,12 +58,16 @@ private func compileExternalConsumer(_ product: String, run: Bool, arguments: [S
     let directory = externalConsumerPackage.appendingPathComponent("Sources/\(product)")
     var inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
-    // Each of the package's targets runs the gate plugin, as a client's package does.
+    // A target the package builds with the gate plugin goes through the gate, as it does in a client's package; the
+    // others are built without it, as the package builds them.
+    var gate: (bindings: URL?, refusals: String) = (nil, "")
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("external-consumer-gate-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: scratch) }
-    let gate = try generatedBindings(for: inputs, module: product, in: scratch)
-    if let bindings = gate.bindings { inputs.append(bindings) }
+    if try externalConsumerGatedTargets().contains(product) {
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+        gate = try generatedBindings(for: inputs, module: product, in: scratch)
+        if let bindings = gate.bindings { inputs.append(bindings) }
+    }
     let compiled = try compileAgainstTestProducts(
         // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
         inputs: inputs, moduleName: product, parseAsLibrary: false,
@@ -77,6 +81,18 @@ private func compileExternalConsumer(_ product: String, run: Bool, arguments: [S
 /// which no package hands the gate, and the gate's view of it is not what the test asks.
 private func withRefusals(_ refusals: String, _ compiled: (status: Int32, output: String)) -> (status: Int32, output: String) {
     compiled.status == 0 ? compiled : (compiled.status, refusals + compiled.output)
+}
+
+/// The targets of the external consumer package that name the SwiftTLAGate plugin in its manifest.
+private func externalConsumerGatedTargets() throws -> Set<String> {
+    let manifest = try String(contentsOf: externalConsumerPackage.appendingPathComponent("Package.swift"), encoding: .utf8)
+    // Each target declaration runs from its `name:` to the next target's.
+    let declarations = manifest.components(separatedBy: "Target(").dropFirst()
+    return Set(declarations.compactMap { declaration -> String? in
+        guard declaration.contains("SwiftTLAGate"), let start = declaration.range(of: "name: \""),
+              let end = declaration[start.upperBound...].firstIndex(of: "\"") else { return nil }
+        return String(declaration[start.upperBound..<end])
+    })
 }
 
 func buildExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
