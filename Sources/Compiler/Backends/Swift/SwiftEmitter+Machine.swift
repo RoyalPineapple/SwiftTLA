@@ -137,12 +137,8 @@ extension SwiftEmitter {
     mutating func machineMembers(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         var declarations = try machineBody(domains: &domains)
         declarations += actorMembers()
-        if model.isSystemMember {
-            declarations += try systemMemberDeclarations()
-            declarations += try processReceivingDeclarations()
-        } else {
-            declarations += try nativeDeclarations("public typealias SystemModel = \(model.typeName)")
-        }
+        declarations += try systemMemberDeclarations()
+        declarations += try processReceivingDeclarations()
         domains += try everyValueDeclarations()
         declarations += try sharedHelperDeclarations()
         domains += try ownerWriterDeclarations()
@@ -520,12 +516,8 @@ extension SwiftEmitter {
             }
             """))
             declarations += try runToCompletionDeclarations()
-            if model.namespace { declarations += try liveMachineDeclarations() }
-            // A machine outside a model's namespace keeps a one-step `send`: no application runs it.
-            if !model.namespace {
-                declarations.append("public mutating func send(_ action: Action) throws { try _step(action) }")
-            }
-        } else if model.namespace {
+            declarations += try liveMachineDeclarations()
+        } else {
             // A handler-only parent still exposes its output type to the enclosing system,
             // including Never when it only consumes replies.
             declarations += try outputDeclarations()
@@ -747,38 +739,36 @@ extension SwiftEmitter {
         // The selected constructor derives where each process stands and the empty outputs: a saved state restores only
         // the author's stored properties, and the machine's own fields must come out the same.
         let hasControls = !hiddenFields.isEmpty
-        if !hasControls || model.isSystemMember {
-            let bindings = model.api.variables.map { field in
-                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(formalTokenIndex(of: field.id)))"
-                let type = stateFieldType(field.id).swift
-                return "guard let _decoded\(field.id.index) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
-            }.joined(separator: "\n")
-            // Each field is restored as the author's own type: the struct takes it as it is.
-            let state = restoredFields(model.api.variables.map { "\($0.argumentLabel): _decoded\($0.id.index)" }.joined(separator: ", "))
-            let select = "try Self(validating: \(state)\(selectedSettings))"
-            let restore = hasControls ? """
-                let _initial = \(select)
-                guard try _initial.formalProjection(of: _initial.snapshot) == _saved else { return nil }
-                return _initial
-                """ : "return " + select
-            let recordedSettings = parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
-            let member = model.isSystemMember ? """
-            @_documentation(visibility: internal)
-            public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: \(recordedSettings),
-                                               binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
-                try Self._recordedInitial(saved\(appendedArguments))
-            }
-            """ : ""
-            declarations += try nativeDeclarations("""
-            \(member)
-            @_documentation(visibility: internal)
-            public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
-                guard _saved.entries.count == \(formalTokenCount) else { return nil }
-                \(bindings)
-                \(restore)
-            }
-            """)
+        let bindings = model.api.variables.map { field in
+            let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(formalTokenIndex(of: field.id)))"
+            let type = stateFieldType(field.id).swift
+            return "guard let _decoded\(field.id.index) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
+        }.joined(separator: "\n")
+        // Each field is restored as the author's own type: the struct takes it as it is.
+        let state = restoredFields(model.api.variables.map { "\($0.argumentLabel): _decoded\($0.id.index)" }.joined(separator: ", "))
+        let select = "try Self(validating: \(state)\(selectedSettings))"
+        let restore = hasControls ? """
+            let _initial = \(select)
+            guard try _initial.formalProjection(of: _initial.snapshot) == _saved else { return nil }
+            return _initial
+            """ : "return " + select
+        let recordedSettings = parameters.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
+        let member = """
+        @_documentation(visibility: internal)
+        public static func _recordedMember(_ saved: SwiftTLA.TLAStateProjection, configuration: \(recordedSettings),
+                                           binding: SwiftTLA.SystemLinkReference.Start) throws -> Self? {
+            try Self._recordedInitial(saved\(appendedArguments))
         }
+        """
+        declarations += try nativeDeclarations("""
+        \(member)
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
+            guard _saved.entries.count == \(formalTokenCount) else { return nil }
+            \(bindings)
+            \(restore)
+        }
+        """)
         return declarations
     }
 
@@ -1307,13 +1297,13 @@ extension SwiftEmitter {
             labelCases.append("default: []")
             visitorCases.append("default: return")
         }
-        let formalForwarder = model.supportsPublicActions || model.isSystemMember ? """
+        let formalForwarder = """
             try Self._formalCall(for: action)
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
-        """ : ""
+        """
         let effects = hasOutputs ? "Self._effectObservations(in: next)" : "[]"
-        let replyTransport = hasReplies && model.isSystemMember ? """
+        let replyTransport = hasReplies ? """
         public static var _hasReplies: \(nativeBoolType) { true }
         public static func _hasReply(_ action: Action) -> \(nativeBoolType) {
             \(replyCases.joined(separator: "\n"))
@@ -1765,7 +1755,7 @@ extension SwiftEmitter {
         // standalone emitter reads its snapshot.
         let owner = readsOwnedValue
         let stateType = owner ? model.typeName : "Self"
-        let member = model.isSystemMember && methodName == "fairnessConditions"
+        let member = methodName == "fairnessConditions"
         let call = owner || member ? "Self._formalCall" : "formalCall"
         var usedProjections: Set<Int> = []
         // Only the machine's own `fairnessConditions()` has a state; a member's and an owner's are static.

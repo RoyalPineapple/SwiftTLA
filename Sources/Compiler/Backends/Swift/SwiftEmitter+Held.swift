@@ -110,13 +110,13 @@ extension SwiftEmitter {
                     for _index in _copies.indices { _copies.values[_index]._swiftTLAStartCopy() }
                 }
                 """)
-        } else if model.isSystemMember || readsOwnedValue {
+        } else {
             fields.append(Self.noCopyFamily)
         }
         return fields.joined(separator: "\n")
     }
 
-    var startsOwnedFamilies: Bool { model.isSystemMember && hasTurnBindings && locatesPosition && keptFields() != nil }
+    var startsOwnedFamilies: Bool { hasTurnBindings && locatesPosition && keptFields() != nil }
 
     /// Bind one newly installed copy, using its own settings and the same member keys as a checked turn.
     private func familyStartSource() throws -> String {
@@ -277,7 +277,7 @@ extension SwiftEmitter {
                 \(visits.joined(separator: "\n"))
                 return _turns
             }
-            \(model.isSystemMember ? try familyStartSource() : "")
+            \(try familyStartSource())
             """
     }
 

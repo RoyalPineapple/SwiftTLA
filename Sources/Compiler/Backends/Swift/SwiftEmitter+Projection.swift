@@ -70,8 +70,8 @@ extension SwiftEmitter {
         return value
     }
 
-    /// Emit one canonical field walk. Composable models share that walk with
-    /// structural identity. A standalone refinement writes directly to the sink.
+    /// Emit one canonical field walk. A holder and structural identity share it, and the
+    /// machine's own projection visits the same walk through `_visitHeldProjection`.
     func formalProjectionDeclarations(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let fields = projectedFields
         let names = try fields.map { field in
@@ -90,7 +90,6 @@ extension SwiftEmitter {
         """ : """
         private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }
         """)
-        let member = model.isSystemMember
         var calls: [String] = []
         var arrivals = ""
         let order = fields.indices.sorted { names[$0].utf8.lexicographicallyPrecedes(names[$1].utf8) }
@@ -101,14 +100,10 @@ extension SwiftEmitter {
                 // A stored property of the author's struct is read and written as the author's value.
                 let property = stateMemberNames[id]!
                 let write = formalWrite(checked.fields[id.index].type)
-                calls.append(member
-                    ? "try visitor.field(\(token), { model in model.\(property) }, \(write))"
-                    : "try sink.field(\(token), snapshot.\(property), \(write))")
+                calls.append("try visitor.field(\(token), { model in model.\(property) }, \(write))")
             case .hidden(let field):
                 let write = try formalWrite(of: field)
-                if !member {
-                    calls.append("try sink.field(\(token), \(try hiddenValue(field, of: "snapshot")), \(write))")
-                } else if field == .outputs, !model.directOwner {
+                if field == .outputs, !model.directOwner {
                     // A held model reads the outputs its holder hands it, or else the ones it keeps.
                     arrivals = ", arrivals: " + (try hiddenValue(field, of: "snapshot"))
                     guard let pending = heldControl(field, on: "model") else {
@@ -121,23 +116,20 @@ extension SwiftEmitter {
                 }
             }
         }
-        let held = member ? try nativeDeclarations(SwiftBackend.holderFields(model.typeName, read: calls,
-            settings: checkedSettings.map(\.name.unescapedSwift), members: model.surface.ownedMembers)) : []
+        let held = try nativeDeclarations(SwiftBackend.holderFields(model.typeName, read: calls,
+            settings: checkedSettings.map(\.name.unescapedSwift), members: model.surface.ownedMembers))
         if model.directOwner {
             domains.append(table)
             domains += held
             return []
         }
-        if member {
-            domains.append(DeclSyntax(stringLiteral: """
-            @_documentation(visibility: internal)
-            public static var _formalFieldNames: [\(nativeStringType)] {
-                \(formalTokens).map { $0.description }
-            }
-            """))
+        domains.append(DeclSyntax(stringLiteral: """
+        @_documentation(visibility: internal)
+        public static var _formalFieldNames: [\(nativeStringType)] {
+            \(formalTokens).map { $0.description }
         }
-        let visits = member ? "try SwiftTLA._visitHeldProjection(snapshot, into: &sink\(arrivals))"
-            : calls.joined(separator: "\n")
+        """))
+        let visits = "try SwiftTLA._visitHeldProjection(snapshot, into: &sink\(arrivals))"
         var sinkType = "__SwiftTLAProjectionSink"
         let spelled = Array(model.surface.authoredStruct?.stateTypes.values ?? [:].values)
         while spelled.contains(where: { $0.contains(sinkType) }) { sinkType += "_" }

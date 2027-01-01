@@ -72,7 +72,6 @@ extension SwiftEmitter {
     /// The machine's check hooks: its views, its fairness groups, its starts and its public-action expectations, each
     /// selected by position. The library's one `CheckRequest` calls them; nothing scenario-shaped is generated.
     mutating func validationDeclarations() throws -> [DeclSyntax] {
-        guard model.namespace else { return [] }
         let hasConfiguration = hasSettings
         // A projection lists its entries by formal name, so a view reads a field at its place in that order.
         let projectionSlots = Dictionary(uniqueKeysWithValues: projectedFields.sorted {

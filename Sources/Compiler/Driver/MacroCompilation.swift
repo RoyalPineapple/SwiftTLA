@@ -22,8 +22,6 @@ package struct GeneratedSurface: Sendable {
     /// and their types from here. For the own part of a model with members it is the whole model's.
     package var checked: SwiftTLACheckedModel.Model?
     package var implementationDependencies: [String: String]?
-    /// The model is an enum namespace whose generated machine is the nested `Machine`.
-    package var namespace = false
     /// One case per formal action. Keep the Swift identifier exactly as declared,
     /// including any backticks needed when the generated machine references it.
     package struct ActionCase: Sendable, Equatable {
@@ -244,13 +242,6 @@ package final class MacroCompilation: Sendable {
     let inputActions: [Input]
     package let terminalActionName: String?
 
-    /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
-    /// neither (the own part of a model whose only own steps are `@Outputs` methods),
-    /// with or without a Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
-    /// model with a process, where the process stands: the system keeps that as it is.
-    /// The process's turns are the member's inside steps. The gate's checked fields are only those: stored state, the
-    /// outputs, member storage (an own part's) and a process's position and kept values, so every struct model is one.
-    package var isSystemMember: Bool { namespace }
     let api: GeneratedMachineAPI
     /// The steps whose enabledness the generated machine answers: those the model reads.
     var enabledSteps: Set<GeneratedMachineAPI.Action.Step> {
@@ -323,14 +314,13 @@ package final class MacroCompilation: Sendable {
 
     var branchLocations: [Int: String] { surface.branchLocations }
     var supportsPublicActions: Bool {
-        namespace && authoredHeader?.actions != nil && !api.actions.isEmpty
+        authoredHeader?.actions != nil && !api.actions.isEmpty
     }
     package var isParameterlessRefinementTarget: Bool { surface.isParameterlessRefinementTarget }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
     var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
-    var namespace: Bool { surface.namespace }
 
     /// Some fairness is strong: an action's or a process's (`@Fair(.strong)`), a `@Fairness` group's or the model's own.
     var requiresOldestFirst: Bool {
@@ -421,14 +411,11 @@ package enum SwiftBackend {
         var members = try emitter.machineMembers(domains: &domains)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
         members += domains
-        guard compilation.namespace else { return members }
         var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
         // A holder calls its child's authored actions even when the child needs
         // a machine to run its own process. Reuse the same facts as value dispatch.
-        if compilation.isSystemMember {
-            let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
-            declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
-        }
+        let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
+        declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
         if compilation.requiresOldestFirst {
             declarations.append("public static var _requiresOldestFirst: SwiftTLA.TLAValue.BooleanLiteralType { true }")
         }
