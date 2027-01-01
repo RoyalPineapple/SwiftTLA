@@ -135,8 +135,6 @@ public final class MergeSession {
             return "Stopped at \(location): the limit of \(limit) steps was reached."
         case .deadlock(let location):
             return "No step is possible at \(location)."
-        case .ambiguousStep(let location, _):
-            return "More than one step is possible at \(location)."
         }
     }
 }

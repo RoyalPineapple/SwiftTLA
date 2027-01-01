@@ -197,6 +197,10 @@ extension ModelExpansion {
         if let model = declaration.as(StructDeclSyntax.self) {
             lexical = AttemptMethods.members(in: model, context: context)
             lexical += try MacroExpansionHost.OwnedMacro.childAccess(in: model)
+            if checked != nil {
+                // The turn order the model's last run left. Every run starts from it (`_TurnMemory`); it is not state.
+                lexical.append("@_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()")
+            }
             if system != nil {
                 lexical.append("@_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?")
             }

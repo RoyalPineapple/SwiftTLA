@@ -247,6 +247,8 @@ package struct LinkedPartition {
             try SwiftTLA._when(pc == .done, "pc == .done does not hold")
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
     }

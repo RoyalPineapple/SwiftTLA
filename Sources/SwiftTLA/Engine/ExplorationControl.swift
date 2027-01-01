@@ -493,6 +493,8 @@ struct ExplorationControl {
             outcome = .exhausted
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "80c71abf33bd0343c89d5f0ba34ec9883a91fc55d4b614a5c52728d81293cef1"
     }

@@ -102,6 +102,8 @@ public protocol SystemSpecification: Sendable {
     static var queueOverfill: Property? { get }
     /// The built-in check that every receiver takes the message at the front of its queue, when the system has a wire.
     static var unacceptedMessage: Property? { get }
+    /// The built-in check that no message waits where no step at all can run, when the system has a wire.
+    static var stuckMailbox: Property? { get }
     /// The author's struct with its own part and each member at its state.
     static func load(_ members: SystemModels) throws -> Model
     /// Whether this declaration or any of its children needs network startup, even when a family is empty.

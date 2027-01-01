@@ -365,6 +365,8 @@ package struct ChoiceEnumeration {
             try SwiftTLA._when(phase == .done, "phase == .done does not hold")
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "3e9fb0ee214fc398f8eba10c167908236727cbd304ba738ee13e111fba625513"
     }

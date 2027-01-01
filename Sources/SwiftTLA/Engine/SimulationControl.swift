@@ -829,6 +829,8 @@ struct SimulationControl {
             outcome = .returned
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "d3b3535e7f3dbf102d3f58bb7a377b041d7adae02e534de7d8ee411467a49924"
     }

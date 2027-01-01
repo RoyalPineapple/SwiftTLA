@@ -569,6 +569,8 @@ package struct AdmissionPolicy {
             finished = true
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
     }

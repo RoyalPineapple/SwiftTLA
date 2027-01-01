@@ -416,6 +416,8 @@ package struct CandidateIndex {
         try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "269a886ed79e728d48e34910a3df67269d870b791f08e86287c37a5dc935a6d5"
     }

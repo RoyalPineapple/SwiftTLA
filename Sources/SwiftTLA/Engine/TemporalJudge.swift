@@ -1166,6 +1166,8 @@ struct TemporalJudge {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     var _swiftTLATransport: SwiftTLA._InstalledTransport?
@@ -2847,6 +2849,9 @@ struct TemporalJudge {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> TemporalJudge {
         var _system = try _models._root(as: Model.self)
@@ -3473,7 +3478,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("32c65eca39a1aa39050d89698109d173fb6cda9fe5510b2440f093e5137376cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("727b2bcfdbf598990a48bc762197e21a802ea1c6181ce498c712b6b7917753eb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

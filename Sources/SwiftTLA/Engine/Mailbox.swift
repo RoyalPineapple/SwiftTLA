@@ -66,6 +66,8 @@ public struct Mailbox<Element: Sendable> {
             }
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     init(capacity: Int, pending: [Element]) {
         self.capacity = capacity
         self._swiftTLAState_pending = pending

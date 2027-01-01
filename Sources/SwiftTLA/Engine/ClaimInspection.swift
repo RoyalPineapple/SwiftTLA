@@ -304,6 +304,8 @@ struct ClaimInspection {
             outputs.complete(reached: reached, failed: failed)
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     public enum Property: Hashable, CaseIterable, Sendable {
         case probeWasRequested
         case requiredProbeRan

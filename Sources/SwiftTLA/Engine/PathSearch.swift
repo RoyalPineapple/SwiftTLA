@@ -686,6 +686,8 @@ struct PathSearch {
             return false
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     public enum Property: Hashable, CaseIterable, Sendable {
         case pathFollowsMoves
         case __step_assert_prefix_0

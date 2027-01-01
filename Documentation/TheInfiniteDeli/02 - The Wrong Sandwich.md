@@ -475,7 +475,7 @@ let report = try await #check(Deli.self, configuration: .init(menu: [.blt, .gril
 Deli held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, allBusy reached, bothReady reached, everyBuzzerComesBack held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, noBuzzerTwice held, rightSandwich held
+  Claims: NoQueueOverfill held, NoStuckMailbox held, NoUnacceptedMessage held, allBusy reached, bothReady reached, everyBuzzerComesBack held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, noBuzzerTwice held, rightSandwich held
   Left out: none
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.prepare or call

@@ -29,17 +29,44 @@ extension _TurnScheduling {
     public static var _requiresOldestFirst: Bool { false }
 }
 
-/// The single writer's order. It lives with the actor or session, outside the
-/// author's value and outside every snapshot. Fixed sites need no address map.
+/// The turn order a machine carries between runs. Oldest-first keeps strong fairness only if the order outlives one
+/// input, so every run starts from the order the machine's last run left, whether the app runs it with `send`, a
+/// session or an actor. It is not state: `==` and the check never read it.
+@_documentation(visibility: internal)
+public struct _TurnMemory: Sendable {
+    fileprivate var order: [Int] = []
+    fileprivate var sites: [_OwnedTurn?] = []
+
+    public init() {}
+
+    fileprivate init(order: [Int], sites: [_OwnedTurn?]) {
+        self.order = order
+        self.sites = sites
+    }
+}
+
+/// The single writer's order for one run or one actor's life. It starts from the order the machine carries and
+/// leaves its order on the machine after each run. Fixed sites need no address map.
 @_documentation(visibility: internal)
 public struct _TurnOrder: Sendable {
     var execution: LiveExecution
+    private var previous: [_OwnedTurn?]
 
-    init(guarded: Bool = true) {
+    init(guarded: Bool = true, resuming memory: _TurnMemory = _TurnMemory()) {
         execution = LiveExecution(stepLimit: guarded ? SystemScheduling.maximumInsideSteps() : Int.max)
+        previous = memory.sites
+        guard !memory.order.isEmpty else { return }
+        // Reach the remembered order through LiveExecution's own transitions, from its idle start.
+        do {
+            try execution.begin(inDomain: true)
+            try execution.prepare(count: memory.order.count, previous: memory.order)
+            try execution.finish()
+        } catch {
+            preconditionFailure("An idle run refused its remembered order: \(error)")
+        }
     }
 
-    private var previous: [_OwnedTurn?] = []
+    var memory: _TurnMemory { _TurnMemory(order: execution.scheduler.order, sites: previous) }
 
     mutating func reconcile(_ sites: [_OwnedTurn?]) throws {
         guard previous != sites else { return }
@@ -76,6 +103,9 @@ public protocol LiveMachine: StateMachine, _TurnScheduling {
     mutating func _liveRunOnModel(_ action: Action?, cursor: _AuthoredCursor, services: ServiceCalls?, admitted: Bool, everyStep: Bool,
                                   schedule: inout _TurnOrder,
                                   deliver: ([Output], Self) throws -> Void) throws
+    /// The turn order the machine's last run left (`_TurnMemory`). `@TLAModel` stores it on the model.
+    @_documentation(visibility: internal)
+    var _swiftTLATurns: _TurnMemory { get set }
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
     static func _liveOutput(_ request: TransitionEffectObservation) throws -> Output
@@ -177,19 +207,22 @@ struct MachineRun<Machine: LiveMachine> {
     /// `MachineActor`. It takes `input` as one step (no input: a startup run of inside steps only), then the inside
     /// steps the model picks until none can run. After each step that made outputs it calls `deliver` with them, in
     /// order, and the machine after that step. After an error `machine` holds the state after its last step.
+    /// A run with no actor or session around it starts from the order the machine's last run left.
     static func run(_ machine: inout Machine, input: Machine.Action?,
                     services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var schedule = _TurnOrder(guarded: guarded)
+        var schedule = _TurnOrder(guarded: guarded, resuming: machine._swiftTLATurns)
         try run(&machine, input: input, schedule: &schedule, services: services,
                 picking: picker, admitted: admitted, everyStep: everyStep, deliver: deliver)
     }
 
+    /// The run leaves its turn order on the machine, so the next run, by any entry, starts from it.
     static func run(_ machine: inout Machine, input: Machine.Action?, schedule: inout _TurnOrder,
                     entry: _TurnOrder.Entry = .actor, services: ServiceCalls? = nil, picking picker: ChoicePicker? = nil,
                     admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
+        defer { machine._swiftTLATurns = schedule.memory }
         try schedule.withRun(entry) { active in
             // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
             if let input, !Machine._isInput(input) {
@@ -411,11 +444,12 @@ public final class MachineSession<Machine: LiveMachine> {
     public private(set) var machine: Machine
     @ObservationIgnored private var receive: Receive?
     @ObservationIgnored private var running = false
-    @ObservationIgnored private var schedule = _TurnOrder()
+    @ObservationIgnored private var schedule: _TurnOrder
 
     init(machine: Machine, receive: @escaping Receive) {
         self.machine = machine
         self.receive = receive
+        schedule = _TurnOrder(resuming: machine._swiftTLATurns)
     }
 
     /// Takes the input `action`, then the inside steps the model picks until none can run. After each step it hands

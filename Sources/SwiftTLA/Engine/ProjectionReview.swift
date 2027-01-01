@@ -662,6 +662,8 @@ package struct ProjectionReview {
             try SwiftTLA._when(phase == .done, "phase == .done does not hold")
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "67a270d86f7d53df28fedcfade1ed5fb68769d1ac46bd764140da77b5a218e90"
     }

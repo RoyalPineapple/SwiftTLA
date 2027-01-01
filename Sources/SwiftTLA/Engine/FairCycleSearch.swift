@@ -920,6 +920,8 @@ struct FairCycleSearch {
             outputs.answer(found: found, cycle: cycle, cycleEdges: cycleEdges)
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     public enum Property: Hashable, CaseIterable, Sendable {
         case configurationsAreNumberedOnce
         case startsWithTheRootConfiguration

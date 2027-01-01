@@ -275,6 +275,8 @@ struct RetainedClaims {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     var _swiftTLATransport: SwiftTLA._InstalledTransport?
@@ -1138,6 +1140,9 @@ struct RetainedClaims {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> RetainedClaims {
         var _system = try _models._root(as: Model.self)
@@ -1435,7 +1440,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("0a62f28a131eeac0a02bc79180e4a1139c2efc9ec01a080bfcf6840525492e85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("ed398f1beed9d143314ef346ba9a727603f0811b34f6d0462c6038e9fc47ba29", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

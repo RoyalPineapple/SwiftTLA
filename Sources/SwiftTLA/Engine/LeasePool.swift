@@ -398,6 +398,8 @@ public struct LeasePool {
             return result
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "3c1f880e25e46cccd70d9f8902fd29f3cd637c68489282beadb09b93fb072212"
     }
