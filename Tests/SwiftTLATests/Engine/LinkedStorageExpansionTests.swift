@@ -176,7 +176,10 @@ struct LinkedStorageExpansionTests {
         let context = BasicMacroExpansionContext(sourceFiles: [
             file: .init(moduleName: "Fixtures", fullFilePath: "Client.swift")
         ])
-        let expanded = try MacroExpansionHost.expandEngineSource(file, in: context)
+        // The client names `Inventory`, which only the whole target declares, so its machine comes from the
+        // target read, as the build plugin writes it.
+        let prepared = try #require(checked.importedModels.first { $0.record.name == "Client" }?.owner)
+        let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: prepared)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
         #expect(expanded.contains(demand))
         let generated = Parser.parse(source: expanded)
