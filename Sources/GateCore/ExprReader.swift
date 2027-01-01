@@ -156,7 +156,7 @@ struct ExprReader {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
                 if name == Self.lastOutputs, let (field, type) = scope.outputs {
-                    guard readsArrival else { throw refuse(node, Self.lastOutputsOnlyInClaims) }
+                    guard readsArrival else { throw refuse(node, .lastOutputsOutsideInvariant) }
                     return .field(field, type, at: at)
                 }
                 if ["position", "positionDomain"].contains(name), let read = Self.processPositions(scope) {
@@ -166,7 +166,7 @@ struct ExprReader {
                 if namesModel(node, scope) {
                     throw refuse(node, "Call the model's own functions through `Self`, as `Self.name(...)`.")
                 }
-                var refusal = refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
+                var refusal = refuse(node, .unknownName(name))
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
                 if reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id {
                     refusal.evidence = .missingName
@@ -299,6 +299,7 @@ struct ExprReader {
 
     private func enumCase(_ declared: ModelType.Enumeration, _ name: String, _ node: some SyntaxProtocol) throws(Refusal) -> Expr {
         guard let index = declared.emptyCaseIndex(named: name) else {
+            if name == "all", declared.recursive { throw refuse(node, .recursiveDomain(declared.name)) }
             throw refuse(node, "`\(declared.name)` has no case `\(name)`.")
         }
         let at = span(node)
@@ -343,8 +344,6 @@ struct ExprReader {
 
     /// What the move into a state said, in order, which only the checker knows: `lastOutputs == [.sent]`.
     static let lastOutputs = "lastOutputs"
-    static let lastOutputsOnlyInClaims = "`lastOutputs` is what the move into this state said, which only the checker "
-        + "knows. Read it only in an @Invariant."
 
     private static let pendingDeliveryForm = "Read `pendingDeliveries.count` or `pendingDeliveries.isEmpty` in a claim of a model with its own wires."
 
@@ -1092,7 +1091,7 @@ struct ExprReader {
             }
             if name == "map" || name == "flatMap" || name == "compactMap" {
                 if case .set = receiver.type {
-                    throw refuse(access.declName, "`.\(name)` on a set gives an array in no fixed order; write `Set(values.\(name) { ... })`.")
+                    throw refuse(access.declName, .setCompactMap(name))
                 }
                 if name == "compactMap" {
                     return try compactMap(call, over: receiver, closure, &scope, element: expecting?.element)

@@ -4,7 +4,7 @@ import SwiftTLACheckedModel
 /// A temporal formula has a fixed shape, even when its initial condition varies from run to run.
 struct TemporalReader {
     let expressions: ExprReader
-    static let form = "Use a temporal operator such as `.eventually(p)`, `.eventuallyIfEver(p, q)` or `.all([first, second])`."
+    static let form = Refusal.Reason.temporalShape
 
     func read(_ value: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Model.Temporal.Shape {
         guard let call = value.as(FunctionCallExprSyntax.self), call.additionalTrailingClosures.isEmpty,

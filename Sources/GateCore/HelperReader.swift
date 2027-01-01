@@ -8,7 +8,7 @@ import SwiftTLACheckedModel
 struct HelperReader {
     let expressions: ExprReader
 
-    static let shape = "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value."
+    static let shape = Refusal.Reason.helperBodyShape
 
     func value(
         of body: CodeBlockItemListSyntax, _ scope: inout Scope, giving result: ModelType?, at node: some SyntaxProtocol, skipping: Int = 0
@@ -32,7 +32,7 @@ struct HelperReader {
         if let declaration = first.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let value = binding.initializer?.value
-            else { throw expressions.refuse(first.item, "A local is `let name = value` in the subset.") }
+            else { throw expressions.refuse(first.item, .localShape) }
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
             let held = try expressions.read(value, &scope, expecting: expected)
@@ -130,7 +130,7 @@ struct HelperReader {
             var tests: Expr?
             for item in list.dropFirst() {
                 guard case .expression(let condition) = item.condition else {
-                    throw expressions.refuse(item, "After the first condition, give Boolean tests.")
+                    throw expressions.refuse(item, .caseConditionShape)
                 }
                 let test = try expressions.read(condition, &inner, expecting: .bool)
                 if let previous = tests {

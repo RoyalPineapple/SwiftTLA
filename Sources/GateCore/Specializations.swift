@@ -53,7 +53,7 @@ extension ExprReader {
         guard let body = function.body?.statements, let resultSyntax = function.signature.returnClause?.type,
             call.additionalTrailingClosures.isEmpty, call.arguments.map({ $0.label?.text }).elementsEqual(ordinary),
             trailing == nil || parameters.last?.type.is(FunctionTypeSyntax.self) == true else {
-            throw refuse(call, "Pass each argument of `\(name)` with its declared label.")
+            throw refuse(call, .argumentLabel(name))
         }
         let arguments = call.arguments.map(\.expression) + (trailing.map { [ExprSyntax($0)] } ?? [])
         let generics = Set(function.genericParameterClause?.parameters.map { $0.name.text } ?? [])

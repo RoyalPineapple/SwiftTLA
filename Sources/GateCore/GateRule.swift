@@ -1,3 +1,5 @@
+import SwiftTLACheckedModel
+
 /// A rule the gate enforces, by the stable id the macro, the build plugin and tests all use.
 package enum GateRule: String, Sendable, CaseIterable {
     /// A refusal not yet given a rule of its own. Removed when the last one moves.
@@ -64,6 +66,23 @@ package enum GateRule: String, Sendable, CaseIterable {
     // Claims.
     case alwaysStepShape = "always-step-shape"
     case stateDependentAssumption = "state-dependent-assumption"
+    case helperCycle = "helper-cycle"
+    case mutatingHelperName = "mutating-helper-name"
+    case helperParameterShape = "helper-parameter-shape"
+    case argumentLabel = "argument-label"
+    case argumentType = "argument-type"
+    case helperBodyShape = "helper-body-shape"
+    case typeOutsideSubset = "type-outside-subset"
+    case casePatternShape = "case-pattern-shape"
+    case caseConditionShape = "case-condition-shape"
+    case setCompactMap = "set-compact-map"
+    case caseValues = "case-values"
+    case recursiveDomain = "recursive-domain"
+    case unknownMember = "unknown-member"
+    case temporalShape = "temporal-shape"
+    case domainField = "domain-field"
+    case unknownName = "unknown-name"
+    case lastOutputsOutsideInvariant = "last-outputs-outside-invariant"
     case unorderedFirst = "unordered-first"
 }
 
@@ -71,6 +90,8 @@ extension Refusal {
     /// What a refusal says, with the names it needs. Each sentence is written once, here.
     enum Reason: Sendable, Equatable {
         case unsorted(String)
+        /// An authoring or header check, whose sentence is written beside its own check.
+        case checked(GateRule, String)
         case markerPlacement(mark: String, async: Bool)
         case foreignModelWord(String)
         case formalNameShape
@@ -89,6 +110,23 @@ extension Refusal {
         case resultType(expected: String, found: String)
         case alwaysStepShape
         case stateDependentAssumption
+        case helperCycle(String)
+        case mutatingHelperName
+        case helperParameterShape
+        case argumentLabel(String)
+        case argumentType(function: String, parameter: String, type: String)
+        case helperBodyShape
+        case typeOutsideSubset(String)
+        case casePatternShape
+        case caseConditionShape
+        case setCompactMap(String)
+        case caseValues(family: String, name: String)
+        case recursiveDomain(String)
+        case unknownMember(type: String, member: String)
+        case temporalShape
+        case domainField(of: String, names: String)
+        case unknownName(String)
+        case lastOutputsOutsideInvariant
         case domainType(String)
         case memberSetting(String)
         case memberBuiltTwice
@@ -99,6 +137,7 @@ extension Refusal {
         var rule: GateRule {
             switch self {
             case .unsorted: .unsorted
+            case .checked(let rule, _): rule
             case .markerPlacement: .markerPlacement
             case .foreignModelWord: .foreignModelWord
             case .formalNameShape: .formalNameShape
@@ -117,6 +156,23 @@ extension Refusal {
             case .resultType: .resultType
             case .alwaysStepShape: .alwaysStepShape
             case .stateDependentAssumption: .stateDependentAssumption
+            case .helperCycle: .helperCycle
+            case .mutatingHelperName: .mutatingHelperName
+            case .helperParameterShape: .helperParameterShape
+            case .argumentLabel: .argumentLabel
+            case .argumentType: .argumentType
+            case .helperBodyShape: .helperBodyShape
+            case .typeOutsideSubset: .typeOutsideSubset
+            case .casePatternShape: .casePatternShape
+            case .caseConditionShape: .caseConditionShape
+            case .setCompactMap: .setCompactMap
+            case .caseValues: .caseValues
+            case .recursiveDomain: .recursiveDomain
+            case .unknownMember: .unknownMember
+            case .temporalShape: .temporalShape
+            case .domainField: .domainField
+            case .unknownName: .unknownName
+            case .lastOutputsOutsideInvariant: .lastOutputsOutsideInvariant
             case .domainType: .domainType
             case .memberSetting: .memberSetting
             case .memberBuiltTwice: .memberBuiltTwice
@@ -128,7 +184,7 @@ extension Refusal {
 
         var message: String {
             switch self {
-            case .unsorted(let text): text
+            case .unsorted(let text), .checked(_, let text): text
             case .markerPlacement(let mark, let async):
                 "Put @\(mark) on \(async ? "an async" : "an instance") method of a @TLAModel struct."
             case .foreignModelWord(let name): "Use @\(name) or @SwiftTLAMacros.\(name)."
@@ -153,7 +209,29 @@ extension Refusal {
             case .valueStructMember: "A struct of values holds only stored properties, written `var name: Type`."
             case .memberBuiltTwice: "Construct each model member once, here or in `init`."
             case .memberSetting(let name): "Supply the member's `\(name)` setting where you build it."
-            case .domainType(let name): "The values in `@In` on `\(name)` are a finite collection of the field's type."
+            case .domainType(let name): "The values in `@In` on `\(name)` are a finite collection of its type."
+            case .helperCycle(let name): "`\(name)` calls itself, directly or through another helper; that is not in the subset yet."
+            case .mutatingHelperName: "Give each mutating helper its own name."
+            case .helperParameterShape: "A mutating helper takes named value parameters without defaults."
+            case .argumentLabel(let name): "Pass each argument of `\(name)` with its declared label."
+            case .argumentType(let function, let parameter, let type): "`\(function)` takes `\(parameter)` as `\(type)`."
+            case .helperBodyShape:
+                "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value."
+            case .typeOutsideSubset(let type): "The type `\(type)` is not in the subset."
+            case .casePatternShape: "Write a case as `.name` or `.name(let value)`."
+            case .caseConditionShape: "After the first condition, give Boolean tests."
+            case .setCompactMap(let name): "`.\(name)` on a set gives an array in no fixed order; write `Set(values.\(name) { ... })`."
+            case .unknownMember(let type, let member): "Value of type '\(type)' has no member '\(member)'."
+            case .unknownName(let name): "`\(name)` is not a property, parameter or `let` of this model."
+            case .domainField(let name, let field):
+                "`@In` on `\(name)` names a value declared before it; `\(field)` is not one."
+            case .temporalShape:
+                "Use a temporal operator such as `.eventually(p)`, `.eventuallyIfEver(p, q)` or `.all([first, second])`."
+            case .lastOutputsOutsideInvariant:
+                "`lastOutputs` is what the move into this state said, which only the checker knows. Read it only in an @Invariant."
+            case .recursiveDomain(let name):
+                "`\(name)` holds itself, so it has no finite domain of all its values; choose from an explicit finite domain."
+            case .caseValues(let family, let name): "`\(family)` has no single case `.\(name)` with these values."
             case .stateDependentAssumption:
                 "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`."
             case .alwaysStepShape: "Write `.alwaysStep(on: value) { before, after in condition }`."
@@ -163,6 +241,28 @@ extension Refusal {
             case .unknownCall(let name):
                 "`\(name)` is not a helper of the model, and a step calls only its own helpers and the subset's operations."
             }
+        }
+    }
+}
+
+extension ModelType {
+    /// The type as an author writes it in Swift, for refusals.
+    var swiftSpelling: String {
+        switch self {
+        case .bool: "Bool"
+        case .int: "Int"
+        case .string: "String"
+        case .range(.closed): "ClosedRange<Int>"
+        case .range(.halfOpen): "Range<Int>"
+        case .set(let element): "Set<\(element.swiftSpelling)>"
+        case .array(let element): "[\(element.swiftSpelling)]"
+        case .optional(let wrapped): "\(wrapped.swiftSpelling)?"
+        case .recursiveEnum(let name), .key(let name): name
+        case .enumeration(let declared): declared.name
+        case .record(let declared): declared.name
+        case .totalMap(let key, let value): "TotalMap<\(key.swiftSpelling), \(value.swiftSpelling)>"
+        case .dictionary(let key, let value): "[\(key.swiftSpelling): \(value.swiftSpelling)]"
+        case .identifier(let model): "MemberID<\(model)>"
         }
     }
 }

@@ -63,32 +63,30 @@ struct TransitionPropertyTests {
         #expect(try gateRefusals(in: source) == [GateRefusal(rule, line: 5)])
     }
 
-    /// The message a model's rejection carries, or nil when the model compiles.
-    private func rejection(_ temporal: String) -> String? {
-        do {
-            _ = try CompiledModel(source: """
-                @TLAModel
-                struct Invalid {
-                    private(set) var value = 0
-                    @Action mutating func tick() { value += 1 }
-                    @Temporal var claim: TemporalProperty { \(temporal) }
-                }
-                """, declarationNamed: "Invalid")
-            return nil
-        } catch {
-            return String(describing: error)
-        }
-    }
-
-    @Test("A temporal formula whose temporal words depend on the state is rejected in plain English")
-    func rejectsStateDependentShape() {
-        let message = rejection("if value == 0 { .eventually(value == 1) } else { .always(value > 0) }")
-        #expect(message?.contains("Its temporal words cannot depend on the state") == true)
+    @Test("A temporal formula whose temporal words depend on the state is rejected")
+    func rejectsStateDependentShape() throws {
+        let source = """
+            @TLAModel
+            struct Invalid {
+                private(set) var value = 0
+                @Action mutating func tick() { value += 1 }
+                @Temporal var claim: TemporalProperty { if value == 0 { .eventually(value == 1) } else { .always(value > 0) } }
+            }
+            """
+        #expect(targetRefusals(in: source) == [GateRefusal(.temporalShape, line: 5)])
     }
 
     @Test("A temporal property cannot read lastOutputs, which has no value on a whole behavior")
-    func rejectsBehaviorlessWords() {
-        let message = rejection(".always(lastOutputs == [.ping])")
-        #expect(message?.contains("cannot read `lastOutputs`") == true)
+    func rejectsBehaviorlessWords() throws {
+        let source = """
+            @TLAModel
+            struct Invalid {
+                @Outputs enum Output: Hashable, Sendable { case ping }
+                private(set) var value = 0
+                @Action mutating func tick() { value += 1; outputs.ping() }
+                @Temporal var claim: TemporalProperty { .always(lastOutputs == [.ping]) }
+            }
+            """
+        #expect(targetRefusals(in: source) == [GateRefusal(.lastOutputsOutsideInvariant, line: 6)])
     }
 }

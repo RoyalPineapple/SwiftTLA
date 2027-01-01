@@ -235,12 +235,8 @@ struct LibraryDeclarationTests {
         #expect(unimported.declarations.isEmpty)
         let missing = try LinkedModel.check(source: source, linked: [])
         #expect(!missing.diagnostics.isEmpty)
-        do {
-            _ = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter")
-            Issue.record("Expected an unlinked library call to fail")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.source.contains("CounterLibrary.advance(count)"))
-        }
+        // Without the library, `CounterLibrary` in the call on line 3 names nothing.
+        #expect(targetRefusals(in: source) == [GateRefusal(.unknownName, line: 3)])
     }
 
     private static let row = "struct EdgeRow: Hashable, Sendable { let targets: [Int] }"
