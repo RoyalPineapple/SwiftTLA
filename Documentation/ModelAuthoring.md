@@ -76,7 +76,7 @@ Disk export, macro expansion and the engine generator use the same Swift source
 nesting limit of 256. The limit counts Swift parser nesting, including brackets
 and braces around the model. The same policy applies to reached linked
 declarations and authored type spellings. Compilation diagnoses malformed source
-or a source that exceeds that limit before lowering it.
+or a source that exceeds that limit before the gate reads it.
 
 ### Types first
 
@@ -702,10 +702,11 @@ A reached `@Reachable` claim has its trace in `witnesses`.
 
 ## 7. Types and compiler boundaries
 
-Lowering must preserve declaration identity, resolved types, parameter
-references, bindings, and source locations until the backend boundary. It must
-not replace configuration parameters with literals or replace typed references with
-display names. Both backends consume the same resolved model.
+The gate's checked model must preserve declaration identity, resolved types,
+parameter references, bindings, and source locations until the backend boundary.
+It must not replace configuration parameters with literals or replace typed
+references with display names. Both backends, the Swift emitter and TLA+
+export, consume the same checked model.
 
 Serialization and backend emission perform the final representation conversion.
 An unsupported conversion must produce a source-located diagnostic. Silent
