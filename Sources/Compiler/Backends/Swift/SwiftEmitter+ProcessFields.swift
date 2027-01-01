@@ -105,13 +105,41 @@ extension SwiftEmitter {
 
     /// The start of a field the machine keeps for one process outside a family, from the plan: where the process
     /// enters, a loop's lower bound, an empty sequence, or not waiting. `nil` for a family or any other field.
-    func processFieldStart(_ id: VariableID) -> String? {
-        guard let field = processFields[id], authoredProcesses[field.process].family == nil else { return nil }
+    /// A family's field starts at the same value for each member of the family, whose ids are the author's domain read
+    /// on `loaded`.
+    func processFieldStart(_ id: VariableID, loaded: String) throws -> String? {
+        guard let field = processFields[id] else { return nil }
+        let start: String
         switch field {
-        case .position(let process): return position(authoredProcesses[process].plan?.entry, of: process)
-        case .kept(_, let local): return local.start.map(String.init) ?? "[]"
-        case .waiting: return "false"
+        case .position(let process): start = position(authoredProcesses[process].plan?.entry, of: process)
+        case .kept(_, let local): start = local.start.map(String.init) ?? "[]"
+        case .waiting: start = "false"
         }
+        guard authoredProcesses[field.process].family != nil else { return start }
+        return "SwiftTLA._familyStart(\(try familyMembers(of: field.process, loaded: loaded)), \(start))"
+    }
+
+    /// The start of a procedure's frame stack (empty) or of a procedure slot (its type's default value, which no
+    /// frame has saved yet), for each member when the calling process is a family. `nil` for any other field.
+    func procedureStart(_ id: VariableID, loaded: String) throws -> String? {
+        let declaration = program.layout.variables[id.ordinal].declaration
+        guard declaration.origin == .procedureStack || declaration.origin == .compiler,
+              let stored = program.variableTypes[id] else { return nil }
+        let family = authoredProcesses.indices.first { authoredProcesses[$0].family != nil }
+        var type = stored
+        if family != nil, case .dictionary(_, let element) = stored { type = element }
+        let start = declaration.origin == .procedureStack ? "[]" : try procedureSlot(0, in: [], type: type, member: nil)
+        guard let family else { return start }
+        return "SwiftTLA._familyStart(\(try familyMembers(of: family, loaded: loaded)), \(start))"
+    }
+
+    /// The ids of the members of process family `process`: the author's domain read on `loaded`.
+    private func familyMembers(of process: Int, loaded: String) throws -> String {
+        guard let (action, _) = model.methods.first(where: { $0.value.turn?.process == process }),
+              let binding = program[action].bindings.first else {
+            throw unsupported("a process family without a turn that names its members")
+        }
+        return try authoredDomain(binding, of: program[action], loaded: loaded).values
     }
 
     /// A process location in an expression of the lowered program, as the case of the author's `Position` it names.

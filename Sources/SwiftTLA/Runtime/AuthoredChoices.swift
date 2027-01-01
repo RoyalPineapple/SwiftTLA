@@ -166,13 +166,68 @@ public struct _InitialChoices {
         return try script.choose(from: values)
     }
 
-    public func binding<Value: Sendable, State>(_ value: Value, for _: KeyPath<State, Value>) -> Value {
+    public func advance() -> Bool { script.advance() }
+}
+
+/// A start's `#anyOf` found no value to begin with: an empty offer, or a selected value that is not one of the values.
+/// The checker goes on with its next choices; a selected start is not a start of the model.
+@_documentation(visibility: internal)
+public struct _NoInitialValue: Error, Equatable, Sendable {
+    public init() {}
+}
+
+extension _InitialChoices {
+    /// The value a start's `#anyOf` takes: the selected one when it is one of `values`, else the next the checker
+    /// chooses from `values`. Without choices and a selection the start was not built by the checker, and `#anyOf`
+    /// traps as it does in a public start.
+    fileprivate static func value<Value: Sendable & Hashable>(
+        _ values: () -> [Value], contains: (Value) -> Bool, start: _InitialChoices?, selected: Value?
+    ) throws -> Value {
+        if let selected {
+            guard contains(selected) else { throw _NoInitialValue() }
+            guard let start else { return selected }
+            guard let value = try start.next({ [selected] }) else { throw _NoInitialValue() }
+            return start.recorded(value)
+        }
+        guard let start else {
+            preconditionFailure("#anyOf needs a selected starting value. Use init(using:) or supply the initial state.")
+        }
+        guard let value = try start.next(values) else { throw _NoInitialValue() }
+        return start.recorded(value)
+    }
+
+    fileprivate func recorded<Value>(_ value: Value) -> Value {
         if checking, let recorder = CheckBreadcrumbs.current {
             let choice = script.lastChoice
             recorder.startingChoice(choice.index, of: choice.count)
         }
         return value
     }
+}
 
-    public func advance() -> Bool { script.advance() }
+/// `#anyOf(values)` in a start, over a written list: its values in the order written, each once.
+@_documentation(visibility: internal)
+public func _anyOf<Element: Hashable & Sendable>(
+    _ elements: [Element], start: _InitialChoices?, selected: Element?
+) throws -> Element {
+    try _InitialChoices.value({ _initialMembers(elements) }, contains: elements.contains, start: start, selected: selected)
+}
+
+/// `#anyOf(values)` in a start, over any other collection: its values in the order of their formal values.
+@_documentation(visibility: internal)
+public func _anyOf<Elements: Sequence>(
+    _ elements: Elements, start: _InitialChoices?, selected: Elements.Element?
+) throws -> Elements.Element where Elements.Element: Hashable & Sendable {
+    let values = _authoredDomain(elements)
+    return try _InitialChoices.value({ values }, contains: values.contains, start: start, selected: selected)
+}
+
+/// `#anyOf(Array.all(of: alphabet))` in a start: a supplied sequence over the alphabet. The checker cannot list
+/// every such sequence.
+@_documentation(visibility: internal)
+public func _anyOf<Element: Hashable & Sendable>(
+    _ domain: Array<Element>.UnboundedDomain, start: _InitialChoices?, selected: [Element]?
+) throws -> [Element] {
+    guard selected != nil || start == nil else { throw NativeMachineEvaluationError.nonEnumerableSequenceDomain }
+    return try _InitialChoices.value({ [] }, contains: domain.contains, start: start, selected: selected)
 }

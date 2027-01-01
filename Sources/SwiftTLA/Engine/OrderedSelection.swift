@@ -264,10 +264,9 @@ package struct OrderedSelection {
         "bc2e1446802ac9b156934b38b40f343ab461e4c9c59160ba44e0a43bdce216e0"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1067,17 +1066,6 @@ package struct OrderedSelection {
         self.matches = configuration.matches
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, matches _field0: (()) throws -> [Bool], position _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, selected _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, finished _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(matches: _field0(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), position: _field1(_snapshot), selected: _field2(_snapshot), finished: _field3(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1101,7 +1089,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("0d87628479cce4b732a98a51efa385ec4137ec718b3af02b41c1fcb91657290d", _build, [])
+        return ("bc5bec26f67eec4b20050ce8d6b9923c0a0cf99337743e39ad4fe6c8cf0c4de6", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1027,10 +1027,9 @@ struct FairCycleSearch {
         "695dd431e848fa8c8ba2f681f02b15121c96d078583df518928a08ca23ebb429"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1638,13 +1637,7 @@ struct FairCycleSearch {
                 continue
             }
             let _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation] = []
-            let _position: FairCycleSearch.Position = try SwiftTLA._checkedInitialValue(at: 23, projectingBefore: { [_value__swiftTLA_effects_22] in
-                    try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 22, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_22.map {
-                                        try $0.formalValue
-                                    }))])
-                }) {
-                FairCycleSearch.Position.`start`
-            }
+            let _position: FairCycleSearch.Position = FairCycleSearch.Position.`start`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_22: _value__swiftTLA_effects_22, _position: _position))
 
         } while _choices.advance()
@@ -3236,17 +3229,6 @@ struct FairCycleSearch {
         self._swiftTLAState_cycleEdges = cycleEdges
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, searching _field0: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, graph _field1: @escaping (_Source) throws -> StateGraph, ranks _field2: @escaping (_Source) throws -> [Int], fairness _field3: @escaping (_Source) throws -> Fairness, required _field4: @escaping (_Source) throws -> [Bool], root _field5: @escaping (_Source) throws -> Int, node _field6: @escaping (_Source) throws -> [Int], visited _field7: @escaping (_Source) throws -> [Bool], status _field8: @escaping (_Source) throws -> [Int], level _field9: @escaping (_Source) throws -> [Int], parent _field10: @escaping (_Source) throws -> [Int], parentEdge _field11: @escaping (_Source) throws -> [Int], numbered _field12: @escaping (_Source) throws -> [[Int]: Int], head _field13: @escaping (_Source) throws -> Int, current _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, bestParent _field16: @escaping (_Source) throws -> Int, bestEdge _field17: @escaping (_Source) throws -> Int, found _field18: @escaping (_Source) throws -> Bool, walker _field19: @escaping (_Source) throws -> Int, cycle _field20: @escaping (_Source) throws -> [Int], cycleEdges _field21: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), searching: _field0(_snapshot), graph: _field1(_snapshot), ranks: _field2(_snapshot), fairness: _field3(_snapshot), required: _field4(_snapshot), root: _field5(_snapshot), node: _field6(_snapshot), visited: _field7(_snapshot), status: _field8(_snapshot), level: _field9(_snapshot), parent: _field10(_snapshot), parentEdge: _field11(_snapshot), numbered: _field12(_snapshot), head: _field13(_snapshot), current: _field14(_snapshot), edge: _field15(_snapshot), bestParent: _field16(_snapshot), bestEdge: _field17(_snapshot), found: _field18(_snapshot), walker: _field19(_snapshot), cycle: _field20(_snapshot), cycleEdges: _field21(_snapshot))
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -3272,7 +3254,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("dbff5b6a72ea82b76a7ddf4a562ea639208b622bad58952ad5d28e7a706ab3f7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("247b1a3fd84a6f519e6e20a70745e7b02c5b3ae25dcf995891440f0543419dab", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

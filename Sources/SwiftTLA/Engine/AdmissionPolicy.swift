@@ -718,10 +718,9 @@ package struct AdmissionPolicy {
         "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1937,17 +1936,6 @@ package struct AdmissionPolicy {
         self.requestedExact = configuration.requestedExact
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, usesView _field0: (()) throws -> Bool, actionPermitted _field1: (()) throws -> Bool, stateAdmitted _field2: (()) throws -> Bool, knownIdentity _field3: (()) throws -> Bool, redirected _field4: (()) throws -> Bool, failed _field5: (()) throws -> Bool, reached _field6: (()) throws -> Bool, stopOnViolation _field7: (()) throws -> Bool, stopOnReachability _field8: (()) throws -> Bool, generated _field9: (()) throws -> Bool, word64 _field10: (()) throws -> Bool, requestedExact _field11: (()) throws -> Bool, viewFirst _field12: @escaping (_Source) throws -> Bool, checkInitial _field13: @escaping (_Source) throws -> Bool, beforeIdentity _field14: @escaping (_Source) throws -> BeforeIdentity, afterIdentity _field15: @escaping (_Source) throws -> AfterIdentity, claims _field16: @escaping (_Source) throws -> [Claim], finding _field17: @escaping (_Source) throws -> Finding, sampled _field18: @escaping (_Source) throws -> Sampled, fingerprint _field19: @escaping (_Source) throws -> Bool, finished _field20: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(usesView: _field0(()), actionPermitted: _field1(()), stateAdmitted: _field2(()), knownIdentity: _field3(()), redirected: _field4(()), failed: _field5(()), reached: _field6(()), stopOnViolation: _field7(()), stopOnReachability: _field8(()), generated: _field9(()), word64: _field10(()), requestedExact: _field11(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), viewFirst: _field12(_snapshot), checkInitial: _field13(_snapshot), beforeIdentity: _field14(_snapshot), afterIdentity: _field15(_snapshot), claims: _field16(_snapshot), finding: _field17(_snapshot), sampled: _field18(_snapshot), fingerprint: _field19(_snapshot), finished: _field20(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1971,7 +1959,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("e0c96016590fd657b77d68a8597dedfe297e35071f472e2fc97d44e7a5998dcc", _build, [])
+        return ("9d324a00acb7873e8ec7b9d4a24e96db487664b82367bc2ecaa0c1bb7018fc8f", _build, [])
     }
 
     @_documentation(visibility: internal)

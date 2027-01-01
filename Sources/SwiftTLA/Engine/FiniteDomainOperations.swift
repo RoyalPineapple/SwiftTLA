@@ -542,10 +542,9 @@ package struct FiniteDomainOperations {
         "7dd1b6f1636e681c9b91f7a12f3c3cc10c510d7aaf43e458087f9cd4fdb493d6"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1666,17 +1665,6 @@ package struct FiniteDomainOperations {
         self.sample = configuration.sample
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, dimensions _field0: (()) throws -> Int, radix _field1: (()) throws -> Int, bound _field2: (()) throws -> Int, requested _field3: (()) throws -> Int, sample _field4: (()) throws -> Bool, phase _field5: @escaping (_Source) throws -> Phase, rank _field6: @escaping (_Source) throws -> Int, points _field7: @escaping (_Source) throws -> Set<[Int]>, picked _field8: @escaping (_Source) throws -> Set<Int>,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(dimensions: _field0(()), radix: _field1(()), bound: _field2(()), requested: _field3(()), sample: _field4(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), phase: _field5(_snapshot), rank: _field6(_snapshot), points: _field7(_snapshot), picked: _field8(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1708,7 +1696,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("3d791f637e6a35aaee6c18699af70df57a2f28cf471c72f0deb25b78cad2ead8", _build, [])
+        return ("9658f5a49f7c807e90e3eca06ec9d86043c05532e29826e920de8bd17a409d59", _build, [])
     }
 
     @_documentation(visibility: internal)

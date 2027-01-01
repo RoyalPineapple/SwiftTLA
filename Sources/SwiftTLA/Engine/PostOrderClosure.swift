@@ -631,10 +631,9 @@ package struct PostOrderClosure {
         "a82f3720d9ca3cd64e67d69eae3e095defe2fb5a49298fddfefbfbce741fc846"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1041,11 +1040,7 @@ package struct PostOrderClosure {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: PostOrderClosure.Position = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                PostOrderClosure.Position.`walk`
-            }
+            let _position: PostOrderClosure.Position = PostOrderClosure.Position.`walk`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -2144,17 +2139,6 @@ package struct PostOrderClosure {
         self.roots = configuration.roots
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], roots _field3: (()) throws -> [Int], discovered _field4: @escaping (_Source) throws -> [Int], onStack _field5: @escaping (_Source) throws -> [Int], cursor _field6: @escaping (_Source) throws -> [Int], foundBy _field7: @escaping (_Source) throws -> [Int], stack _field8: @escaping (_Source) throws -> [Int], depth _field9: @escaping (_Source) throws -> Int, preorder _field10: @escaping (_Source) throws -> [Int], order _field11: @escaping (_Source) throws -> [Int], edges _field12: @escaping (_Source) throws -> [Int], rootsRead _field13: @escaping (_Source) throws -> Int, candidate _field14: @escaping (_Source) throws -> Int, copied _field15: @escaping (_Source) throws -> Int, cycle _field16: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()), roots: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), discovered: _field4(_snapshot), onStack: _field5(_snapshot), cursor: _field6(_snapshot), foundBy: _field7(_snapshot), stack: _field8(_snapshot), depth: _field9(_snapshot), preorder: _field10(_snapshot), order: _field11(_snapshot), edges: _field12(_snapshot), rootsRead: _field13(_snapshot), candidate: _field14(_snapshot), copied: _field15(_snapshot), cycle: _field16(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2178,7 +2162,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("83aae2e74a8c28a5fd79b26fa692062af9b336fd183e8b597ab7240ee9950ac2", _build, [])
+        return ("dfc50d6909f46fa34cb1bb0f289ad90063fda31376c2b1250e34df181097a14c", _build, [])
     }
 
     @_documentation(visibility: internal)

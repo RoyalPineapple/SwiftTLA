@@ -470,10 +470,9 @@ package struct InsideRun {
         "dca7be809b0fda58e1544373441df15728fab24ab191aa3b621f1ec9470902f4"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -808,11 +807,7 @@ package struct InsideRun {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: InsideRun.Position = try SwiftTLA._checkedInitialValue(at: 9, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                InsideRun.Position.`advance`
-            }
+            let _position: InsideRun.Position = InsideRun.Position.`advance`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -1680,17 +1675,6 @@ package struct InsideRun {
         self.leavesScope = configuration.leavesScope
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], keeping _field3: (()) throws -> [Bool], limit _field4: (()) throws -> Int, leavesScope _field5: (()) throws -> Bool, decision _field6: @escaping (_Source) throws -> Decision, steps _field7: @escaping (_Source) throws -> Int, origin _field8: @escaping (_Source) throws -> Int, root _field9: @escaping (_Source) throws -> Int, current _field10: @escaping (_Source) throws -> Int, cursor _field11: @escaping (_Source) throws -> [Int], parent _field12: @escaping (_Source) throws -> [Int], finished _field13: @escaping (_Source) throws -> [Bool], length _field14: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()), keeping: _field3(()), limit: _field4(()), leavesScope: _field5(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), decision: _field6(_snapshot), steps: _field7(_snapshot), origin: _field8(_snapshot), root: _field9(_snapshot), current: _field10(_snapshot), cursor: _field11(_snapshot), parent: _field12(_snapshot), finished: _field13(_snapshot), length: _field14(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1714,7 +1698,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("e806818e0c1063e91308b1c7d4a47121b12a4fdc81b57ddf2851ec71de1bd56a", _build, [])
+        return ("2be044f2184e1fd323f2e8b809a56be2aab30bc695bec29cc87ba1f57f71a42f", _build, [])
     }
 
     @_documentation(visibility: internal)

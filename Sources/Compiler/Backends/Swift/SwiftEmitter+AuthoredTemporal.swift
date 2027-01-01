@@ -33,8 +33,11 @@ extension SwiftEmitter {
         for (index, binding) in property.bindings.enumerated() {
             if let function = domains?[index] {
                 values.append("self.\(function)()")
+            } else if let finite = try finiteDomain(binding) {
+                // A Bool or enum parameter written without `@In` ranges over every value of its type.
+                values.append(finite)
             } else {
-                values.append(try actionDomain(binding, state: ""))
+                throw unsupported("a temporal parameter with neither `@In` nor a finite type")
             }
         }
         var read = authored.reads.expression(name, on: "_model", query: "query", arguments: inputs)

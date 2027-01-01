@@ -1013,10 +1013,9 @@ struct SimulationControl {
         "d3b3535e7f3dbf102d3f58bb7a377b041d7adae02e534de7d8ee411467a49924"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -2997,17 +2996,6 @@ struct SimulationControl {
         self.maximumDepth = configuration.maximumDepth
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, traceCount _field0: (()) throws -> Int, maximumDepth _field1: (()) throws -> Int, phase _field2: @escaping (_Source) throws -> Phase, outcome _field3: @escaping (_Source) throws -> Outcome, result _field4: @escaping (_Source) throws -> TraceResult, eligible _field5: @escaping (_Source) throws -> Bool, tracesDone _field6: @escaping (_Source) throws -> Int, depth _field7: @escaping (_Source) throws -> Int, inspection _field8: @escaping (_Source) throws -> Inspection, rawSuccessorSeen _field9: @escaping (_Source) throws -> Bool, observedRawSinceLastStep _field10: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(traceCount: _field0(()), maximumDepth: _field1(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), phase: _field2(_snapshot), outcome: _field3(_snapshot), result: _field4(_snapshot), eligible: _field5(_snapshot), tracesDone: _field6(_snapshot), depth: _field7(_snapshot), inspection: _field8(_snapshot), rawSuccessorSeen: _field9(_snapshot), observedRawSinceLastStep: _field10(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -3031,7 +3019,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("aa8c1e41e7fd63cf4f22195c00d1250456b7b5e6cab93ab7be688fdbe3f6bb66", _build, [])
+        return ("f4b532e3be9ace94ab6c0c9cb49402aa135edcb67bcde29258331a28abe3330d", _build, [])
     }
 
     @_documentation(visibility: internal)

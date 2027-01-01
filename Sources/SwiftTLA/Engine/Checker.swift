@@ -2343,7 +2343,6 @@ struct Checker {
         repeat {
             _choices.begin()
             let configuration = _configuration
-
             guard let _members = try _select(_choices) else {
                 continue
             }

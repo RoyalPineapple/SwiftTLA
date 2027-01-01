@@ -493,10 +493,9 @@ public struct LeasePool {
         "3c1f880e25e46cccd70d9f8902fd29f3cd637c68489282beadb09b93fb072212"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1490,17 +1489,6 @@ public struct LeasePool {
         self.callers = configuration.callers
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, endpoint _field0: (()) throws -> Int, tickets _field1: (()) throws -> [Int], callers _field2: (()) throws -> [Caller], closed _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, pending _field4: @escaping (_Source) throws -> [Int: Caller], retired _field5: @escaping (_Source) throws -> Set<Int>,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(endpoint: _field0(()), tickets: _field1(()), callers: _field2(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), closed: _field3(_snapshot), pending: _field4(_snapshot), retired: _field5(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1599,7 +1587,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("5b5071363577fe5c28a781a7d117b0d43db5df673d696f9b8150658118f72e21", _build, [])
+        return ("aac2fc4f9631f58435daf976caf2aa635fa92dbff027bef4ac02795797692b9f", _build, [])
     }
 
     @_documentation(visibility: internal)

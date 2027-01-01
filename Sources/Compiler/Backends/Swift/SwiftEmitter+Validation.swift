@@ -85,9 +85,6 @@ extension SwiftEmitter {
     /// selected by position. The library's one `CheckRequest` calls them; nothing scenario-shaped is generated.
     mutating func validationDeclarations() throws -> [DeclSyntax] {
         guard model.namespace else { return [] }
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
         let hasConfiguration = !program.layout.parameters.isEmpty
         let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.map(\.id).sorted {
             model.formalName(of: $0).utf8.lexicographicallyPrecedes(model.formalName(of: $1).utf8)
@@ -179,14 +176,11 @@ extension SwiftEmitter {
         var hooks: [String] = ["""
         public static var _modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
         public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
-        public static func _starts(configuration: \(configurationType), sampled: \(nativeBoolType))
+        public static func _starts(configuration: \(configurationType), sampled _: \(nativeBoolType))
             throws -> [Self] {
-            \(hasRandomSubsetInitializer
-                ? "if sampled { return try Self.sampledInitialMachines(\(configurationArgument)) }" : "")
-            return try Self.initialMachines(\(configurationArgument))
+            try Self.initialMachines(\(configurationArgument))
         }
         """]
-        if hasRandomSubsetInitializer { hooks.append("public static var _samplesStarts: \(nativeBoolType) { true }") }
         if !profiles.isEmpty {
             hooks.append("""
             public static var _fairnessGroupNames: [\(nativeStringType)] { \(fairnessNames) }
@@ -243,6 +237,6 @@ extension SwiftEmitter {
             }
             """)
         }
-        return try fragments.declarations((viewDeclarations + hooks).joined(separator: "\n"))
+        return try nativeDeclarations((viewDeclarations + hooks).joined(separator: "\n"))
     }
 }

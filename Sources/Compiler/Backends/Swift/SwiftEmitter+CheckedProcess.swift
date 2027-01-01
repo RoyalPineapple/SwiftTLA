@@ -33,7 +33,7 @@ extension SwiftEmitter {
     /// store its enum key by raw value while a result map uses the enum itself.
     func processKey(_ binding: BinderID?, for field: VariableID) throws -> String? {
         guard let binding else { return nil }
-        guard let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
+        guard let type = program.bindingTypes[binding],
               case .dictionary(let key, _)? = program.variableTypes[field] else {
             throw unsupported("a process field without its family key")
         }
@@ -432,7 +432,7 @@ extension SwiftEmitter {
             let binding = program[model.processTurnActions[0][index].compiledAction].bindings.first?.binder
             var family = "guard address.family == nil else { throw SwiftTLA.TransitionEffectError.invalidRequest }"
             if let binding {
-                guard let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding] else {
+                guard let type = program.bindingTypes[binding] else {
                     throw unsupported("a linked process without its family type")
                 }
                 let name = binder(binding)

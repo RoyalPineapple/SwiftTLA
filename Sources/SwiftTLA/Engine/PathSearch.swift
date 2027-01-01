@@ -738,10 +738,9 @@ struct PathSearch {
         "2e7efb59b35cdc75ca07ae98acdd868638939589e1ed7f142b20017ca9b1f24d"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1260,13 +1259,7 @@ struct PathSearch {
                 continue
             }
             let _value__swiftTLA_effects_18: [SwiftTLA.TransitionEffectObservation] = []
-            let _position: PathSearch.Position = try SwiftTLA._checkedInitialValue(at: 19, projectingBefore: { [_value__swiftTLA_effects_18] in
-                    try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_18.map {
-                                        try $0.formalValue
-                                    }))])
-                }) {
-                PathSearch.Position.`start`
-            }
+            let _position: PathSearch.Position = PathSearch.Position.`start`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_18: _value__swiftTLA_effects_18, _position: _position))
 
         } while _choices.advance()
@@ -1890,7 +1883,7 @@ struct PathSearch {
 
     private static func _assertion1(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         for _destination_150 in ([] as [SwiftTLA.TLAValue.IntegerLiteralType]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: nil, on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 90, column: 15, endLine: 90, endColumn: 16, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -1914,7 +1907,7 @@ struct PathSearch {
 
     private static func _assertion3(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         for _destination_150 in ([] as [SwiftTLA.TLAValue.IntegerLiteralType]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 93, column: 31, endLine: 93, endColumn: 32, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 93, column: 19, endLine: 93, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -1926,7 +1919,7 @@ struct PathSearch {
 
     private static func _assertion4(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         for _destination_150 in ([] as [SwiftTLA.TLAValue.IntegerLiteralType]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 94, column: 35, endLine: 94, endColumn: 36, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 94, column: 19, endLine: 94, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -1938,7 +1931,7 @@ struct PathSearch {
 
     private static func _assertion5(in state: Self, reading query: SwiftTLA._AuthoredCursor.Query) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
         for _destination_150 in ([] as [SwiftTLA.TLAValue.IntegerLiteralType]) {
-            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 95, column: 36, endLine: 95, endColumn: 37, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
+            let _holds = try SwiftTLA._AuthoredCursor.holds(at: SwiftTLA.AuthoredBranchLocation.init(file: "PathSearch.swift", line: 95, column: 19, endLine: 95, endColumn: 20, fileID: "SwiftTLA/PathSearch.swift"), on: state, for: .prefix(destination: _destination_150), query: query) { action, cursor, accept in
                 try state._visitOutcomes(for: action, resuming: cursor, accept)
             }
             guard _holds else {
@@ -2836,17 +2829,6 @@ struct PathSearch {
         self._swiftTLAState_path = path
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, phase _field0: @escaping (_Source) throws -> Phase, graph _field1: @escaping (_Source) throws -> StateGraph, from _field2: @escaping (_Source) throws -> [Int], collecting _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, to _field4: @escaping (_Source) throws -> [Bool], within _field5: @escaping (_Source) throws -> [Bool], keeping _field6: @escaping (_Source) throws -> [Bool], parent _field7: @escaping (_Source) throws -> [Int], via _field8: @escaping (_Source) throws -> [Int], queue _field9: @escaping (_Source) throws -> [Int], ends _field10: @escaping (_Source) throws -> [Int], started _field11: @escaping (_Source) throws -> Int, head _field12: @escaping (_Source) throws -> Int, current _field13: @escaping (_Source) throws -> Int, edge _field14: @escaping (_Source) throws -> Int, found _field15: @escaping (_Source) throws -> Int, walker _field16: @escaping (_Source) throws -> Int, path _field17: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), phase: _field0(_snapshot), graph: _field1(_snapshot), from: _field2(_snapshot), collecting: _field3(_snapshot), to: _field4(_snapshot), within: _field5(_snapshot), keeping: _field6(_snapshot), parent: _field7(_snapshot), via: _field8(_snapshot), queue: _field9(_snapshot), ends: _field10(_snapshot), started: _field11(_snapshot), head: _field12(_snapshot), current: _field13(_snapshot), edge: _field14(_snapshot), found: _field15(_snapshot), walker: _field16(_snapshot), path: _field17(_snapshot))
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2872,7 +2854,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("390e394774884ad7c8fd18726ed080e4ffc0d1a0c3e8ba4b0ebe8627b9820519", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5437d83785548cf2e5b9fca7ef6dd71fbc111e3dc3f90886e94eea761837b135", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

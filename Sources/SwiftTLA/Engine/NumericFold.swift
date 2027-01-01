@@ -395,10 +395,9 @@ package struct NumericFold {
         "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -640,11 +639,7 @@ package struct NumericFold {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: NumericFold.Position = try SwiftTLA._checkedInitialValue(at: 5, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                NumericFold.Position.`cancel`
-            }
+            let _position: NumericFold.Position = NumericFold.Position.`cancel`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -1552,17 +1547,6 @@ package struct NumericFold {
         self.maximum = configuration.maximum
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, operands _field0: (()) throws -> [Int], minimum _field1: (()) throws -> Int, maximum _field2: (()) throws -> Int, negative _field3: @escaping (_Source) throws -> [Int], nonnegative _field4: @escaping (_Source) throws -> [Int], total _field5: @escaping (_Source) throws -> Int, accumulated _field6: @escaping (_Source) throws -> Int, overflow _field7: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(operands: _field0(()), minimum: _field1(()), maximum: _field2(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), negative: _field3(_snapshot), nonnegative: _field4(_snapshot), total: _field5(_snapshot), accumulated: _field6(_snapshot), overflow: _field7(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1586,7 +1570,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("9ba752475a9d61ac95e83478bc09db96f8aa275ee386f477321dcb0982a3aae5", _build, [])
+        return ("397654d85f921d644cbdf48eb069c851c3ba2746ecc603fe5122738938baa824", _build, [])
     }
 
     @_documentation(visibility: internal)

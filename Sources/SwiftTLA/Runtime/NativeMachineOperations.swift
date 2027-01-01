@@ -1,12 +1,5 @@
 import Foundation
 
-/// Applies one generated refinement mapping. `Target` is the abstract model's field type, which the call takes
-/// from the field it is passed to; the generated body builds that type field by field or case by case.
-@inlinable
-public func _refinementMapping<Source, Target>(_ value: Source, _ convert: (Source) throws -> Target) rethrows -> Target {
-    try convert(value)
-}
-
 /// Applies one generated refinement mapping to a function: `Target` is the abstract model's dictionary type,
 /// taken from the field it is passed to, so each key and value conversion is inferred from its key and value types.
 @inlinable
@@ -18,49 +11,8 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     return result
 }
 
-/// A concrete string mapped into the abstract model: the same string, or the abstract enum case whose raw value is
-/// that string. Swift picks the overload from the field it is passed to.
-@inlinable
-public func _refinementString(_ value: String) throws -> String { value }
-
-@inlinable
-public func _refinementString<Target: RawRepresentable>(_ value: String) throws -> Target where Target.RawValue == String {
-    try _NativeMachineOperations.refinementRawValue(value)
-}
-
-/// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
-/// it is. Swift picks the overload from the field it is passed to.
-@inlinable
-public func _refinementInteger(_ value: Int) throws -> Int { value }
-
-@inlinable
-public func _refinementInteger<Target: RawRepresentable>(_ value: Int) throws -> Target where Target.RawValue == Int {
-    try _NativeMachineOperations.refinementRawValue(value)
-}
-
-/// A concrete enum case mapped into the abstract model: the same value when the field has the same type, or the
-/// abstract case with the same raw value. A case the abstract enum lacks throws at that value.
-@inlinable
-public func _refinementCase<Value>(_ value: Value) throws -> Value { value }
-
-@inlinable
-public func _refinementCase<Source: RawRepresentable, Target: RawRepresentable>(_ value: Source) throws -> Target
-where Source.RawValue == Target.RawValue {
-    try _NativeMachineOperations.refinementRawValue(value.rawValue)
-}
-
 /// An enum with no raw type: each case is the TLC model value its macro names.
 public protocol _ModelValueEnum: CaseIterable, TLAValueType {}
-
-/// A concrete model-value case mapped into the abstract model: the abstract case with the same model value.
-@inlinable
-public func _refinementCase<Source: _ModelValueEnum, Target: _ModelValueEnum>(_ value: Source) throws -> Target {
-    let formal = value.tlaValue
-    guard let match = Target.allCases.first(where: { $0.tlaValue == formal }) else {
-        throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
-    }
-    return match
-}
 
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
@@ -199,23 +151,11 @@ public func _nativeIntAdd(_ lhs: Int, _ rhs: Int) throws -> Int {
 @_documentation(visibility: internal)
 public func _nativeIntMinimum() -> Int { Int.min }
 
-/// Keep the maximum integer opaque, so Swift does not decide a generated comparison with it at compile time.
-@_documentation(visibility: internal)
-public func _nativeIntMaximum() -> Int { Int.max }
-
 /// Keep generated collection mutation in library scope, away from caller overloads.
 @_documentation(visibility: internal)
 @inlinable
 public func _appendNativeOutcome<Outcome: Sendable>(_ outcomes: inout [Outcome], _ outcome: Outcome) {
     outcomes.append(outcome)
-}
-
-/// Keep generated state conversion in library scope, away from caller overloads.
-@_documentation(visibility: internal)
-public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
-    _ outcomes: [Source], _ transform: (Source) -> Result
-) -> [Result] {
-    outcomes.map(transform)
 }
 
 @_documentation(visibility: internal)
@@ -298,14 +238,6 @@ public func _nativeFormalProjectionToken(
     tokens[index]
 }
 
-/// Keep projection entry construction in library scope, preserving its token and value.
-@_documentation(visibility: internal)
-public func _nativeFormalProjectionEntry(
-    _ tokens: [TLAStateProjection.Token], at index: Int, value: TLAValue
-) -> TLAStateProjection.Entry {
-    TLAStateProjection.Entry(token: _nativeFormalProjectionToken(tokens, at: index), value: value)
-}
-
 /// Bind a checked domain failure to the immutable prefix in scope at its first evaluation.
 /// Errors outside the model (capacity, missing context, etc.) retain their original type.
 @_documentation(visibility: internal)
@@ -321,6 +253,22 @@ public func _checkedInitialValue<Value>(
         guard let failure = error.nativeFailure, failure.isModelEvaluationFailure else { throw error }
         throw InitialEvaluationFailure(site: .initializer(ordinal), failure: failure, projectingBefore: projectingBefore)
     }
+}
+
+/// A process family's field at its start: the same `start` for each member of the family.
+@_documentation(visibility: internal)
+public func _familyStart<Members: Sequence, Value>(_ members: Members, _ start: Value) -> [Members.Element: Value]
+where Members.Element: Hashable {
+    Dictionary(members.map { ($0, start) }) { first, _ in first }
+}
+
+/// The value a restored start selects for one chosen field, or `nil` when no start is restored. A restored start that
+/// lacks the field is not a start of the model.
+@_documentation(visibility: internal)
+public func _restoredStart<Value>(_ saved: TLAStateProjection?, _ token: TLAStateProjection.Token) throws -> Value? {
+    guard let saved else { return nil }
+    guard let value = saved._restoringField(token, as: Value.self) else { throw GeneratedMachineError.invalidInitialState }
+    return value
 }
 
 /// Preserve the first occurrence of each member in an ordered offer.
@@ -476,14 +424,6 @@ public enum _NativeMachineOperations: Sendable {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Set<Identity.IdentifiedValue>.self))
         }
         return members
-    }
-
-    /// A concrete model value mapped to the abstract model's case with the same formal name.
-    public static func refinementRawValue<Target: RawRepresentable>(_ name: Target.RawValue) throws -> Target {
-        guard let value = Target(rawValue: name) else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
-        }
-        return value
     }
 
     public static func stringSet<Element: Hashable>() throws -> Set<Element> {
@@ -657,13 +597,6 @@ public enum _NativeMachineOperations: Sendable {
     ) throws -> Values {
         try validateRandomSubsetCount(count)
         return Values(values.shuffled().prefix(FiniteDomainOperations.subsetCount(requested: count, available: values.count)))
-    }
-
-    public static func randomSubsetInitialSupport<Values: Collection & SetAlgebra & Sendable>(
-        upTo count: Int, from values: Values
-    ) throws -> Values {
-        try validateRandomSubsetCount(count)
-        return FiniteDomainOperations.sampling(requested: count, cardinality: values.count) == .empty ? Values() : values
     }
 
     public static func randomFunctionInitialSupport<Key: Hashable & Sendable, Value: Hashable & Sendable>(
@@ -952,16 +885,6 @@ public enum _NativeMachineOperations: Sendable {
         guard function[key] != nil else { return function }
         var updated = function
         updated[key] = nil
-        return updated
-    }
-
-    @inlinable
-    public static func functionUpdatedIfChanged<Key: Hashable & Sendable, Value: Equatable & Sendable>(
-        _ function: [Key: Value], at key: Key, to value: Value
-    ) -> [Key: Value] {
-        var updated = function
-        guard let index = updated.index(forKey: key), updated.values[index] != value else { return function }
-        updated.values[index] = value
         return updated
     }
 

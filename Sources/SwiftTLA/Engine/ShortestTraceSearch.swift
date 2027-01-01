@@ -784,10 +784,9 @@ package struct ShortestTraceSearch {
         "28f305c2d6ba7c508c31952c285fd03e10a77dd98db74eced4d8d990b1df0b3e"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1196,11 +1195,7 @@ package struct ShortestTraceSearch {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: ShortestTraceSearch.Position = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                ShortestTraceSearch.Position.`admit`
-            }
+            let _position: ShortestTraceSearch.Position = ShortestTraceSearch.Position.`admit`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -2542,17 +2537,6 @@ package struct ShortestTraceSearch {
         self.goal = configuration.goal
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, stateCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], initial _field3: (()) throws -> [Int], goal _field4: (()) throws -> Int, level _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], parentEdge _field7: @escaping (_Source) throws -> [Int], queue _field8: @escaping (_Source) throws -> [Int], admitted _field9: @escaping (_Source) throws -> Int, head _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, candidate _field13: @escaping (_Source) throws -> Int, found _field14: @escaping (_Source) throws -> Bool, walker _field15: @escaping (_Source) throws -> Int, trace _field16: @escaping (_Source) throws -> [Int], traceEdges _field17: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(stateCount: _field0(()), offsets: _field1(()), targets: _field2(()), initial: _field3(()), goal: _field4(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), level: _field5(_snapshot), parent: _field6(_snapshot), parentEdge: _field7(_snapshot), queue: _field8(_snapshot), admitted: _field9(_snapshot), head: _field10(_snapshot), current: _field11(_snapshot), edge: _field12(_snapshot), candidate: _field13(_snapshot), found: _field14(_snapshot), walker: _field15(_snapshot), trace: _field16(_snapshot), traceEdges: _field17(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2576,7 +2560,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("0ca2cde6d97d4acd3786c395bdcc3716c8803d6c75d5cf649c45a259218022ba", _build, [])
+        return ("8990123d3ff2aa080d8abc9fd1dd0d85fc0b082fcbe54efe5fa30491d0e7765b", _build, [])
     }
 
     @_documentation(visibility: internal)

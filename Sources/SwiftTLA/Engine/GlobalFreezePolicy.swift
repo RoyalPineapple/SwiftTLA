@@ -273,10 +273,9 @@ package struct GlobalFreezePolicy {
         "25c4ee7a5c2bf9f95f4d52ae6a7f79b6deba67163a5a39ea719ea5abbf2dcaf5"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1135,17 +1134,6 @@ package struct GlobalFreezePolicy {
         self.containsGoal = configuration.containsGoal
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, firstHits _field0: (()) throws -> [Int], successorLevel _field1: (()) throws -> Int, changed _field2: (()) throws -> [Bool], containsGoal _field3: (()) throws -> [Bool], admitted _field4: @escaping (_Source) throws -> Bool, result _field5: @escaping (_Source) throws -> [Int], finished _field6: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(firstHits: _field0(()), successorLevel: _field1(()), changed: _field2(()), containsGoal: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), admitted: _field4(_snapshot), result: _field5(_snapshot), finished: _field6(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1169,7 +1157,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("7605628f1267f40ffc4254236a083f61470799e74136e438cd569127a0664e6c", _build, [])
+        return ("e579426f40c7be8c14beee055246302d876f51183f04c79ef66e25a715b0fc9b", _build, [])
     }
 
     @_documentation(visibility: internal)

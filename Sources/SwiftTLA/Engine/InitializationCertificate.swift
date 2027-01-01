@@ -555,10 +555,9 @@ package struct InitializationCertificate {
         "6778d73c6195e605cde316e7553a4baa3a23464f75ea6819d166cbc7bd90d7f3"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -842,11 +841,7 @@ package struct InitializationCertificate {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: InitializationCertificate.Position = try SwiftTLA._checkedInitialValue(at: 6, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                InitializationCertificate.Position.`nextToAdmit`
-            }
+            let _position: InitializationCertificate.Position = InitializationCertificate.Position.`nextToAdmit`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -1929,17 +1924,6 @@ package struct InitializationCertificate {
         self.independent = configuration.independent
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, declared _field1: (()) throws -> Int, entries _field2: (()) throws -> [Int], offsets _field3: (()) throws -> [Int], reads _field4: (()) throws -> [Int], complete _field5: (()) throws -> [Bool], independent _field6: (()) throws -> [Bool], initializedBy _field7: @escaping (_Source) throws -> [Int], admitted _field8: @escaping (_Source) throws -> Int, cursor _field9: @escaping (_Source) throws -> Int, reason _field10: @escaping (_Source) throws -> Int, offendingEntry _field11: @escaping (_Source) throws -> Int, offender _field12: @escaping (_Source) throws -> Int,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(count: _field0(()), declared: _field1(()), entries: _field2(()), offsets: _field3(()), reads: _field4(()), complete: _field5(()), independent: _field6(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), initializedBy: _field7(_snapshot), admitted: _field8(_snapshot), cursor: _field9(_snapshot), reason: _field10(_snapshot), offendingEntry: _field11(_snapshot), offender: _field12(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1963,7 +1947,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("708a97685827104d6f3e39e197bf4384b61b181adf6e93d5c804cb29885010ef", _build, [])
+        return ("251f682580957168bfc789a3633147e7607d9d02482bad0d53d91b4c93a1b01f", _build, [])
     }
 
     @_documentation(visibility: internal)

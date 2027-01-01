@@ -752,10 +752,9 @@ package struct CheckVerdict {
         "cc27292cadb714b0e8453955478d4b1b29c8df842c5d3e4f9af8fb903ab4f66e"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -2119,17 +2118,6 @@ package struct CheckVerdict {
         self.stateLimit = configuration.stateLimit
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, maximumRequirements _field0: (()) throws -> Int, claims _field1: (()) throws -> [Claim], deadlock _field2: (()) throws -> Deadlock, stateLimit _field3: (()) throws -> Bool, recorded _field4: @escaping (_Source) throws -> Int, selectedRequirements _field5: @escaping (_Source) throws -> Int, lastObservation _field6: @escaping (_Source) throws -> Observation, lastExplicit _field7: @escaping (_Source) throws -> Observation, lastWasGoal _field8: @escaping (_Source) throws -> Bool, lastExpectation _field9: @escaping (_Source) throws -> Observation, lastClaim _field10: @escaping (_Source) throws -> Claim, firstViolation _field11: @escaping (_Source) throws -> Int, firstUndetermined _field12: @escaping (_Source) throws -> Int, mismatches _field13: @escaping (_Source) throws -> Int, unknown _field14: @escaping (_Source) throws -> Int, summary _field15: @escaping (_Source) throws -> Summary, report _field16: @escaping (_Source) throws -> Report,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(maximumRequirements: _field0(()), claims: _field1(()), deadlock: _field2(()), stateLimit: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), recorded: _field4(_snapshot), selectedRequirements: _field5(_snapshot), lastObservation: _field6(_snapshot), lastExplicit: _field7(_snapshot), lastWasGoal: _field8(_snapshot), lastExpectation: _field9(_snapshot), lastClaim: _field10(_snapshot), firstViolation: _field11(_snapshot), firstUndetermined: _field12(_snapshot), mismatches: _field13(_snapshot), unknown: _field14(_snapshot), summary: _field15(_snapshot), report: _field16(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2153,7 +2141,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e0898e040205eb1e2ade07bd16309caa187c3066495ef8445b901e5e05faab66", _build, [])
+        return ("4000a4c1712fc8f072196c3e71ead34ddfaa079453a6714dd5732124cdc5a4ab", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -591,10 +591,9 @@ struct BipartiteMatching {
         "4fce52538ee023754593b8517ce5eb0d8b88442a5781d6a9323433cae25d8d16"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -978,11 +977,7 @@ struct BipartiteMatching {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: BipartiteMatching.Position = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                BipartiteMatching.Position.`nextLeft`
-            }
+            let _position: BipartiteMatching.Position = BipartiteMatching.Position.`nextLeft`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -2123,17 +2118,6 @@ struct BipartiteMatching {
         self.targets = configuration.targets
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, leftCount _field0: (()) throws -> Int, rightCount _field1: (()) throws -> Int, offsets _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], partner _field4: @escaping (_Source) throws -> [Int], owner _field5: @escaping (_Source) throws -> [Int], seen _field6: @escaping (_Source) throws -> [Int], from _field7: @escaping (_Source) throws -> [Int], via _field8: @escaping (_Source) throws -> [Int], cursor _field9: @escaping (_Source) throws -> [Int], root _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, candidate _field12: @escaping (_Source) throws -> Int, walker _field13: @escaping (_Source) throws -> Int, gift _field14: @escaping (_Source) throws -> Int, failed _field15: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(leftCount: _field0(()), rightCount: _field1(()), offsets: _field2(()), targets: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), partner: _field4(_snapshot), owner: _field5(_snapshot), seen: _field6(_snapshot), from: _field7(_snapshot), via: _field8(_snapshot), cursor: _field9(_snapshot), root: _field10(_snapshot), current: _field11(_snapshot), candidate: _field12(_snapshot), walker: _field13(_snapshot), gift: _field14(_snapshot), failed: _field15(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2157,7 +2141,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("bd847c8a29a2fc941eff2c780e49397715e31d38c540dc157dea3907b15a20ac", _build, [])
+        return ("01ebdad0c6fa969aa583fcfef5c17b25fab58ff7d8a2fbabb97acd111a9cd86b", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -187,16 +187,6 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Key: H
     return TotalMap(entries)
 }
 
-/// A function-valued field handed to an abstract model that stores it as a dictionary.
-@_documentation(visibility: internal)
-@inlinable public func _refinementField<Key, Value>(_ value: [Key: Value]) -> [Key: Value] { value }
-
-/// A function-valued field handed to an abstract model that stores it as a total map.
-@_documentation(visibility: internal)
-public func _refinementField<Key, Value>(_ value: [Key: Value]) -> TotalMap<Key, Value> {
-    TotalMap(storage: value)
-}
-
 /// Translate the formal labels of a process family to the target's typed positions.
 /// The generated refinement check performs the same conversion with a throwing lookup.
 public func formalProjection<Key, Step: RawRepresentable>(_ labels: [Key: String]) -> [Key: Step]

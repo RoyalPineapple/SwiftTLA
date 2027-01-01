@@ -183,6 +183,7 @@ package struct StructModelSyntax {
             }
         }
         facts.fairnessGroups = claimProperties(.fairness)
+        facts.fairnessProjections = fairnessProjections
         facts.claimSwiftNames = facts.invariants.mapValues(\.getter)
         facts.claimSwiftNames.merge(moveNames) { first, _ in first }
         facts.claimSwiftNames.merge(facts.reachable.mapValues(\.getter)) { first, _ in first }
@@ -218,10 +219,9 @@ package struct StructModelSyntax {
         let entry = layoutMembers.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
         facts.startParameters = entry?.signature.parameterClause.parameters.map { Name.unescaped($0.firstName.text) }
             ?? settings.map(\.name)
-        let defaults = state.filter { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
-        // Default property values run in declaration order before Swift enters the initializer body.
-        facts.startChoices = defaults.map(\.name) + initialValues.filter { initialDomains[$0.key] != nil }
-            .sorted { $0.value.position < $1.value.position }.map(\.key)
+        // The selecting initializer takes a choice for each stored field that makes one, in declaration order.
+        let started = Set(state.filter { $0.binding.initializer != nil }.map(\.name)).union(initialValues.keys)
+        facts.startChoices = state.map(\.name).filter { initialDomains[$0] != nil && started.contains($0) }
         return facts
     }
 
@@ -261,6 +261,57 @@ package struct StructModelSyntax {
     }
 
     /// The method that returns the values of parameter `parameter` of the author's method `method`.
+    /// The values written in a setting's `@In(values)`.
+    static func settingDomain(_ setting: Gate.StoredProperty) -> ExprSyntax? {
+        setting.variable.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }
+            .first { $0.attributeName.trimmedDescription == "In" }?
+            .arguments?.as(LabeledExprListSyntax.self)?.first?.expression
+    }
+
+    private static func fairnessValueName(_ rule: String, label: String) -> String {
+        "_swiftTLAFairness_\(label)_\(rule)"
+    }
+
+    /// The fairness rules that count only steps changing a value (`on:`) or keeping one (`preserving:`), in source
+    /// order: `@Fairness` getters and `@Fair(on: \Self.value)` actions. Each value is a member of the author's struct.
+    package var fairnessProjections: [GeneratedSurface.FairnessProjection] {
+        var rules: [GeneratedSurface.FairnessProjection] = []
+        for action in actions where !action.isProcessTurn {
+            for attribute in action.function.attributes.compactMap({ $0.as(AttributeSyntax.self) })
+            where attribute.attributeName.trimmedDescription == "Fair" {
+                let arguments = attribute.arguments?.as(LabeledExprListSyntax.self) ?? []
+                guard let path = arguments.first(where: { $0.label?.text == "on" })?.expression.as(KeyPathExprSyntax.self)
+                else { continue }
+                let member = path.components.map { $0.component.trimmedDescription }.joined()
+                let strong = arguments.contains { $0.label == nil && $0.expression.trimmedDescription == ".strong" }
+                rules.append(.init(action: action.swiftName.filter { $0 != "`" }, strong: strong,
+                    on: member.hasPrefix(".") ? String(member.dropFirst()) : member, preserving: nil))
+            }
+        }
+        for property in properties where property.role == .fairness && property.declaration.is(VariableDeclSyntax.self) {
+            guard let call = Gate.FairnessSelection.call(in: property.body),
+                  let kind = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
+                  let target = call.arguments.first?.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+            else { continue }
+            let labels = Set(call.arguments.compactMap { $0.label?.text })
+            guard labels.contains("on") || labels.contains("preserving") else { continue }
+            let name = property.check.name.unescapedSwift
+            rules.append(.init(action: target == "next" ? nil : target.filter { $0 != "`" }, strong: kind == "strong",
+                on: labels.contains("on") ? Self.fairnessValueName(name, label: "on") : nil,
+                preserving: labels.contains("preserving") ? Self.fairnessValueName(name, label: "preserving") : nil))
+        }
+        return rules
+    }
+
+    /// The static form of the domain method `name`, which reads only the settings it takes.
+    package static func fixedDomainFunctionName(_ name: String) -> String {
+        name + "_fixed"
+    }
+
+    package static func settingDomainFunctionName(_ setting: String) -> String {
+        "_swiftTLASettingDomain_\(setting)"
+    }
+
     static func domainFunctionName(method: String, parameter: Int) -> String {
         "_swiftTLADomain_\(method.filter { $0 != "`" })_\(parameter)"
     }
@@ -323,20 +374,67 @@ package struct StructModelSyntax {
             }
             """]
         }
+        let settingNames = Set(settings.map(\.name))
+        let settingParameters = settings.compactMap { setting in
+            setting.binding.typeAnnotation.map { "`\(setting.name)`: \($0.type.trimmedDescription)" }
+        }.joined(separator: ", ")
+        // A fairness promise for each value is made before any state exists: a fair action's and a process family's
+        // domains are also written as static methods of the settings, which a domain may read and nothing else may.
+        func fixed(_ name: String, _ parameter: Parameter) -> [String] {
+            guard let domain = parameter.domain else { return [] }
+            let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
+                constantNames.contains(reference.baseName.sourceIdentifierName) ? "Self.\(reference.trimmedDescription)" : nil
+            }
+            let property = Gate.modelPropertyName(in: domain, model: typeName).map { name in
+                settingNames.contains(Name.unescaped(name.text)) ? "`\(Name.unescaped(name.text))`" : "self." + name.text
+            }
+            let values = property ?? constant ?? domain.trimmedDescription
+            return ["""
+            static func \(Self.fixedDomainFunctionName(name))(\(settingParameters)) -> [\(parameter.type.trimmedDescription)] {
+                SwiftTLA._authoredDomain(\(values))
+            }
+            """]
+        }
         var functions = actions.filter { !$0.isProcessTurn }.flatMap { action in
-            action.parameters.indices.flatMap {
-                function(Self.domainFunctionName(method: action.swiftName, parameter: $0), action.parameters[$0])
+            let fair = action.function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Fair" }
+            return action.parameters.indices.flatMap {
+                let name = Self.domainFunctionName(method: action.swiftName, parameter: $0)
+                return function(name, action.parameters[$0]) + (fair ? fixed(name, action.parameters[$0]) : [])
             }
         }
         for process in processes {
             guard let parameter = process.parameter else { continue }
-            functions += function(GeneratedSurface.AuthoredStruct.processDomainFunctionName + process.position.suffix, parameter)
+            let name = GeneratedSurface.AuthoredStruct.processDomainFunctionName + process.position.suffix
+            functions += function(name, parameter) + fixed(name, parameter)
         }
         // A `@Temporal` method is one claim for each value of its `@In` parameters.
         for property in properties {
             guard let method = property.temporalMethod else { continue }
             functions += property.parameters.indices.flatMap {
                 function(Self.domainFunctionName(method: method, parameter: $0), property.parameters[$0])
+            }
+        }
+        // A setting's `@In(values)` is read without a state: one static test the configuration's validation calls.
+        for setting in settings {
+            guard let domain = Self.settingDomain(setting), let type = setting.binding.typeAnnotation?.type else { continue }
+            let membership = Self.subsetsMembers(of: domain).map { "_swiftTLAValue.isSubset(of: \($0))" }
+                ?? "(\(domain.trimmedDescription)).contains(_swiftTLAValue)"
+            functions.append("""
+            static func \(Self.settingDomainFunctionName(setting.name))(contains _swiftTLAValue: \(type.trimmedDescription)) -> Swift.Bool {
+                \(membership)
+            }
+            """)
+        }
+        // A fairness rule's `on:` and `preserving:` values, read on the state as the author wrote them in the rule.
+        for property in properties where property.role == .fairness && property.declaration.is(VariableDeclSyntax.self) {
+            guard let call = Gate.FairnessSelection.call(in: property.body) else { continue }
+            for argument in call.arguments {
+                guard let label = argument.label?.text, label == "on" || label == "preserving" else { continue }
+                functions.append("""
+                var \(Self.fairnessValueName(property.check.name.unescapedSwift, label: label)): Swift.AnyHashable {
+                    Swift.AnyHashable(\(argument.expression.trimmedDescription))
+                }
+                """)
             }
         }
         // A claim per id over `TotalMap(keys: ids)` is one claim for each of the author's ids.
