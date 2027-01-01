@@ -215,7 +215,7 @@ extension EnumEncodingTests {
     func rawStringAliasesNeedOneCanonicalRepresentative(_ members: String) {
         let result = Gate.check(source: #"""
             @TLAModel struct Light {
-                enum Mode: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+                enum Mode: String, CaseIterable, FiniteTLAValueDomain {
                     case on = "e\u{301}", off, alias = "é"
                     static var defaultValue: Self { .on }
                     \#(members)
@@ -233,7 +233,7 @@ extension EnumEncodingTests {
     func integerEnumMetadataCannotChangeItsValues(_ members: String) {
         let result = Gate.check(source: """
             @TLAModel struct Numbers {
-                enum Number: Int, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+                enum Number: Int, CaseIterable, FiniteTLAValueDomain {
                     case a, b
                     \(members)
                 }

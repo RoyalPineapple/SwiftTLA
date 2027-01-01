@@ -81,7 +81,7 @@ package struct ReceiverValueRequirements {
         var protocols: [String] = []
         if !values.isEmpty {
             if declaration.is(StructDeclSyntax.self) { protocols += ["SwiftTLA.FormalRecordValue", "SwiftTLA.TLAValueType"] }
-            protocols += ["SwiftTLA.TLAValueConvertible", "SwiftTLA.TypedExpression", "SwiftTLA.StateExprConvertible"]
+            protocols += ["SwiftTLA.TLAValueConvertible"]
             if !inherited.contains("Hashable") {
                 protocols += ["Swift.Hashable", "Swift.Equatable"]
             }

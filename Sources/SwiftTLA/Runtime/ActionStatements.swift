@@ -343,11 +343,6 @@ extension Array where Element: Hashable & Sendable {
     }
 }
 
-extension Array.UnboundedDomain: TypedExpression, StateExprConvertible where Element: TLAValueType {
-    public var expr: Expr<SetExpr<[Element]>> { Sequences(of: alphabet) }
-    public var stateExpr: StateExpr { expr.stateExpr }
-}
-
 /// The outcome of one atomic turn inside a process. Pending commits the turn and keeps
 /// its position. A pending turn that changes nothing (no field, no output, no send) is no
 /// turn at all: the process waits there. Completion commits and supplies the value to the

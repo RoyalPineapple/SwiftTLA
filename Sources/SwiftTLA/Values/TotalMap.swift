@@ -107,7 +107,7 @@ extension TotalMap: CustomStringConvertible {
 
 extension TotalMap: FormalDictionaryValue where Key: TLAValueType, Value: TLAValueType {}
 
-extension TotalMap: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
+extension TotalMap: TLAValueType, TLAValueConvertible
 where Key: TLAValueType, Value: TLAValueType {
     /// The map with no keys, the function on the empty set.
     public static var defaultValue: Self { Self(storage: [:]) }

@@ -15,7 +15,7 @@ public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLADeclarationPlugin
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "RecordValueMacro")
 
 @attached(extension, conformances: _GeneratedRecordValue,
-          FormalRecordValue, TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable,
+          FormalRecordValue, TLAValueType, TLAValueConvertible, Swift.Hashable, Swift.Equatable,
           names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalRecordFieldName),
           named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind), named(==))
 public macro _TLAReceiverRecordValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "RecordValueMacro")
@@ -25,7 +25,7 @@ public macro _TLAReceiverRecordValue() = #externalMacro(module: "SwiftTLADeclara
 public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
 
 @attached(extension, conformances: TLAValueType,
-          TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable,
+          TLAValueConvertible, Swift.Hashable, Swift.Equatable,
           names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))
 public macro _TLAReceiverVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
 
@@ -42,5 +42,5 @@ public macro TLAShared() = #externalMacro(module: "SwiftTLADeclarationPlugin", t
 
 /// Makes authored Swift helper functions available to models that import the library.
 @attached(member, names: arbitrary)
-@attached(extension, conformances: TLALinked, names: named(tlaSwiftName), named(tlaLinkage))
+@attached(extension, conformances: TLALinked, names: named(tlaSwiftName), named(tlaSource))
 public macro TLALibrary() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "LibraryMacro")

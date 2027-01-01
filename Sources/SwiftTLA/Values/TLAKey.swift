@@ -70,11 +70,3 @@ public struct ModelValue: TLAKey, CustomStringConvertible {
         self.name = name
     }
 }
-
-extension TLAKey {
-    /// Every value of this key type: the model's `CONSTANT` set of keys, named after its type parameter.
-    /// Generated code spells the domain of a key-typed configuration input with it.
-    public static func all(named parameter: String) -> Expr<Set<Self>> {
-        Expr(.typeParameterValues(parameter))
-    }
-}

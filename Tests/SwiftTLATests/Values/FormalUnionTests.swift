@@ -52,7 +52,7 @@ struct RecordUnionFieldModel {
 
 struct FormalUnionTests {
     @Test("An ordinary record selects the enum case without a contextual result type")
-    func distinguishConcreteAndSymbolicValues() {
+    func wrapsEitherCase() {
         typealias Token = RecordUnionFieldModel.Token
         typealias Message = OneOf<Token, Token>
         let token = Token(type: "tk", q: 2)
@@ -60,8 +60,6 @@ struct FormalUnionTests {
         let second = Message.second(token)
         #expect(first.firstValue == token)
         #expect(second.secondValue == token)
-        let expression = Message.first(token.expr)
-        #expect(expression.stateExpr == token.stateExpr)
     }
 
     @Test("Formal set membership follows the encoded value across union alternatives")
@@ -84,20 +82,20 @@ struct FormalUnionTests {
 
     @Test("a formal union keeps untagged values and decodes either declared shape")
     func formalUnionRoundTrips() {
-        guard case .first(.first)? = OneOf<UnionMember, SetExpr<UnionMember>>(
+        guard case .first(.first)? = OneOf<UnionMember, Set<UnionMember>>(
             formalValue: .string("first")
         ) else {
             Issue.record("A member must decode as the first declared union shape.")
             return
         }
-        guard case .second(let values)? = OneOf<UnionMember, SetExpr<UnionMember>>(
+        guard case .second(let values)? = OneOf<UnionMember, Set<UnionMember>>(
             formalValue: .set([.string("second")])
         ) else {
             Issue.record("A set must decode as the second declared union shape.")
             return
         }
-        #expect(values.elements == [.second])
-        #expect(OneOf<UnionMember, SetExpr<UnionMember>>(formalValue: .int(1)) == nil)
+        #expect(values == [.second])
+        #expect(OneOf<UnionMember, Set<UnionMember>>(formalValue: .int(1)) == nil)
     }
 
     @Test("record-union field guards distinguish alternatives in generated execution")

@@ -31,7 +31,6 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
     case integer(Int)
     case boolean(Bool)
     case string(String)
-    case controlLocation(ControlLocationID)
     case set(Set<CompiledValue>)
     case tuple([CompiledValue])
     case record(CompiledRecord)
@@ -44,7 +43,6 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         case (.boolean(let a), .boolean(let b)): a == b
         case (.string(let a), .string(let b)), (.constant(let a), .constant(let b)):
             FormalStringIdentity.equal(a, b)
-        case (.controlLocation(let a), .controlLocation(let b)): a == b
         case (.set(let a), .set(let b)): a == b
         case (.tuple(let a), .tuple(let b)): a == b
         case (.record(let a), .record(let b)): a == b
@@ -59,7 +57,6 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         case .integer(let value): hasher.combine(value)
         case .boolean(let value): hasher.combine(value)
         case .string(let value), .constant(let value): FormalStringIdentity.hash(value, into: &hasher)
-        case .controlLocation(let value): hasher.combine(value)
         case .set(let values): hasher.combine(values)
         case .tuple(let values): hasher.combine(values)
         case .record(let value): hasher.combine(value)
@@ -81,7 +78,7 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
             case .function(let entries):
                 pending.append(contentsOf: entries.keys)
                 pending.append(contentsOf: entries.values)
-            case .integer, .boolean, .string, .controlLocation: break
+            case .integer, .boolean, .string: break
             }
         }
         return names
@@ -101,7 +98,6 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         case (.boolean(let left), .boolean(let right)): return left == right
         case (.string(let left), .string(let right)), (.constant(let left), .constant(let right)):
             return FormalStringIdentity.equal(left, right)
-        case (.controlLocation(let left), .controlLocation(let right)): return left == right
         case (.set(let left), .set(let right)):
             return left.allSatisfy { value in right.contains { value.formallyEquals($0) } }
                 && right.allSatisfy { value in left.contains { value.formallyEquals($0) } }
@@ -148,7 +144,7 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
     package func contains(_ value: CompiledValue) -> Bool {
         if self == value { return true }
         switch self {
-        case .integer, .boolean, .string, .controlLocation, .constant:
+        case .integer, .boolean, .string, .constant:
             return false
         case .set(let values):
             return values.contains { $0.contains(value) }
@@ -177,8 +173,6 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
             return lhs == false && rhs == true
         case (.string(let lhs), .string(let rhs)):
             return FormalStringIdentity.less(lhs, rhs)
-        case (.controlLocation(let lhs), .controlLocation(let rhs)):
-            return lhs.ordinal < rhs.ordinal
         case (.set(let lhs), .set(let rhs)):
             return Self.sorted(lhs).lexicographicallyPrecedes(Self.sorted(rhs))
         case (.tuple(let lhs), .tuple(let rhs)):
@@ -201,12 +195,11 @@ package indirect enum CompiledValue: Hashable, Sendable, Comparable {
         case .integer: 0
         case .boolean: 1
         case .string: 2
-        case .controlLocation: 3
-        case .set: 4
-        case .tuple: 5
-        case .record: 6
-        case .function: 7
-        case .constant: 8
+        case .set: 3
+        case .tuple: 4
+        case .record: 5
+        case .function: 6
+        case .constant: 7
         }
     }
 }

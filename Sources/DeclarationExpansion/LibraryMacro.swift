@@ -4,7 +4,6 @@ import SwiftSyntaxMacros
 import SwiftTLACompilerSupport
 
 /// Keep the same authored helpers and nested types in the plugin and the engine generator.
-/// The linked formal module provides the stored declarations separately.
 package func librarySource(of library: EnumDeclSyntax) -> String {
     librarySyntax(of: library).trimmedDescription
 }
@@ -23,7 +22,7 @@ package func libraryDeclaration(_ declaration: some DeclGroupSyntax) throws -> E
     return library
 }
 
-/// Supplies a linked library's helper declarations and typed expressions to the model compiler.
+/// Supplies a linked library's helper declarations to the model compiler and the gate.
 public protocol LibraryExpansion: MemberMacro, ExtensionMacro {}
 
 extension LibraryExpansion {
@@ -32,14 +31,8 @@ extension LibraryExpansion {
         conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let library = try libraryDeclaration(declaration)
-        let name = library.name.sourceIdentifierName
         let source = StringLiteralExprSyntax(content: librarySource(of: library))
-        let overloads = HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members)
-            .filter { function in
-                !function.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) }
-            }
-            .compactMap { HelperFunctionSyntax.modelExpressionOverload($0, library: name) }
-        return ["private static let _tlaSource: Swift.String = \(source)"] + overloads
+        return ["private static let _tlaSource: Swift.String = \(source)"]
     }
 
     public static func expansion(
@@ -52,7 +45,7 @@ extension LibraryExpansion {
         return [try ExtensionDeclSyntax("""
         extension \(type.trimmed): SwiftTLA.TLALinked {
             \(raw: access)static var tlaSwiftName: Swift.String { \(literal: library.name.sourceIdentifierName) }
-            \(raw: access)static var tlaLinkage: SwiftTLA.TLALinkage { .librarySource(_tlaSource) }
+            \(raw: access)static var tlaSource: Swift.String { _tlaSource }
         }
         """)]
     }

@@ -41,17 +41,6 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
         }
     }
 
-    /// Lifts a symbolic value into the first formal alternative.
-    @_disfavoredOverload
-    public static func first(_ value: some TypedExpression<First>) -> Expr<Self> {
-        Expr(value.stateExpr)
-    }
-
-    /// Lifts a symbolic value into the second formal alternative.
-    @_disfavoredOverload
-    public static func second(_ value: some TypedExpression<Second>) -> Expr<Self> {
-        Expr(value.stateExpr)
-    }
 }
 
 // Written out rather than synthesized so a client module can specialise them: the same case and
@@ -109,12 +98,4 @@ extension OneOf {
 extension OneOf: _NativeSetIdentity, FormalCollectionElement {
     @inlinable public static func equal(_ lhs: Self, _ rhs: Self) -> Bool { _formallyEqual(lhs, rhs) }
     @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) { _formalHash(value, into: &hasher) }
-}
-
-extension TypedExpression {
-    /// Checks that the formal value has the requested shape before exposing it
-    /// through a typed expression. A mismatched value fails during execution.
-    public func assuming<Expected: TLAValueType>(_ type: Expected.Type) -> Expr<Expected> {
-        Expr<Expected>(.assertView(stateExpr, Expected.formalValueShape))
-    }
 }

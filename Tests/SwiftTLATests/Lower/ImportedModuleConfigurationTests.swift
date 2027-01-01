@@ -14,14 +14,14 @@ struct ImportedModuleConfigurationTests {
         let raw = TLAValue.record(TLARecord([
             .init("shift", .int(1)), .init("seq", .function([.int(0): .int(7)]))
         ]))
-        let rotation = try #require(ZSequences.Rotation<Int>(formalValue: raw))
+        let rotation = try #require(ZeroBasedSequenceOperators.Rotation<Int>(formalValue: raw))
         #expect(rotation.shift == 1)
         #expect(rotation.seq.tlaValue == .function([.int(0): .int(7)]))
         #expect(rotation.tlaValue == raw)
-        #expect(ZSequences.Rotation<Int>(formalValue: .record(TLARecord([
+        #expect(ZeroBasedSequenceOperators.Rotation<Int>(formalValue: .record(TLARecord([
             .init("shift", .int(1)), .init("seq", .bool(false))
         ]))) == nil)
-        #expect(ZSequences.Rotation<Int>(formalValue: .record(TLARecord([
+        #expect(ZeroBasedSequenceOperators.Rotation<Int>(formalValue: .record(TLARecord([
             .init("shift", .int(1))
         ]))) == nil)
     }

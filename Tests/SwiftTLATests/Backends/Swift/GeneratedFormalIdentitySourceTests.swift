@@ -114,7 +114,7 @@ struct GeneratedFormalIdentitySourceTests {
 
 @TLAModel
 public struct FormalAliasStateModel {
-    public enum Status: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+    public enum Status: String, CaseIterable, FiniteTLAValueDomain {
         case on = "e\u{301}", off, alias = "é"
 
         public static var defaultValue: Self { .on }

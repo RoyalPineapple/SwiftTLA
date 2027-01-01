@@ -18,8 +18,7 @@ struct RecordFieldAssignmentTests {
             """, writes: [
                 ("packet.count = true", ["cannot assign value of type 'Bool' to type 'Int'"]),
                 ("packet.ready = packet.count", ["type 'Int' cannot be used as a boolean"]),
-                ("packet.missing = 1", ["has no member 'missing'"]),
-                ("packet.expr.count = 1", ["cannot assign", "'expr' is a get-only property"])
+                ("packet.missing = 1", ["has no member 'missing'"])
             ])
     }
 

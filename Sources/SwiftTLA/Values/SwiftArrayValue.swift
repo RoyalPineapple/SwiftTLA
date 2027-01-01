@@ -1,4 +1,4 @@
-extension Array: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Element: TLAValueType {
+extension Array: TLAValueType, TLAValueConvertible where Element: TLAValueType {
     public static var defaultValue: Self { [] }
     public static var formalValueShape: FormalValueShape { .sequence(Element.formalValueShape) }
     public var sourceIssue: SourceModelIssue? { lazy.compactMap(\.sourceIssue).first }
@@ -33,5 +33,3 @@ extension Array: _NativeSetIdentity, FormalCollectionElement where Element: Form
         for element in value { Element.hash(element, into: &hasher) }
     }
 }
-
-extension Array: FormalTupleValue, FormalSequenceValue where Element: TLAValueType {}
