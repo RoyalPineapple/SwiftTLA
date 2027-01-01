@@ -107,7 +107,7 @@ extension SwiftEmitter {
             \(configurationComparison)
         }
         """)
-        let stateDisplayNames = try api.variables.map { variable in
+        let stateDisplayNames = api.variables.map { variable in
             let field = checked.fields[variable.id.index]
             return "\\Self.\(variable.swiftIdentifier): \(String(reflecting: field.name.displayLabel ?? field.name.unescapedSwift))"
         }.joined(separator: ",\n")
