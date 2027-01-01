@@ -45,8 +45,8 @@ struct SoloDonePositionTests {
             try projection.restore(in: &restored)
             #expect(restored == ["position": .string(label), "value": .int(value)])
             let trace = try projection.traceBindings(["position": label, "value": value], at: index)
+            #expect(Set(trace.keys) == ["position", "value"])
             #expect(trace["position"] as? String == nativeLabel)
-            #expect(trace["position"] == nil)
             #expect(trace["value"] as? Int == value)
         }
         let finished = machine.snapshot

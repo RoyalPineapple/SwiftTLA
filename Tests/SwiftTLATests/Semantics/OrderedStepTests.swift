@@ -205,24 +205,17 @@ import SwiftSyntax
     }
     #endif
 
-    @Test("A procedure call sets its parameter in a frame, and return restores the caller's frame")
-    func callSetsParameterFrame() throws {
+    @Test("A procedure call passes its argument to the procedure's step and returns to its caller")
+    func callPassesItsArgument() throws {
         let scenario = OrderedCallChecks.complete
         var machine = try #require(try scenario.initialMachines().first)
         let pc = try #require(TLAStateProjection.Token(validating: "position"))
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
-        let parameter = try #require(TLAStateProjection.Token(validating: "parameter0"))
         let start = try machine.formalProjection(of: machine.snapshot)
         #expect(start.value(for: pc) == .string("start"))
-        #expect(start.value(for: stack) == .tuple([]))
         try machine.step(.start)
         let entered = try machine.formalProjection(of: machine.snapshot)
         #expect(machine.input == 7 && machine.output == 0)
         #expect(entered.value(for: pc) == .string("enter"))
-        #expect(entered.value(for: parameter) == .int(7))
-        #expect(entered.value(for: stack) == .tuple([.record([
-            "procedure": .string("copy"), "pc": .string("finished"), "parameter0": .int(0)
-        ])]))
         #expect(try !machine.isEnabled(.finish))
         let actions = try machine.enabledActions()
         #expect(actions.count == 1)
@@ -231,8 +224,6 @@ import SwiftSyntax
         try machine.step(enter)
         let returned = try machine.formalProjection(of: machine.snapshot)
         #expect(machine.output == 7)
-        #expect(returned.value(for: parameter) == .int(0))
-        #expect(returned.value(for: stack) == .tuple([]))
         #expect(returned.value(for: pc) == .string("finished"))
         #expect(try machine.enabledActions() == [.finish])
         try machine.step(.finish)

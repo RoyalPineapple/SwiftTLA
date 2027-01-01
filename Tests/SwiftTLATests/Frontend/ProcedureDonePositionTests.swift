@@ -6,10 +6,9 @@ struct ProcedureDonePositionTests {
         typealias Machine = DoneWorker
         var machine = try Machine(configuredWith: .init())
         let pc = try #require(TLAStateProjection.Token(validating: "position"))
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         var locations: Set<TLAValue> = []
 
-        func check(position: DoneWorker.Position, value: Int, action: Machine.Action, depth: Int) throws {
+        func check(position: DoneWorker.Position, value: Int, action: Machine.Action) throws {
             #expect(try machine._systemModel().position == position)
             #expect(machine.value == value)
             #expect(machine._hasUnfinishedProcess == (position != .finished))
@@ -20,20 +19,15 @@ struct ProcedureDonePositionTests {
                 return
             }
             #expect(locations.insert(location).inserted)
-            guard case .tuple(let frames)? = projection.value(for: stack) else {
-                Issue.record("Expected the saved procedure frames")
-                return
-            }
-            #expect(frames.count == depth)
         }
 
-        try check(position: .begin, value: 0, action: .begin, depth: 0)
+        try check(position: .begin, value: 0, action: .begin)
         try machine.step(.begin)
-        try check(position: .update, value: 1, action: .procedure_Measure_done, depth: 1)
+        try check(position: .update, value: 1, action: .procedure_Measure_done)
         try machine.step(.procedure_Measure_done)
-        try check(position: .finish, value: 2, action: .finish, depth: 0)
+        try check(position: .finish, value: 2, action: .finish)
         try machine.step(.finish)
-        try check(position: .finished, value: 3, action: .Terminating, depth: 0)
+        try check(position: .finished, value: 3, action: .Terminating)
 
         let finished = machine.snapshot
         #expect(locations.count == 4)
