@@ -613,13 +613,13 @@ struct Replay {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _occurrences_1: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _occurrences_0: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`recorded`(occurrences: _occurrences_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`recorded`(occurrences: _occurrences_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -630,13 +630,13 @@ struct Replay {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, ___binder_4_1_7_0_4_0_1_0_s0_26: Trace, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _trace_0: Trace, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`replay`(trace: ___binder_4_1_7_0_4_0_1_0_s0_26, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`replay`(trace: _trace_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -664,13 +664,13 @@ struct Replay {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _taken_74: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _taken_0: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`stepped`(taken: _taken_74, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`stepped`(taken: _taken_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -702,12 +702,12 @@ struct Replay {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .recorded(occurrences: let _occurrences_1):
-            return FormalActionCall(name: "recorded", arguments: [try SwiftTLA._nativeFormalArgument(_occurrences_1, { value, out in
+            case .recorded(occurrences: let _occurrences_0):
+            return FormalActionCall(name: "recorded", arguments: [try SwiftTLA._nativeFormalArgument(_occurrences_0, { value, out in
                             try out.integer(value)
                         })])
-        case .replay(trace: let ___binder_4_1_7_0_4_0_1_0_s0_26):
-            return FormalActionCall(name: "replay", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_7_0_4_0_1_0_s0_26, { value, out in
+        case .replay(trace: let _trace_0):
+            return FormalActionCall(name: "replay", arguments: [try SwiftTLA._nativeFormalArgument(_trace_0, { value, out in
                             try out.record(Replay._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -729,8 +729,8 @@ struct Replay {
                         })])
         case .retire:
             return FormalActionCall(name: "retire", arguments: [])
-        case .stepped(taken: let _taken_74):
-            return FormalActionCall(name: "stepped", arguments: [try SwiftTLA._nativeFormalArgument(_taken_74, { value, out in
+        case .stepped(taken: let _taken_0):
+            return FormalActionCall(name: "stepped", arguments: [try SwiftTLA._nativeFormalArgument(_taken_0, { value, out in
                             try out.boolean(value)
                         })])
         }
@@ -744,7 +744,7 @@ struct Replay {
         case .recorded:
             ["occurrences"]
         case .replay:
-            ["__binder_4_1_7_0_4_0_1_0_s0"]
+            ["trace"]
         case .retire:
             []
         case .stepped:
@@ -755,14 +755,14 @@ struct Replay {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .recorded(occurrences: let _occurrences_1):
-        return try Self._visitSuccessors0(from: self, _occurrences_1: _occurrences_1, resuming: _cursor, visit)
-        case .replay(trace: let ___binder_4_1_7_0_4_0_1_0_s0_26):
-            return try Self._visitSuccessors1(from: self, ___binder_4_1_7_0_4_0_1_0_s0_26: ___binder_4_1_7_0_4_0_1_0_s0_26, resuming: _cursor, visit)
+            case .recorded(occurrences: let _occurrences_0):
+        return try Self._visitSuccessors0(from: self, _occurrences_0: _occurrences_0, resuming: _cursor, visit)
+        case .replay(trace: let _trace_0):
+            return try Self._visitSuccessors1(from: self, _trace_0: _trace_0, resuming: _cursor, visit)
         case .retire:
             return try Self._visitSuccessors2(from: self, resuming: _cursor, visit)
-        case .stepped(taken: let _taken_74):
-            return try Self._visitSuccessors3(from: self, _taken_74: _taken_74, resuming: _cursor, visit)
+        case .stepped(taken: let _taken_0):
+            return try Self._visitSuccessors3(from: self, _taken_0: _taken_0, resuming: _cursor, visit)
         }
     }
 
@@ -1165,23 +1165,23 @@ struct Replay {
                                 on _load: @autoclosure () throws -> Replay,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .recorded(occurrences: let _occurrences_1):
+        case .recorded(occurrences: let _occurrences_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_recorded_0(contains: _occurrences_1) else {
+            guard _model._swiftTLADomain_recorded_0(contains: _occurrences_0) else {
                 _refusals?.record("occurrences is not one of its @In values")
                 return false
             }
             return true
-        case .replay(trace: let ___binder_4_1_7_0_4_0_1_0_s0_26):
+        case .replay(trace: let _trace_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_replay_0(contains: ___binder_4_1_7_0_4_0_1_0_s0_26) else {
+            guard _model._swiftTLADomain_replay_0(contains: _trace_0) else {
                 _refusals?.record("trace is not one of its @In values")
                 return false
             }
             return true
-        case .stepped(taken: let _taken_74):
+        case .stepped(taken: let _taken_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_stepped_0(contains: _taken_74) else {
+            guard _model._swiftTLADomain_stepped_0(contains: _taken_0) else {
                 _refusals?.record("taken is not one of its @In values")
                 return false
             }
@@ -1193,14 +1193,14 @@ struct Replay {
 
     fileprivate static func _visitActionCandidates(model _model: Replay, _ visit: (Action) throws -> Void) throws {
         do {
-            for _occurrences_1 in _model._swiftTLADomain_recorded_0() {
-                try visit(.recorded(occurrences: _occurrences_1))
+            for _occurrences_0 in _model._swiftTLADomain_recorded_0() {
+                try visit(.recorded(occurrences: _occurrences_0))
             }
         }
 
         do {
-            for ___binder_4_1_7_0_4_0_1_0_s0_26 in _model._swiftTLADomain_replay_0() {
-                try visit(.replay(trace: ___binder_4_1_7_0_4_0_1_0_s0_26))
+            for _trace_0 in _model._swiftTLADomain_replay_0() {
+                try visit(.replay(trace: _trace_0))
             }
         }
 
@@ -1209,8 +1209,8 @@ struct Replay {
         }
 
         do {
-            for _taken_74 in _model._swiftTLADomain_stepped_0() {
-                try visit(.stepped(taken: _taken_74))
+            for _taken_0 in _model._swiftTLADomain_stepped_0() {
+                try visit(.stepped(taken: _taken_0))
             }
         }
 
@@ -1484,7 +1484,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("a7074f860b854f24316828a509b2eb6df740f1b1d20edfefcc858df278b69b15", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fa0766dbaece47d7ccf51710cbc105ffe12897bce4bca46db00cf89157575ff4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACheckedModel
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
-/// The report is a function of the compiled program. The generated code carries none of it.
+/// The report is a function of the checked model. The generated code carries none of it.
 package struct MachineExecutionReport: Hashable, Sendable {
     /// How `runToCompletion(maximumSteps:)` takes a step.
     package enum RunStep: Hashable, Sendable {
@@ -66,7 +66,7 @@ enum RunToCompletionSupport {
 /// of a model that keeps one in State.
 struct RunToCompletionPlan {
     /// The field that says where the algorithm stands.
-    let counter: VariableID
+    let counter: FieldID
     /// The case of the place where the algorithm has ended.
     let end: Int
     /// The action taken at each case.
@@ -78,21 +78,19 @@ struct RunToCompletionPlan {
 extension SwiftEmitter {
     func executionReport() -> MachineExecutionReport {
         let support = runToCompletionSupport()
-        let actions = program.behavior.actions.map { action -> MachineExecutionReport.Action in
+        let actions = model.api.actions.map { action -> MachineExecutionReport.Action in
             var run: MachineExecutionReport.RunStep?
-            if case .plan(let plan) = support, let step = plan.steps.values.first(where: { $0.compiledAction == action.id }) {
+            if case .plan(let plan) = support, plan.steps.values.contains(where: { $0.step == action.step }) {
                 // A step of the author's method: the run holds the struct, or sends the action.
-                run = inPlaceTurn(step, plan: plan) == nil ? .send : .authoredInPlace
+                run = inPlaceTurn(action, plan: plan) == nil ? .send : .authoredInPlace
             }
-            return .init(name: actionName(action.id), run: run)
+            return .init(name: action.name, run: run)
         }
         switch support {
         case .plan: return .init(actions: actions, runToCompletion: .available)
         case .unavailable(let reason): return .init(actions: actions, runToCompletion: .unavailable(reason))
         }
     }
-
-    private func actionName(_ id: SwiftTLA.ActionID) -> String { program[id].declaration.name }
 
     /// The case of `pc` that `action` starts at: its first statement is `try #when(pc == .place)`. The action that ends
     /// the algorithm is that test alone.
@@ -106,21 +104,21 @@ extension SwiftEmitter {
 
     /// One process, or a `pc` enum in State whose every action starts by testing it, has one next step at each place.
     func runToCompletionSupport() -> RunToCompletionSupport {
-        let counter: VariableID
+        let counter: FieldID
         let locations: [(index: Int, pattern: String, label: String)]
-        var entries: [SwiftTLA.ActionID: Int] = [:]
+        var entries: [GeneratedMachineAPI.Action.Step: Int] = [:]
         var end: Int?
         func pattern(_ name: String) -> String { ".`\(Name.unescaped(name))`" }
         if let process = authoredProcesses.first {
             guard authoredProcesses.count == 1, process.family == nil else { return .unavailable(.controlLocationPerProcess) }
             guard let position = self.counter(of: 0) else { return .unavailable(.noControlLocation) }
-            counter = position.id
+            counter = position
             let cases = process.positions.cases
             locations = cases.indices.map { ($0, pattern(cases[$0].name), cases[$0].text) }
             // A checked turn names its own case. Never infer one for an independent input from its body.
-            for (index, turn) in model.processTurnActions[0].enumerated() { entries[turn.compiledAction] = index }
-            for action in model.api.actions where program[action.compiledAction].isTermination {
-                entries[action.compiledAction] = cases.count - 1
+            for (index, turn) in model.processTurnActions[0].enumerated() { entries[turn.step] = index }
+            for action in model.api.actions where action.isTermination {
+                entries[action.step] = cases.count - 1
                 end = end == nil ? cases.count - 1 : -1
             }
         } else {
@@ -135,28 +133,28 @@ extension SwiftEmitter {
             for action in checked.actions {
                 let method = Name.unescaped(action.name.swift)
                 let terminal = method == CompilerControlSymbol.terminatingAction.rawValue
-                guard let api = model.api.actions.first(where: { authoredMethod(of: $0.compiledAction)?.name == method }) else {
+                guard let api = model.api.actions.first(where: { authoredMethod(of: $0.step)?.name == method }) else {
                     continue
                 }
                 guard let entry = controlEntry(of: action, counter: FieldID(index), terminal: terminal) else {
-                    return .unavailable(.actionOutsideControl(actionName(api.compiledAction)))
+                    return .unavailable(.actionOutsideControl(api.name))
                 }
-                entries[api.compiledAction] = entry
+                entries[api.step] = entry
                 if terminal { end = end == nil ? entry : -1 }
             }
         }
         var steps: [Int: GeneratedMachineAPI.Action] = [:]
         var owners: [Int: String] = [:]
         for api in model.api.actions {
-            let name = actionName(api.compiledAction)
-            guard let location = entries[api.compiledAction], let entry = locations.first(where: { $0.index == location }) else {
+            let name = api.name
+            guard let location = entries[api.step], let entry = locations.first(where: { $0.index == location }) else {
                 return .unavailable(.actionOutsideControl(name))
             }
             if let owner = owners[location] {
                 return .unavailable(.sharedControlLocation(location: entry.label, actions: [owner, name]))
             }
             owners[location] = name
-            guard program[api.compiledAction].bindings.isEmpty else { return .unavailable(.actionTakesPayload(name)) }
+            guard api.bindings.isEmpty else { return .unavailable(.actionTakesPayload(name)) }
             if location != end { steps[location] = api }
         }
         guard let end else { return .unavailable(.noTermination) }
@@ -245,20 +243,20 @@ extension SwiftEmitter {
     func authoredRunHolds(_ plan: RunToCompletionPlan) -> Bool {
         guard let authored = model.surface.authoredStruct,
               authored.processes.first?.plan?.storesFrames != true,
-              plan.steps.values.allSatisfy({ authoredMethod(of: $0.compiledAction) != nil }) else { return false }
+              plan.steps.values.allSatisfy({ authoredMethod(of: $0.step) != nil }) else { return false }
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
         return authored.processes.isEmpty == counterInState
-            && program.layout.variables.allSatisfy { stateMemberNames[$0.id] != nil || $0.id == plan.counter }
+            && program.layout.variables.allSatisfy { isAuthoredState($0.id) || model.field(of: $0.id) == plan.counter }
     }
 
     /// How the run takes `step` on the author's struct it holds, or nil when the step runs on a copy through `send`:
     /// it can refuse or throw after it writes, it makes a choice, it takes an argument, or it asks `isEnabled`.
     func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
-              let (name, labels, place) = authoredMethod(of: step.compiledAction), labels.isEmpty,
+              let (name, labels, place) = authoredMethod(of: step.step), labels.isEmpty,
               authored.inPlaceSteps.contains(name) || authored.pickingSteps.contains(name),
-              !asksEnabledness(step.compiledAction) else { return nil }
+              !asksEnabledness(step) else { return nil }
         let picks = !authored.inPlaceSteps.contains(name)
         if let process = authored.processes.first {
             guard let place, place.process == 0 else { return nil }

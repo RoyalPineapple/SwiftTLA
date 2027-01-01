@@ -1,4 +1,5 @@
 import SwiftTLA
+import typealias SwiftTLACheckedModel.FieldID
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import struct SwiftTLAExport.FormalNames
@@ -25,6 +26,9 @@ extension MacroCompilation {
         }
         return field.map { formalNames.fields[$0].text } ?? layout.formalName
     }
+
+    /// The exported name of checked field `field`.
+    package func formalName(of field: FieldID) -> String { formalNames.fields[field.index].text }
 
     /// The exported name of a configuration parameter: the checked setting with the same Swift name.
     package func formalName(of parameter: CompiledParameterLayout) throws -> String {
@@ -81,4 +85,20 @@ extension MacroCompilation {
     }
 
     private func authored(_ name: Name) -> String { name.tla ?? name.unescapedSwift }
+}
+
+extension MacroCompilation {
+    /// The exported operator of one of the machine's steps: its checked action's, or `Terminating` for the end step.
+    package func formalName(of action: GeneratedMachineAPI.Action) throws -> String {
+        switch action.step {
+        case .checked(let index): return formalNames.actions[index].text
+        case .terminating:
+            guard let terminating = formalNames.terminating else {
+                throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .validation, path: "actions.\(action.name)",
+                    expected: "a Terminating step in the export", actual: "an end step the export does not write",
+                    nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
+            }
+            return terminating.text
+        }
+    }
 }

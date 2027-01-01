@@ -1290,23 +1290,23 @@ struct LassoSearch {
     fileprivate static func _visitActionCandidates(model _model: LassoSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
             for _input_0 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_31_0_4_0_1_1_s0_1 in ([] as [[Set<Int>]]) {
-                    for ___binder_4_1_31_0_4_0_1_2_s0_2 in ([] as [LassoRegion]) {
-                        try visit(.find(input: _input_0, groups: ___binder_4_1_31_0_4_0_1_1_s0_1, region: ___binder_4_1_31_0_4_0_1_2_s0_2))
+                for _groups_1 in ([] as [[Set<Int>]]) {
+                    for _region_2 in ([] as [LassoRegion]) {
+                        try visit(.find(input: _input_0, groups: _groups_1, region: _region_2))
                     }
                 }
             }
         }
 
         do {
-            for _input_3 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_32_0_4_0_1_1_s0_4 in ([] as [[Set<Int>]]) {
-                    for ___binder_4_1_32_0_4_0_1_2_s0_5 in ([] as [LassoRegion]) {
-                        for _queue_6 in ([] as [[Int]]) {
-                            for _ends_7 in ([] as [[Int]]) {
-                                for _parent_8 in ([] as [[Int]]) {
-                                    for _via_9 in ([] as [[Int]]) {
-                                        try visit(.reuse(input: _input_3, groups: ___binder_4_1_32_0_4_0_1_1_s0_4, region: ___binder_4_1_32_0_4_0_1_2_s0_5, queue: _queue_6, ends: _ends_7, parent: _parent_8, via: _via_9))
+            for _input_0 in ([] as [TemporalGraph]) {
+                for _groups_1 in ([] as [[Set<Int>]]) {
+                    for _region_2 in ([] as [LassoRegion]) {
+                        for _queue_3 in ([] as [[Int]]) {
+                            for _ends_4 in ([] as [[Int]]) {
+                                for _parent_5 in ([] as [[Int]]) {
+                                    for _via_6 in ([] as [[Int]]) {
+                                        try visit(.reuse(input: _input_0, groups: _groups_1, region: _region_2, queue: _queue_3, ends: _ends_4, parent: _parent_5, via: _via_6))
                                     }
                                 }
                             }
@@ -1334,7 +1334,7 @@ struct LassoSearch {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .find(input: let _input_0, groups: let ___binder_4_1_31_0_4_0_1_1_s0_1, region: let ___binder_4_1_31_0_4_0_1_2_s0_2):
+        case .find(input: let _input_0, groups: let _groups_1, region: let _region_2):
             return FormalActionCall(name: "find", arguments: [try SwiftTLA._nativeFormalArgument(_input_0, { value, out in
                             try out.record(LassoSearch._nativeFormalRecord4) { ordinal0, out1 in
                                 switch ordinal0 {
@@ -1390,13 +1390,13 @@ struct LassoSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_31_0_4_0_1_1_s0_1, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_groups_1, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.members(value1, { value2, out2 in
                                             try out2.integer(value2)
                                         })
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_31_0_4_0_1_2_s0_2, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_region_2, { value, out in
                             try out.record(LassoSearch._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1428,8 +1428,8 @@ struct LassoSearch {
                                 }
                             }
                         })])
-        case .reuse(input: let _input_3, groups: let ___binder_4_1_32_0_4_0_1_1_s0_4, region: let ___binder_4_1_32_0_4_0_1_2_s0_5, queue: let _queue_6, ends: let _ends_7, parent: let _parent_8, via: let _via_9):
-            return FormalActionCall(name: "reuse", arguments: [try SwiftTLA._nativeFormalArgument(_input_3, { value, out in
+        case .reuse(input: let _input_0, groups: let _groups_1, region: let _region_2, queue: let _queue_3, ends: let _ends_4, parent: let _parent_5, via: let _via_6):
+            return FormalActionCall(name: "reuse", arguments: [try SwiftTLA._nativeFormalArgument(_input_0, { value, out in
                             try out.record(LassoSearch._nativeFormalRecord4) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1484,13 +1484,13 @@ struct LassoSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_32_0_4_0_1_1_s0_4, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_groups_1, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.members(value1, { value2, out2 in
                                             try out2.integer(value2)
                                         })
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_32_0_4_0_1_2_s0_5, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_region_2, { value, out in
                             try out.record(LassoSearch._nativeFormalRecord3) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1521,19 +1521,19 @@ struct LassoSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(_queue_6, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_queue_3, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(_ends_7, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_ends_4, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(_parent_8, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_parent_5, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(_via_9, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_via_6, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
@@ -1546,9 +1546,9 @@ struct LassoSearch {
     fileprivate static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .find:
-            ["input", "__binder_4_1_31_0_4_0_1_1_s0", "__binder_4_1_31_0_4_0_1_2_s0"]
+            ["input", "groups", "region"]
         case .reuse:
-            ["input", "__binder_4_1_32_0_4_0_1_1_s0", "__binder_4_1_32_0_4_0_1_2_s0", "queue", "ends", "parent", "via"]
+            ["input", "groups", "region", "queue", "ends", "parent", "via"]
         case .advance:
             []
         }
@@ -2814,7 +2814,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("4ee5f1b6fe1c90130a121613c584ab4c70a601e1b0edd45dc882c16602a1a737", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("99acf26ce83725c6c243d83ac9179cb5f1044359158b7af242fc1647a67355ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

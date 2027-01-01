@@ -4,6 +4,7 @@ import SwiftSyntaxBuilder
 import SwiftBasicFormat
 import SwiftTLA
 import SwiftTLACompilerSupport
+import typealias SwiftTLACheckedModel.FieldID
 
 // Resolve scalar types through the library, outside user model declarations.
 let nativeStringTypeTokens = ["SwiftTLA", ".", "TLAValue", ".", "StringLiteralType"]
@@ -21,15 +22,29 @@ struct SwiftEmitter {
     let model: MacroCompilation
     var program: IRProgram { model.program }
     let typeDeclarations: NativeTypeDeclarations
-    let stateMemberNames: [VariableID: String]
-    let zeroBasedStateFields: Set<VariableID>
+    /// The Swift name of each of the author's stored properties, by checked field.
+    let stateMemberNames: [FieldID: String]
+    /// The author's stored properties whose zero-based sequence is checked for offsets `0..<count` when written.
+    let zeroBasedStateFields: Set<FieldID>
 
     let ownerQueries: Bool
-    let enabledActionIDs: Set<ActionID>
+    /// The steps whose enabledness the generated machine answers.
+    let enabledSteps: Set<GeneratedMachineAPI.Action.Step>
     let propertyCases: [PropertyID: String]
-    private let variableNames: [VariableID: String]
+    /// The name the machine gives each field it keeps, by checked field.
+    private let variableNames: [FieldID: String]
+    /// The slots the lowered program lays out that the gate keeps no field for: the outputs of a model that holds a
+    /// member. They go with the lowered program.
+    private let unkeptSlots: [VariableID: String]
+    /// The lowered variable of each checked field that still has one, for the state reads not yet moved to the checked
+    /// model (`storageProjection`, `nativeStateValue`, `stateValue`). It goes with the lowered program.
+    private let loweredVariables: [FieldID: VariableID]
+
+    /// The lowered variable of checked field `id`, for the maps still keyed by the lowered layout. It goes with the
+    /// lowered program.
+    func loweredVariable(of id: FieldID) -> VariableID? { loweredVariables[id] }
     /// The fields the machine keeps for each process, paired with the gate's process plan.
-    let processFields: [VariableID: ProcessField]
+    let processFields: [FieldID: ProcessField]
     /// The process whose field's start is being written: a location in it is a case of that process's `Position`.
     private struct ComparedTypes: Hashable {
         let left: CompiledValueType
@@ -201,16 +216,23 @@ struct SwiftEmitter {
         let identifiers = GeneratedMachineAPI.generatedIdentifiers(
             properties.map { $0.declaration.name }, fallback: "property")
         propertyCases = Dictionary(uniqueKeysWithValues: zip(properties.map(\.id), identifiers))
-        enabledActionIDs = model.nativeEnabledActionIDs
+        enabledSteps = model.enabledSteps
         let types = sharedTypes ?? NativeTypeDeclarations(model: model)
         typeDeclarations = types
         let processes = model.surface.authoredStruct?.processes ?? []
-        processFields = Self.processFields(program: program, processes: processes)
-        variableNames = nativeVariableSlots(program.layout).merging(
-            processFields.mapValues { Self.processFieldName($0, processes: processes) }) { $1 }
+        processFields = Self.processFields(processes)
+        var names: [FieldID: String] = [:], unkept: [VariableID: String] = [:], lowered: [FieldID: VariableID] = [:]
+        for (id, name) in nativeVariableSlots(program.layout) {
+            guard let field = model.field(of: id) else { unkept[id] = name; continue }
+            names[field] = name
+            lowered[field] = id
+        }
+        variableNames = names.merging(processFields.mapValues { Self.processFieldName($0, processes: processes) }) { $1 }
+        unkeptSlots = unkept
+        loweredVariables = lowered
         // A stored zero-based sequence is checked for offsets 0..<count when written.
-        zeroBasedStateFields = Set(model.api.variables.compactMap { field -> VariableID? in
-            guard model.authoredHeader?.state != nil, let type = program.variableTypes[field.id],
+        zeroBasedStateFields = Set(model.api.variables.compactMap { field -> FieldID? in
+            guard model.authoredHeader?.state != nil, let variable = lowered[field.id], let type = program.variableTypes[variable],
                   types.zeroBasedCollections.contains(type) else { return nil }
             return field.id
         })
@@ -324,7 +346,14 @@ struct SwiftEmitter {
         return inferred ? name : "\(name)<\(try swiftType(key)), \(try swiftType(value))>"
     }
 
-    func variable(_ id: VariableID) -> String { variableNames[id]! }
+    /// The name of the field the machine keeps for checked field `id`.
+    func variable(_ id: FieldID) -> String { variableNames[id]! }
+
+    /// The name of the machine's slot for the lowered variable `id`, for the loops that still walk the lowered layout.
+    func slotName(_ id: VariableID) -> String { model.field(of: id).map(variable) ?? unkeptSlots[id]! }
+
+    /// Whether the lowered variable `id` is one of the author's stored properties. It goes with the lowered program.
+    func isAuthoredState(_ id: VariableID) -> Bool { model.field(of: id).map { stateMemberNames[$0] != nil } ?? false }
 
     private enum AuthoredStateProjection {
         case string
@@ -333,18 +362,18 @@ struct SwiftEmitter {
     }
 
     /// The authored state variable `id` is stored as a Swift type other than the one generated code computes with.
-    func needsStateProjection(_ id: VariableID) -> Bool {
+    func needsStateProjection(_ id: FieldID) -> Bool {
         stateProjection(id) != nil
     }
 
-    private func stateProjection(_ id: VariableID) -> AuthoredStateProjection? {
+    private func stateProjection(_ id: FieldID) -> AuthoredStateProjection? {
         stateMemberNames[id] == nil ? nil : storageProjection(id)
     }
 
     /// How the author's stored property `id` differs from the type generated code computes with, whether or not State shows it.
-    private func storageProjection(_ id: VariableID) -> AuthoredStateProjection? {
-        guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
-              let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return nil }
+    private func storageProjection(_ id: FieldID) -> AuthoredStateProjection? {
+        guard model.authoredHeader?.state != nil, let variable = loweredVariables[id], let type = program.variableTypes[variable],
+              let authored = program.layout.variables[variable.ordinal].authoredSwiftType else { return nil }
         if case .builder = authored { return nil }
         let computed = computedSwiftType(type)
         if authored == computed { return nil }
@@ -390,12 +419,12 @@ struct SwiftEmitter {
         }
     }
 
-    func storesAuthoredString(_ id: VariableID) -> Bool {
-        needsStateProjection(id) && program.variableTypes[id] == .string
-            && program.layout.variables[id.ordinal].authoredSwiftType == .swiftString
+    func storesAuthoredString(_ id: FieldID) -> Bool {
+        guard needsStateProjection(id), let variable = loweredVariables[id] else { return false }
+        return program.variableTypes[variable] == .string && program.layout.variables[variable.ordinal].authoredSwiftType == .swiftString
     }
 
-    func authoredStateValue(_ id: VariableID, from value: String) -> String {
+    func authoredStateValue(_ id: FieldID, from value: String) -> String {
         switch stateProjection(id) {
         case .string: return "try SwiftTLA._nativeAuthoredString(\(value))"
         case .stringKeyedDictionary: return "try SwiftTLA._nativeAuthoredStringKeyedDictionary(\(value))"
@@ -404,12 +433,12 @@ struct SwiftEmitter {
         }
     }
 
-    func nativeStateValue(_ id: VariableID, from value: String) throws -> String {
+    func nativeStateValue(_ id: FieldID, from value: String) throws -> String {
         switch stateProjection(id) {
         case .string: return "SwiftTLA._NativeString(sourceString: \(value))"
         case .stringKeyedDictionary: return "(try SwiftTLA._nativeFormalStringKeyedDictionary(\(value)))"
         case .checked:
-            let type = try swiftType(program.variableTypes[id]!)
+            let type = try swiftType(program.variableTypes[loweredVariables[id]!]!)
             return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(type))"
         case nil: return value
         }
@@ -418,11 +447,12 @@ struct SwiftEmitter {
     /// Owned conditions read the holder's authored fields and continuation directly.
     var readsOwnedValue: Bool { model.directOwner }
 
-    func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
+    func stateValue(_ id: FieldID, prefix: String = "state.") throws -> String {
         guard !prefix.isEmpty else { return variable(id) }
         guard let field = stateMemberNames[id] else {
             if readsOwnedValue {
-                guard let value = heldControl(program.layout.variables[id.ordinal], on: String(prefix.dropLast())) else {
+                guard let variable = loweredVariables[id],
+                      let value = heldControl(program.layout.variables[variable.ordinal], on: String(prefix.dropLast())) else {
                     throw unsupported("a projected holder variable without authored storage")
                 }
                 return value
@@ -432,11 +462,26 @@ struct SwiftEmitter {
         return try projectedField(id, field: field, prefix: prefix)
     }
 
-    private func projectedField(_ id: VariableID, field: String, prefix: String) throws -> String {
+    /// `stateValue(_:prefix:)` for the lowered variable `variable`, for the loops that still walk the lowered layout.
+    /// It goes with the lowered program.
+    func stateValue(of variable: VariableID, prefix: String = "state.") throws -> String {
+        if let field = model.field(of: variable) { return try stateValue(field, prefix: prefix) }
+        guard !prefix.isEmpty else { return slotName(variable) }
+        guard readsOwnedValue else { return prefix + slotName(variable) }
+        guard let value = heldControl(program.layout.variables[variable.ordinal], on: String(prefix.dropLast())) else {
+            throw unsupported("a projected holder variable without authored storage")
+        }
+        return value
+    }
+
+    private func projectedField(_ id: FieldID, field: String, prefix: String) throws -> String {
         try nativeStateValue(id, from: prefix + field)
     }
 
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
+
+    /// The generated local that holds the argument for `binding`.
+    func argumentName(_ binding: GeneratedMachineAPI.Binding) -> String { "_\(binding.name)_\(binding.parameter)" }
 
     func fieldName(_ type: CompiledValueType, index: Int, escaped: Bool = true) -> String {
         switch type {

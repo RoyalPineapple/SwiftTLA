@@ -86,3 +86,37 @@ extension Model {
         return order
     }
 }
+
+extension Model {
+    /// The actions whose enabledness the model reads: in a claim, a temporal claim, a refinement, a helper, or another
+    /// action's body, domain or fairness projection. A fairness promise itself reads none: the checker judges it on
+    /// the graph of states it has already built.
+    package var actionsWhoseEnablednessIsRead: Set<Int> {
+        var read = Set<Int>()
+        for claim in claims { read.formUnion(claim.condition.queriedActions) }
+        for temporal in temporals { read.formUnion(temporal.shape.observations.flatMap(\.queriedActions)) }
+        for refinement in refinements { read.formUnion((refinement.settings + refinement.fields).flatMap(\.queriedActions)) }
+        for helper in helpers { read.formUnion(helper.value.queriedActions) }
+        for action in actions {
+            read.formUnion(action.queriedActions)
+            read.formUnion(action.fairnessProjection?.queriedActions ?? [])
+        }
+        return read
+    }
+}
+
+extension Model {
+    /// Whether the action at `index` asks whether some action is enabled: in its body, its domains or a helper it calls.
+    package func asksEnabledness(actionAt index: Int) -> Bool {
+        !Self.actionQueries([actions[index]], queries: Self.helperQueries(helpers))[0].isEmpty
+    }
+}
+
+extension Model {
+    /// Whether a check reads each arrival: a claim that holds in every state or on every move, or an `assert` that a
+    /// step or a process turn reaches.
+    package var hasArrivalClaims: Bool {
+        claims.contains { [.invariant, .constraint, .actionConstraint, .step].contains($0.role) }
+            || processes.contains { !($0.plan?.turnAssertions.isEmpty ?? true) }
+    }
+}
