@@ -70,7 +70,7 @@ extension MacroCompilation {
 
     /// The assertions of process turns, numbered across the processes in reading order.
     private var turnAssertions: [Entry] {
-        let count = (surface.authoredStruct?.processes ?? []).reduce(0) { $0 + ($1.plan?.turnAssertions.count ?? 0) }
+        let count = ownProcesses.reduce(0) { $0 + ($1.plan?.turnAssertions.count ?? 0) }
         return (0..<count).map { assertion(CompilerAssertionName.algorithm(ordinal: $0)) }
     }
 

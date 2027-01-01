@@ -9,7 +9,7 @@ extension SwiftEmitter {
         }
         // The machine stores the family's positions as the author's struct does, so the target takes them as given.
         guard hidden.count == 1, case .process(let pc)? = hidden.first, case .position(let ordinal)? = processFields[pc],
-              authoredProcesses[ordinal].family != nil, let type = try processFieldType(pc) else {
+              ownProcesses[ordinal].family != nil, let type = try processFieldType(pc) else {
             throw unsupported("refinement target requires a mapping for every hidden variable")
         }
         return try nativeDeclarations("""

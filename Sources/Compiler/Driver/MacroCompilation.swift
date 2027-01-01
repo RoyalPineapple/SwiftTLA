@@ -157,7 +157,9 @@ package struct GeneratedSurface: Sendable {
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
-        /// The process functions in reading order and the continuations the parser resolved for both backends.
+        /// The author's `@Process` functions in reading order, as the gate checked them. Only which processes the struct
+        /// declares, and in what order, is read from this copy: the emitter takes every process fact from the checked
+        /// model (`MacroCompilation.ownProcesses`), and the Swift-only spellings from `processFamilyTypes` and the syntax.
         package var processes: [SwiftTLACheckedModel.Model.Process] = []
         /// The type annotation of each stored state property that has one, by name, as the author wrote it.
         package var stateTypes: [String: String] = [:]
@@ -241,6 +243,8 @@ package final class MacroCompilation: Sendable {
     typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
     let inputActions: [Input]
     package let terminalActionName: String?
+    /// The model's own processes (not its members'), in the order the author declared them, as the checked model states them.
+    package let ownProcesses: [SwiftTLACheckedModel.Model.Process]
 
     let api: GeneratedMachineAPI
     /// The steps whose enabledness the generated machine answers: those the model reads.
@@ -278,7 +282,11 @@ package final class MacroCompilation: Sendable {
         identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
         self.surface = surface
         let authored = surface.authoredStruct
-        let processes = authored?.processes ?? []
+        // The authored copy says which processes are the struct's own; their facts come from the checked model.
+        let processes = (authored?.processes ?? []).map { process in
+            checked.processes.first { $0.path.isEmpty && $0.name.swift == process.name.swift } ?? process
+        }
+        ownProcesses = processes
         api = try GeneratedMachineAPI(checked: checked, methods: Set((authored?.actions ?? [:]).keys),
             processes: processes, actionCases: surface.actionCases)
         var places: [Int: ProcessTurn] = [:]

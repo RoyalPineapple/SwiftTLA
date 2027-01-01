@@ -13,17 +13,17 @@ extension SwiftEmitter {
         let canStay: Bool
     }
 
-    /// The model's processes in reading order.
-    var authoredProcesses: [SwiftTLACheckedModel.Model.Process] { model.surface.authoredStruct?.processes ?? [] }
+    /// The model's own processes in reading order, as the checked model states them.
+    var ownProcesses: [SwiftTLACheckedModel.Model.Process] { model.ownProcesses }
 
     /// What ends each generated name that belongs to process `process`: nothing when the model has one process.
     func positionSuffix(of process: Int) -> String {
-        Gate.NativeStorage.Position.suffix(of: authoredProcesses[process].name.swift, several: authoredProcesses.count > 1)
+        Gate.NativeStorage.Position.suffix(of: ownProcesses[process].name.swift, several: ownProcesses.count > 1)
     }
 
     /// The case of the author's `Position` a turn moves the process to: a turn's index, or the last case, `.finished`.
     private func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> Int {
-        guard case .enumCase(let index, _) = value.kind, authoredProcesses[process].positions.cases.indices.contains(index) else {
+        guard case .enumCase(let index, _) = value.kind, ownProcesses[process].positions.cases.indices.contains(index) else {
             throw unsupported("a process destination")
         }
         return index
@@ -105,7 +105,7 @@ extension SwiftEmitter {
     /// producer reports the first failed assertion of each attempted choice.
     func turnAssertion(named name: String, function: String, configurationParameters: String) throws -> String? {
         // The assertions are numbered across the processes in reading order.
-        let assertions = authoredProcesses.enumerated().flatMap { ordinal, process in
+        let assertions = ownProcesses.enumerated().flatMap { ordinal, process in
             process.plan.map { plan in plan.turnAssertions.map { (process: ordinal, plan: plan, assertion: $0) } } ?? []
         }
         guard let ordinal = assertions.indices.first(where: { CompilerAssertionName.algorithm(ordinal: $0) == name }) else { return nil }
@@ -187,7 +187,7 @@ extension SwiftEmitter {
     /// The asserts of turn `place` that its claims know, as Swift: the checker reports any other false assert as a
     /// failure of the step at its line. `nil` when one of them cannot be placed, and then any assert counts.
     func assertionSites(_ place: MacroCompilation.ProcessTurn) -> String {
-        guard let plan = authoredProcesses[place.process].plan else { return "nil" }
+        guard let plan = ownProcesses[place.process].plan else { return "nil" }
         let places = plan.turnAssertions.filter { $0.turn == place.index }.map {
             assertionLocation(plan, turn: place.index, site: $0.site)
         }
@@ -197,7 +197,7 @@ extension SwiftEmitter {
 
     /// Whether turn `place` reaches an assertion.
     func turnAsserts(_ place: MacroCompilation.ProcessTurn) -> Bool {
-        authoredProcesses[place.process].plan?.turnAssertions.contains { $0.turn == place.index } == true
+        ownProcesses[place.process].plan?.turnAssertions.contains { $0.turn == place.index } == true
     }
 
     /// Whether the machine marks the call of `turn`'s method with `_authoredStep`, because the method gives back
@@ -221,7 +221,7 @@ extension SwiftEmitter {
 
     /// The author's method of turn `place`, called on the current candidate with the turn's arguments.
     func turnCall(turn place: MacroCompilation.ProcessTurn, binding: GeneratedMachineAPI.Binding?, result: String) throws -> String {
-        guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
+        guard let plan = ownProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
         let arguments = try turnArguments(turn, slots: processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
         let step = turnInvocation(turn, on: "_attempt", Self.attemptArguments(arguments))
@@ -237,7 +237,7 @@ extension SwiftEmitter {
         storage: [FieldID: String]? = nil, services: String, choices: String = "_choices", assertions: String = "_assertions",
         kept: inout [HiddenField: String]
     ) throws -> CheckedTurn {
-        let process = authoredProcesses[ordinal]
+        let process = ownProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
         let here = position(location, of: ordinal)
         var returnsToEntry = false
@@ -393,7 +393,7 @@ extension SwiftEmitter {
     /// following authored region is reached by the ordinary inside-step schedule.
     func processReceivingDeclarations() throws -> [DeclSyntax] {
         // Only a model with one process awaits a linked member.
-        guard let authored = model.surface.authoredStruct, authored.processes.count == 1, let process = authored.processes.first,
+        guard let authored = model.surface.authoredStruct, ownProcesses.count == 1, let process = ownProcesses.first,
               let plan = process.plan, let waiting = plan.waiting else { return [] }
         guard let fields = keptFields() else {
             throw unsupported("a linked process without its held continuation")

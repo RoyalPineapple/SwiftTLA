@@ -20,7 +20,7 @@ extension SwiftEmitter {
             if case .process(let id) = field, case .position(let ordinal)? = processFields[id] {
                 // A position is carried by its label, the raw value of the author's `Position`.
                 let decode = positionDecoder(of: ordinal)
-                if authoredProcesses[ordinal].family != nil {
+                if ownProcesses[ordinal].family != nil {
                     types.append("\(label): [\(try familyType(of: ordinal)): \(nativeStringType)]")
                     values.append("\(label): SwiftTLA._refinementFunction(\(name), key: { $0 }, value: { $0.rawValue })")
                     assignments.append("\(name): try SwiftTLA._refinementFunction(\(storage), key: { $0 }, value: \(decode))")

@@ -45,13 +45,13 @@ extension SwiftEmitter {
 
     /// The author's `Position` enum of process `ordinal`.
     func positionType(of ordinal: Int) -> String {
-        "\(model.surface.typeName).\(authoredProcesses[ordinal].positions.name)"
+        "\(model.surface.typeName).\(ownProcesses[ordinal].positions.name)"
     }
 
     /// The case of process `ordinal`'s `Position` where its turn `index` waits; `nil`, or an index past its turns, is
     /// `.finished`.
     func position(_ index: Int?, of ordinal: Int) -> String {
-        let cases = authoredProcesses[ordinal].positions.cases
+        let cases = ownProcesses[ordinal].positions.cases
         let name = index.flatMap { cases.indices.contains($0) ? cases[$0].name : nil } ?? "finished"
         return positionType(of: ordinal) + ".`" + Name.unescaped(name) + "`"
     }
@@ -59,7 +59,7 @@ extension SwiftEmitter {
     /// Where process `process` stands, when the machine keeps it beside the author's state: unless its plan never needs
     /// it.
     func counter(of process: Int) -> FieldID? {
-        let process = authoredProcesses[process]
+        let process = ownProcesses[process]
         return process.plan?.canOmitPosition == false ? process.position : nil
     }
 
@@ -76,7 +76,7 @@ extension SwiftEmitter {
             value = local.start != nil ? spelled : "[\(spelled)]"
         case .waiting: value = nativeBoolType
         }
-        guard authoredProcesses[field.process].family != nil else { return value }
+        guard ownProcesses[field.process].family != nil else { return value }
         return "[\(try familyType(of: field.process)): \(value)]"
     }
 
@@ -109,7 +109,7 @@ extension SwiftEmitter {
             }
         case .waiting: one = formalWrite(.bool)
         }
-        guard let family = authoredProcesses[field.process].family else { return one }
+        guard let family = ownProcesses[field.process].family else { return one }
         return "{ value, out in \(memberFunction(of: family.type, "value", into: "out", value: one)) }"
     }
 
@@ -142,11 +142,11 @@ extension SwiftEmitter {
         guard let field = processFields[id] else { return nil }
         let start: String
         switch field {
-        case .position(let process): start = position(authoredProcesses[process].plan?.entry, of: process)
+        case .position(let process): start = position(ownProcesses[process].plan?.entry, of: process)
         case .kept(_, let local): start = local.start.map(String.init) ?? "[]"
         case .waiting: start = "false"
         }
-        guard authoredProcesses[field.process].family != nil else { return start }
+        guard ownProcesses[field.process].family != nil else { return start }
         return "SwiftTLA._familyStart(\(try familyMembers(of: field.process, loaded: loaded)), \(start))"
     }
 

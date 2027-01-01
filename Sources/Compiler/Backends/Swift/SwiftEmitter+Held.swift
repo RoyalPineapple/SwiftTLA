@@ -47,7 +47,7 @@ extension SwiftEmitter {
     func keptFields() -> [KeptField]? {
         guard model.surface.authoredStruct != nil, locatesPosition else { return nil }
         var result: [KeptField] = []
-        for ordinal in authoredProcesses.indices {
+        for ordinal in ownProcesses.indices {
             guard let fields = keptFields(for: ordinal) else { return nil }
             result += fields
         }
@@ -55,7 +55,7 @@ extension SwiftEmitter {
     }
 
     private func keptFields(for ordinal: Int) -> [KeptField]? {
-        let process = authoredProcesses[ordinal]
+        let process = ownProcesses[ordinal]
         guard let plan = process.plan else { return nil }
         let suffix = positionSuffix(of: ordinal)
         var fields: [KeptField] = []
@@ -95,7 +95,7 @@ extension SwiftEmitter {
         if startsOwnedFamilies {
             fields.append("var _swiftTLAFamiliesStarted: SwiftTLA.TLAValue.BooleanLiteralType = false")
         }
-        if model.surface.targetBinding, !authoredProcesses.isEmpty {
+        if model.surface.targetBinding, !ownProcesses.isEmpty {
             fields = ["struct _SwiftTLALocals: Swift.Sendable {\n\(fields.joined(separator: "\n"))\n}"]
         }
         if startsOwnedFamilies {
@@ -121,7 +121,7 @@ extension SwiftEmitter {
     /// Bind one newly installed copy, using its own settings and the same member keys as a checked turn.
     private func familyStartSource() throws -> String {
         var loops: [String] = []
-        for (ordinal, process) in authoredProcesses.enumerated() where process.family != nil {
+        for (ordinal, process) in ownProcesses.enumerated() where process.family != nil {
             guard let plan = process.plan, let action = model.processTurnActions[ordinal].first,
                   let binding = action.bindings.first, let fields = keptFields(for: ordinal)
             else { throw unsupported("a process family without a checked domain") }
@@ -149,7 +149,7 @@ extension SwiftEmitter {
             """
     }
 
-    var hasTurnBindings: Bool { authoredProcesses.contains { $0.family != nil } }
+    var hasTurnBindings: Bool { ownProcesses.contains { $0.family != nil } }
 
     /// A step can leave the holder unchanged while sending through a linked door
     /// or publishing an output. Count both before the holder routes its messages.
@@ -164,7 +164,7 @@ extension SwiftEmitter {
         let storage = try processStorage(fields, on: "_model")
         return try model.insideTurnActions.enumerated().map { index, action in
             guard let place = authoredMethod(of: action.step)?.turn,
-                  let plan = authoredProcesses[place.process].plan else { throw unsupported("a site without a process") }
+                  let plan = ownProcesses[place.process].plan else { throw unsupported("a site without a process") }
             let turn = plan.turns[place.index]
             let suffix = positionSuffix(of: place.process)
             let slot = "_swiftTLAPosition" + suffix
@@ -282,7 +282,7 @@ extension SwiftEmitter {
     }
 
     /// Whether the model has a process, whose struct says where it stands: the gate gives each place one `Position` case.
-    var locatesPosition: Bool { !authoredProcesses.isEmpty }
+    var locatesPosition: Bool { !ownProcesses.isEmpty }
 
     /// The scheduling site is fixed even when no family member is currently bound.
     /// Both a held leaf and a holder dispatch the chosen binding on the authored value.

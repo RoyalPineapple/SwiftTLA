@@ -173,7 +173,7 @@ extension SwiftEmitter {
 
     private func checkedMemberTurns() throws -> [GeneratedMachineAPI.Action] {
         let turns = model.insideTurnActions
-        guard turns.count == authoredProcesses.reduce(0, { $0 + $1.turns.count }) else {
+        guard turns.count == ownProcesses.reduce(0, { $0 + $1.turns.count }) else {
             throw unsupported("a process turn of a system member without its action")
         }
         return turns
@@ -296,7 +296,7 @@ extension SwiftEmitter {
     /// The gate proves whether this machine may elide its sole position. If the
     /// counter is stored, always export its current value, including at a self-loop.
     func embeddedPositionDeclaration(named name: String = "_embeddedPosition") -> String {
-        guard authoredProcesses.count == 1, let process = authoredProcesses.first else { return "" }
+        guard ownProcesses.count == 1, let process = ownProcesses.first else { return "" }
         let constant: String
         if counter(of: 0) != nil {
             constant = "nil"
@@ -324,7 +324,7 @@ extension SwiftEmitter {
     }
 
     func embeddedLocalDeclaration(named name: String = "_embeddedLocals") -> String {
-        guard authoredProcesses.count == 1, let locals = Self.embeddedLocals(authoredProcesses.first) else { return "" }
+        guard ownProcesses.count == 1, let locals = Self.embeddedLocals(ownProcesses.first) else { return "" }
         return """
         @_documentation(visibility: internal)
         public static var \(name): [\(nativeStringType): \(nativeBoolType)] {
@@ -854,7 +854,7 @@ extension SwiftEmitter {
         let function: String?
         if let turn = method.turn {
             // The family ID has the same finite domains as an action parameter.
-            let process = authored.processes[turn.process]
+            let process = ownProcesses[turn.process]
             guard let family = process.family, index == 0 else {
                 throw unsupported("a parameter of turn '\(name)' that is not the process identifier")
             }
@@ -943,7 +943,7 @@ extension SwiftEmitter {
     /// Parameter `index` of the author's method: an `@Action`'s, or a process family's member.
     private func parameterType(of method: MacroCompilation.Method, at index: Int) throws -> EmitterType {
         if let turn = method.turn {
-            guard index == 0, let family = authoredProcesses[turn.process].family else {
+            guard index == 0, let family = ownProcesses[turn.process].family else {
                 throw unsupported("a parameter of turn '\(method.name)' that is not the process identifier")
             }
             return EmitterType(family.type, authored: try familyType(of: turn.process))
@@ -972,7 +972,7 @@ extension SwiftEmitter {
         for action in model.api.actions {
             guard let method = authoredMethod(of: action.step) else { continue }
             if let turn = method.turn {
-                guard authored.processes[turn.process].family?.domain == .wholeType, !action.bindings.isEmpty else { continue }
+                guard ownProcesses[turn.process].family?.domain == .wholeType, !action.bindings.isEmpty else { continue }
                 try declare(method, index: 0)
             } else {
                 guard let domains = authored.actions[method.name]?.domains, domains.count == action.bindings.count else { continue }
@@ -985,10 +985,10 @@ extension SwiftEmitter {
     /// Control belongs to the same struct whether its values are the checked
     /// start bindings or cells being restored from a leaf's saved state.
     private mutating func initialControl(receiver: String) throws -> (positions: [String], setting: [String]) {
-        guard let authored = model.surface.authoredStruct else { return ([], []) }
+        guard model.surface.authoredStruct != nil else { return ([], []) }
         var positions: [String] = []
         // `position` in the author's struct reads where each process stands in this state.
-        for ordinal in authored.processes.indices {
+        for ordinal in ownProcesses.indices {
             guard let counter = counter(of: ordinal) else { continue }
             positions.append("\(receiver)._swiftTLAPosition\(positionSuffix(of: ordinal)) = \(variable(counter))")
         }
@@ -1019,7 +1019,7 @@ extension SwiftEmitter {
     /// The author's method that `action` runs, when the machine steps through it.
     /// Whether a claim asks if an `assert` failed in a step: the check runs that step from the state it asks about.
     var checksAssertions: Bool {
-        authoredProcesses.contains { $0.plan?.turnAssertions.isEmpty == false }
+        ownProcesses.contains { $0.plan?.turnAssertions.isEmpty == false }
             || properties.contains { $0.kind == .assertion }
     }
 
@@ -1032,17 +1032,17 @@ extension SwiftEmitter {
         // A suspended call can have no local body. Only a query bound on the
         // complete holder can require the owner's entry observation.
         if model.directOwner && !ownerQueries { return false }
-        let turn = authoredMethod(of: action.step)?.turn.map { authoredProcesses[$0.process].turns[$0.index] }
+        let turn = authoredMethod(of: action.step)?.turn.map { ownProcesses[$0.process].turns[$0.index] }
         return turn?.asksEnabledness == true || action.checkedIndex.map { checked.asksEnabledness(actionAt: $0) } == true
     }
 
     var hasServiceReplies: Bool {
-        authoredProcesses.contains { $0.plan?.turns.contains(where: \.isServiceReply) == true }
+        ownProcesses.contains { $0.plan?.turns.contains(where: \.isServiceReply) == true }
     }
 
     private func isServiceReply(_ action: GeneratedMachineAPI.Action.Step) -> Bool {
         guard let place = authoredMethod(of: action)?.turn else { return false }
-        return authoredProcesses[place.process].plan?.turns[place.index].isServiceReply == true
+        return ownProcesses[place.process].plan?.turns[place.index].isServiceReply == true
     }
 
     private func turnPosition(_ slot: String, key: String?, at here: String) -> String {
@@ -1053,7 +1053,7 @@ extension SwiftEmitter {
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: GeneratedMachineAPI.Action, configurationArguments: String) throws -> String? {
         guard let (name, labels, place) = authoredMethod(of: action.step) else { return nil }
-        let turn = place.map { authoredProcesses[$0.process].turns[$0.index] }
+        let turn = place.map { ownProcesses[$0.process].turns[$0.index] }
         let arguments: [String] = turn != nil ? [] : zip(labels, action.bindings).map { label, binding in
             let value = argumentName(binding)
             return label.map { "\($0): \(value)" } ?? value
@@ -1076,7 +1076,7 @@ extension SwiftEmitter {
         }
         if let turn, let place, let counter = counter(of: place.process) {
             let ordinal = place.process
-            let process = authoredProcesses[ordinal]
+            let process = ownProcesses[ordinal]
             let slot = "state." + variable(counter)
             let here = position(place.index, of: ordinal)
             guard action.bindings.count == (process.family == nil ? 0 : 1) else {
@@ -1491,11 +1491,11 @@ extension SwiftEmitter {
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
         declarations += try nativeDeclarations("public static var checksDeadlock: \(nativeBoolType) { \(checksDeadlock) }")
-        if !authoredProcesses.isEmpty {
+        if !ownProcesses.isEmpty {
             declarations += try nativeDeclarations("public static var hasProcess: \(nativeBoolType) { true }")
             // A stop is a finding only while some process has not finished.
-            let unfinished = authoredProcesses.indices.map { ordinal -> String in
-                let process = authoredProcesses[ordinal]
+            let unfinished = ownProcesses.indices.map { ordinal -> String in
+                let process = ownProcesses[ordinal]
                 guard let counter = counter(of: ordinal) else { return "true" }
                 let slot = "self." + variable(counter)
                 let finished = position(nil, of: ordinal)

@@ -10,11 +10,12 @@ package enum HiddenField: Hashable, Sendable {
 }
 
 extension MacroCompilation {
-    /// The fields the machine keeps beside the author's stored properties, in the checked model's order: for each process,
-    /// where it stands (unless its plan never needs it), the values it keeps and whether it waits; then the outputs.
+    /// The fields the machine keeps beside the author's stored properties: for each of the model's own processes in the
+    /// order the author declared them, where it stands (unless its plan never needs it), the values it keeps and whether
+    /// it waits; then the outputs.
     package var hiddenFields: [HiddenField] {
         var fields: [HiddenField] = []
-        for process in surface.authoredStruct?.processes ?? [] {
+        for process in ownProcesses {
             guard let plan = process.plan else { continue }
             if !plan.canOmitPosition { fields.append(.process(process.position)) }
             fields += plan.locals.map { .process($0.field) }
