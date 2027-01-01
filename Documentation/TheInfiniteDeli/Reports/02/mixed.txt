@@ -2,7 +2,7 @@ MixedDeli violated rightSandwich.
 
 Checked
   Claims: rightSandwich violated
-  Left out: NoQueueOverfill, NoUnacceptedMessage, allBusy, bothReady, everyBuzzerComesBack, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, noBuzzerTwice
+  Left out: NoQueueOverfill, NoStuckMailbox, NoUnacceptedMessage, allBusy, bothReady, everyBuzzerComesBack, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, noBuzzerTwice
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.prepare or call
   State limit: 1000000

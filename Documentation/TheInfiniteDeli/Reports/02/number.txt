@@ -1,7 +1,7 @@
 PileDeli violated kitchen.firstInFirstOut.
 
 Checked
-  Claims: NoQueueOverfill undetermined, NoUnacceptedMessage undetermined, allBusy reached, bothReady undetermined, everyBuzzerComesBack undetermined, kitchen.everySlipIsCalled undetermined, kitchen.firstInFirstOut violated, noBuzzerTwice undetermined, rightSandwich undetermined
+  Claims: NoQueueOverfill undetermined, NoStuckMailbox undetermined, NoUnacceptedMessage undetermined, allBusy reached, bothReady undetermined, everyBuzzerComesBack undetermined, kitchen.everySlipIsCalled undetermined, kitchen.firstInFirstOut violated, noBuzzerTwice undetermined, rightSandwich undetermined
   Left out: none
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.prepare or call

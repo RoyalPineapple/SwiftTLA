@@ -324,7 +324,7 @@ let report = try await #check(Deli.self, configuration: .init(menu: [.reuben]))
 Deli held: every checked claim holds.
 
 Checked
-  Claims: NoQueueOverfill held, NoUnacceptedMessage held, everyBuzzerComesBack held, kitchen.NoQueueOverfill held, kitchen.NoUnacceptedMessage held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, kitchen.neverOversold held, noBuzzerTwice held, rightSandwich held
+  Claims: NoQueueOverfill held, NoStuckMailbox held, NoUnacceptedMessage held, everyBuzzerComesBack held, kitchen.NoQueueOverfill held, kitchen.NoStuckMailbox held, kitchen.NoUnacceptedMessage held, kitchen.everySlipIsCalled held, kitchen.firstInFirstOut held, kitchen.neverOversold held, noBuzzerTwice held, rightSandwich held
   Left out: none
 ...
 Reached

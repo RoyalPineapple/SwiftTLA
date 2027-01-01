@@ -2,7 +2,7 @@ PatientDeli violated buzzerOneReturns.
 
 Checked
   Claims: buzzerOneReturns violated
-  Left out: NoQueueOverfill, NoUnacceptedMessage, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, lunchReady
+  Left out: NoQueueOverfill, NoStuckMailbox, NoUnacceptedMessage, kitchen.everySlipIsCalled, kitchen.firstInFirstOut, lunchReady
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak kitchen.prepare or call
   State limit: 1000000
