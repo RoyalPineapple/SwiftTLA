@@ -13,6 +13,9 @@ extension Model.Helper {
         /// All changing arguments come from fixed finite domains. Revisiting an argument
         /// tuple on the same path repeats the very same call and cannot return.
         case lookup(parameters: [Int])
+        /// The paired helper guards its call and checks the step on its own edge, so a
+        /// call from this helper needs no check: it may run before that guard.
+        case checkedByPeer
     }
 
     package func recursion(at index: Int, helper: (Int) -> Model.Helper?) -> Recursion? {
@@ -170,6 +173,7 @@ private extension Expr {
             guard parts.count == 2, parts[0].parameterIndex == position, parts[1].fixed(changing) else { return nil }
             if op == .equal && !truth || op == .notEqual && truth { return parts[1] }
             if truth, op == (ascending ? .intLess : .intGreater) { return parts[1] }
+            if !truth, op == (ascending ? .intGreaterOrEqual : .intLessOrEqual) { return parts[1] }
             return nil
         }
         let calling = children.filter { $0.calledHelpers.contains(helper) }
@@ -210,12 +214,38 @@ extension Model.Helper {
         if let direct = recursion(at: index, helper: helper) { return (index, direct) }
         let calls = value.calledHelpers
         guard calls.count == 1, let other = calls.first, other != index, let peer = helper(other),
-            peer.value.calledHelpers == [index], parameters.map(\.type) == peer.parameters.map(\.type),
-            let rule = recursion(at: other, helper: helper),
+            peer.value.calledHelpers == [index], parameters.map(\.type) == peer.parameters.map(\.type) else { return nil }
+        if let rule = forwarding(to: other, peer: peer, at: index) { return (other, rule) }
+        if peer.forwarding(to: index, peer: self, at: other) != nil { return (other, .checkedByPeer) }
+        guard let rule = recursion(at: other, helper: helper),
             case .step(let position, let ascending, let bound) = rule, case .int(let limit) = bound.kind,
             case .step(position, ascending, let otherBound) = peer.recursion(at: index, helper: helper),
             case .int(limit) = otherBound.kind else { return nil }
         return (other, rule)
+    }
+
+    /// One helper passes its arguments on unchanged and the other takes one integer step.
+    /// The forwarding helper's guard dominates its call, so each pass through both
+    /// helpers moves the integer one step toward the same constant.
+    private func forwarding(to other: Int, peer: Model.Helper, at index: Int) -> Recursion? {
+        let forwarded = value.selfCalls(other), stepped = peer.value.selfCalls(index)
+        guard !forwarded.isEmpty, !stepped.isEmpty, forwarded.allSatisfy({ call in
+            call.count == parameters.count && call.indices.allSatisfy { call[$0].parameterIndex == $0 }
+        }) else { return nil }
+        for position in parameters.indices where parameters[position].type == .int {
+            let unchanged = stepped.allSatisfy { call in
+                call.count == parameters.count && call.indices.allSatisfy { $0 == position || call[$0].parameterIndex == $0 }
+            }
+            guard unchanged else { continue }
+            for op in [Op.intAdd, .intSubtract] where stepped.allSatisfy({ $0[position].steps(position, by: op) }) {
+                let ascending = op == .intAdd
+                if let bound = value.bound(for: position, changing: [position], ascending: ascending, helper: other),
+                    case .int = bound.kind {
+                    return .step(parameter: position, ascending: ascending, bound: bound)
+                }
+            }
+        }
+        return nil
     }
 
     package func hasUnboundedCycle(at index: Int, helper: (Int) -> Model.Helper?) -> Bool {
