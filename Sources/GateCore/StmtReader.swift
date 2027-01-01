@@ -970,6 +970,8 @@ struct EnumReader {
         let type: ModelType.Enumeration
         let isCaseIterable: Bool
         let isFiniteDomain: Bool
+        /// Swift can hash its values: it has no payloads, or it declares `Hashable`. State needs this.
+        var isHashable = true
     }
 
     let expressions: ExprReader
@@ -1058,7 +1060,7 @@ struct EnumReader {
                     other.text == text && (!declaration.attributes.has(Vocabulary.outputs)
                         || other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
                 }) else {
-                    throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")
+                    throw expressions.refuse(element, .caseSpelling(type: declaration.name.text, text: text))
                 }
                 let rawValue = inherited.contains("String") ? (element.rawValue == nil ? element.name.text : text) : nil
                 cases.append(.init(name: element.name.text, text: text, fields: fields, rawValue: rawValue, tuplePayload: unnamed > 0))
@@ -1084,7 +1086,8 @@ struct EnumReader {
         if type.tagged && iterable && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }
-        return Declared(type: type, isCaseIterable: iterable && !hasAliases, isFiniteDomain: finite)
+        return Declared(type: type, isCaseIterable: iterable && !hasAliases, isFiniteDomain: finite,
+            isHashable: outputs || inherited.contains("Hashable") || cases.allSatisfy { $0.fields.isEmpty })
     }
 }
 
