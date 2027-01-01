@@ -1,13 +1,12 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// The Bluetooth radio and one peripheral as SwiftTLA models, checked alone and together in `BluetoothLink`.
-// CoreBluetooth callbacks and user taps arrive as actions; the outputs ask for CoreBluetooth calls.
-
-/// The central (the radio) and one device, checked together: one model that holds both as members.
+/// The Bluetooth central (the radio) and one device, checked together: one model that holds both as members.
 ///
-/// The rule of the two: a device that is not disconnected needs a powered radio.
-/// The two models are also checked alone. Only together do they show a radio that goes away without telling the device.
+/// CoreBluetooth callbacks and user taps arrive as actions. The outputs ask for CoreBluetooth calls.
+/// The rule of the two, `liveDeviceNeedsRadio`: a device that is not disconnected needs a powered radio. Only the
+/// pair can state it, because it reads both members. It holds because every step that takes the radio away tells the
+/// device in that same step.
 @TLAModel
 public struct BluetoothLink {
     /// What leaves `BluetoothLink`: the calls on CoreBluetooth that the central and the device ask for.
@@ -183,6 +182,7 @@ public struct BluetoothLink {
         try central.stopScan()
     }
 
+    /// Another device asks the central for a link. The model holds one device, so this stands for the rest.
     @Action mutating func linkRequested() {
         central.linkRequested()
     }
@@ -238,11 +238,6 @@ public struct BluetoothLink {
 
     @Invariant var liveDeviceNeedsRadio: Bool {
         device.phase == .disconnected || central.phase == .poweredOn || central.phase == .scanning
-    }
-
-    /// A refusal reaches the device inside the step that refuses: no device is left connecting to a radio that is off.
-    @Invariant var refusalArrives: Bool {
-        device.phase != .connecting || central.phase == .poweredOn || central.phase == .scanning
     }
 
     @Reachable var canBrowseWhileScanning: Bool { device.phase == .ready && central.phase == .scanning }

@@ -54,7 +54,7 @@ extension GateRecordIdentityTests {
     }
 
     @Test func queueOrderCannotAffectTheArtifactDigest() throws {
-        var forward = MessageDemand(copies: 2)
+        var forward = MessageDemand(outputs: OutputCounts.one(3).then(.one(1)).or(.one(2)).then(.any(1)))
         var reverse = forward
         let routes: [MessageDestination] = [.queue(FieldID(2), path: [1]), .requirement("desk"), .queue(FieldID(2), path: [0])]
         for (index, route) in routes.enumerated() { forward.queues[route] = index }

@@ -133,26 +133,23 @@ struct RoomFirstGateTests {
         #expect(result.warnings.isEmpty, "\(result.warnings)")
     }
 
-    /// An impossible reservation is visible at its source, before running a check.
-    @Test func moreSendsThanTheLinkHoldsIsAWarning() throws {
+    /// A step that needs more room than its link can ever hold never runs, so it is refused at its source.
+    @Test func moreSendsThanTheLinkHoldsIsRefused() throws {
         let source = Self.door(capacity: 1, press: """
                     try $chime.send(.hear)
                     try $chime.send(.hear)
             """)
         let result = Gate.check(source: source, file: "Door.swift")
-        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
-        #expect(result.models.contains { $0.name.swift == "Door" })
-        let warning = try #require(result.warnings.first, "no warning")
-        #expect(result.warnings.count == 1)
-        #expect(warning.severity == .warning)
-        #expect(warning.message == "`press` can add 2 messages to `$chime.inbox`, which holds 1: "
-            + "the batch never fits, even when empty.")
-        #expect(Self.line(of: warning, in: source).contains("func press()"))
-        #expect(warning.description.contains(": warning: "))
+        #expect(!result.models.contains { $0.name.swift == "Door" })
+        let refusal = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(result.diagnostics.count == 1)
+        #expect(refusal.message == "`press` can add 2 messages to `$chime.inbox`, which holds 1, so it could never run: "
+            + "give the link room for 2 or send fewer in one step.")
+        #expect(Self.line(of: refusal, in: source).contains("func press()"))
     }
 
     @Test(arguments: [1, 2, 3])
-    func impossibleDeliveriesNameOnlyTheBlockedInputs(_ room: Int) throws {
+    func impossibleDeliveriesRefuseOnlyTheBlockedInputs(_ room: Int) throws {
         let source = """
             @TLAModel
             struct Chime {
@@ -190,15 +187,13 @@ struct RoomFirstGateTests {
             }
             """
         let result = Gate.check(source: source, file: "Door.swift")
-        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
-        try #require(result.models.contains { $0.name.swift == "Door" })
         let expected = [("twice", 2), ("thrice", 3)].filter { $0.1 > room }
-        #expect(result.warnings.count == expected.count)
+        #expect(result.diagnostics.count == expected.count, "\(result.diagnostics)")
+        #expect(result.models.contains { $0.name.swift == "Door" } == expected.isEmpty)
         for (input, count) in expected {
-            let warning = try #require(result.warnings.first { $0.message.contains("`\(input)`") })
-            #expect(warning.severity == .warning)
-            #expect(warning.message.contains("`$chime.receive`"))
-            #expect(warning.message.contains("\(count) messages to `$chime.outbox`, which holds \(room)"))
+            let refusal = try #require(result.diagnostics.first { $0.message.contains("`\(input)`") })
+            #expect(refusal.message.contains("`$chime.receive`"))
+            #expect(refusal.message.contains("\(count) messages to `$chime.outbox`, which holds \(room), so it could never run"))
         }
     }
 }

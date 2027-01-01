@@ -169,6 +169,8 @@ public struct Model: Hashable, Sendable, Codable {
             case owned([Storage])
         }
         package private(set) var storage = Storage.state
+        /// Whether this field is the door of the `@Linked` member `role`, which Swift spells `$role`.
+        package func isDoor(of role: String) -> Bool { storage == .linked && name.swift == "$" + role }
         package init(name: Name, type: ModelType, start: Start, span: SourceSpan, preferred: Expr? = nil, storage: Storage) {
             self.init(name: name, type: type, start: start, span: span, preferred: preferred)
             self.storage = storage

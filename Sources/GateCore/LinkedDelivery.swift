@@ -15,7 +15,7 @@ struct LinkedDelivery {
         let most: Bounds
         let inputOrder: [Int]
 
-        init?(_ body: [Stmt], responses: [String: Bounds]) throws(Refusal) {
+        init?(_ body: [Stmt], responses: [String: ResponseRow]) throws(Refusal) {
             guard let start = body.firstIndex(where: { statement in
                 if case .branch(let test, _, _, _) = statement { return test.reservation == .receive }
                 return false

@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// The cursors stay one-based so the generated State is unchanged for the visualizer.
-// A step converts a cursor to a Swift array index only at the actual subscript or swap.
+// Cursors count from 1, as positions do in TLA+ sequences and in the SortVisualizer app.
+// A step subtracts 1 only where it indexes `items`.
 
 /// Bubble sort. Each pass moves the largest unsettled value to position `unsettled`.
 @Fair
@@ -180,9 +180,9 @@ public struct SelectionSort {
 
     @Step private mutating func place() {
         items.swapAt(start - 1, smallest - 1)
-        smallest = start + 1
-        cursor = start + 2
         start += 1
+        smallest = start
+        cursor = start + 1
     }
 
     @Invariant var cursorsStayInRange: Bool {

@@ -15,6 +15,10 @@ public protocol _LinkedComposable: _LinkedModel, _HeldFields {
     /// A blocked turn reports capacity only at its current process position.
     /// This does not evaluate the step, its guards or its choices.
     func _turnIsCurrent(_ turn: _OwnedTurn) -> Bool
+    /// Whether the turn refuses on this state: its step, tried on a copy of the one model that owns it, refuses
+    /// without an error, an ambiguous choice or a failed assert. False whenever that is not known, so a caller may
+    /// skip a turn only on true.
+    func _turnRefuses(_ turn: _OwnedTurn) -> Bool
     mutating func _observeOwned(_ enabled: _OwnedReadiness)
     /// The ordered observation that leaves the root on this turn.
     static func _ownedObservation(_ output: _Said) -> TransitionEffectObservation?
@@ -24,6 +28,9 @@ public protocol _LinkedComposable: _LinkedModel, _HeldFields {
 }
 
 extension _LinkedComposable {
+    @_documentation(visibility: internal)
+    public func _turnRefuses(_ turn: _OwnedTurn) -> Bool { false }
+
     /// A turn's export name is its case, written as Swift writes it.
     @_documentation(visibility: internal)
     public static func _linkedName(_ turn: _Turn) -> String { "\(turn)" }
@@ -78,4 +85,20 @@ extension _LinkedComposable {
     public static func _ownedAction(_: _Turn) -> _Action? { nil }
     public mutating func _observeOwned(_: _OwnedReadiness) {}
     public static func _ownedObservation(_: _Said) -> TransitionEffectObservation? { nil }
+}
+
+/// Try a process turn on a copy of the model that owns it. Checks come before writes, so a step that refuses has
+/// changed nothing, and the same state refuses it again wherever its holder runs it.
+@_documentation(visibility: internal)
+public func _probeRefuses<Model>(_ model: Model,
+                                 _ take: (inout Model, ChoiceScript, _AuthoredAssertions) throws -> Bool) -> Bool {
+    var trial = model
+    let choices = ChoiceScript(single: true)
+    var ran = true
+    do {
+        try _checkingAssertions(_AuthoredAssertions(sites: [])) { ran = try take(&trial, choices, $0) }
+    } catch {
+        return false
+    }
+    return !ran && !choices.ambiguous
 }

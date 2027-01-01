@@ -18,7 +18,7 @@ Reached
 Trace
   0. start: counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.rail: []
      in flight: none
-  1. self.order(item: blt) (Chapter02/PatientDeli.swift:24:5) → handle self.counterSaid (Chapter02/PatientDeli.swift:40:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
+  1. self.order(item: blt) (Chapter02/PatientDeli.swift:25:5) → handle self.counterSaid (Chapter02/PatientDeli.swift:41:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
      queued self.accept(number: one, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen
   2. deliver to kitchen.accept (Chapter02/Deli.swift:28:5): kitchen.inputs waiting: [accept(number: one, item: blt)] → [], kitchen.rail: [] → [Slip(number: one, item: blt)]
@@ -29,7 +29,7 @@ Trace
   4. kitchen.call (Chapter02/Deli.swift:45:5): kitchen.grill: cooking(slip: Slip(number: one, item: blt)) → empty, kitchen.outputs waiting: [] → [ready(number: one, ordered: blt, made: blt)], kitchen.rail: [Slip(number: one, item: blt)] → []
      queued kitchen.ready(number: one, ordered: blt, made: blt) → self
      in flight: kitchen.ready(number: one, ordered: blt, made: blt) → self
-  5. handle self.kitchenSaid (Chapter02/PatientDeli.swift:32:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self → handle self.counterSaid (Chapter02/PatientDeli.swift:40:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → []  ← the cycle starts here
+  5. handle self.kitchenSaid (Chapter02/PatientDeli.swift:33:5) for kitchen.ready(number: one, ordered: blt, made: blt) → self → handle self.counterSaid (Chapter02/PatientDeli.swift:41:5) for counter.ready(number: one) → self: counter.self.toGoWindow: [] → [Bag(number: one, ordered: blt, contents: blt)], kitchen.outputs waiting: [ready(number: one, ordered: blt, made: blt)] → []  ← the cycle starts here
      delivered kitchen.ready(number: one, ordered: blt, made: blt) → self
      in flight: none
   6. the state stays: no field changed
