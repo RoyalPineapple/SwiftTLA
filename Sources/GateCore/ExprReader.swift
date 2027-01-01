@@ -1033,6 +1033,12 @@ struct ExprReader {
         if let name = LibraryReader.name(call, owner: scope.library),
             !scope.functions(name).isEmpty || scope.specializations.templates[name] != nil { own = name }
         if let own { return try helperCall(own, call, &scope) }
+        // `Library.name(...)` where the target's library has functions but none by that name.
+        if let name = LibraryReader.name(call, owner: scope.library), let dot = name.lastIndex(of: "."),
+           case let library = String(name[..<dot]), scope.helpers.contains(where: { $0.name.hasPrefix(library + ".") }),
+           let access = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            throw refuse(access.declName, "`\(library)` has no function `\(access.declName.baseName.text)`.")
+        }
         guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else {
             throw refuse(call.calledExpression, "Only methods of a value and the model's own functions are called in the subset.")
         }

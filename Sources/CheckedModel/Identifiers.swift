@@ -75,6 +75,17 @@ public struct Name: Hashable, Sendable, Codable {
         self.tla = tla
         self.displayLabel = displayLabel
     }
+
+    /// A report label is presentation: a digest that leaves out source spans (`omitsSourceSpans`) leaves it out too, so
+    /// renaming a label keeps the model's identity.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(swift, forKey: .swift)
+        try container.encodeIfPresent(tla, forKey: .tla)
+        if encoder.userInfo[.omitsSourceSpans] as? Bool != true {
+            try container.encodeIfPresent(displayLabel, forKey: .displayLabel)
+        }
+    }
 }
 extension ID: CodingKeyRepresentable {
     public var codingKey: any CodingKey { index.codingKey }

@@ -3,6 +3,7 @@ import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLAFormalStrings
 import typealias SwiftTLACheckedModel.FieldID
 import struct SwiftTLACheckedModel.Model
 import enum SwiftTLACheckedModel.ModelType
@@ -252,6 +253,37 @@ package final class MacroCompilation: Sendable {
     /// What a validation scenario was generated from (`_compilationIdentity`): a digest of the gate's checked model.
     package let identity: CompilationIdentity
 
+    /// A TLA+ name the author asks for with `@TLAName` on a setting or a stored property is the export's name for it, so
+    /// it must be a TLA+ identifier that TLA+ does not reserve and no earlier setting or property has. The author made
+    /// the request, so the refusal names the declaration that asked for it.
+    private static func requireAvailableNames(_ checked: Model, model: String) throws {
+        let reserved = DeclarationNames.integers.union(DeclarationNames.sequences).union(DeclarationNames.finiteSets)
+            .union(DeclarationNames.tlaPredefinedIdentifierNames).union(["Init", "Next", "Spec", "vars"])
+        let declared = checked.settings.map(\.name) + checked.fields.map(\.name)
+        // A declaration without a request keeps its Swift name.
+        var taken: [String: String] = [:]
+        for name in declared where name.tla == nil { taken[name.unescapedSwift] = name.unescapedSwift }
+        for name in declared {
+            guard let requested = name.tla else { continue }
+            let swift = name.unescapedSwift
+            let reason: String? =
+                if !DeclarationNames.isTLADeclarationName(requested) || DeclarationNames.tlaDeclarationStem(requested) != requested {
+                    "which is not a TLA+ identifier"
+                } else if reserved.contains(requested) {
+                    "which TLA+ or the export already uses"
+                } else if let other = taken[requested], other != swift {
+                    "which `\(other)` already has"
+                } else { nil }
+            if let reason {
+                throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .validation,
+                    path: "model.\(model).\(swift)", expected: "a TLA+ name no other declaration has",
+                    actual: "`\(swift)` asks for the TLA+ name '\(requested)', \(reason)",
+                    nextSafeAction: "Give `\(swift)` another name in its `@TLAName`.")
+            }
+            taken[requested] = swift
+        }
+    }
+
     package init(surface: GeneratedSurface) throws {
         guard let checked = surface.checked else {
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
@@ -261,6 +293,7 @@ package final class MacroCompilation: Sendable {
                     + "build the target with the SwiftTLAGate plugin.")
         }
         self.checked = checked
+        try Self.requireAvailableNames(checked, model: surface.typeName)
         do {
             formalNames = try FormalNames(checked)
         } catch {

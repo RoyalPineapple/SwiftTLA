@@ -61,7 +61,9 @@ struct DependentInitializationOutputProofTests {
         let native = try #require(try fallibleEmitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
         })
-        try #require(native.description.contains("SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)"))
+        // The start runs the author's initializer, so its addition is the author's own Swift, not a generated copy.
+        try #require(native.description.contains("DependentInitializationOutputProofModel(_swiftTLAStart: _choices"))
+        #expect(!native.description.contains("_nativeIntAdd"))
         let fallibleTLA = fallible.export.tla
         let events = try #require(fallibleTLA.split(separator: "\n").first { $0.hasPrefix("__SwiftTLAInitialFailureEvents == ") })
         #expect(events.contains("UNION {") && events.contains("site |-> \(choiceSite)"))

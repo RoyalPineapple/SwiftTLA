@@ -135,10 +135,10 @@ struct GeneratorDriverAgreementTests {
         let expected = "SwiftTLA._authoredDomain([Signal.`alpha`, Signal.`middle`, Signal.`zeta`] as [Signal])"
         var expansions: [String] = []
         for _ in 0..<3 {
-            let file = Parser.parse(source: source)
-            let context = BasicMacroExpansionContext()
-            let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
-            #expect(context.diagnostics.isEmpty)
+            // The machine is what the gate plugin writes for the target.
+            let gate = try gateBindings(files: [("StableEnumActionDomain.swift", source)])
+            try #require(gate.status == 0, "\(gate.output)")
+            let generated = gate.bindings
             // Written once, in one generated domain that guarding a sent action, guarding it in place (`_admits`) and
             // enumerating action candidates all read.
             #expect(generated.components(separatedBy: expected).count == 2)

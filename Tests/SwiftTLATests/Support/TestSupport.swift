@@ -201,10 +201,10 @@ private func runGate(
                                            "--module", module] + arguments + inputs.map(\.path))
 }
 
-/// What the gate says of a client's files, as a package with the gate plugin would show it when it builds: the
-/// refusals, each at its authored line, with `status` 0 only when the gate accepts every model. `arguments` go to
-/// `swifttla-export` before the files, such as `--set name=value`.
-func runGateOnly(files: [(name: String, source: String)], arguments: [String] = []) throws -> (status: Int32, output: String) {
+/// What the gate says of a client's target made of `files`, and the Swift it writes for it, as the gate plugin runs it.
+func gateBindings(
+    files: [(name: String, source: String)], module: String = "GeneratedConsumer", arguments: [String] = []
+) throws -> (status: Int32, output: String, bindings: String) {
     let fm = FileManager.default
     let directory = fm.temporaryDirectory.appendingPathComponent("generated-consumer-gate-\(UUID().uuidString)")
     try fm.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -214,8 +214,17 @@ func runGateOnly(files: [(name: String, source: String)], arguments: [String] = 
         try file.source.write(to: input, atomically: true, encoding: .utf8)
         return input
     }
-    return try runGate(on: inputs, module: "GeneratedConsumer",
-                       bindings: directory.appendingPathComponent("SwiftTLABindings.swift"), in: directory, arguments: arguments)
+    let bindings = directory.appendingPathComponent("SwiftTLABindings.swift")
+    let run = try runGate(on: inputs, module: module, bindings: bindings, in: directory, arguments: arguments)
+    return (run.status, run.output, (try? String(contentsOf: bindings, encoding: .utf8)) ?? "")
+}
+
+/// What the gate says of a client's files, as a package with the gate plugin would show it when it builds: the
+/// refusals, each at its authored line, with `status` 0 only when the gate accepts every model. `arguments` go to
+/// `swifttla-export` before the files, such as `--set name=value`.
+func runGateOnly(files: [(name: String, source: String)], arguments: [String] = []) throws -> (status: Int32, output: String) {
+    let run = try gateBindings(files: files, arguments: arguments)
+    return (run.status, run.output)
 }
 
 private func compileAgainstTestProducts(
