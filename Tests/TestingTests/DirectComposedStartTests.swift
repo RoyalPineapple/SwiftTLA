@@ -76,12 +76,14 @@ struct DirectComposedStartTests {
         #expect(try muted.send(.press, using: &rng) == [.clicked])
         #expect(muted.button.presses == 2)
 
-        // The rejected ring still occupies one of two slots. A press reserves both.
+        // The rejected ring still occupies one of two slots. A press needs room for its one ring, so one more fits.
+        #expect(try muted.send(.press, using: &rng) == [.clicked])
+        #expect(muted.button.presses == 3)
         for _ in 1...2 {
             #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A wire this step can send on is full")) {
                 try muted.send(.press)
             }
-            #expect(muted.button.presses == 2)
+            #expect(muted.button.presses == 3)
         }
         #expect(try bell.send(.press, using: &rng) == [.clicked, .rang(count: 2)])
         #expect(bell.button.presses == 2)
@@ -92,19 +94,24 @@ struct DirectComposedStartTests {
         var hall = try DoorbellHall(configuredWith: .init())
         try hall.send(.mute)
         try hall.send(.press)
-        #expect(try !hall.isEnabled(.press))
         try checkWaitingRing(hall.bell)
         #expect(hall.bell.button.presses == 1)
+        try hall.send(.press)
+        #expect(try !hall.isEnabled(.press))
+        #expect(hall.bell.button.presses == 2)
     }
 
+    /// One refused ring waits in the two-slot inbox: one more press fits, and the press after it waits for room.
     private func checkWaitingRing(_ state: LiveDoorbell) throws {
         var copy = state
         #expect(copy.button.presses == 1)
+        #expect(try copy.isEnabled(.press))
+        #expect(try copy.send(.press) == [.clicked])
         #expect(try !copy.isEnabled(.press))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A wire this step can send on is full")) {
             try copy.send(.press)
         }
-        #expect(copy.button.presses == 1)
+        #expect(copy.button.presses == 2)
     }
 
     @Test("An actor's model value retains the muted chime's pending ring")
@@ -116,8 +123,6 @@ struct DirectComposedStartTests {
         #expect(before)
         try await bell.send(.press)
         try await bell.settle()
-        let blocked = try await bell.isEnabled(.press)
-        #expect(!blocked)
         let state = try await bell.model
         try checkWaitingRing(state)
     }

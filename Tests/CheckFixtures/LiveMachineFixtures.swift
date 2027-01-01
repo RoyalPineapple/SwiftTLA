@@ -41,7 +41,8 @@ struct Chime {
     }
 }
 
-/// A button and a linked chime, whose door reserves both output occurrences. Both the click and the ring leave the model.
+/// A button and a linked chime. A press waits for room for the one ring its `pressed` case sends. Both the click and the ring
+/// leave the model.
 @TLAModel
 struct LiveDoorbell {
     @Outputs enum Output: Hashable, Sendable {
