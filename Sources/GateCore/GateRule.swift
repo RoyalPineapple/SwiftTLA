@@ -46,6 +46,9 @@ package enum GateRule: String, Sendable, CaseIterable {
     case unknownCall = "unknown-call"
     case localShape = "local-shape"
     case optionalTry = "optional-try"
+
+    // Expressions.
+    case unorderedFirst = "unordered-first"
 }
 
 extension Refusal {
@@ -65,6 +68,7 @@ extension Refusal {
         case unknownCall(String)
         case localShape
         case optionalTry(String)
+        case unorderedFirst(kind: String)
 
         var rule: GateRule {
             switch self {
@@ -82,6 +86,7 @@ extension Refusal {
             case .unknownCall: .unknownCall
             case .localShape: .localShape
             case .optionalTry: .optionalTry
+            case .unorderedFirst: .unorderedFirst
             }
         }
 
@@ -104,6 +109,8 @@ extension Refusal {
             case .optionalTry(let spelling):
                 "`\(spelling)` is not in the subset: a step says no with `try #when(condition)`, and `try` alone passes that on."
             case .localShape: "A local is `let name = value` in the subset; a model changes only its own properties."
+            case .unorderedFirst(let kind):
+                "A \(kind) has no first member: its order can change between runs. Use `#choose(from:) { test }` to pick one fixed member."
             case .unknownCall(let name):
                 "`\(name)` is not a helper of the model, and a step calls only its own helpers and the subset's operations."
             }
