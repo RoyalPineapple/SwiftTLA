@@ -245,21 +245,28 @@ struct ModuleFrameAssemblyTests {
         let check = try #require(rendered.publicActionChecks.first)
         let name = check.bundle.root.name
         let lines = check.bundle.tla.split(separator: "\n").map(String.init)
-        try #require(lines.count == 16)
+        // The VIEW line counts each start, and every sent state as one (see PublicAction.swift).
+        try #require(lines.count == 17)
         #expect(Array(lines.prefix(5)) == ["---- MODULE \(name) ----", FormalStringEncoding.declaration,
             ConfiguredInt64Header.declaration, "EXTENDS \(rendered.tlaBundle.root.name), TLC", "VARIABLE \(name)Sent"])
         #expect(lines[5] == "\(name)Init ==")
         #expect(lines[6].hasPrefix("    /\\ TRUE /\\ committed = FALSE /\\ maximum = "))
         #expect(lines[7] == "    /\\ Init")
         #expect(lines[8] == "    /\\ \(name)Sent = FALSE")
-        #expect(Array(lines[9...12]) == ["\(name)Next ==", "    /\\ ~\(name)Sent", "    /\\ add", "    /\\ \(name)Sent' = TRUE"])
-        #expect(lines[13].hasPrefix("\(check.invariant) == IF \(name)Sent THEN TRUE /\\ committed = TRUE"))
-        #expect(lines[14] == "\(check.postcondition) == TLCGet(\"stats\").distinct = 2")
-        #expect(lines[15] == "====")
+        // Next steps only to the expected state; the outcome asks that the start enable that step.
+        let target = "add /\\ (TRUE /\\ committed' = TRUE /\\ maximum' = "
+        #expect(Array(lines[9...10]) == ["\(name)Next ==", "    /\\ ~\(name)Sent"])
+        #expect(lines[11].hasPrefix("    /\\ \(target)"))
+        #expect(lines[12] == "    /\\ \(name)Sent' = TRUE")
+        #expect(lines[13].hasPrefix("\(check.invariant) == IF \(name)Sent THEN TRUE ELSE IF "))
+        #expect(lines[13].contains(" THEN ENABLED (\(target)") && lines[13].hasSuffix(" ELSE FALSE"))
+        #expect(lines[14].hasPrefix("\(name)View == IF \(name)Sent THEN <<TRUE>> ELSE <<FALSE, "))
+        #expect(lines[15] == "\(check.postcondition) == TLCGet(\"stats\").distinct = 2")
+        #expect(lines[16] == "====")
         #expect(check.bundle.tla.hasSuffix("====\n"))
         let constants = rendered.tlaBundle.cfg.split(separator: "\n").filter { $0.hasPrefix("CONSTANT ") }
         #expect(check.bundle.cfg == (["INIT \(name)Init", "NEXT \(name)Next"] + constants.map(String.init)
-            + ["CHECK_DEADLOCK FALSE", "INVARIANT \(check.invariant)", "POSTCONDITION \(check.postcondition)"]).joined(separator: "\n") + "\n")
+            + ["CHECK_DEADLOCK FALSE", "INVARIANT \(check.invariant)", "VIEW \(name)View", "POSTCONDITION \(check.postcondition)"]).joined(separator: "\n") + "\n")
     }
 
     @Test("an initial-failure probe is a wrapper module the frame writes, with a cfg from the configuration writer")
