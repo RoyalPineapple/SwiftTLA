@@ -219,10 +219,9 @@ package struct StructModelSyntax {
         let entry = layoutMembers.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
         facts.startParameters = entry?.signature.parameterClause.parameters.map { Name.unescaped($0.firstName.text) }
             ?? settings.map(\.name)
-        let defaults = state.filter { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
-        // Default property values run in declaration order before Swift enters the initializer body.
-        facts.startChoices = defaults.map(\.name) + initialValues.filter { initialDomains[$0.key] != nil }
-            .sorted { $0.value.position < $1.value.position }.map(\.key)
+        // The selecting initializer takes a choice for each stored field that makes one, in declaration order.
+        let started = Set(state.filter { $0.binding.initializer != nil }.map(\.name)).union(initialValues.keys)
+        facts.startChoices = state.map(\.name).filter { initialDomains[$0] != nil && started.contains($0) }
         return facts
     }
 

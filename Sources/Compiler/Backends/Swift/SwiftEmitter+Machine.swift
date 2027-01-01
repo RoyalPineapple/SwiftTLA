@@ -1055,7 +1055,8 @@ extension SwiftEmitter {
         for entry in hidden {
             let id = entry.variable
             if program.layout.variables[id.ordinal].declaration.name == TransitionEffectCall.root {
-                guard bindsControls else { continue }
+                // A holder's start reads them only to say what it is arriving with.
+                guard bindsControls, !holding || model.effectsType != nil else { continue }
                 code += "let \(variable(id)): [SwiftTLA.TransitionEffectObservation] = []\n"
                 continue
             }
