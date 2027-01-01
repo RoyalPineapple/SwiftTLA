@@ -299,9 +299,9 @@ struct RetainedClaims {
     }
 
     public enum StepInput: Swift.Hashable, Sendable {
-        case answerTransition(allowed: SwiftTLA.TLAValue.BooleanLiteralType)
-        case answerCondition(holds: SwiftTLA.TLAValue.BooleanLiteralType)
-        case answerBehavior(exists: SwiftTLA.TLAValue.BooleanLiteralType)
+        case answerTransition(allowed: Bool)
+        case answerCondition(holds: Bool)
+        case answerBehavior(exists: Bool)
         fileprivate var _ownerAction: Action {
         switch self {
         case .answerTransition(let _v0):
@@ -709,11 +709,11 @@ struct RetainedClaims {
         }
     }
 
-    static let _domain_answerBehavior_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerBehavior_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
-    static let _domain_answerCondition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerCondition_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
-    static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerTransition_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
     private enum _EnabledStep: Sendable {
         case action(Action)
@@ -806,9 +806,9 @@ struct RetainedClaims {
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
     public struct OwnedState {
-        public let `published`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `published`: Swift.Bool
         public let `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState
-        public init(`published`: SwiftTLA.TLAValue.BooleanLiteralType, `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState) {
+        public init(`published`: Swift.Bool, `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState) {
             self.`published` = `published`
             self.`review` = `review`
         }
@@ -1378,7 +1378,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("87047adb6593ee12febde19b460119491a9a8c02c8482ee74358bea7183f5a9c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("f596e28effa88a761e7f5db47208f5830991968f917bb17e97d98ff068212dc6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

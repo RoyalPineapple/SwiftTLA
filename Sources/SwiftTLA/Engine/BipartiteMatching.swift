@@ -591,18 +591,56 @@ struct BipartiteMatching {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, value: try BipartiteMatching._nativeFormalValue0(state.partner)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, value: try BipartiteMatching._nativeFormalValue0(state.owner)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, value: try BipartiteMatching._nativeFormalValue0(state.seen)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "from")!, value: try BipartiteMatching._nativeFormalValue0(state.from)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "via")!, value: try BipartiteMatching._nativeFormalValue0(state.via)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try BipartiteMatching._nativeFormalValue0(state.cursor)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, value: SwiftTLA._nativeFormalInt(state.gift)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, value: SwiftTLA.TLAValue.bool(state.failed))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "partner")!, state.partner, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "owner")!, state.owner, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "seen")!, state.seen, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "from")!, state.from, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "via")!, state.via, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, state.cursor, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "root")!, state.root, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "current")!, state.current, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, state.candidate, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, state.walker, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "gift")!, state.gift, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "failed")!, state.failed, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -892,7 +930,7 @@ struct BipartiteMatching {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model._position
-            }, BipartiteMatching._nativeFormalVisit1)
+            }, BipartiteMatching._nativeFormalVisit0)
         if visitor.finished {
             return
         }
@@ -1015,40 +1053,40 @@ struct BipartiteMatching {
         guard _saved.entries.count == 13 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [Int].self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [Int].self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [Int].self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [Int].self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [Int].self) else {
             return nil
         }
-        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: Int.self) else {
             return nil
         }
-        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: Int.self) else {
             return nil
         }
-        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: Int.self) else {
             return nil
         }
-        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: Int.self) else {
             return nil
         }
-        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: Int.self) else {
             return nil
         }
-        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: Bool.self) else {
             return nil
         }
         let _initial = try Self(validating: Self(_swiftTLAFields: (), partner: _decoded0, owner: _decoded1, seen: _decoded2, from: _decoded3, via: _decoded4, cursor: _decoded5, root: _decoded6, current: _decoded7, candidate: _decoded8, walker: _decoded9, gift: _decoded10, failed: _decoded11, configuration: configuration), configuredWith: configuration)
@@ -1808,13 +1846,7 @@ struct BipartiteMatching {
         return false
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit0<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
@@ -2145,7 +2177,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("5ce1d2d287cbf4dcf5b0383b427ac5c7590e5a85d2e5030c758330957f536b82", _build, [])
+        return ("6fc1620cc91e5ecfc91ba35d825fdf7fea2d1bd0f2b73f30ccbd29b385624b74", _build, [])
     }
 
     @_documentation(visibility: internal)

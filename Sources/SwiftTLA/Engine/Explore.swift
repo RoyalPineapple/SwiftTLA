@@ -1927,25 +1927,25 @@ struct Explore {
 
     public struct OwnedState {
         public let `phase`: Phase
-        public let `limited`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `roots`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `occurrences`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `redirects`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `limited`: Swift.Bool
+        public let `roots`: Swift.Int
+        public let `occurrences`: Swift.Int
+        public let `redirects`: Swift.Int
         public let `reached`: GoalSet
         public let `firstHits`: [Int]
-        public let `unfrozenMove`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `moved`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `unfrozenMove`: Swift.Bool
+        public let `moved`: Swift.Bool
         public let `sources`: [Int]
         public let `firstBreaks`: [Int]
-        public let `stop`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `stopLeads`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `shorterStop`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `window`: SwiftTLA.TLAValue.IntegerLiteralType
-        public let `full`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `overBudget`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `stop`: Swift.Int
+        public let `stopLeads`: Swift.Bool
+        public let `shorterStop`: Swift.Int
+        public let `window`: Swift.Int
+        public let `full`: Swift.Bool
+        public let `overBudget`: Swift.Bool
         public let `exploration`: SwiftTLA._CheckedSubject<ExplorationControl>._OwnedState
         public let `arrival`: SwiftTLA._CheckedSubject<ArrivalReview>._OwnedState
-        public init(`phase`: Phase, `limited`: SwiftTLA.TLAValue.BooleanLiteralType, `roots`: SwiftTLA.TLAValue.IntegerLiteralType, `occurrences`: SwiftTLA.TLAValue.IntegerLiteralType, `redirects`: SwiftTLA.TLAValue.IntegerLiteralType, `reached`: GoalSet, `firstHits`: [Int], `unfrozenMove`: SwiftTLA.TLAValue.BooleanLiteralType, `moved`: SwiftTLA.TLAValue.BooleanLiteralType, `sources`: [Int], `firstBreaks`: [Int], `stop`: SwiftTLA.TLAValue.IntegerLiteralType, `stopLeads`: SwiftTLA.TLAValue.BooleanLiteralType, `shorterStop`: SwiftTLA.TLAValue.IntegerLiteralType, `window`: SwiftTLA.TLAValue.IntegerLiteralType, `full`: SwiftTLA.TLAValue.BooleanLiteralType, `overBudget`: SwiftTLA.TLAValue.BooleanLiteralType, `exploration`: SwiftTLA._CheckedSubject<ExplorationControl>._OwnedState, `arrival`: SwiftTLA._CheckedSubject<ArrivalReview>._OwnedState) {
+        public init(`phase`: Phase, `limited`: Swift.Bool, `roots`: Swift.Int, `occurrences`: Swift.Int, `redirects`: Swift.Int, `reached`: GoalSet, `firstHits`: [Int], `unfrozenMove`: Swift.Bool, `moved`: Swift.Bool, `sources`: [Int], `firstBreaks`: [Int], `stop`: Swift.Int, `stopLeads`: Swift.Bool, `shorterStop`: Swift.Int, `window`: Swift.Int, `full`: Swift.Bool, `overBudget`: Swift.Bool, `exploration`: SwiftTLA._CheckedSubject<ExplorationControl>._OwnedState, `arrival`: SwiftTLA._CheckedSubject<ArrivalReview>._OwnedState) {
             self.`phase` = `phase`
             self.`limited` = `limited`
             self.`roots` = `roots`
@@ -2824,7 +2824,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("bb55e732ec16fdd77d704d5a7df5698b967a558167d77f9f6f95018fa0387f91", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("992bb735a012434a1187a3fe8b15dfbf506955f053c38d2521fc5735aae1be40", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

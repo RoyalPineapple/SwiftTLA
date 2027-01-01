@@ -97,7 +97,13 @@ package struct Scheduler {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try Scheduler._nativeFormalValue0(state.order))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "order")!, state.order, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -242,7 +248,7 @@ package struct Scheduler {
         guard _saved.entries.count == 1 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), order: _decoded0))
@@ -256,7 +262,7 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _present_1: [SwiftTLA.TLAValue.IntegerLiteralType], _previous_3: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _present_1: [Int], _previous_3: [Int], resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -271,7 +277,7 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _turn_6: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _turn_6: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -855,7 +861,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("b245fd789080096a753bedfc748b0c1d8d2cecbaf9b427480409d1fb7891dd47", _build, [])
+        return ("129e9c75573db726467f88a2827df3f7a98d8bb6723271d3d78b691aba1e6ad6", _build, [])
     }
 
     @_documentation(visibility: internal)

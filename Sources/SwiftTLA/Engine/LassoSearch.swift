@@ -823,8 +823,8 @@ struct LassoSearch {
     }
 
     public enum StepInput: Swift.Hashable, Sendable {
-        case find(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion)
-        case reuse(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion, queue: [SwiftTLA.TLAValue.IntegerLiteralType], ends: [SwiftTLA.TLAValue.IntegerLiteralType], parent: [SwiftTLA.TLAValue.IntegerLiteralType], via: [SwiftTLA.TLAValue.IntegerLiteralType])
+        case find(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion)
+        case reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion, queue: [Int], ends: [Int], parent: [Int], via: [Int])
         fileprivate var _ownerAction: Action {
         switch self {
         case .find(let _v0, let _v1, let _v2):
@@ -1288,7 +1288,7 @@ struct LassoSearch {
     fileprivate static func _visitActionCandidates(model _model: LassoSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
             for _input_0 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_31_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
+                for ___binder_4_1_31_0_4_0_1_1_s0_1 in ([] as [[Set<Int>]]) {
                     for ___binder_4_1_31_0_4_0_1_2_s0_2 in ([] as [LassoRegion]) {
                         try visit(.find(input: _input_0, groups: ___binder_4_1_31_0_4_0_1_1_s0_1, region: ___binder_4_1_31_0_4_0_1_2_s0_2))
                     }
@@ -1298,12 +1298,12 @@ struct LassoSearch {
 
         do {
             for _input_3 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_32_0_4_0_1_1_s0_4 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
+                for ___binder_4_1_32_0_4_0_1_1_s0_4 in ([] as [[Set<Int>]]) {
                     for ___binder_4_1_32_0_4_0_1_2_s0_5 in ([] as [LassoRegion]) {
-                        for _queue_6 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                            for _ends_7 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                                for _parent_8 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
-                                    for _via_9 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                        for _queue_6 in ([] as [[Int]]) {
+                            for _ends_7 in ([] as [[Int]]) {
+                                for _parent_8 in ([] as [[Int]]) {
+                                    for _via_9 in ([] as [[Int]]) {
                                         try visit(.reuse(input: _input_3, groups: ___binder_4_1_32_0_4_0_1_1_s0_4, region: ___binder_4_1_32_0_4_0_1_2_s0_5, queue: _queue_6, ends: _ends_7, parent: _parent_8, via: _via_9))
                                     }
                                 }
@@ -1505,26 +1505,6 @@ struct LassoSearch {
         }
     }
 
-    static let _domain_find_0: [TemporalGraph] = SwiftTLA._authoredDomain([] as [TemporalGraph])
-
-    static let _domain_find_1: [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]] = SwiftTLA._authoredDomain([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]])
-
-    static let _domain_find_2: [LassoRegion] = SwiftTLA._authoredDomain([] as [LassoRegion])
-
-    static let _domain_reuse_0: [TemporalGraph] = SwiftTLA._authoredDomain([] as [TemporalGraph])
-
-    static let _domain_reuse_1: [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]] = SwiftTLA._authoredDomain([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]])
-
-    static let _domain_reuse_2: [LassoRegion] = SwiftTLA._authoredDomain([] as [LassoRegion])
-
-    static let _domain_reuse_3: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
-
-    static let _domain_reuse_4: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
-
-    static let _domain_reuse_5: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
-
-    static let _domain_reuse_6: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
-
     private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
 
     private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
@@ -1704,28 +1684,28 @@ struct LassoSearch {
         public let `actionRanks`: [Int]
         public let `region`: LassoRegion
         public let `groups`: [Set<Int>]
-        public let `group`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `group`: Swift.Int
         public let `roots`: [Int]
         public let `eligible`: Set<Int>
-        public let `layer`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `layer`: Swift.Int
         public let `nearest`: Set<Int>
         public let `required`: [Bool]
         public let `offsets`: [Int]
         public let `targets`: [Int]
         public let `moves`: [Int]
         public let `takes`: [Bool]
-        public let `root`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `root`: Swift.Int
         public let `starts`: [Int]
-        public let `start`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `start`: Swift.Int
         public let `triggers`: [Int]
-        public let `trigger`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `trigger`: Swift.Int
         public let `first`: Trace
         public let `loop`: [Int]
         public let `loopMoves`: [Int]
         public let `best`: Trace
         public let `cycles`: SwiftTLA._CheckedSubject<FairCycleSearch>._OwnedState
         public let `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState
-        public init(`phase`: Phase, `graph`: StateGraph, `fairness`: Fairness, `stateRanks`: [Int], `actionRanks`: [Int], `region`: LassoRegion, `groups`: [Set<Int>], `group`: SwiftTLA.TLAValue.IntegerLiteralType, `roots`: [Int], `eligible`: Set<Int>, `layer`: SwiftTLA.TLAValue.IntegerLiteralType, `nearest`: Set<Int>, `required`: [Bool], `offsets`: [Int], `targets`: [Int], `moves`: [Int], `takes`: [Bool], `root`: SwiftTLA.TLAValue.IntegerLiteralType, `starts`: [Int], `start`: SwiftTLA.TLAValue.IntegerLiteralType, `triggers`: [Int], `trigger`: SwiftTLA.TLAValue.IntegerLiteralType, `first`: Trace, `loop`: [Int], `loopMoves`: [Int], `best`: Trace, `cycles`: SwiftTLA._CheckedSubject<FairCycleSearch>._OwnedState, `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState) {
+        public init(`phase`: Phase, `graph`: StateGraph, `fairness`: Fairness, `stateRanks`: [Int], `actionRanks`: [Int], `region`: LassoRegion, `groups`: [Set<Int>], `group`: Swift.Int, `roots`: [Int], `eligible`: Set<Int>, `layer`: Swift.Int, `nearest`: Set<Int>, `required`: [Bool], `offsets`: [Int], `targets`: [Int], `moves`: [Int], `takes`: [Bool], `root`: Swift.Int, `starts`: [Int], `start`: Swift.Int, `triggers`: [Int], `trigger`: Swift.Int, `first`: Trace, `loop`: [Int], `loopMoves`: [Int], `best`: Trace, `cycles`: SwiftTLA._CheckedSubject<FairCycleSearch>._OwnedState, `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState) {
             self.`phase` = `phase`
             self.`graph` = `graph`
             self.`fairness` = `fairness`
@@ -2642,7 +2622,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("d094e46d214788e3f421a0d5ae885a958ed6a71ab47a7bca48eba4627d4f4484", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("68137a67b0bbcdb87ed8f3db0cc332de5b30c1bd3c89ba617076967fe7a3e8c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

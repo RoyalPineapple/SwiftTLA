@@ -665,10 +665,10 @@ struct ClaimReview {
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
     public struct OwnedState {
-        public let `stopOnViolation`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `stopOnReachability`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `stopOnViolation`: Swift.Bool
+        public let `stopOnReachability`: Swift.Bool
         public let `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState
-        public init(`stopOnViolation`: SwiftTLA.TLAValue.BooleanLiteralType, `stopOnReachability`: SwiftTLA.TLAValue.BooleanLiteralType, `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState) {
+        public init(`stopOnViolation`: Swift.Bool, `stopOnReachability`: Swift.Bool, `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState) {
             self.`stopOnViolation` = `stopOnViolation`
             self.`stopOnReachability` = `stopOnReachability`
             self.`inspection` = `inspection`
@@ -1235,7 +1235,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("67091accdc8848f9f686939952d5c677a61ce90c2d2db6327213d3f95664cfaf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("dbf51391a03f5d7a6e084bb58050d7ae652821671860cd261d921bc35313c960", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

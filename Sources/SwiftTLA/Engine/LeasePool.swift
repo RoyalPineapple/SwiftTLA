@@ -493,9 +493,38 @@ public struct LeasePool {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "closed")!, value: SwiftTLA.TLAValue.bool(state.closed)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, value: try LeasePool._nativeFormalValue3(state.pending)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "retired")!, value: try LeasePool._nativeFormalValue4(state.retired))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "closed")!, state.closed, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "pending")!, state.pending, { value, out in
+                try out.integerFunction(value, value: { value1, out1 in
+                        try out1.record(LeasePool._nativeFormalRecord0) { ordinal1, out2 in
+                            switch ordinal1 {
+                            case 0:
+                                try out2.sequence(value1.`path`, { value3, out3 in
+                                        try out3.integer(value3)
+                                    })
+                            case 1:
+                                try out2.integer(value1.`key`)
+                            case 2:
+                                try out2.integer(value1.`lifetime`)
+                            case 3:
+                                try out2.integer(value1.`process`)
+                            case 4:
+                                try out2.integer(value1.`site`)
+                            default:
+                                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                            }
+                        }
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "retired")!, state.retired, { value, out in
+                try out.members(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -717,13 +746,13 @@ public struct LeasePool {
         guard _saved.entries.count == 3 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Swift.Bool.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType: LeasePool.Caller].self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [Int: Caller].self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<Int>.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), closed: _decoded0, pending: _decoded1, retired: _decoded2, configuration: configuration), configuredWith: configuration)
@@ -737,7 +766,7 @@ public struct LeasePool {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _ticket_4: SwiftTLA.TLAValue.IntegerLiteralType, _caller_6: LeasePool.Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _ticket_4: Int, _caller_6: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         var _reply: SwiftTLA.TransitionEffectObservation?
@@ -752,7 +781,7 @@ public struct LeasePool {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _caller_11: LeasePool.Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _caller_11: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -782,7 +811,7 @@ public struct LeasePool {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _endpoint_1_17: SwiftTLA.TLAValue.IntegerLiteralType, _ticket_19: SwiftTLA.TLAValue.IntegerLiteralType, _caller_21: LeasePool.Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _endpoint_1_17: Int, _ticket_19: Int, _caller_21: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         var _reply: SwiftTLA.TransitionEffectObservation?
@@ -1159,22 +1188,6 @@ public struct LeasePool {
 
     private static func _nativeFormalValue2(_ value: LeasePool.Caller) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.record(TLARecord([.init("path", try LeasePool._nativeFormalValue1(value.`path`)), .init("key", SwiftTLA._nativeFormalInt(value.`key`)), .init("lifetime", SwiftTLA._nativeFormalInt(value.`lifetime`)), .init("process", SwiftTLA._nativeFormalInt(value.`process`)), .init("site", SwiftTLA._nativeFormalInt(value.`site`))]))
-    }
-
-    private static func _nativeFormalValue3(_ value: [SwiftTLA.TLAValue.IntegerLiteralType: LeasePool.Caller]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.function(try value.reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
-            let key = SwiftTLA._nativeFormalInt(entry.key)
-            let value = try LeasePool._nativeFormalValue2(entry.value)
-            guard result.updateValue(value, forKey: key) == nil else {
-                throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
-            }
-            })
-    }
-
-    private static func _nativeFormalValue4(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            SwiftTLA._nativeFormalInt(element)
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1587,7 +1600,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("f14fa0948790294616f6ba2cf698ab6e968dcfe67840cd935b2ef8c67a5c2513", _build, [])
+        return ("6f7db9d40612b3892b78ec95f693253b52322e4379a709b9a929b353d6ed6545", _build, [])
     }
 
     @_documentation(visibility: internal)

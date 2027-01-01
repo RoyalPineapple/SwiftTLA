@@ -858,14 +858,6 @@ struct FairLoopSearch {
         }
     }
 
-    static let _domain_search_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-
-    static let _domain_search_1: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
-
-    static let _domain_search_2: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
-
-    static let _domain_search_3: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
-
     private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
 
     private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
@@ -1018,7 +1010,7 @@ struct FairLoopSearch {
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
     public struct OwnedState {
-        public let `searching`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `searching`: Swift.Bool
         public let `graph`: StateGraph
         public let `fairness`: Fairness
         public let `meeting`: [Bool]
@@ -1028,7 +1020,7 @@ struct FairLoopSearch {
         public let `rejected`: [Set<Int>]
         public let `splitter`: SwiftTLA._CheckedSubject<TarjanSplitter>._OwnedState
         public let `judge`: SwiftTLA._CheckedSubject<GroupJudge>._OwnedState
-        public init(`searching`: SwiftTLA.TLAValue.BooleanLiteralType, `graph`: StateGraph, `fairness`: Fairness, `meeting`: [Bool], `waiting`: [Set<Int>], `retry`: Set<Int>, `fair`: [Set<Int>], `rejected`: [Set<Int>], `splitter`: SwiftTLA._CheckedSubject<TarjanSplitter>._OwnedState, `judge`: SwiftTLA._CheckedSubject<GroupJudge>._OwnedState) {
+        public init(`searching`: Swift.Bool, `graph`: StateGraph, `fairness`: Fairness, `meeting`: [Bool], `waiting`: [Set<Int>], `retry`: Set<Int>, `fair`: [Set<Int>], `rejected`: [Set<Int>], `splitter`: SwiftTLA._CheckedSubject<TarjanSplitter>._OwnedState, `judge`: SwiftTLA._CheckedSubject<GroupJudge>._OwnedState) {
             self.`searching` = `searching`
             self.`graph` = `graph`
             self.`fairness` = `fairness`
@@ -1737,7 +1729,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("124fe0324238f7db5a67789b7b5cdb2edb2524a8cfcc5d36e7c56ac2604946b9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("670c90ca6f35e598f6ee7580b4b21fde9a6b81fbb1a085e5aec8d5c1417371ae", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

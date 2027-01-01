@@ -1032,28 +1032,130 @@ struct FairCycleSearch {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "searching")!, value: SwiftTLA.TLAValue.bool(state.searching)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, value: try FairCycleSearch._nativeFormalValue1(state.graph)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ranks")!, value: try FairCycleSearch._nativeFormalValue0(state.ranks)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, value: try FairCycleSearch._nativeFormalValue3(state.fairness)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "required")!, value: try FairCycleSearch._nativeFormalValue2(state.required)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "node")!, value: try FairCycleSearch._nativeFormalValue0(state.node)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, value: try FairCycleSearch._nativeFormalValue2(state.visited)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "status")!, value: try FairCycleSearch._nativeFormalValue0(state.status)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "level")!, value: try FairCycleSearch._nativeFormalValue0(state.level)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try FairCycleSearch._nativeFormalValue0(state.parent)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, value: try FairCycleSearch._nativeFormalValue0(state.parentEdge)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "numbered")!, value: try FairCycleSearch._nativeFormalValue4(state.numbered)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "head")!, value: SwiftTLA._nativeFormalInt(state.head)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "bestParent")!, value: SwiftTLA._nativeFormalInt(state.bestParent)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "bestEdge")!, value: SwiftTLA._nativeFormalInt(state.bestEdge)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "found")!, value: SwiftTLA.TLAValue.bool(state.found)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try FairCycleSearch._nativeFormalValue0(state.cycle)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycleEdges")!, value: try FairCycleSearch._nativeFormalValue0(state.cycleEdges))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "searching")!, state.searching, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, state.graph, { value, out in
+                try out.record(FairCycleSearch._nativeFormalRecord0) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.integer(value.`count`)
+                    case 1:
+                        try out1.sequence(value.`offsets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`targets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 3:
+                        try out1.sequence(value.`initial`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "ranks")!, state.ranks, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, state.fairness, { value, out in
+                try out.record(FairCycleSearch._nativeFormalRecord1) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`strong`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    case 1:
+                        try out1.sequence(value.`takes`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`enabled`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "required")!, state.required, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "root")!, state.root, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "node")!, state.node, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, state.visited, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "status")!, state.status, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "level")!, state.level, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, state.parent, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "parentEdge")!, state.parentEdge, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "numbered")!, state.numbered, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "head")!, state.head, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "current")!, state.current, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, state.edge, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "bestParent")!, state.bestParent, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "bestEdge")!, state.bestEdge, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "found")!, state.found, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, state.walker, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, state.cycle, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "cycleEdges")!, state.cycleEdges, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1423,7 +1525,7 @@ struct FairCycleSearch {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.fairness
             }, { value, out in
-                try out.record(FairCycleSearch._nativeFormalRecord5) { ordinal0, out1 in
+                try out.record(FairCycleSearch._nativeFormalRecord1) { ordinal0, out1 in
                     switch ordinal0 {
                     case 0:
                         try out1.sequence(value.`strong`, { value2, out2 in
@@ -1456,7 +1558,7 @@ struct FairCycleSearch {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.graph
             }, { value, out in
-                try out.record(FairCycleSearch._nativeFormalRecord6) { ordinal0, out1 in
+                try out.record(FairCycleSearch._nativeFormalRecord0) { ordinal0, out1 in
                     switch ordinal0 {
                     case 0:
                         try out1.integer(value.`count`)
@@ -1538,7 +1640,7 @@ struct FairCycleSearch {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 23), { model in
                 model._position
-            }, FairCycleSearch._nativeFormalVisit7)
+            }, FairCycleSearch._nativeFormalVisit2)
         if visitor.finished {
             return
         }
@@ -1682,70 +1784,70 @@ struct FairCycleSearch {
         guard _saved.entries.count == 24 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Swift.Bool.self) else {
             return nil
         }
         guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: StateGraph.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [Int].self) else {
             return nil
         }
         guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Fairness.self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.BooleanLiteralType].self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [Bool].self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: Int.self) else {
             return nil
         }
-        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [Int].self) else {
             return nil
         }
-        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [SwiftTLA.TLAValue.BooleanLiteralType].self) else {
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [Bool].self) else {
             return nil
         }
-        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [Int].self) else {
             return nil
         }
-        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: [Int].self) else {
             return nil
         }
-        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: [Int].self) else {
             return nil
         }
-        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: [Int].self) else {
             return nil
         }
-        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [[SwiftTLA.TLAValue.IntegerLiteralType]: SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [[Int]: Int].self) else {
             return nil
         }
-        guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: Int.self) else {
             return nil
         }
-        guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: Int.self) else {
             return nil
         }
-        guard let _decoded15 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded15 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), as: Int.self) else {
             return nil
         }
-        guard let _decoded16 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded16 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), as: Int.self) else {
             return nil
         }
-        guard let _decoded17 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded17 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), as: Int.self) else {
             return nil
         }
-        guard let _decoded18 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded18 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), as: Bool.self) else {
             return nil
         }
-        guard let _decoded19 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded19 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), as: Int.self) else {
             return nil
         }
-        guard let _decoded20 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded20 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), as: [Int].self) else {
             return nil
         }
-        guard let _decoded21 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 21), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded21 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 21), as: [Int].self) else {
             return nil
         }
         let _initial = try Self(validating: Self(_swiftTLAFields: (), searching: _decoded0, graph: _decoded1, ranks: _decoded2, fairness: _decoded3, required: _decoded4, root: _decoded5, node: _decoded6, visited: _decoded7, status: _decoded8, level: _decoded9, parent: _decoded10, parentEdge: _decoded11, numbered: _decoded12, head: _decoded13, current: _decoded14, edge: _decoded15, bestParent: _decoded16, bestEdge: _decoded17, found: _decoded18, walker: _decoded19, cycle: _decoded20, cycleEdges: _decoded21))
@@ -1763,7 +1865,7 @@ struct FairCycleSearch {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [SwiftTLA.TLAValue.IntegerLiteralType], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, ___binder_4_1_29_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [Int], ___binder_4_1_29_0_4_0_1_2_s0_2: Fairness, ___binder_4_1_29_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_29_0_4_0_1_4_s0_4: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -1975,7 +2077,7 @@ struct FairCycleSearch {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .find(graph: let ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: let ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: let ___binder_4_1_29_0_4_0_1_2_s0_2, required: let ___binder_4_1_29_0_4_0_1_3_s0_3, root: let ___binder_4_1_29_0_4_0_1_4_s0_4):
-            return FormalActionCall(name: "find", arguments: [try FairCycleSearch._nativeFormalValue1(___binder_4_1_29_0_4_0_1_0_s0_0), try FairCycleSearch._nativeFormalValue0(___binder_4_1_29_0_4_0_1_1_s0_1), try FairCycleSearch._nativeFormalValue3(___binder_4_1_29_0_4_0_1_2_s0_2), try FairCycleSearch._nativeFormalValue8(___binder_4_1_29_0_4_0_1_3_s0_3), SwiftTLA._nativeFormalInt(___binder_4_1_29_0_4_0_1_4_s0_4)])
+            return FormalActionCall(name: "find", arguments: [try FairCycleSearch._nativeFormalValue4(___binder_4_1_29_0_4_0_1_0_s0_0), try FairCycleSearch._nativeFormalValue3(___binder_4_1_29_0_4_0_1_1_s0_1), try FairCycleSearch._nativeFormalValue6(___binder_4_1_29_0_4_0_1_2_s0_2), try FairCycleSearch._nativeFormalValue7(___binder_4_1_29_0_4_0_1_3_s0_3), SwiftTLA._nativeFormalInt(___binder_4_1_29_0_4_0_1_4_s0_4)])
         case .start:
             return FormalActionCall(name: "start", arguments: [])
         case .take:
@@ -2643,48 +2745,38 @@ struct FairCycleSearch {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
+    private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
-    private static func _nativeFormalValue1(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try FairCycleSearch._nativeFormalValue0(value.`offsets`)), .init("targets", try FairCycleSearch._nativeFormalValue0(value.`targets`)), .init("initial", try FairCycleSearch._nativeFormalValue0(value.`initial`))]))
-    }
+    private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
 
-    private static func _nativeFormalValue2(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue3(_ value: Fairness) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try FairCycleSearch._nativeFormalValue2(value.`strong`)), .init("takes", try FairCycleSearch._nativeFormalValue2(value.`takes`)), .init("enabled", try FairCycleSearch._nativeFormalValue2(value.`enabled`))]))
-    }
-
-    private static func _nativeFormalValue4(_ value: [[SwiftTLA.TLAValue.IntegerLiteralType]: SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.function(try value.reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
-            let key = try FairCycleSearch._nativeFormalValue0(entry.key)
-            let value = SwiftTLA._nativeFormalInt(entry.value)
-            guard result.updateValue(value, forKey: key) == nil else {
-                throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
-            }
-            })
-    }
-
-    private static let _nativeFormalRecord5: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
-
-    private static let _nativeFormalRecord6: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-
-    private static func _nativeFormalVisit7<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+    private static func _nativeFormalVisit2<_Position: Swift.RawRepresentable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
         where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
         try out.string(value.rawValue)
     }
 
-    private static func _nativeFormalValue8(_ value: StateSet) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try FairCycleSearch._nativeFormalValue2(value.`members`))]))
+    private static func _nativeFormalValue3(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
+    }
+
+    private static func _nativeFormalValue4(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try FairCycleSearch._nativeFormalValue3(value.`offsets`)), .init("targets", try FairCycleSearch._nativeFormalValue3(value.`targets`)), .init("initial", try FairCycleSearch._nativeFormalValue3(value.`initial`))]))
+    }
+
+    private static func _nativeFormalValue5(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA.TLAValue.bool(element)
+            })
+    }
+
+    private static func _nativeFormalValue6(_ value: Fairness) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try FairCycleSearch._nativeFormalValue5(value.`strong`)), .init("takes", try FairCycleSearch._nativeFormalValue5(value.`takes`)), .init("enabled", try FairCycleSearch._nativeFormalValue5(value.`enabled`))]))
+    }
+
+    private static func _nativeFormalValue7(_ value: StateSet) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.record(TLARecord([.init("members", try FairCycleSearch._nativeFormalValue5(value.`members`))]))
     }
 
     @_documentation(visibility: internal)
@@ -2705,10 +2797,10 @@ struct FairCycleSearch {
     fileprivate static func _visitActionCandidates(model _model: FairCycleSearch, _ visit: (Action) throws -> Void) throws {
         do {
             for ___binder_4_1_29_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[Int]]) {
                     for ___binder_4_1_29_0_4_0_1_2_s0_2 in ([] as [Fairness]) {
                         for ___binder_4_1_29_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
-                            for ___binder_4_1_29_0_4_0_1_4_s0_4 in ([] as [SwiftTLA.TLAValue.IntegerLiteralType]) {
+                            for ___binder_4_1_29_0_4_0_1_4_s0_4 in ([] as [Int]) {
                                 try visit(.find(graph: ___binder_4_1_29_0_4_0_1_0_s0_0, ranks: ___binder_4_1_29_0_4_0_1_1_s0_1, fairness: ___binder_4_1_29_0_4_0_1_2_s0_2, required: ___binder_4_1_29_0_4_0_1_3_s0_3, root: ___binder_4_1_29_0_4_0_1_4_s0_4))
                             }
                         }
@@ -2747,18 +2839,8 @@ struct FairCycleSearch {
 
     }
 
-    static let _domain_find_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-
-    static let _domain_find_1: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
-
-    static let _domain_find_2: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
-
-    static let _domain_find_3: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
-
-    static let _domain_find_4: [SwiftTLA.TLAValue.IntegerLiteralType] = SwiftTLA._authoredDomain([] as [SwiftTLA.TLAValue.IntegerLiteralType])
-
     public enum StepInput: Sendable {
-        case find(graph: StateGraph, ranks: [SwiftTLA.TLAValue.IntegerLiteralType], fairness: Fairness, required: StateSet, root: SwiftTLA.TLAValue.IntegerLiteralType)
+        case find(graph: StateGraph, ranks: [Int], fairness: Fairness, required: StateSet, root: Int)
 
     }
 
@@ -3259,7 +3341,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("98807296622c15a6e98518165778fa13a6a78f577d22c52a8f29a062fd3d9e4c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("789157d30cb376263cd977d2610444cdb3483a4ac5b1683ab86fef9c71cbdee4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -394,9 +394,17 @@ package struct ExactExplorationVerdict {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, value: try ExactExplorationVerdict._nativeFormalValue0(state.limit)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, value: SwiftTLA.TLAValue.bool(state.applies)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, state.limit, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, state.applies, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, state.finished, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -664,10 +672,10 @@ package struct ExactExplorationVerdict {
         guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Limit.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Bool.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Bool.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), limit: _decoded0, applies: _decoded1, finished: _decoded2, configuration: configuration), configuredWith: configuration)
@@ -1111,7 +1119,7 @@ package struct ExactExplorationVerdict {
 
     }
 
-    static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit])
+    static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`projected`, Limit.`fingerprints`, Limit.`starts`, Limit.`stopped`, Limit.`excluded`, Limit.`traversalDependent`, Limit.`unavailable`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`] as [Limit])
 
     public typealias StepInput = Action
 
@@ -1376,7 +1384,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("acee9e255bb43a2630448a298bb189e5380d7982e3b9f7d559c30c63db8eb228", _build, [])
+        return ("0e0779ada1eeb4af228eb2cc5d0a46318ec282ffaf83564779df1ba365532ae0", _build, [])
     }
 
     @_documentation(visibility: internal)

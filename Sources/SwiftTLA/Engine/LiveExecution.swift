@@ -1065,13 +1065,13 @@ package struct LiveExecution {
 
     public struct OwnedState {
         public let `phase`: Phase
-        public let `prepared`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `prepared`: Swift.Bool
         public let `inputCommitted`: Bool
         public let `committed`: Int
         public let `failure`: Failure
         public let `everStopped`: Bool
         public let `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState
-        public init(`phase`: Phase, `prepared`: SwiftTLA.TLAValue.BooleanLiteralType, `inputCommitted`: Bool, `committed`: Int, `failure`: Failure, `everStopped`: Bool, `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState) {
+        public init(`phase`: Phase, `prepared`: Swift.Bool, `inputCommitted`: Bool, `committed`: Int, `failure`: Failure, `everStopped`: Bool, `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState) {
             self.`phase` = `phase`
             self.`prepared` = `prepared`
             self.`inputCommitted` = `inputCommitted`
@@ -1775,7 +1775,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("17da59439f54466b49dd8ed1764ddd966c5bc03326e5cbb47d3c43d60694d4cc", _build, [Scheduler.self])
+        return ("575e47c8b1028ed8847b20f143c065b8c5e229cfce21f2017a75f62345535176", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

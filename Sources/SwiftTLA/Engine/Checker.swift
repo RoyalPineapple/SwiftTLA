@@ -2773,15 +2773,15 @@ struct Checker {
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
     public struct OwnedState {
-        public let `claim`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `claim`: Swift.Int
         public let `acceptsFinite`: [Bool]
         public let `decisiveMoves`: [Bool]
         public let `boundaries`: [BoundaryReceipt]
-        public let `earlierFairFailure`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `visits`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `earlierFairFailure`: Swift.Bool
+        public let `visits`: Swift.Int
         public let `projected`: [Int]
         public let `graph`: StateGraph
-        public let `tracing`: SwiftTLA.TLAValue.IntegerLiteralType
+        public let `tracing`: Swift.Int
         public let `leadTrace`: Trace
         public let `temporalStatus`: TemporalStatus
         public let `temporalTrace`: Trace
@@ -2789,7 +2789,7 @@ struct Checker {
         public let `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState
         public let `replay`: SwiftTLA._CheckedSubject<Replay>._OwnedState
         public let `judge`: SwiftTLA._CheckedSubject<TemporalJudge>._OwnedState
-        public init(`claim`: SwiftTLA.TLAValue.IntegerLiteralType, `acceptsFinite`: [Bool], `decisiveMoves`: [Bool], `boundaries`: [BoundaryReceipt], `earlierFairFailure`: SwiftTLA.TLAValue.BooleanLiteralType, `visits`: SwiftTLA.TLAValue.IntegerLiteralType, `projected`: [Int], `graph`: StateGraph, `tracing`: SwiftTLA.TLAValue.IntegerLiteralType, `leadTrace`: Trace, `temporalStatus`: TemporalStatus, `temporalTrace`: Trace, `explore`: SwiftTLA._CheckedSubject<Explore>._OwnedState, `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState, `replay`: SwiftTLA._CheckedSubject<Replay>._OwnedState, `judge`: SwiftTLA._CheckedSubject<TemporalJudge>._OwnedState) {
+        public init(`claim`: Swift.Int, `acceptsFinite`: [Bool], `decisiveMoves`: [Bool], `boundaries`: [BoundaryReceipt], `earlierFairFailure`: Swift.Bool, `visits`: Swift.Int, `projected`: [Int], `graph`: StateGraph, `tracing`: Swift.Int, `leadTrace`: Trace, `temporalStatus`: TemporalStatus, `temporalTrace`: Trace, `explore`: SwiftTLA._CheckedSubject<Explore>._OwnedState, `paths`: SwiftTLA._CheckedSubject<PathSearch>._OwnedState, `replay`: SwiftTLA._CheckedSubject<Replay>._OwnedState, `judge`: SwiftTLA._CheckedSubject<TemporalJudge>._OwnedState) {
             self.`claim` = `claim`
             self.`acceptsFinite` = `acceptsFinite`
             self.`decisiveMoves` = `decisiveMoves`
@@ -4045,7 +4045,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("f5466eb44b3735056f232c7325ea97848dc206faa44da73a7d857d963e8959d6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("8de1826c2e1ef314168df4b88b3c58d67ef13653307355a4fcfdfc98ab0d6d09", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -1224,13 +1224,13 @@ struct ArrivalReview {
 
     public struct OwnedState {
         public let `phase`: Phase
-        public let `excluded`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `initial`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `redirected`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `excluded`: Swift.Bool
+        public let `initial`: Swift.Bool
+        public let `redirected`: Swift.Bool
         public let `decision`: Decision
         public let `seenState`: Int
         public let `review`: SwiftTLA._CheckedSubject<ClaimReview>._OwnedState
-        public init(`phase`: Phase, `excluded`: SwiftTLA.TLAValue.BooleanLiteralType, `initial`: SwiftTLA.TLAValue.BooleanLiteralType, `redirected`: SwiftTLA.TLAValue.BooleanLiteralType, `decision`: Decision, `seenState`: Int, `review`: SwiftTLA._CheckedSubject<ClaimReview>._OwnedState) {
+        public init(`phase`: Phase, `excluded`: Swift.Bool, `initial`: Swift.Bool, `redirected`: Swift.Bool, `decision`: Decision, `seenState`: Int, `review`: SwiftTLA._CheckedSubject<ClaimReview>._OwnedState) {
             self.`phase` = `phase`
             self.`excluded` = `excluded`
             self.`initial` = `initial`
@@ -1902,7 +1902,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("0a6f4b25523b5431c921bb7bef0afc46347035d03297e4c6556929cbc199f011", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("656a52e21cbb3d901dec46f4cb739040453d805b3aa18835be1160ba58d88261", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)
