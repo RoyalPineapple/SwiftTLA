@@ -465,13 +465,18 @@
           "file": "Tests/SwiftTLATests/Backends/TLA/ExportedNameTests.swift",
           "suite": "ExportedNameTests",
           "test": "libraryNamespace"
+        },
+        {
+          "file": "Tests/SwiftTLATests/Backends/TLA/ExportedNameTests.swift",
+          "suite": "ExportedNameTests",
+          "test": "libraryNamespaceAvoidsTheModelsNames"
         }
       ],
       "layers": [
         "ledger-tests"
       ],
       "open": "Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open.",
-      "note": "Through @TLAModel and the gate: a library namespace named Init, Next, Spec, vars, Len, TRUE, FALSE, BOOLEAN, STRING, WF_/SF_-prefixed or `_1` exports its functions under legal, parseable names. OPEN: a library function whose emitted name equals a model declaration's name is not yet covered."
+      "note": "Through @TLAModel and the gate: a library namespace named Init, Next, Spec, vars, Len, TRUE, FALSE, BOOLEAN, STRING, WF_/SF_-prefixed or `_1` exports its functions under legal, parseable names. OPEN: libraryNamespaceAvoidsTheModelsNames fails: a claim named Math_Twice beside library function Math.Twice passes the gate, but export throws \"two declarations share a TLA+ name\". Close when it passes."
     },
     {
       "id": "I5aa",
