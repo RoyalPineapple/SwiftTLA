@@ -75,23 +75,36 @@ struct ModelDigest {
         }
 
         func add(_ key: String, _ part: Part) {
-            if case .keyed(var entries) = content {
+            switch content {
+            case .keyed(var entries):
                 content = .none
                 entries.append((key, part))
                 content = .keyed(entries)
-            } else {
-                content = .keyed([(key, part)])
+            case .none: content = .keyed([(key, part)])
+            default: mixed()
             }
         }
 
         func append(_ part: Part) {
-            if case .unkeyed(var parts) = content {
+            switch content {
+            case .unkeyed(var parts):
                 content = .none
                 parts.append(part)
                 content = .unkeyed(parts)
-            } else {
-                content = .unkeyed([part])
+            case .none: content = .unkeyed([part])
+            default: mixed()
             }
+        }
+
+        func set(_ digest: Digest) {
+            guard case .none = content else { mixed() }
+            content = .single(digest)
+        }
+
+        /// One `encode(to:)` wrote through two kinds of container, or one value twice: a digest of either alone
+        /// would leave the other out.
+        func mixed() -> Never {
+            preconditionFailure("ModelDigest: a value's encode(to:) mixed container kinds")
         }
     }
 
@@ -102,12 +115,20 @@ struct ModelDigest {
         var userInfo: [CodingUserInfoKey: Any] { [:] }
 
         func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
-            if case .none = node.content { node.content = .keyed([]) }
+            switch node.content {
+            case .none: node.content = .keyed([])
+            case .keyed: break
+            default: node.mixed()
+            }
             return KeyedEncodingContainer(Keyed(node: node, hasher: hasher, codingPath: codingPath))
         }
 
         func unkeyedContainer() -> any UnkeyedEncodingContainer {
-            if case .none = node.content { node.content = .unkeyed([]) }
+            switch node.content {
+            case .none: node.content = .unkeyed([])
+            case .unkeyed: break
+            default: node.mixed()
+            }
             return Unkeyed(node: node, hasher: hasher, codingPath: codingPath)
         }
 
@@ -210,7 +231,7 @@ struct ModelDigest {
         let hasher: Walker
         var codingPath: [any CodingKey]
 
-        private func set(_ digest: Digest) { node.content = .single(digest) }
+        private func set(_ digest: Digest) { node.set(digest) }
         mutating func encodeNil() throws { set(Scalar.null) }
         mutating func encode(_ value: Bool) throws { set(Scalar.bool(value)) }
         mutating func encode(_ value: String) throws { set(Scalar.string(value)) }
