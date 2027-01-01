@@ -425,7 +425,7 @@ struct OneStepBodyTests {
         let stale = BasicMacroExpansionContext()
         _ = try? expand(early, claim: "EngineGraphs.firstEdge(of: 1, in: graph) == 1", in: stale)
         // The target's library has no `firstEdge`, so the gate refuses the claim at the call.
-        #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["EngineGraphs"])
+        #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["EngineGraphs.firstEdge(of: 1, in: graph) == 1"])
     }
 
     @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
@@ -504,7 +504,10 @@ struct OneStepBodyTests {
 
                 @Step private mutating func advance() { \(body) }
             }
+
+            @TLALibrary enum Sibling { static func next(_ value: Int) -> Int { value + 1 } }
             """
+        // `Sibling` is declared beside the model, so a turn that calls it is resolved only with the whole file.
         let model = try CompiledModel(source: source, declarationNamed: "Counter")
         let declaration = try #require(Parser.parse(source: source).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)

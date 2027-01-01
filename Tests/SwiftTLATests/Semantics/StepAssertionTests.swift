@@ -119,12 +119,10 @@ struct StepAssertionTests {
             }
             """
         let call = try #require(source.range(of: "check(depth: depth - 1)")).lowerBound
-        let offset = source[..<call].utf8.count
-        let result = Gate.check(source: source, file: "RecursiveAssertion.swift")
-        #expect(result.models.isEmpty)
-        #expect(result.diagnostics.contains {
-            $0.message == "The helper `check` calls itself, directly or through another helper." && $0.span.utf8.lowerBound == offset
-        }, "\(result.diagnostics)")
+        let line = source[..<call].split(separator: "\n", omittingEmptySubsequences: false).count
+        #expect(Gate.check(source: source, file: "RecursiveAssertion.swift").models.isEmpty)
+        // The refusal is at the recursive call, under the helper-cycle rule.
+        #expect(targetRefusals(in: source).contains(GateRefusal(.helperCycle, line: line)))
     }
 
     @Test("An assertion takes one unlabeled condition, and a model uses its own `assert`", arguments: [
