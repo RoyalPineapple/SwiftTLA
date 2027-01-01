@@ -123,6 +123,7 @@ private struct ReplyProbe: ServiceMachine {
     let stateQueries = Locked([String]())
     var failOnAnswer = false
     var snapshot = 0
+    var _swiftTLATurns = _TurnMemory()
 
     static var _actionConstraint: (@Sendable (Self, Self, _AuthoredCursor.Query) throws -> Bool)? { nil }
     static var formalPropertyNames: [Property: String] {

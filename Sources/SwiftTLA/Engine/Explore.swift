@@ -1046,6 +1046,8 @@ struct Explore {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     var _swiftTLATransport: SwiftTLA._InstalledTransport?
@@ -2289,6 +2291,9 @@ struct Explore {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> Explore {
         var _system = try _models._root(as: Model.self)
@@ -2836,7 +2841,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("e115d4b6e42fcc724e89ac532b9fc73163c3b76146f7c07cb072802d222bd0d3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("921fc9601aa3881c4850289eaa7ba483c14268f4667fd34b9dea7329c6dde2bf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

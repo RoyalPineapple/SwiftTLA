@@ -364,6 +364,8 @@ package struct InsideRun {
             return true
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "dca7be809b0fda58e1544373441df15728fab24ab191aa3b621f1ec9470902f4"
     }

@@ -596,6 +596,8 @@ package struct VisibleSymbols {
             return true
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "094e0397baf8b6cca0e481cf622ef2381bdbd60ca99df2d61d913aa2ce2dba87"
     }

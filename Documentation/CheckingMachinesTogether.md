@@ -499,6 +499,10 @@ an empty queue past it, as `#check` does. Each queue's take is also written
 without the room check (`chime_inbox_takes`, `chime_outbox_takes`), and
 `NoUnacceptedMessage` says each one is `ENABLED` whenever its queue holds a
 message: a full queue waits, but a refused message is a finding.
+`NoStuckMailbox` says that whenever a queue holds a message, some step of the
+whole model is `ENABLED`, an input included: a message that waits where
+nothing at all can run waits for good. `#check` judges it in every state it
+reaches, a state a `@Constraint` turns away included, as TLC does.
 Each message in a queue is a record with one field, named after the case, that
 holds a record of its arguments: `chime_outbox = <<[chimed |-> [count |-> 1]]>>`
 after the chime answers, and a case with no arguments is `[hear |-> <<>>]`

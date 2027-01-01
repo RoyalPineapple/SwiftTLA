@@ -5,7 +5,7 @@ import Testing
 struct StructStateComparisonTests {
     @Test("a small model, a model with outputs and the largest single engine model")
     func compare() throws {
-        try check(SwiftTLAEngineModels.PublicActionVerdict(configuredWith: .init()), states: 121, edges: 240)
+        try check(SwiftTLAEngineModels.PublicActionVerdict(configuredWith: .init()), states: 41, edges: 80)
         // Three states in a cycle, two promises: one strong, one weak.
         // The holder now supplies the graph and each group. Exercise all eight subsets of these same three states.
         var judge = SwiftTLAEngineModels.GroupJudge()

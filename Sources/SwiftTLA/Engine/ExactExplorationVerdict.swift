@@ -272,6 +272,8 @@ package struct ExactExplorationVerdict {
         try SwiftTLA._when(finished, "finished does not hold")
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "f21a0528291174a8a58519ba42182743340c9fb47699d9b57775f9b441dd9fa5"
     }

@@ -1,7 +1,7 @@
 StaleDeli violated kitchen.neverOversold.
 
 Checked
-  Claims: NoQueueOverfill undetermined, NoUnacceptedMessage undetermined, everyBuzzerComesBack undetermined, kitchen.NoQueueOverfill undetermined, kitchen.NoUnacceptedMessage undetermined, kitchen.everySlipIsCalled undetermined, kitchen.firstInFirstOut undetermined, kitchen.neverOversold violated, noBuzzerTwice undetermined, rightSandwich undetermined
+  Claims: NoQueueOverfill undetermined, NoStuckMailbox undetermined, NoUnacceptedMessage undetermined, everyBuzzerComesBack undetermined, kitchen.NoQueueOverfill undetermined, kitchen.NoStuckMailbox undetermined, kitchen.NoUnacceptedMessage undetermined, kitchen.everySlipIsCalled undetermined, kitchen.firstInFirstOut undetermined, kitchen.neverOversold violated, noBuzzerTwice undetermined, rightSandwich undetermined
   Left out: none
   Constraints: none
   Fairness: weak deliver_kitchen_outputs, weak deliver_self__send_kitchen, weak self.pickup(1), weak self.pickup(2), weak self.pickup(3), weak kitchen.deliver_van_outputs, weak kitchen.deliver_self__send_van, weak kitchen.self.prepare or call, weak kitchen.van.arrive, weak kitchen.van.serveAnother

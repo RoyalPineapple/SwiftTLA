@@ -59,6 +59,8 @@ package struct Scheduler {
             order = AdmissionRules.afterRunning(turn, in: order)
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     public enum Property: Hashable, CaseIterable, Sendable {
 
     }

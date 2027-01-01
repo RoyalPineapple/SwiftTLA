@@ -501,6 +501,8 @@ package struct StronglyConnectedComponents {
             return up != 0
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "ee4e98a1e7ae210530ff0595065d6e7029247b2a2867248e7412f5a3623ee2c6"
     }

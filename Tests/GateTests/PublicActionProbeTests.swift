@@ -23,7 +23,8 @@ struct PublicActionProbeTests {
             #expect(probe.module.tla.contains("send(\(ready ? "TRUE" : "FALSE"))"))
             #expect(probe.module.tla.contains("Sent' = TRUE"))
             #expect(probe.module.tla.contains("TLCGet(\"stats\").distinct = \(ready ? 2 : 1)"))
-            #expect(probe.module.tla.contains("ENABLED send") == ready)
+            // A ready send must step to the target: the outcome asks ENABLED of the send joined with that state.
+            #expect(probe.module.tla.contains("ENABLED (send(TRUE) /\\ ") == ready)
             #expect(probe.module.configuration.contains("CHECK_DEADLOCK FALSE"))
             #expect(probe.module.configuration.contains("POSTCONDITION \(probe.postcondition)"))
         }

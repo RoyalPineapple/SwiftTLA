@@ -269,6 +269,16 @@ struct SystemSchedulingModelTests {
         #expect(!SystemScheduling.checksStopping(hasProcess: false))
     }
 
+    @Test("A message is stuck exactly where it waits and no step at all can run")
+    func stuckMessage() {
+        for successor in [false, true] {
+            for length in [[], [0, 0], [1, 0], [0, 2]] {
+                #expect(SystemScheduling.isStuck(length: length, hasSuccessor: successor)
+                    == (!successor && length.contains { $0 > 0 }))
+            }
+        }
+    }
+
     @Test("An overtake without spending an earlier position violates the scheduler's progress claim")
     func overtakingWithoutProgressIsRejected() throws {
         let configuration = Self.processesOnly(3, oldestFirst: true)

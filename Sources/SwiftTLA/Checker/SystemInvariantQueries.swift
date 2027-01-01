@@ -80,6 +80,7 @@ extension SystemSnapshot {
         properties += Spec.members.flatMap(\.claims.invariants)
         if let overfill = Spec.queueOverfill { properties.append(overfill) }
         if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
+        if let stuck = Spec.stuckMailbox { properties.append(stuck) }
         return properties
     }
 
@@ -104,6 +105,7 @@ extension SystemSnapshot {
         for member in Spec.members { names.merge(member.claims.formalNames) { first, _ in first } }
         if let overfill = Spec.queueOverfill { names[overfill] = SystemFormalNames.overfillCheckName }
         if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = SystemFormalNames.unacceptedCheckName }
+        if let stuck = Spec.stuckMailbox { names[stuck] = SystemFormalNames.stuckCheckName }
         return names
     }
 
@@ -252,6 +254,20 @@ extension SystemSnapshot {
             if let unaccepted {
                 CheckBreadcrumbs.current?.invariant(SystemFormalNames.unacceptedCheckName, at: nil)
                 if try refusesAFront(from: models, on: plan, checked: fronts, reading: query) { violated.append(unaccepted) }
+            }
+            if let stuck = Spec.stuckMailbox, checking.contains(stuck) {
+                let length = models.queues.map(\.count)
+                // Only a waiting message makes the question worth a step: stop at the first step that can run.
+                if length.contains(where: { $0 > 0 }) {
+                    CheckBreadcrumbs.current?.invariant(SystemFormalNames.stuckCheckName, at: nil)
+                    var canStep = false
+                    try visitOutcomes(for: nil) { outcome in
+                        guard case .step = outcome else { return true }
+                        canStep = true
+                        return false
+                    }
+                    if SystemScheduling.isStuck(length: length, hasSuccessor: canStep) { violated.append(stuck) }
+                }
             }
         }
         return violated

@@ -431,6 +431,8 @@ package struct InitializationCertificate {
             return true
         }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "6778d73c6195e605cde316e7553a4baa3a23464f75ea6819d166cbc7bd90d7f3"
     }

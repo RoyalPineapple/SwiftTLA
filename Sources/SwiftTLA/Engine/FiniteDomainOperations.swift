@@ -431,6 +431,8 @@ package struct FiniteDomainOperations {
         try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     fileprivate static var _configurationIdentity: String {
         "7dd1b6f1636e681c9b91f7a12f3c3cc10c510d7aaf43e458087f9cd4fdb493d6"
     }

@@ -5,6 +5,9 @@ public protocol SystemMemberModel: CheckableModel where _SwiftTLACheckerSubject:
     /// declaration knows whether the receiver has indexed frames.
     @_documentation(visibility: internal)
     mutating func _swiftTLAStartCopy()
+    /// The turn order the model's last run left (`_TurnMemory`). `@TLAModel` stores it on the model.
+    @_documentation(visibility: internal)
+    var _swiftTLATurns: _TurnMemory { get set }
 }
 
 /// The machine of a member of a system. A member has inputs (its actions, which the system passes through or wires

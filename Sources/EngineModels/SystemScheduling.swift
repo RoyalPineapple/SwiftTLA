@@ -38,7 +38,7 @@ import SwiftTLAMacros
 ///
 /// ## Stopping and idleness
 ///
-/// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `checksStopping(hasProcess:)` decides when process-based stopping checks apply.
+/// `isStopped(hasSuccessor:hasProcess:unfinishedProcess:)` decides whether a state with no successor is a stop. A model whose processes have all finished may end normally. A check of an action-only model may explicitly ask to detect deadlock. `checksStopping(hasProcess:)` decides when process-based stopping checks apply. `isStuck(length:hasSuccessor:)` decides the built-in claim `NoStuckMailbox`: a message waits and no step at all can run, inputs included, as in the export's invariant of that name.
 ///
 /// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle: a receiver refuses the message at the front, which `NoUnacceptedMessage` reports.
 ///
@@ -174,6 +174,13 @@ struct SystemScheduling {
 
     /// `#check` asks for the stopping finding only for a model containing a process.
     static func checksStopping(hasProcess: Bool) -> Bool { hasProcess }
+
+    /// A message waits on some wire and no step at all can run, inputs included: the message waits for good, and the
+    /// built-in claim `NoStuckMailbox` fails. Like any invariant it is judged in every reached state, a state a
+    /// `@Constraint` turns away included.
+    static func isStuck(length: [Int], hasSuccessor: Bool) -> Bool {
+        !hasSuccessor && length.contains { queued in queued > 0 }
+    }
 
     /// Position of the oldest queued message, numbered from one, or zero when there is no message.
     static func frontIndex(queued: Int) -> Int { queued > 0 ? 1 : 0 }

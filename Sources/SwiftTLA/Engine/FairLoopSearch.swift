@@ -400,6 +400,8 @@ struct FairLoopSearch {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     var _swiftTLATransport: SwiftTLA._InstalledTransport?
@@ -1387,6 +1389,9 @@ struct FairLoopSearch {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> FairLoopSearch {
         var _system = try _models._root(as: Model.self)
@@ -1763,7 +1768,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("b6d4080c76ac0914706c4053697784583606858a95e80b5c3a1d614ea8c5e0ea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("8168a1ce512ad4d66251355df16c09d63d3d60edd4afa5f05594d4dbf8e20153", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

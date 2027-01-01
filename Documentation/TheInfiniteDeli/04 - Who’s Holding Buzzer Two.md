@@ -161,7 +161,7 @@ Every `MemberID<Customer>` that `walkIn` takes ranges over two ids. When a custo
 Street held, bounded: 2 customers at once. Every checked claim holds within the bound.
 
 Checked
-  Claims: customers.gotWhatTheyAskedFor held, customers.leftHungry reached, deli.NoQueueOverfill held, deli.NoUnacceptedMessage held, deli.everyBuzzerComesBack held, deli.kitchen.NoQueueOverfill held, deli.kitchen.NoUnacceptedMessage held, deli.kitchen.everySlipIsCalled held, deli.kitchen.firstInFirstOut held, deli.kitchen.neverOversold held, deli.noBuzzerTwice held, deli.rightSandwich held
+  Claims: customers.gotWhatTheyAskedFor held, customers.leftHungry reached, deli.NoQueueOverfill held, deli.NoStuckMailbox held, deli.NoUnacceptedMessage held, deli.everyBuzzerComesBack held, deli.kitchen.NoQueueOverfill held, deli.kitchen.NoStuckMailbox held, deli.kitchen.NoUnacceptedMessage held, deli.kitchen.everySlipIsCalled held, deli.kitchen.firstInFirstOut held, deli.kitchen.neverOversold held, deli.noBuzzerTwice held, deli.rightSandwich held
 ...
   Bounded: 2 customers at once
 ...

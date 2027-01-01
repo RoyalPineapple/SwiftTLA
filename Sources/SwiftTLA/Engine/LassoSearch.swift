@@ -788,6 +788,8 @@ struct LassoSearch {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     var _swiftTLATransport: SwiftTLA._InstalledTransport?
@@ -2128,6 +2130,9 @@ struct LassoSearch {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> LassoSearch {
         var _system = try _models._root(as: Model.self)
@@ -2668,7 +2673,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("d2ddbc3b2852ea70974218153970086ef3e9bc55dbfd10b7531148eb790d001a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("8043531328cb592dfb1f2462fb3d4bf88c0b8923c8e16d13887ae2724ea0df9f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

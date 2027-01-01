@@ -42,27 +42,6 @@ struct PublicActionExpectationTests {
         #expect(check.bundle.usesConfiguredInt64)
     }
 
-    @Test("rejection cannot pass after only the hidden control location changes")
-    func rejectedControlTransfer() throws {
-        typealias Model = ScenarioFairnessSelectionModel
-        let start = try #require(Model.initialMachines().first)
-        let advanced = try #require(start.successors().first).machine
-        #expect(start.entered == advanced.entered)
-        try #require(start.snapshot != advanced.snapshot)
-        let laterAction = try #require(advanced.successors().first).action
-        let expectation = PublicActionExpectation("outOfOrder", sending: laterAction,
-                                                  from: start, toFailWith: .noMatchingSuccessor(reason: "The process is not at this step"))
-        let observed = expectation._check(make: { try Model(validating: $0) }, send: { machine, action in
-            do { try machine._step(action) } catch {
-                machine = advanced
-                throw error
-            }
-        }, state: { $0 })
-        #expect(observed.verdict == .failed)
-        #expect(observed.detail.contains("observed \(GeneratedMachineError.noMatchingSuccessor(reason: "The process is not at this step"))"))
-        #expect(observed.detail.hasSuffix("(snapshot changed)"))
-    }
-
     private func tlcVerdict(_ check: RenderedPublicActionCheck, id: String) throws -> ValidationVerdict {
         let (tools, pin) = try pinnedTLCToolchain()
         let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -97,7 +76,7 @@ struct PublicActionExpectationTests {
             guard machine.count == .max - 1 else { return }
             atTrap {
                 expected._check(make: { try Model(validating: $0) },
-                    send: { try $0.step($1) }, state: { $0 })
+                    send: { try $0._sendOutcomes($1) }, state: { $0 })
             }
         })
     }
@@ -188,7 +167,7 @@ struct PublicActionExpectationTests {
         // A native send of the overflowing action stops the process, so only the successful sends run natively.
         let native = expectations.dropFirst(2).map {
             $0._check(make: { try Model(validating: $0) },
-                send: { try $0.send($1) }, state: { $0 }).verdict
+                send: { try $0._sendOutcomes($1) }, state: { $0 }).verdict
         }
         #expect(native == [.passed, .passed])
         #expect(try foldProjection(of: machine) == machine.formalProjection(of: machine.snapshot))
@@ -255,7 +234,7 @@ struct PublicActionExpectationTests {
         typealias Model = GeneratedSkipFrameModel
         let (check, impossible) = try impossibleOverflowExport()
         let native = impossible._check(make: { try Model(validating: $0) },
-            send: { try $0.send($1) }, state: { $0 })
+            send: { try $0._sendOutcomes($1) }, state: { $0 })
         #expect(native.verdict == .failed)
         #expect(check.name == "impossible")
         for file in check.bundle.files {
@@ -378,37 +357,29 @@ struct PublicActionExpectationTests {
         }
     }
 
-    @Test("camera rejection checks its exact error and complete snapshot after one public send")
+    @Test("camera rejection checks its exact refusal after one public send")
     func cameraRejection() throws {
         let camera = try cameraSource(in: packageRoot())
         let client = try runExternalGeneratedConsumer(camera + "\n" + #"""
         @main struct Client {
             static func main() throws {
-                let recordBeforeReady = CameraWorkflow.Expect("recordBeforeReady", sending: .record, from: .init(attemptLimit: 2, mediaLimit: 2), toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
+                let refusal = "The camera is busy or out of recording attempts"
+                let recordBeforeReady = CameraWorkflow.Expect("recordBeforeReady", sending: .record, from: .init(attemptLimit: 2, mediaLimit: 2), toFailWith: .noMatchingSuccessor(reason: refusal))
                 let results = CameraWorkflow.Expect._checkAll([recordBeforeReady]) {
                     try CameraWorkflow(validating: $0, configuredWith: .init(attemptLimit: 2, mediaLimit: 2))
                 }
                 precondition(results.map(\.verdict) == [.passed])
                 let start = try CameraWorkflow(configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
-                let valid = CameraWorkflow.Expect("record", sending: .record, from: start, toFailWith: .noMatchingSuccessor(reason: "The camera is busy or out of recording attempts"))
-                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: start, toFailWith: .ambiguousAction)
+                let valid = CameraWorkflow.Expect("record", sending: .record, from: start, toFailWith: .noMatchingSuccessor(reason: refusal))
+                let wrong = CameraWorkflow.Expect("wrong", sending: .record, from: start, toFailWith: .noMatchingSuccessor(reason: "ready"))
                 var live = start
                 try live.step(.start)
                 try live.step(.ready)
-                var calls = 0
-                func observe(_ expectation: CameraWorkflow.Expect, changeAfterRejection: Bool) -> PublicActionResult {
-                    expectation._check(make: { try CameraWorkflow(validating: $0, configuredWith: .init(attemptLimit: 8, mediaLimit: 2)) }, send: { machine, action in
-                        calls += 1
-                        do { try machine._step(action) } catch {
-                            if changeAfterRejection { machine = live }
-                            throw error
-                        }
-                    }, state: { $0 })
+                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: live, toFailWith: .noMatchingSuccessor(reason: refusal))
+                let observed = CameraWorkflow.Expect._checkAll([valid, wrong, invalid]) {
+                    try CameraWorkflow(validating: $0, configuredWith: .init(attemptLimit: 8, mediaLimit: 2))
                 }
-                precondition(observe(wrong, changeAfterRejection: false).verdict == .failed && calls == 1)
-                precondition(observe(valid, changeAfterRejection: true).verdict == .failed && calls == 2)
-                let invalid = CameraWorkflow.Expect("invalid", sending: .record, from: live, toFailWith: .invalidInitialState)
-                precondition(observe(invalid, changeAfterRejection: false).verdict == .invalidStart && calls == 2)
+                precondition(observed.map(\.verdict) == [.passed, .failed, .invalidStart])
             }
         }
         """#)

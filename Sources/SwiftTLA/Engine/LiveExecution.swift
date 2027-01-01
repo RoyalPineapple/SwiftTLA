@@ -584,6 +584,8 @@ package struct LiveExecution {
         }
     }
 
+    @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
+
     @_documentation(visibility: internal) public var _swiftTLARequests: SwiftTLA._MemberRequests?
 
     var _swiftTLATransport: SwiftTLA._InstalledTransport?
@@ -1485,6 +1487,9 @@ package struct LiveExecution {
         public static var unacceptedMessage: Property? {
             nil
         }
+        public static var stuckMailbox: Property? {
+            nil
+        }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> LiveExecution {
         var _system = try _models._root(as: Model.self)
@@ -1785,7 +1790,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("e5dfba8cd9ab4e928d0113e7a73f0aac44a22f37653f11b39fde56e38deff364", _build, [Scheduler.self])
+        return ("8f38ae766e5bed9df805f0728127be6bc090f2630fcdda8fc33908cdfd90007b", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)
