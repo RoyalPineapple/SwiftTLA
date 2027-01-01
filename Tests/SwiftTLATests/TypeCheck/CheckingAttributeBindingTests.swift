@@ -2,6 +2,7 @@ import SwiftTLAExport
 import enum SwiftTLAGateCore.Gate
 import enum SwiftTLAGateCore.GateRule
 import Foundation
+import SwiftDiagnostics
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
@@ -51,6 +52,6 @@ struct CheckingAttributeBindingTests {
         let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
             conformingTo: [], in: context)
         #expect(members.isEmpty)
-        #expect(context.diagnostics.map(\.diagMessage.diagnosticID.id) == [GateRule.foreignModelWord.rawValue])
+        #expect(context.diagnostics.map(\.diagMessage.diagnosticID) == [GateRule.foreignModelWord.messageID])
     }
 }
