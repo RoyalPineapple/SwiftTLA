@@ -789,9 +789,11 @@ struct StmtReader {
         let name = node.as(DeclReferenceExprSyntax.self)?.baseName.text ?? Gate.explicitField(node)?.text
         if name == nil, let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
             let outer = try place(base, &scope)
-            guard case .record(let declared) = outer.type, !declared.isTuple,
-                let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(access.declName.baseName.text) })
-            else { throw refusal }
+            guard case .record(let declared) = outer.type, !declared.isTuple else { throw refusal }
+            let member = access.declName.baseName.text
+            guard let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(member) }) else {
+                throw expressions.refuse(access.declName, "Value of type '\(declared.name)' has no member '\(member)'.")
+            }
             return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
         }
         // `d[k]` as the whole target, and `d[k]!` on the way to a part of the value.

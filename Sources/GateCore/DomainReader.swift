@@ -16,7 +16,14 @@ extension ExprReader {
             }
             values = ExprSyntax(MemberAccessExprSyntax(base: DeclReferenceExprSyntax(baseName: .keyword(.self)), name: property))
         }
-        var members = try self.read(values, &scope, expecting: .set(type))
+        var members: Expr
+        do throws(Refusal) {
+            members = try self.read(values, &scope, expecting: .set(type))
+        } catch {
+            // A value of another type: say what the values must be, at the values the author wrote.
+            guard error.message.hasPrefix("This does not type-check") else { throw error }
+            throw self.refuse(only, "The domain of '\(name)' is a finite collection of the parameter's type.")
+        }
         if case .range = members.type { members = try self.apply(.rangeMembers, [members], only, members.span) }
         if case .array = members.type {
             do { members = try Expr.apply(.arrayElements, [members], at: members.span) } catch {
