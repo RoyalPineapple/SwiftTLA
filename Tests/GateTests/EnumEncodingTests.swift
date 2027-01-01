@@ -269,7 +269,8 @@ extension EnumEncodingTests {
 }
 
 extension EnumEncodingTests {
-    @Test func aSetOfAnEnumWithAliasedCasesIsRefused() {
+    /// Swift tells `on` and `alias` apart, TLA+ does not, so the enum is refused where the second spelling is written.
+    @Test func anEnumWithAliasedCasesIsRefusedAtTheAlias() {
         let source = """
             @TLAModel struct Marks {
                 enum Status: String { case on = "e\\u{301}", off, alias = "é" }
@@ -279,6 +280,7 @@ extension EnumEncodingTests {
             """
         let result = Gate.check(source: source, file: "Marks.swift")
         #expect(result.models.isEmpty)
-        #expect(result.diagnostics.contains { $0.message.hasPrefix("A Set or Dictionary here holds an enum with two cases") })
+        let first = result.diagnostics.first
+        #expect(first?.rule == .caseSpelling && first?.line == 2, "\(result.diagnostics)")
     }
 }

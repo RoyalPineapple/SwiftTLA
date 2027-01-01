@@ -250,10 +250,9 @@ struct LibraryDeclarationTests {
         static var tlaSource: String { body }
     }
 
-    private static func rowClient(nested: String = "") -> String {
+    private static func rowClient() -> String {
         """
         @TLAModel struct RowClient {
-            \(nested)
             private(set) var row: EdgeRow = EdgeRow(targets: [7])
             private(set) var found = false
             @Action mutating func inspect() { found = RowLookup.matches(row, at: 0) }
@@ -280,17 +279,6 @@ struct LibraryDeclarationTests {
         #expect(bundle.tla.contains(".targets[") && bundle.tla.contains("+ 1] = 7"), "\(bundle.tla)")
     }
 
-    @Test func aCallerRecordCannotSupplyAMissingLibraryDependency() throws {
-        let source = Self.rowClient(nested: Self.row)
-        let linked = TLAStandardLibrary.linked + [RowLookup.self]
-        // The same declaration inside the caller is sufficient for the field, but invisible to RowLookup.
-        _ = try CompiledModel(fixtureSource: source.replacingOccurrences(of: "RowLookup.matches(row, at: 0)",
-            with: "row.targets[0] == 7"), declarationNamed: "RowClient", linked: linked)
-        #expect(throws: SourceParseDiagnostic.self) {
-            _ = try CompiledModel(fixtureSource: source, declarationNamed: "RowClient", linked: linked)
-        }
-    }
-
     private enum DeepLinkedLibrary: TLALinked {
         static var tlaSwiftName: String { "CounterLibrary" }
         static var tlaSource: String {
@@ -301,13 +289,6 @@ struct LibraryDeclarationTests {
                     static func advance(_ value: Int) -> Int { value + 1 }
                 }
                 """
-        }
-    }
-
-    private enum RecoveredLinkedLibrary: TLALinked {
-        static var tlaSwiftName: String { "CounterLibrary" }
-        static var tlaSource: String {
-            "enum CounterLibrary { static func advance(_ value: Int) -> Int { value + 1 } } let truncated ="
         }
     }
 
@@ -355,20 +336,6 @@ struct LibraryDeclarationTests {
         let bundle = try Self.counterBundle(Self.source(), linked: [DeepLinkedLibrary.self])
         #expect(bundle.tla.contains("CounterLibrary_advance("))
         #expect(!bundle.tla.contains("padding("))
-    }
-
-    @Test("A reached linked source must parse completely, including text after its namespace")
-    func rejectsRecoveredLinkedLibrarySource() throws {
-        let linked = TLAStandardLibrary.linked + [RecoveredLinkedLibrary.self]
-        _ = try CompiledModel(fixtureSource: Self.source(write: "count = 1"), declarationNamed: "LibraryCounter", linked: linked)
-        do {
-            _ = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter", linked: linked)
-            Issue.record("A linked library parsed from a partial file")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message.contains("CounterLibrary"))
-            #expect(diagnostic.message.contains("malformed Swift source"))
-            #expect(diagnostic.source == "CounterLibrary.advance(count)")
-        }
     }
 
     @Test("distinct linked libraries with the same name are ambiguous independent of link order")

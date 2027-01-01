@@ -86,6 +86,8 @@ package enum GateRule: String, Sendable, CaseIterable {
     case genericHelperCycle = "generic-helper-cycle"
     case lastOutputsOutsideInvariant = "last-outputs-outside-invariant"
     case unorderedFirst = "unordered-first"
+    case caseSpelling = "case-spelling"
+    case unhashableState = "unhashable-state"
 }
 
 extension Refusal {
@@ -137,6 +139,8 @@ extension Refusal {
         case handWrittenIdentity(owner: String, member: String, throughImplements: Bool)
         case valueStructMember
         case unorderedFirst(kind: String)
+        case caseSpelling(type: String, text: String)
+        case unhashableState(String)
 
         var rule: GateRule {
             switch self {
@@ -185,6 +189,8 @@ extension Refusal {
             case .handWrittenIdentity: .handWrittenIdentity
             case .valueStructMember: .valueStructMember
             case .unorderedFirst: .unorderedFirst
+            case .caseSpelling: .caseSpelling
+            case .unhashableState: .unhashableState
             }
         }
 
@@ -248,6 +254,9 @@ extension Refusal {
                 "A \(kind) has no first member: its order can change between runs. Use `#choose(from:) { test }` to pick one fixed member."
             case .unknownCall(let name):
                 "`\(name)` is not a helper of the model, and a step calls only its own helpers and the subset's operations."
+            case .caseSpelling(let type, let text): "Two cases of `\(type)` are written `\(text)` outside Swift."
+            case .unhashableState(let name):
+                "State holds `\(name)`, an enum with payloads, so it must be `Hashable`: write `enum \(name): Hashable`."
             }
         }
     }

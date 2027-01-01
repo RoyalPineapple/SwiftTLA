@@ -33,7 +33,7 @@ struct CompactMapGateTests {
     @Test func orderedCompactionPreservesDuplicatesAndKeepsTrapsInsideTheGuard() throws {
         let source = """
             @TLAModel struct Events {
-                enum Event { case item(value: Int), idle }
+                enum Event: Hashable { case item(value: Int), idle }
                 private(set) var entries: [Event] = [.idle, .item(value: 2), .item(value: 2)]
                 var values: [Int] {
                     entries.compactMap { event -> Int? in

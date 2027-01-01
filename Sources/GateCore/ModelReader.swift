@@ -2275,6 +2275,14 @@ struct ModelReader {
                     }
                 }
             }
+            // The author's struct is the state, so Swift hashes every value it holds. An enum with payloads is
+            // `Hashable` only when it says so. A generic model's own enums get their witnesses from its parameters.
+            if declaration.genericParameterClause == nil,
+               let (name, span) = fields.lazy.compactMap({ field in
+                   field.type.payloadEnums.first { expressions.enums[$0]?.isHashable == false }.map { ($0, field.span) }
+               }).first {
+                throw Refusal(.unhashableState(name), span: span)
+            }
             // A Swift `Set` or `Dictionary` keeps two cases that are one formal value apart, where the check keeps one.
             let typed = fields.map { ($0.type, $0.span) } + settings.map { ($0.type, $0.span) }
                 + actions.flatMap { $0.parameters.map { ($0.type, $0.span) } }
@@ -2486,5 +2494,20 @@ extension ModelReader {
             pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
         }
         return found
+    }
+}
+
+private extension ModelType {
+    /// The enums with payloads inside this type, by name, outermost first. A recursive enum is named, not entered.
+    var payloadEnums: [String] {
+        switch self {
+        case .set(let inner), .array(let inner), .optional(let inner): inner.payloadEnums
+        case .dictionary(let key, let value), .totalMap(let key, let value): key.payloadEnums + value.payloadEnums
+        case .record(let declared): declared.fields.flatMap(\.type.payloadEnums)
+        case .enumeration(let declared):
+            declared.cases.contains { !$0.fields.isEmpty }
+                ? [declared.name] + declared.cases.flatMap { $0.fields.flatMap(\.type.payloadEnums) } : []
+        case .bool, .int, .string, .range, .recursiveEnum, .identifier, .key: []
+        }
     }
 }
