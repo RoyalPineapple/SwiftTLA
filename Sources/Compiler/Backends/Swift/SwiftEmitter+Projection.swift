@@ -46,7 +46,7 @@ extension SwiftEmitter {
             let authored = try (effects ? nil : field.checked.flatMap { stateMemberNames[$0] }).map { property in
                 (property: property, type: try checkedStateField(named: variable.declaration.name).type)
             }
-            var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
+            let write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
                 : try authored.map { formalWrite($0.type) } ?? field.checked.flatMap(processFieldWrite) ?? formalVisit(field.type)
             if let authored {
                 calls.append(member
@@ -64,12 +64,6 @@ extension SwiftEmitter {
                     }
                     prepare = "let arriving = visitor.arrivals\n"
                     read = "arriving ?? " + pending
-                } else if let checked = field.checked, needsStateProjection(checked), let property = stateMemberNames[checked] {
-                    // Identity reads the stored value. Only a sink needs the checked
-                    // conversion to the formal writer's representation.
-                    read = "model.\(property)"
-                    let projected = try nativeStateValue(checked, from: "stored")
-                    write = "{ stored, sink in try \(write)(\(projected), &sink) }"
                 } else {
                     read = try stateValue(of: field.id, prefix: "model.")
                 }

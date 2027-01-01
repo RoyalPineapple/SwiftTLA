@@ -68,18 +68,6 @@ struct SwiftEmitter {
         return members.map { "case .\(enumMember($0.name, of: name)): return \(ranks[$0.value]!)" }.joined(separator: "\n")
     }
 
-    /// Union conversions depend only on their typed operand and case mapping.
-    func projectionSwitch(_ value: String, from source: CompiledValueType, to target: CompiledValueType,
-                          cases: String, checked: Bool) throws -> String {
-        let input = try swiftType(source)
-        let output = try swiftType(target)
-        let throwing = checked ? " throws" : ""
-        let prefix = checked ? "try " : ""
-        let signature = "(_ value: \(input))\(throwing) -> \(output) { switch value { \(cases) } }"
-        let convert = sharedFunction("_nativeConvert", signature: signature)
-        return "(\(prefix)\(convert)(\(value)))"
-    }
-
     private func sharedFunction(_ prefix: String, signature: String) -> String {
         "\(model.typeName).\(sharedFunctionName(prefix, signature: signature))"
     }
@@ -201,8 +189,8 @@ struct SwiftEmitter {
         loweredVariables = lowered
         // A stored zero-based sequence is checked for offsets 0..<count when written.
         zeroBasedStateFields = Set(model.api.variables.compactMap { field -> FieldID? in
-            guard model.authoredHeader?.state != nil, let variable = lowered[field.id], let type = program.variableTypes[variable],
-                  types.zeroBasedCollections.contains(type) else { return nil }
+            guard model.authoredHeader?.state != nil, let variable = lowered[field.id],
+                  case .zeroBasedSequence = program.layout.variables[variable.ordinal].authoredSwiftType else { return nil }
             return field.id
         })
         stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map { ($0.id, $0.swiftIdentifier) })
@@ -320,93 +308,10 @@ struct SwiftEmitter {
     /// Whether the lowered variable `id` is one of the author's stored properties. It goes with the lowered program.
     func isAuthoredState(_ id: VariableID) -> Bool { model.field(of: id).map { stateMemberNames[$0] != nil } ?? false }
 
-    private enum AuthoredStateProjection {
-        case string
-        case stringKeyedDictionary
-        case checked
-    }
-
-    /// The authored state variable `id` is stored as a Swift type other than the one generated code computes with.
-    func needsStateProjection(_ id: FieldID) -> Bool {
-        stateProjection(id) != nil
-    }
-
-    private func stateProjection(_ id: FieldID) -> AuthoredStateProjection? {
-        stateMemberNames[id] == nil ? nil : storageProjection(id)
-    }
-
-    /// How the author's stored property `id` differs from the type generated code computes with, whether or not State shows it.
-    private func storageProjection(_ id: FieldID) -> AuthoredStateProjection? {
-        guard model.authoredHeader?.state != nil, let variable = loweredVariables[id], let type = program.variableTypes[variable],
-              let authored = program.layout.variables[variable.ordinal].authoredSwiftType else { return nil }
-        if case .builder = authored { return nil }
-        let computed = computedSwiftType(type)
-        if authored == computed { return nil }
-        switch (authored, computed) {
-        case (.swiftString, .formalString?): return .string
-        case (.swiftDictionary(.swiftString, let value), .swiftDictionary(.formalString, let computedValue)?)
-            where value == computedValue && value.usesNativeScalarStorage:
-            return .stringKeyedDictionary
-        default: return .checked
-        }
-    }
-
-    /// The Swift type `swiftType(type)` names, in the terms of an authored spelling. A type the
-    /// emitter declares itself, which no author can spell, is `nil`.
-    func computedSwiftType(_ type: CompiledValueType) -> AuthoredSwiftType? {
-        if let element = type.optionalScalar { return computedSwiftType(element).map(AuthoredSwiftType.optional) }
-        switch type {
-        case .int: return .int
-        case .bool: return .bool
-        case .string: return .swiftString
-        case .named(let name):
-            return name.hasSuffix("?") ? .optional(.nominal(String(name.dropLast()))) : .nominal(name)
-        case .oneOf(let first, let second):
-            guard typeDeclarations.names[type] == nil, let first = computedSwiftType(first),
-                  let second = computedSwiftType(second) else { return nil }
-            return .oneOf(first, second)
-        case .nominalRecord(let name, _):
-            return typeDeclarations.names[type] == nil ? .nominal(name) : nil
-        case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
-            let members = elements.compactMap(computedSwiftType)
-            return members.count == elements.count ? .tuple(members) : nil
-        case .set(let element):
-            guard let member = computedSwiftType(element) else { return nil }
-            guard nativeSetIdentity(for: type) != nil else { return .swiftSet(member) }
-            return identityIsSourceType(element) ? .formalSet(member) : nil
-        case .array(let element): return computedSwiftType(element).map(AuthoredSwiftType.array)
-        case .dictionary(let key, let value):
-            guard let keyType = computedSwiftType(key), let valueType = computedSwiftType(value) else { return nil }
-            if typeDeclarations.zeroBasedCollections.contains(type) { return .zeroBasedSequence(valueType) }
-            guard nativeDictionaryIdentities(for: type) != nil else { return .swiftDictionary(keyType, valueType) }
-            return identityIsSourceType(key) && identityIsSourceType(value) ? .formalDictionary(keyType, valueType) : nil
-        default: return nil
-        }
-    }
-
-    func storesAuthoredString(_ id: FieldID) -> Bool {
-        guard needsStateProjection(id), let variable = loweredVariables[id] else { return false }
-        return program.variableTypes[variable] == .string && program.layout.variables[variable.ordinal].authoredSwiftType == .swiftString
-    }
-
+    /// The author's stored property `id`, as the machine writes it back: a zero-based sequence is checked for offsets
+    /// `0..<count`.
     func authoredStateValue(_ id: FieldID, from value: String) -> String {
-        switch stateProjection(id) {
-        case .string: return "try SwiftTLA._nativeAuthoredString(\(value))"
-        case .stringKeyedDictionary: return "try SwiftTLA._nativeAuthoredStringKeyedDictionary(\(value))"
-        case .checked: return "try SwiftTLA._nativeCheckedProjection(\(value))"
-        case nil: return zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
-        }
-    }
-
-    func nativeStateValue(_ id: FieldID, from value: String) throws -> String {
-        switch stateProjection(id) {
-        case .string: return "SwiftTLA._NativeString(sourceString: \(value))"
-        case .stringKeyedDictionary: return "(try SwiftTLA._nativeFormalStringKeyedDictionary(\(value)))"
-        case .checked:
-            let type = try swiftType(program.variableTypes[loweredVariables[id]!]!)
-            return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(type))"
-        case nil: return value
-        }
+        zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
     }
 
     /// Owned conditions read the holder's authored fields and continuation directly.
@@ -424,7 +329,7 @@ struct SwiftEmitter {
             }
             return prefix + variable(id)
         }
-        return try projectedField(id, field: field, prefix: prefix)
+        return prefix + field
     }
 
     /// `stateValue(_:prefix:)` for the lowered variable `variable`, for the loops that still walk the lowered layout.
@@ -437,10 +342,6 @@ struct SwiftEmitter {
             throw unsupported("a projected holder variable without authored storage")
         }
         return value
-    }
-
-    private func projectedField(_ id: FieldID, field: String, prefix: String) throws -> String {
-        try nativeStateValue(id, from: prefix + field)
     }
 
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
@@ -460,85 +361,12 @@ struct SwiftEmitter {
         }
     }
 
-    /// A field of an authored record that the author stores as a Swift type other than the one generated code
-    /// computes with. A Swift dictionary with nominal keys stores only checked, representable values.
-    enum AuthoredFieldStorage {
-        case swiftString
-        case swiftSet(identity: Int)
-        case swiftDictionary(nativeType: String)
-    }
-
-    func authoredFieldStorage(_ type: CompiledValueType, index: Int) -> AuthoredFieldStorage? {
-        guard case .nominalRecord(_, let fields) = type,
-              let authored = model.surface.authoredRecords[type]?.fields[fields[index].name] else { return nil }
-        let computed = computedSwiftType(fields[index].type)
-        switch (authored, computed) {
-        case (.swiftString, .formalString?): return .swiftString
-        case (.swiftSet(let member), .formalSet(let computedMember)?) where member == computedMember:
-            return nativeSetIdentity(for: fields[index].type).map { .swiftSet(identity: $0) }
-        case (.swiftDictionary, _):
-            return nativeDictionaryIdentities(for: fields[index].type).map {
-                .swiftDictionary(nativeType: "SwiftTLA._NativeDictionary<_SetIdentity\($0.key), _SetIdentity\($0.value)>")
-            }
-        case (_, let computed?) where computed != authored:
-            // Any other authored spelling: a checked conversion through its formal value.
-            return (try? swiftType(fields[index].type)).map { .swiftDictionary(nativeType: $0) }
-        default: return nil
-        }
-    }
-
-    func checksDictionaryFieldProjection(_ type: CompiledValueType, index: Int) -> Bool {
-        if case .swiftDictionary? = authoredFieldStorage(type, index: index) { return true }
-        return false
-    }
-
-    func storedFormalFieldValue(_ base: String, type: CompiledValueType, index: Int) -> String {
-        "\(base).\(fieldName(type, index: index)).tlaValue"
-    }
-
-    /// Every field of every authored record is the author's type, the computed type, or one of the
-    /// storages `authoredFieldStorage` reads and writes. Any other spelling has no generated form.
-    func verifyAuthoredRecordFields() throws {
-        for type in typeDeclarations.nominalRecords {
-            guard case .nominalRecord(let name, let fields) = type, let authored = model.surface.authoredRecords[type]?.fields else { continue }
-            for (index, field) in fields.enumerated() {
-                guard let spelling = authored[field.name], authoredFieldStorage(type, index: index) == nil else { continue }
-                if case .builder = spelling { continue }
-                guard let computed = computedSwiftType(field.type), computed != spelling else { continue }
-                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                    path: "types.\(name).\(field.name)", expected: "the field's Swift type \(computed)",
-                    actual: "\(spelling)", nextSafeAction: "Declare the field with the Swift type the model computes with.")
-            }
-        }
-    }
-
     func fieldRead(_ base: String, type: CompiledValueType, index: Int) -> String {
-        let read = base + "." + fieldName(type, index: index)
-        switch authoredFieldStorage(type, index: index) {
-        case .swiftString: return "SwiftTLA._NativeString(sourceString: \(read))"
-        case .swiftSet(let identity): return "SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(read))"
-        case .swiftDictionary(let nativeType): return "(try SwiftTLA._nativeCheckedProjection(\(read)) as \(nativeType))"
-        case nil: return read
-        }
+        base + "." + fieldName(type, index: index)
     }
 
     func fieldArgument(_ value: String, type: CompiledValueType, index: Int) -> String {
-        let field = fieldName(type, index: index, escaped: false)
-        switch authoredFieldStorage(type, index: index) {
-        case .swiftString: return field + ": try SwiftTLA._nativeAuthoredString(" + value + ")"
-        case .swiftSet: return field + ": try SwiftTLA._nativeAuthoredSet(" + value + ")"
-        case .swiftDictionary(let nativeType):
-            return "\(field): try SwiftTLA._nativeCheckedProjection((\(value)) as \(nativeType))"
-        case nil: return field + ": " + value
-        }
-    }
-
-    /// A record field argument from a literal. A string literal is written in Unicode NFC, the form the machine stores.
-    func fieldLiteralArgument(_ value: CompiledValue, as fieldType: CompiledValueType, type: CompiledValueType, index: Int) throws -> String {
-        guard case .string(let text) = value, case .swiftString? = authoredFieldStorage(type, index: index) else {
-            return fieldArgument(try literal(value, as: fieldType), type: type, index: index)
-        }
-        return fieldName(type, index: index, escaped: false) + ": " + String(reflecting: text.precomposedStringWithCanonicalMapping)
+        fieldName(type, index: index, escaped: false) + ": " + value
     }
 
     func finiteCaseName(_ members: [CompiledValue], index: Int) -> String {
@@ -618,75 +446,10 @@ struct SwiftEmitter {
                 guard let value = value.fields.first(where: { $0.key == .string(field.name) })?.value else {
                     throw unsupported("record field \(field.name)")
                 }
-                return try fieldLiteralArgument(value, as: field.type, type: type, index: index)
+                return fieldArgument(try literal(value, as: field.type), type: type, index: index)
             }
             return "\(name)(\(arguments.joined(separator: ", ")))"
         default: throw unsupported("literal \(value) as \(type)")
         }
-    }
-
-    func projected(_ value: String, from source: CompiledValueType, to destination: CompiledValueType?) throws -> String {
-        guard let destination, source != destination else { return value }
-        if source.unionAlternatives != nil { return try unionProjection(value, from: source, to: destination, checked: false) }
-        if let alternatives = destination.unionAlternatives,
-           case .alternative(let index)? = try program.unionInjection(from: source, to: destination) {
-            return try unionValue(projected(value, from: source, to: alternatives[index]), type: destination, index: index)
-        }
-        if case .dictionary(let sourceKey, let sourceValue) = source,
-           case .dictionary(let targetKey, let targetValue) = destination {
-            let key = try projected("entry.key", from: sourceKey, to: targetKey)
-            let item = try projected("entry.value", from: sourceValue, to: targetValue)
-            return "\(try dictionaryConstructor(destination))(uniqueKeysWithValues: (\(value)).map { entry in (\(key), \(item)) })"
-        }
-        if case .set(let input) = source, case .set(let output) = destination {
-            return "\(try swiftType(destination))((\(value)).map { element in \(try projected("element", from: input, to: output)) })"
-        }
-        if case .array(let input) = source, case .array(let output) = destination {
-            return "(\(value)).map { element in \(try projected("element", from: input, to: output)) }"
-        }
-        let sourceFields: [CompiledValueType]?
-        let destinationFields: [CompiledValueType]?
-        switch (source, destination) {
-        case (.tuple(let input), .tuple(let output)):
-            sourceFields = input
-            destinationFields = output
-        case (.record(let input), .record(let output)):
-            sourceFields = input.map(\.type); destinationFields = output.map(\.type)
-        default: sourceFields = nil; destinationFields = nil
-        }
-        if let sourceFields, let destinationFields {
-            let arguments = try zip(sourceFields, destinationFields).enumerated().map { index, pair in
-                fieldArgument(try projected(fieldRead("source", type: source, index: index), from: pair.0, to: pair.1), type: destination, index: index)
-            }.joined(separator: ", ")
-            let checked = sourceFields.indices.contains {
-                checksDictionaryFieldProjection(source, index: $0) || checksDictionaryFieldProjection(destination, index: $0)
-            }
-            if checked {
-                return "(try { (source: \(try swiftType(source))) throws -> \(try swiftType(destination)) in "
-                    + "\(try swiftType(destination))(\(arguments)) }(\(value)))"
-            }
-            return "({ (source: \(try swiftType(source))) -> \(try swiftType(destination)) in \(try swiftType(destination))(\(arguments)) })(\(value))"
-        }
-        let cases: String
-        switch source {
-        case .named(let name):
-            guard let members = program.enums.cases[name] else { throw unsupported("enum declaration for \(name)") }
-            cases = try members.map { item in
-                "case .\(enumMember(item.name, of: name)): return \(try injected(item.value, into: destination))"
-            }.joined(separator: "\n")
-        case .finite(let members):
-            cases = try members.indices.map { index in
-                "case .\(finiteCaseName(members, index: index)): return \(try injected(members[index], into: destination))"
-            }.joined(separator: "\n")
-        default: throw unsupported("native projection from \(source) to \(destination)")
-        }
-        if destination.unionAlternatives != nil {
-            return try projectionSwitch(value, from: source, to: destination, cases: cases, checked: false)
-        }
-        return "({ (value: \(try swiftType(source))) -> \(try swiftType(destination)) in\nswitch value { \(cases) } })(\(value))"
-    }
-
-    func containsSourceNominal(_ type: CompiledValueType) -> Bool {
-        model.containsSourceNominal(type)
     }
 }

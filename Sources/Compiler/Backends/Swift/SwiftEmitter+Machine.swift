@@ -139,7 +139,6 @@ extension SwiftEmitter {
     }
 
     mutating func machineMembers(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
-        try verifyAuthoredRecordFields()
         var declarations = try machineBody(domains: &domains)
         declarations += actorMembers()
         declarations += try valueTypeDeclarations()
@@ -158,7 +157,6 @@ extension SwiftEmitter {
     /// The holder owns its process positions and saved locals. Dispatch a bound
     /// turn against that same value, including any calls through member accessors.
     mutating func ownerTurnDeclarations() throws -> [DeclSyntax] {
-        try verifyAuthoredRecordFields()
         var declarations = try valueTypeDeclarations()
         declarations += try processReceivingDeclarations()
         let fields = keptDeclarations()
@@ -679,19 +677,12 @@ extension SwiftEmitter {
             let hashBody: String
             if let members = type.recordFields {
                 equalityBody = members.enumerated().map { index, member in
-                    if checksDictionaryFieldProjection(type, index: index) {
-                        let field = fieldName(type, index: index)
-                        return "guard SwiftTLA._formalValuesEqual(lhs.\(field), rhs.\(field)) else { return false }"
-                    }
                     let left = fieldRead("lhs", type: type, index: index)
                     let right = fieldRead("rhs", type: type, index: index)
                     return "guard \(equal(member.type, left, right)) else { return false }"
                 }.joined(separator: "\n") + "\nreturn true"
                 hashBody = members.enumerated().map { index, member in
-                    if checksDictionaryFieldProjection(type, index: index) {
-                        return "SwiftTLA._combineFormalHash(value.\(fieldName(type, index: index)), into: &hasher)"
-                    }
-                    return hash(member.type, fieldRead("value", type: type, index: index), into: "hasher")
+                    hash(member.type, fieldRead("value", type: type, index: index), into: "hasher")
                 }.joined(separator: "\n")
             } else {
                 switch type {
@@ -1499,7 +1490,7 @@ extension SwiftEmitter {
             let arguments = try fields.enumerated().map { index, field -> String in
                 switch field.name {
                 case CompilerControlSymbol.procedure.rawValue:
-                    return try fieldLiteralArgument(.string(frame.procedure), as: field.type, type: record, index: index)
+                    return fieldArgument(try literal(.string(frame.procedure), as: field.type), type: record, index: index)
                 case CompilerControlSymbol.programCounter.rawValue:
                     // The frame returns to the turn it resumes, or to `.finished`.
                     return fieldArgument(position(frame.resume, of: process), type: record, index: index)

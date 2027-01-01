@@ -204,7 +204,7 @@ extension SwiftEmitter {
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
         for (field, name) in stateMemberNames {
             guard let variable = loweredVariable(of: field) else { continue }
-            storage[variable] = try nativeStateValue(field, from: "_model." + name)
+            storage[variable] = "_model." + name
         }
         return try model.insideTurnActions.enumerated().map { index, action in
             guard let place = authoredMethod(of: action.step)?.turn,

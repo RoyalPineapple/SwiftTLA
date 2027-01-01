@@ -411,7 +411,7 @@ extension SwiftEmitter {
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
         for (field, name) in stateMemberNames {
             guard let variable = loweredVariable(of: field) else { continue }
-            storage[variable] = try nativeStateValue(field, from: "_model." + name)
+            storage[variable] = "_model." + name
         }
         guard let waitingValue = storage[waiting.id] else { throw unsupported("a missing linked wait field") }
         let suffix = positionSuffix(of: 0)
