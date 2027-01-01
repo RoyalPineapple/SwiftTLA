@@ -45,7 +45,7 @@ extension SwiftEmitter {
         var read = authored.reads.expression(name, on: "_model", query: "query", arguments: inputs)
         var needsQuery = authored.reads.contains(name)
         let readsTurn = property.expression.predicates.contains { predicate in
-            model.insideTurnActions.contains { predicate.enabledActions.contains($0.compiledAction) }
+            model.insideTurnActions.contains { turn in predicate.enabledActions.contains { program[$0].declaration.name == turn.name } }
         }
         let readiness = readsTurn ? ", needsReadiness: true" : ""
         // A property marked with a temporal word is the formula's Bool leaf.

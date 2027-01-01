@@ -9,26 +9,21 @@ public macro _TLAFiniteEnum() = #externalMacro(module: "SwiftTLADeclarationPlugi
 @attached(member, names: named(defaultValue))
 public macro _TLAValueEnum() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "ValueEnumMacro")
 
-@attached(member, names: named(expression))
 @attached(extension, conformances: _GeneratedRecordValue,
           names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalRecordFieldName),
           named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind), named(==))
 public macro _TLARecordValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "RecordValueMacro")
 
-@attached(member, names: named(expression))
 @attached(extension, conformances: _GeneratedRecordValue,
           FormalRecordValue, TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable,
           names: named(defaultValue), named(formalValueShape), named(tlaValue), named(init), named(_formalRecordFieldName),
           named(_formallyEqual), named(_formalHash), named(equal), named(hash), named(_formalKind), named(==))
 public macro _TLAReceiverRecordValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "RecordValueMacro")
 
-/// The formal value of an enum whose cases carry payloads: a record tagged with the case name. Each case with a
-/// payload also gets a symbolic constructor accepting typed payload expressions.
-@attached(member, names: arbitrary)
+/// The formal value of an enum whose cases carry payloads: a record tagged with the case name.
 @attached(extension, conformances: TLAValueType, names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))
 public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "VariantValueMacro")
 
-@attached(member, names: arbitrary)
 @attached(extension, conformances: TLAValueType,
           TLAValueConvertible, TypedExpression, StateExprConvertible, Swift.Hashable, Swift.Equatable,
           names: named(defaultValue), named(tlaValue), named(init), named(==), named(hash))

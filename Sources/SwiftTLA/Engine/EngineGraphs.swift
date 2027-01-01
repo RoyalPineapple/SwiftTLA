@@ -4,19 +4,11 @@
 /// number states this one way, so a state's number means the same on every wire.
 package struct StateID: Hashable, Sendable {
     package let number: Int
-
-    package static func expression(`number` _field0: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "number", value: _field0.stateExpr)])))
-    }
 }
 
 /// Some states of the author's model: `members[n - 1]` says whether state `n` is in the set.
 package struct StateSet: Hashable, Sendable {
     package let members: [Bool]
-
-    package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
-    }
 }
 
 /// The states a check admitted and the moves between them, numbered from one, and where the model starts.
@@ -26,39 +18,23 @@ package struct StateGraph: Hashable, Sendable {
     package let offsets: [Int]
     package let targets: [Int]
     package let initial: [Int]
-
-    package static func expression(`count` _field0: some SwiftTLA.TypedExpression<Int>, `offsets` _field1: some SwiftTLA.TypedExpression<[Int]>, `targets` _field2: some SwiftTLA.TypedExpression<[Int]>, `initial` _field3: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "count", value: _field0.stateExpr), .init(name: "offsets", value: _field1.stateExpr), .init(name: "targets", value: _field2.stateExpr), .init(name: "initial", value: _field3.stateExpr)])))
-    }
 }
 
 /// One claim of the author's model, numbered from one in declaration order.
 package struct ClaimID: Hashable, Sendable {
     package let number: Int
-
-    package static func expression(`number` _field0: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "number", value: _field0.stateExpr)])))
-    }
 }
 
 /// Some goals (`@Reachable` claims) of the author's model, numbered from one in declaration order:
 /// `members[g - 1]` says whether goal `g` is in the set.
 package struct GoalSet: Hashable, Sendable {
     package let members: [Bool]
-
-    package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
-    }
 }
 
 /// Some invariants of the author's model, numbered from one in the order the check names them:
 /// `members[i - 1]` says whether invariant `i` is in the set.
 package struct InvariantSet: Hashable, Sendable {
     package let members: [Bool]
-
-    package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
-    }
 }
 
 /// What exploring found that breaks a claim. A finding is an arrival that first broke one or more invariants,
@@ -72,20 +48,12 @@ package struct Findings: Hashable, Sendable {
     package let stop: Int
     package let lead: Int
     package let leadStop: Int
-
-    package static func expression(`sources` _field0: some SwiftTLA.TypedExpression<[Int]>, `firstBreaks` _field1: some SwiftTLA.TypedExpression<[Int]>, `stop` _field2: some SwiftTLA.TypedExpression<Int>, `lead` _field3: some SwiftTLA.TypedExpression<Int>, `leadStop` _field4: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "sources", value: _field0.stateExpr), .init(name: "firstBreaks", value: _field1.stateExpr), .init(name: "stop", value: _field2.stateExpr), .init(name: "lead", value: _field3.stateExpr), .init(name: "leadStop", value: _field4.stateExpr)])))
-    }
 }
 
 /// Some of the fields a global freeze watches, numbered from one in the order the check names them:
 /// `members[f - 1]` says whether field `f` is in the set.
 package struct FieldSet: Hashable, Sendable {
     package let members: [Bool]
-
-    package static func expression(`members` _field0: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "members", value: _field0.stateExpr)])))
-    }
 }
 
 /// What a check says about each goal: the goals some state met are reached. Any other goal is unreached when the
@@ -93,10 +61,6 @@ package struct FieldSet: Hashable, Sendable {
 package struct GoalReport: Hashable, Sendable {
     package let reached: GoalSet
     package let searchedAll: Bool
-
-    package static func expression(`reached` _field0: some SwiftTLA.TypedExpression<GoalSet>, `searchedAll` _field1: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "reached", value: _field0.stateExpr), .init(name: "searchedAll", value: _field1.stateExpr)])))
-    }
 }
 
 /// A run of the author's model: a path from an initial state, and the loop at its end when it goes on forever.
@@ -106,10 +70,6 @@ package struct Trace: Hashable, Sendable {
     /// One move per adjacent pair in path + loop. Each is a one-based position in the original graph's
     /// targets, or zero for an implicit stutter. A nonempty loop ends back at the last state of the path.
     package let edges: [Int]
-
-    package static func expression(`path` _field0: some SwiftTLA.TypedExpression<[Int]>, `loop` _field1: some SwiftTLA.TypedExpression<[Int]>, `edges` _field2: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "path", value: _field0.stateExpr), .init(name: "loop", value: _field1.stateExpr), .init(name: "edges", value: _field2.stateExpr)])))
-    }
 }
 
 /// The fairness the author asked for: one condition for each fairness mark, in declaration order.
@@ -120,10 +80,6 @@ package struct Fairness: Hashable, Sendable {
     package let strong: [Bool]
     package let takes: [Bool]
     package let enabled: [Bool]
-
-    package static func expression(`strong` _field0: some SwiftTLA.TypedExpression<[Bool]>, `takes` _field1: some SwiftTLA.TypedExpression<[Bool]>, `enabled` _field2: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "strong", value: _field0.stateExpr), .init(name: "takes", value: _field1.stateExpr), .init(name: "enabled", value: _field2.stateExpr)])))
-    }
 }
 
 /// The end of exploration, passed from the frontier to the caller through Explore and Checker.
@@ -290,16 +246,6 @@ package enum Verdict: Hashable, Sendable {
     case holds
     case broken(trace: Trace)
     case undecided(reason: Reason)
-
-    @_disfavoredOverload
-    package static func `broken`(`trace` _payload0: some SwiftTLA.TypedExpression<Trace>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("broken"))), .init(name: "trace", value: _payload0.stateExpr)])))
-    }
-
-    @_disfavoredOverload
-    package static func `undecided`(`reason` _payload0: some SwiftTLA.TypedExpression<Reason>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "tag", value: .value(.string("undecided"))), .init(name: "reason", value: _payload0.stateExpr)])))
-    }
 }
 
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
@@ -311,10 +257,6 @@ package struct NumberedGraph: Hashable, Sendable {
     /// One entry for each node and one more: the number of edges that leave earlier nodes.
     package let offsets: [Int]
     package let targets: [Int]
-
-    package static func expression(`count` _field0: some SwiftTLA.TypedExpression<Int>, `offsets` _field1: some SwiftTLA.TypedExpression<[Int]>, `targets` _field2: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "count", value: _field0.stateExpr), .init(name: "offsets", value: _field1.stateExpr), .init(name: "targets", value: _field2.stateExpr)])))
-    }
 }
 
 /// The operators the graph models share. Nodes and edge positions count from one. The bodies are ordinary Swift, so

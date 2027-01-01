@@ -1222,13 +1222,13 @@ package struct CheckVerdict {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _observed_4: Observation, _explicit_5: Observation, _goal_6: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _observed_0: Observation, _explicit_1: Observation, _goal_2: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`record`(observed: _observed_4, explicit: _explicit_5, goal: _goal_6, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`record`(observed: _observed_0, explicit: _explicit_1, goal: _goal_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1286,12 +1286,12 @@ package struct CheckVerdict {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
-            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_observed_4, { value, out in
+            case .record(observed: let _observed_0, explicit: let _explicit_1, goal: let _goal_2):
+            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_observed_0, { value, out in
                             try out.projected(value.tlaValue)
-                        }), try SwiftTLA._nativeFormalArgument(_explicit_5, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_explicit_1, { value, out in
                             try out.projected(value.tlaValue)
-                        }), try SwiftTLA._nativeFormalArgument(_goal_6, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_goal_2, { value, out in
                             try out.boolean(value)
                         })])
         case .finish:
@@ -1318,8 +1318,8 @@ package struct CheckVerdict {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
-        return try Self._visitSuccessors0(from: self, _observed_4: _observed_4, _explicit_5: _explicit_5, _goal_6: _goal_6, configuration: configuration, resuming: _cursor, visit)
+            case .record(observed: let _observed_0, explicit: let _explicit_1, goal: let _goal_2):
+        return try Self._visitSuccessors0(from: self, _observed_0: _observed_0, _explicit_1: _explicit_1, _goal_2: _goal_2, configuration: configuration, resuming: _cursor, visit)
         case .finish:
             return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
@@ -1687,16 +1687,16 @@ package struct CheckVerdict {
                                 on _load: @autoclosure () throws -> CheckVerdict,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
-            guard Self._domain_record_0.contains(_observed_4) else {
+        case .record(observed: let _observed_0, explicit: let _explicit_1, goal: let _goal_2):
+            guard Self._domain_record_0.contains(_observed_0) else {
                 _refusals?.record("observed is not one of its @In values")
                 return false
             }
-            guard Self._domain_record_1.contains(_explicit_5) else {
+            guard Self._domain_record_1.contains(_explicit_1) else {
                 _refusals?.record("explicit is not one of its @In values")
                 return false
             }
-            guard Self._domain_record_2.contains(_goal_6) else {
+            guard Self._domain_record_2.contains(_goal_2) else {
                 _refusals?.record("goal is not one of its @In values")
                 return false
             }
@@ -1708,10 +1708,10 @@ package struct CheckVerdict {
 
     fileprivate static func _visitActionCandidates(model _model: CheckVerdict, _ visit: (Action) throws -> Void) throws {
         do {
-            for _observed_4 in Self._domain_record_0 {
-                for _explicit_5 in Self._domain_record_1 {
-                    for _goal_6 in Self._domain_record_2 {
-                        try visit(.record(observed: _observed_4, explicit: _explicit_5, goal: _goal_6))
+            for _observed_0 in Self._domain_record_0 {
+                for _explicit_1 in Self._domain_record_1 {
+                    for _goal_2 in Self._domain_record_2 {
+                        try visit(.record(observed: _observed_0, explicit: _explicit_1, goal: _goal_2))
                     }
                 }
             }
@@ -2107,7 +2107,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("2073f70903596d3d096f631adbc2de00497d7c11cb23ddbc196b2de3353ff3f7", _build, [])
+        return ("815d137b11631eae6582ffd1cd2bd7f49977ca453e16913d60e2a3391abda54f", _build, [])
     }
 
     @_documentation(visibility: internal)

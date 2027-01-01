@@ -261,13 +261,13 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _present_1: [Int], _previous_3: [Int], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _present_0: [Int], _previous_1: [Int], resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`reconcile`(_present_1, in: _previous_3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`reconcile`(_present_0, in: _previous_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -276,13 +276,13 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _turn_6: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _turn_0: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`record`(_turn_6, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`record`(_turn_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -308,18 +308,18 @@ package struct Scheduler {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .reconcile(present: let _present_1, in: let _previous_3):
-            return FormalActionCall(name: "reconcile", arguments: [try SwiftTLA._nativeFormalArgument(_present_1, { value, out in
+            case .reconcile(present: let _present_0, in: let _previous_1):
+            return FormalActionCall(name: "reconcile", arguments: [try SwiftTLA._nativeFormalArgument(_present_0, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
-                        }), try SwiftTLA._nativeFormalArgument(_previous_3, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_previous_1, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
                         })])
-        case .record(turn: let _turn_6):
-            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_turn_6, { value, out in
+        case .record(turn: let _turn_0):
+            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_turn_0, { value, out in
                             try out.integer(value)
                         })])
         }
@@ -340,10 +340,10 @@ package struct Scheduler {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .reconcile(present: let _present_1, in: let _previous_3):
-        return try Self._visitSuccessors0(from: self, _present_1: _present_1, _previous_3: _previous_3, resuming: _cursor, visit)
-        case .record(turn: let _turn_6):
-            return try Self._visitSuccessors1(from: self, _turn_6: _turn_6, resuming: _cursor, visit)
+            case .reconcile(present: let _present_0, in: let _previous_1):
+        return try Self._visitSuccessors0(from: self, _present_0: _present_0, _previous_1: _previous_1, resuming: _cursor, visit)
+        case .record(turn: let _turn_0):
+            return try Self._visitSuccessors1(from: self, _turn_0: _turn_0, resuming: _cursor, visit)
         }
     }
 
@@ -632,20 +632,20 @@ package struct Scheduler {
                                 on _load: @autoclosure () throws -> Scheduler,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .reconcile(present: let _present_1, in: let _previous_3):
+        case .reconcile(present: let _present_0, in: let _previous_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_reconcile_0(contains: _present_1) else {
+            guard _model._swiftTLADomain_reconcile_0(contains: _present_0) else {
                 _refusals?.record("present is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_reconcile_1(contains: _previous_3) else {
+            guard _model._swiftTLADomain_reconcile_1(contains: _previous_1) else {
                 _refusals?.record("previous is not one of its @In values")
                 return false
             }
             return true
-        case .record(turn: let _turn_6):
+        case .record(turn: let _turn_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_record_0(contains: _turn_6) else {
+            guard _model._swiftTLADomain_record_0(contains: _turn_0) else {
                 _refusals?.record("turn is not one of its @In values")
                 return false
             }
@@ -655,16 +655,16 @@ package struct Scheduler {
 
     fileprivate static func _visitActionCandidates(model _model: Scheduler, _ visit: (Action) throws -> Void) throws {
         do {
-            for _present_1 in _model._swiftTLADomain_reconcile_0() {
-                for _previous_3 in _model._swiftTLADomain_reconcile_1() {
-                    try visit(.reconcile(present: _present_1, in: _previous_3))
+            for _present_0 in _model._swiftTLADomain_reconcile_0() {
+                for _previous_1 in _model._swiftTLADomain_reconcile_1() {
+                    try visit(.reconcile(present: _present_0, in: _previous_1))
                 }
             }
         }
 
         do {
-            for _turn_6 in _model._swiftTLADomain_record_0() {
-                try visit(.record(turn: _turn_6))
+            for _turn_0 in _model._swiftTLADomain_record_0() {
+                try visit(.record(turn: _turn_0))
             }
         }
 
@@ -857,7 +857,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("2dad619a6f125694b7222e39dc6a1bac0035e3d0d378f38cb5a43b294242f680", _build, [])
+        return ("86efa2bdc492fe102bd8d7b0e5b1e3af6b938dbd879481a8eef8d9eb8228b5a2", _build, [])
     }
 
     @_documentation(visibility: internal)

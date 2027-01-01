@@ -11,10 +11,6 @@ public struct LeasePool {
         public let lifetime: Int
         public let process: Int
         public let site: Int
-
-        public static func expression(`path` _field0: some SwiftTLA.TypedExpression<[Int]>, `key` _field1: some SwiftTLA.TypedExpression<Int>, `lifetime` _field2: some SwiftTLA.TypedExpression<Int>, `process` _field3: some SwiftTLA.TypedExpression<Int>, `site` _field4: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "path", value: _field0.stateExpr), .init(name: "key", value: _field1.stateExpr), .init(name: "lifetime", value: _field2.stateExpr), .init(name: "process", value: _field3.stateExpr), .init(name: "site", value: _field4.stateExpr)])))
-        }
     }
 
     /// Construct a caller before the pool has acquired any tickets.
@@ -26,19 +22,11 @@ public struct LeasePool {
     public struct Address: Hashable, Sendable {
         public let endpoint: Int
         public let ticket: Int
-
-        public static func expression(`endpoint` _field0: some SwiftTLA.TypedExpression<Int>, `ticket` _field1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "endpoint", value: _field0.stateExpr), .init(name: "ticket", value: _field1.stateExpr)])))
-        }
     }
 
     public struct Call: Hashable, Sendable {
         public let address: Address
         public let caller: Caller
-
-        public static func expression(`address` _field0: some SwiftTLA.TypedExpression<Address>, `caller` _field1: some SwiftTLA.TypedExpression<Caller>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "address", value: _field0.stateExpr), .init(name: "caller", value: _field1.stateExpr)])))
-        }
     }
 
     public enum Disposition: String, CaseIterable, Hashable, Sendable {
@@ -770,13 +758,13 @@ public struct LeasePool {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _ticket_4: Int, _caller_6: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _ticket_0: Int, _caller_1: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         var _reply: SwiftTLA.TransitionEffectObservation?
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            _reply = try SwiftTLA._linkedResult(_attempt.`reserve`(_ticket_4, for: _caller_6, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions), operation: "reserve")
+            _reply = try SwiftTLA._linkedResult(_attempt.`reserve`(_ticket_0, for: _caller_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions), operation: "reserve")
             }) { _next, _choices in
 
             let candidate = _next
@@ -785,13 +773,13 @@ public struct LeasePool {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _caller_11: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _caller_0: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`retire`(_caller_11, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`retire`(_caller_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -815,13 +803,13 @@ public struct LeasePool {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _endpoint_1_17: Int, _ticket_19: Int, _caller_21: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _endpoint_0: Int, _ticket_1: Int, _caller_2: Caller, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
         var _reply: SwiftTLA.TransitionEffectObservation?
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            _reply = try SwiftTLA._linkedResult(_attempt.`consume`(endpoint: _endpoint_1_17, ticket: _ticket_19, caller: _caller_21, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions), operation: "consume")
+            _reply = try SwiftTLA._linkedResult(_attempt.`consume`(endpoint: _endpoint_0, ticket: _ticket_1, caller: _caller_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions), operation: "consume")
             }) { _next, _choices in
 
             let candidate = _next
@@ -851,10 +839,10 @@ public struct LeasePool {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .reserve(ticket: let _ticket_4, for: let _caller_6):
-            return FormalActionCall(name: "reserve", arguments: [try SwiftTLA._nativeFormalArgument(_ticket_4, { value, out in
+            case .reserve(ticket: let _ticket_0, for: let _caller_1):
+            return FormalActionCall(name: "reserve", arguments: [try SwiftTLA._nativeFormalArgument(_ticket_0, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_caller_6, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_caller_1, { value, out in
                             try out.record(LeasePool._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -874,8 +862,8 @@ public struct LeasePool {
                                 }
                             }
                         })])
-        case .retire(caller: let _caller_11):
-            return FormalActionCall(name: "retire", arguments: [try SwiftTLA._nativeFormalArgument(_caller_11, { value, out in
+        case .retire(caller: let _caller_0):
+            return FormalActionCall(name: "retire", arguments: [try SwiftTLA._nativeFormalArgument(_caller_0, { value, out in
                             try out.record(LeasePool._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -897,12 +885,12 @@ public struct LeasePool {
                         })])
         case .close:
             return FormalActionCall(name: "close", arguments: [])
-        case .consume(endpoint: let _endpoint_1_17, ticket: let _ticket_19, caller: let _caller_21):
-            return FormalActionCall(name: "consume", arguments: [try SwiftTLA._nativeFormalArgument(_endpoint_1_17, { value, out in
+        case .consume(endpoint: let _endpoint_0, ticket: let _ticket_1, caller: let _caller_2):
+            return FormalActionCall(name: "consume", arguments: [try SwiftTLA._nativeFormalArgument(_endpoint_0, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_ticket_19, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_ticket_1, { value, out in
                             try out.integer(value)
-                        }), try SwiftTLA._nativeFormalArgument(_caller_21, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_caller_2, { value, out in
                             try out.record(LeasePool._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -937,7 +925,7 @@ public struct LeasePool {
         case .close:
             []
         case .consume:
-            ["endpoint_1", "ticket", "caller"]
+            ["endpoint", "ticket", "caller"]
         }
     }
 
@@ -958,14 +946,14 @@ public struct LeasePool {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .reserve(ticket: let _ticket_4, for: let _caller_6):
-        return try Self._visitSuccessors0(from: self, _ticket_4: _ticket_4, _caller_6: _caller_6, configuration: configuration, resuming: _cursor, visit)
-        case .retire(caller: let _caller_11):
-            return try Self._visitSuccessors1(from: self, _caller_11: _caller_11, configuration: configuration, resuming: _cursor, visit)
+            case .reserve(ticket: let _ticket_0, for: let _caller_1):
+        return try Self._visitSuccessors0(from: self, _ticket_0: _ticket_0, _caller_1: _caller_1, configuration: configuration, resuming: _cursor, visit)
+        case .retire(caller: let _caller_0):
+            return try Self._visitSuccessors1(from: self, _caller_0: _caller_0, configuration: configuration, resuming: _cursor, visit)
         case .close:
             return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
-        case .consume(endpoint: let _endpoint_1_17, ticket: let _ticket_19, caller: let _caller_21):
-            return try Self._visitSuccessors3(from: self, _endpoint_1_17: _endpoint_1_17, _ticket_19: _ticket_19, _caller_21: _caller_21, configuration: configuration, resuming: _cursor, visit)
+        case .consume(endpoint: let _endpoint_0, ticket: let _ticket_1, caller: let _caller_2):
+            return try Self._visitSuccessors3(from: self, _endpoint_0: _endpoint_0, _ticket_1: _ticket_1, _caller_2: _caller_2, configuration: configuration, resuming: _cursor, visit)
         }
     }
 
@@ -1265,35 +1253,35 @@ public struct LeasePool {
                                 on _load: @autoclosure () throws -> LeasePool,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .reserve(ticket: let _ticket_4, for: let _caller_6):
+        case .reserve(ticket: let _ticket_0, for: let _caller_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_reserve_0(contains: _ticket_4) else {
+            guard _model._swiftTLADomain_reserve_0(contains: _ticket_0) else {
                 _refusals?.record("ticket is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_reserve_1(contains: _caller_6) else {
+            guard _model._swiftTLADomain_reserve_1(contains: _caller_1) else {
                 _refusals?.record("caller is not one of its @In values")
                 return false
             }
             return true
-        case .retire(caller: let _caller_11):
+        case .retire(caller: let _caller_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_retire_0(contains: _caller_11) else {
+            guard _model._swiftTLADomain_retire_0(contains: _caller_0) else {
                 _refusals?.record("caller is not one of its @In values")
                 return false
             }
             return true
-        case .consume(endpoint: let _endpoint_1_17, ticket: let _ticket_19, caller: let _caller_21):
+        case .consume(endpoint: let _endpoint_0, ticket: let _ticket_1, caller: let _caller_2):
             let _model = try _load()
-            guard _model._swiftTLADomain_consume_0(contains: _endpoint_1_17) else {
+            guard _model._swiftTLADomain_consume_0(contains: _endpoint_0) else {
                 _refusals?.record("endpoint is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_consume_1(contains: _ticket_19) else {
+            guard _model._swiftTLADomain_consume_1(contains: _ticket_1) else {
                 _refusals?.record("ticket is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_consume_2(contains: _caller_21) else {
+            guard _model._swiftTLADomain_consume_2(contains: _caller_2) else {
                 _refusals?.record("caller is not one of its @In values")
                 return false
             }
@@ -1305,16 +1293,16 @@ public struct LeasePool {
 
     fileprivate static func _visitActionCandidates(model _model: LeasePool, _ visit: (Action) throws -> Void) throws {
         do {
-            for _ticket_4 in _model._swiftTLADomain_reserve_0() {
-                for _caller_6 in _model._swiftTLADomain_reserve_1() {
-                    try visit(.reserve(ticket: _ticket_4, for: _caller_6))
+            for _ticket_0 in _model._swiftTLADomain_reserve_0() {
+                for _caller_1 in _model._swiftTLADomain_reserve_1() {
+                    try visit(.reserve(ticket: _ticket_0, for: _caller_1))
                 }
             }
         }
 
         do {
-            for _caller_11 in _model._swiftTLADomain_retire_0() {
-                try visit(.retire(caller: _caller_11))
+            for _caller_0 in _model._swiftTLADomain_retire_0() {
+                try visit(.retire(caller: _caller_0))
             }
         }
 
@@ -1323,10 +1311,10 @@ public struct LeasePool {
         }
 
         do {
-            for _endpoint_1_17 in _model._swiftTLADomain_consume_0() {
-                for _ticket_19 in _model._swiftTLADomain_consume_1() {
-                    for _caller_21 in _model._swiftTLADomain_consume_2() {
-                        try visit(.consume(endpoint: _endpoint_1_17, ticket: _ticket_19, caller: _caller_21))
+            for _endpoint_0 in _model._swiftTLADomain_consume_0() {
+                for _ticket_1 in _model._swiftTLADomain_consume_1() {
+                    for _caller_2 in _model._swiftTLADomain_consume_2() {
+                        try visit(.consume(endpoint: _endpoint_0, ticket: _ticket_1, caller: _caller_2))
                     }
                 }
             }
@@ -1651,7 +1639,7 @@ public struct LeasePool {
         #else
         let _build = "release"
         #endif
-        return ("9fc0ac1ad6e7cabf5f7404f408bfb71a2183072bc85d91ea08536e24794ca7f6", _build, [])
+        return ("d937d4e5f5a87512cd8f659fdb586c040159818f7442796868a0a525bd6f5cec", _build, [])
     }
 
     @_documentation(visibility: internal)

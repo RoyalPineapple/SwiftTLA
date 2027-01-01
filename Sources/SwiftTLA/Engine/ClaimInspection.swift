@@ -655,13 +655,13 @@ struct ClaimInspection {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _excluded_1: Bool, _redirected_3: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _excluded_0: Bool, _redirected_1: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`begin`(excluded: _excluded_1, redirected: _redirected_3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`begin`(excluded: _excluded_0, redirected: _redirected_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -672,13 +672,13 @@ struct ClaimInspection {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _found_12: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _found_0: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`goal`(found: _found_12, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`goal`(found: _found_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -689,13 +689,13 @@ struct ClaimInspection {
     }
 
     private static func _visitSuccessors2(
-        from state: Self, _violation_18: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _violation_0: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`safety`(violation: _violation_18, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`safety`(violation: _violation_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -706,13 +706,13 @@ struct ClaimInspection {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _violation_26: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _violation_0: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`probed`(violation: _violation_26, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`probed`(violation: _violation_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -744,22 +744,22 @@ struct ClaimInspection {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
-            return FormalActionCall(name: "begin", arguments: [try SwiftTLA._nativeFormalArgument(_excluded_1, { value, out in
+            case .begin(excluded: let _excluded_0, redirected: let _redirected_1):
+            return FormalActionCall(name: "begin", arguments: [try SwiftTLA._nativeFormalArgument(_excluded_0, { value, out in
                             try out.boolean(value)
-                        }), try SwiftTLA._nativeFormalArgument(_redirected_3, { value, out in
-                            try out.boolean(value)
-                        })])
-        case .goal(found: let _found_12):
-            return FormalActionCall(name: "goal", arguments: [try SwiftTLA._nativeFormalArgument(_found_12, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_redirected_1, { value, out in
                             try out.boolean(value)
                         })])
-        case .safety(violation: let _violation_18):
-            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_violation_18, { value, out in
+        case .goal(found: let _found_0):
+            return FormalActionCall(name: "goal", arguments: [try SwiftTLA._nativeFormalArgument(_found_0, { value, out in
                             try out.boolean(value)
                         })])
-        case .probed(violation: let _violation_26):
-            return FormalActionCall(name: "probed", arguments: [try SwiftTLA._nativeFormalArgument(_violation_26, { value, out in
+        case .safety(violation: let _violation_0):
+            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_violation_0, { value, out in
+                            try out.boolean(value)
+                        })])
+        case .probed(violation: let _violation_0):
+            return FormalActionCall(name: "probed", arguments: [try SwiftTLA._nativeFormalArgument(_violation_0, { value, out in
                             try out.boolean(value)
                         })])
         }
@@ -784,14 +784,14 @@ struct ClaimInspection {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
-        return try Self._visitSuccessors0(from: self, _excluded_1: _excluded_1, _redirected_3: _redirected_3, resuming: _cursor, visit)
-        case .goal(found: let _found_12):
-            return try Self._visitSuccessors1(from: self, _found_12: _found_12, resuming: _cursor, visit)
-        case .safety(violation: let _violation_18):
-            return try Self._visitSuccessors2(from: self, _violation_18: _violation_18, resuming: _cursor, visit)
-        case .probed(violation: let _violation_26):
-            return try Self._visitSuccessors3(from: self, _violation_26: _violation_26, resuming: _cursor, visit)
+            case .begin(excluded: let _excluded_0, redirected: let _redirected_1):
+        return try Self._visitSuccessors0(from: self, _excluded_0: _excluded_0, _redirected_1: _redirected_1, resuming: _cursor, visit)
+        case .goal(found: let _found_0):
+            return try Self._visitSuccessors1(from: self, _found_0: _found_0, resuming: _cursor, visit)
+        case .safety(violation: let _violation_0):
+            return try Self._visitSuccessors2(from: self, _violation_0: _violation_0, resuming: _cursor, visit)
+        case .probed(violation: let _violation_0):
+            return try Self._visitSuccessors3(from: self, _violation_0: _violation_0, resuming: _cursor, visit)
         }
     }
 
@@ -1222,34 +1222,34 @@ struct ClaimInspection {
                                 on _load: @autoclosure () throws -> ClaimInspection,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .begin(excluded: let _excluded_1, redirected: let _redirected_3):
+        case .begin(excluded: let _excluded_0, redirected: let _redirected_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_begin_0(contains: _excluded_1) else {
+            guard _model._swiftTLADomain_begin_0(contains: _excluded_0) else {
                 _refusals?.record("excluded is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_begin_1(contains: _redirected_3) else {
+            guard _model._swiftTLADomain_begin_1(contains: _redirected_1) else {
                 _refusals?.record("redirected is not one of its @In values")
                 return false
             }
             return true
-        case .goal(found: let _found_12):
+        case .goal(found: let _found_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_goal_0(contains: _found_12) else {
+            guard _model._swiftTLADomain_goal_0(contains: _found_0) else {
                 _refusals?.record("found is not one of its @In values")
                 return false
             }
             return true
-        case .safety(violation: let _violation_18):
+        case .safety(violation: let _violation_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_safety_0(contains: _violation_18) else {
+            guard _model._swiftTLADomain_safety_0(contains: _violation_0) else {
                 _refusals?.record("violation is not one of its @In values")
                 return false
             }
             return true
-        case .probed(violation: let _violation_26):
+        case .probed(violation: let _violation_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_probed_0(contains: _violation_26) else {
+            guard _model._swiftTLADomain_probed_0(contains: _violation_0) else {
                 _refusals?.record("violation is not one of its @In values")
                 return false
             }
@@ -1259,28 +1259,28 @@ struct ClaimInspection {
 
     fileprivate static func _visitActionCandidates(model _model: ClaimInspection, _ visit: (Action) throws -> Void) throws {
         do {
-            for _excluded_1 in _model._swiftTLADomain_begin_0() {
-                for _redirected_3 in _model._swiftTLADomain_begin_1() {
-                    try visit(.begin(excluded: _excluded_1, redirected: _redirected_3))
+            for _excluded_0 in _model._swiftTLADomain_begin_0() {
+                for _redirected_1 in _model._swiftTLADomain_begin_1() {
+                    try visit(.begin(excluded: _excluded_0, redirected: _redirected_1))
                 }
             }
         }
 
         do {
-            for _found_12 in _model._swiftTLADomain_goal_0() {
-                try visit(.goal(found: _found_12))
+            for _found_0 in _model._swiftTLADomain_goal_0() {
+                try visit(.goal(found: _found_0))
             }
         }
 
         do {
-            for _violation_18 in _model._swiftTLADomain_safety_0() {
-                try visit(.safety(violation: _violation_18))
+            for _violation_0 in _model._swiftTLADomain_safety_0() {
+                try visit(.safety(violation: _violation_0))
             }
         }
 
         do {
-            for _violation_26 in _model._swiftTLADomain_probed_0() {
-                try visit(.probed(violation: _violation_26))
+            for _violation_0 in _model._swiftTLADomain_probed_0() {
+                try visit(.probed(violation: _violation_0))
             }
         }
 
@@ -1590,7 +1590,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("5b2ea1c00586881888a4fc4e4b0396a2dba9410d0243a02ab298a135a630142c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1b7c7cb8fd5d364892326c3d20d2ef5d1a609d550edecb2cccdf629cbda1f238", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

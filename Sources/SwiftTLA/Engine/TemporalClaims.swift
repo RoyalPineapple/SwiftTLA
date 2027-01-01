@@ -75,10 +75,6 @@ package struct TemporalNode: Hashable, Sendable {
     package let states: [Bool]
     package let moves: [Bool]
     package let trigger: [Bool]
-
-    package static func expression(`kind` _field0: some SwiftTLA.TypedExpression<TemporalKind>, `children` _field1: some SwiftTLA.TypedExpression<Int>, `states` _field2: some SwiftTLA.TypedExpression<[Bool]>, `moves` _field3: some SwiftTLA.TypedExpression<[Bool]>, `trigger` _field4: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "kind", value: _field0.stateExpr), .init(name: "children", value: _field1.stateExpr), .init(name: "states", value: _field2.stateExpr), .init(name: "moves", value: _field3.stateExpr), .init(name: "trigger", value: _field4.stateExpr)])))
-    }
 }
 
 /// State numbers identify concrete states. Two different states may have the same ordering rank.
@@ -88,10 +84,6 @@ package struct TemporalGraph: Hashable, Sendable {
     package let fairness: Fairness
     package let stateRanks: [Int]
     package let actionRanks: [Int]
-
-    package static func expression(`graph` _field0: some SwiftTLA.TypedExpression<StateGraph>, `fairness` _field1: some SwiftTLA.TypedExpression<Fairness>, `stateRanks` _field2: some SwiftTLA.TypedExpression<[Int]>, `actionRanks` _field3: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "graph", value: _field0.stateExpr), .init(name: "fairness", value: _field1.stateExpr), .init(name: "stateRanks", value: _field2.stateExpr), .init(name: "actionRanks", value: _field3.stateExpr)])))
-    }
 }
 package enum TemporalGraphFailure: String, CaseIterable, Hashable, Sendable {
     case none, incomplete, initials, topology, actions
@@ -150,10 +142,6 @@ package struct TemporalFrame: Hashable, Sendable {
     package let pending: TemporalResult
     package let selected: Bool
     package let safety: Bool
-
-    package static func expression(`node` _field0: some SwiftTLA.TypedExpression<Int>, `completed` _field1: some SwiftTLA.TypedExpression<Int>, `roots` _field2: some SwiftTLA.TypedExpression<[Int]>, `alternate` _field3: some SwiftTLA.TypedExpression<[Int]>, `pending` _field4: some SwiftTLA.TypedExpression<TemporalResult>, `selected` _field5: some SwiftTLA.TypedExpression<Bool>, `safety` _field6: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "node", value: _field0.stateExpr), .init(name: "completed", value: _field1.stateExpr), .init(name: "roots", value: _field2.stateExpr), .init(name: "alternate", value: _field3.stateExpr), .init(name: "pending", value: _field4.stateExpr), .init(name: "selected", value: _field5.stateExpr), .init(name: "safety", value: _field6.stateExpr)])))
-    }
 }
 
 /// The same ordering throughout the search. A tie keeps the candidate already seen.
@@ -210,10 +198,6 @@ package struct LassoRegion: Hashable, Sendable {
     package let visit: [Bool]
     package let allowed: [Bool]
     package let stutter: [Bool]
-
-    package static func expression(`first` _field0: some SwiftTLA.TypedExpression<[Bool]>, `via` _field1: some SwiftTLA.TypedExpression<[Bool]>, `second` _field2: some SwiftTLA.TypedExpression<[Bool]>, `visit` _field3: some SwiftTLA.TypedExpression<[Bool]>, `allowed` _field4: some SwiftTLA.TypedExpression<[Bool]>, `stutter` _field5: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "first", value: _field0.stateExpr), .init(name: "via", value: _field1.stateExpr), .init(name: "second", value: _field2.stateExpr), .init(name: "visit", value: _field3.stateExpr), .init(name: "allowed", value: _field4.stateExpr), .init(name: "stutter", value: _field5.stateExpr)])))
-    }
 }
 
 /// The predicate closures stay on the outside. Only ask for a node after
@@ -221,10 +205,6 @@ package struct LassoRegion: Hashable, Sendable {
 package struct TemporalClause: Hashable, Sendable {
     package let kind: TemporalKind
     package let children: Int
-
-    package static func expression(`kind` _field0: some SwiftTLA.TypedExpression<TemporalKind>, `children` _field1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "kind", value: _field0.stateExpr), .init(name: "children", value: _field1.stateExpr)])))
-    }
 }
 package struct TemporalResult: Hashable, Sendable {
     package let status: TemporalStatus
@@ -234,10 +214,6 @@ package struct TemporalResult: Hashable, Sendable {
     package let fair: [Set<Int>]
     package let rejected: [Set<Int>]
     package let reportsFairness: Bool
-
-    package static func expression(`status` _field0: some SwiftTLA.TypedExpression<TemporalStatus>, `trace` _field1: some SwiftTLA.TypedExpression<Trace>, `conjunct` _field2: some SwiftTLA.TypedExpression<Int>, `fair` _field3: some SwiftTLA.TypedExpression<[Set<Int>]>, `rejected` _field4: some SwiftTLA.TypedExpression<[Set<Int>]>, `reportsFairness` _field5: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "status", value: _field0.stateExpr), .init(name: "trace", value: _field1.stateExpr), .init(name: "conjunct", value: _field2.stateExpr), .init(name: "fair", value: _field3.stateExpr), .init(name: "rejected", value: _field4.stateExpr), .init(name: "reportsFairness", value: _field5.stateExpr)])))
-    }
 }
 
 /// A raw prefix has no physical edge in the retained row. Keep its confirmation
@@ -247,10 +223,6 @@ package struct BoundaryReceipt: Hashable, Sendable {
     package let source: Int
     package let leaf: Int
     package let leading: Bool
-
-    package static func expression(`visit` _field0: some SwiftTLA.TypedExpression<Int>, `source` _field1: some SwiftTLA.TypedExpression<Int>, `leaf` _field2: some SwiftTLA.TypedExpression<Int>, `leading` _field3: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "visit", value: _field0.stateExpr), .init(name: "source", value: _field1.stateExpr), .init(name: "leaf", value: _field2.stateExpr), .init(name: "leading", value: _field3.stateExpr)])))
-    }
 }
 
 extension TemporalKind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
