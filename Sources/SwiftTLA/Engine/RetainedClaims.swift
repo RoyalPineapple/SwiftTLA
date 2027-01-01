@@ -486,20 +486,20 @@ struct RetainedClaims {
                                 on _load: @autoclosure () throws -> RetainedClaims,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .answerTransition(allowed: let _allowed_8):
-            guard RetainedClaims._domain_answerTransition_0.contains(_allowed_8) else {
+        case .answerTransition(allowed: let _allowed_0):
+            guard RetainedClaims._domain_answerTransition_0.contains(_allowed_0) else {
                 _refusals?.record("allowed is not one of its @In values")
                 return false
             }
             return true
-        case .answerCondition(holds: let _holds_9):
-            guard RetainedClaims._domain_answerCondition_0.contains(_holds_9) else {
+        case .answerCondition(holds: let _holds_0):
+            guard RetainedClaims._domain_answerCondition_0.contains(_holds_0) else {
                 _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
-        case .answerBehavior(exists: let _exists_10):
-            guard RetainedClaims._domain_answerBehavior_0.contains(_exists_10) else {
+        case .answerBehavior(exists: let _exists_0):
+            guard RetainedClaims._domain_answerBehavior_0.contains(_exists_0) else {
                 _refusals?.record("exists is not one of its @In values")
                 return false
             }
@@ -509,20 +509,20 @@ struct RetainedClaims {
 
     fileprivate static func _visitActionCandidates(model _model: RetainedClaims, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
-            for _allowed_8 in RetainedClaims._domain_answerTransition_0 {
-                try visit(.answerTransition(allowed: _allowed_8))
+            for _allowed_0 in RetainedClaims._domain_answerTransition_0 {
+                try visit(.answerTransition(allowed: _allowed_0))
             }
         }
 
         do {
-            for _holds_9 in RetainedClaims._domain_answerCondition_0 {
-                try visit(.answerCondition(holds: _holds_9))
+            for _holds_0 in RetainedClaims._domain_answerCondition_0 {
+                try visit(.answerCondition(holds: _holds_0))
             }
         }
 
         do {
-            for _exists_10 in RetainedClaims._domain_answerBehavior_0 {
-                try visit(.answerBehavior(exists: _exists_10))
+            for _exists_0 in RetainedClaims._domain_answerBehavior_0 {
+                try visit(.answerBehavior(exists: _exists_0))
             }
         }
 
@@ -546,16 +546,16 @@ struct RetainedClaims {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .answerTransition(allowed: let _allowed_8):
-            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_8, { value, out in
+        case .answerTransition(allowed: let _allowed_0):
+            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_0, { value, out in
                             try out.boolean(value)
                         })])
-        case .answerCondition(holds: let _holds_9):
-            return FormalActionCall(name: "answerCondition", arguments: [try SwiftTLA._nativeFormalArgument(_holds_9, { value, out in
+        case .answerCondition(holds: let _holds_0):
+            return FormalActionCall(name: "answerCondition", arguments: [try SwiftTLA._nativeFormalArgument(_holds_0, { value, out in
                             try out.boolean(value)
                         })])
-        case .answerBehavior(exists: let _exists_10):
-            return FormalActionCall(name: "answerBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_10, { value, out in
+        case .answerBehavior(exists: let _exists_0):
+            return FormalActionCall(name: "answerBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_0, { value, out in
                             try out.boolean(value)
                         })])
         case .advance:
@@ -642,6 +642,12 @@ struct RetainedClaims {
             $0
         }
         return result
+    }
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1406,7 +1412,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("334594df61f721b49953e5986df2bd278a035605bdcdc4027b35f7496f00905b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("b45caa50191993191b569a0de649f309c087574e7b910be73400c8812744835e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

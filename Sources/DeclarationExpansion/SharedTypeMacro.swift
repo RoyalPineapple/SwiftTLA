@@ -66,11 +66,8 @@ extension SharedTypeExpansion {
             throw ModelMacroError.invalidSharedDeclaration
         }
         var members: [DeclSyntax] = []
-        if isVariant(declaration) {
-            members += try SharedVariant.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
-        }
         switch NestedValueMacro(declaration) {
-        case .record: members += try SharedRecord.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
+        case .record: break
         case .finiteEnum: members += try SharedFiniteEnum.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
         case .valueEnum: members += try SharedValueEnum.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
         case nil: break

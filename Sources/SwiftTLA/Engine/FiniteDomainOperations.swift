@@ -434,7 +434,7 @@ package struct FiniteDomainOperations {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "6922c0efd1e568b7a62ede4cd71827e6e0ad153b56988bee94a2393d0b045193"
+        "d5edc7f15d37e6f065d23ef17ef1c6db9622d54d0f231cf7662e360e5ea5f37a"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -539,7 +539,7 @@ package struct FiniteDomainOperations {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "6922c0efd1e568b7a62ede4cd71827e6e0ad153b56988bee94a2393d0b045193"
+        "d5edc7f15d37e6f065d23ef17ef1c6db9622d54d0f231cf7662e360e5ea5f37a"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -871,13 +871,13 @@ package struct FiniteDomainOperations {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _choice_13: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _choice_0: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`draw`(choice: _choice_13, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`draw`(choice: _choice_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -947,8 +947,8 @@ package struct FiniteDomainOperations {
             return FormalActionCall(name: "enumerate", arguments: [])
         case .finishEnumeration:
             return FormalActionCall(name: "finishEnumeration", arguments: [])
-        case .draw(choice: let _choice_13):
-            return FormalActionCall(name: "draw", arguments: [try SwiftTLA._nativeFormalArgument(_choice_13, { value, out in
+        case .draw(choice: let _choice_0):
+            return FormalActionCall(name: "draw", arguments: [try SwiftTLA._nativeFormalArgument(_choice_0, { value, out in
                             try out.integer(value)
                         })])
         case .finishSample:
@@ -987,8 +987,8 @@ package struct FiniteDomainOperations {
             return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         case .finishEnumeration:
             return try Self._visitSuccessors2(from: self, configuration: configuration, resuming: _cursor, visit)
-        case .draw(choice: let _choice_13):
-            return try Self._visitSuccessors3(from: self, _choice_13: _choice_13, configuration: configuration, resuming: _cursor, visit)
+        case .draw(choice: let _choice_0):
+            return try Self._visitSuccessors3(from: self, _choice_0: _choice_0, configuration: configuration, resuming: _cursor, visit)
         case .finishSample:
             return try Self._visitSuccessors4(from: self, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
@@ -1344,9 +1344,9 @@ package struct FiniteDomainOperations {
                                 on _load: @autoclosure () throws -> FiniteDomainOperations,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .draw(choice: let _choice_13):
+        case .draw(choice: let _choice_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_draw_0(contains: _choice_13) else {
+            guard _model._swiftTLADomain_draw_0(contains: _choice_0) else {
                 _refusals?.record("choice is not one of its @In values")
                 return false
             }
@@ -1370,8 +1370,8 @@ package struct FiniteDomainOperations {
         }
 
         do {
-            for _choice_13 in _model._swiftTLADomain_draw_0() {
-                try visit(.draw(choice: _choice_13))
+            for _choice_0 in _model._swiftTLADomain_draw_0() {
+                try visit(.draw(choice: _choice_0))
             }
         }
 
@@ -1679,7 +1679,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("8c93f0b207f0511857fa21d8dd49fc6fee20daf8e40f8b0a476873a027d326e2", _build, [])
+        return ("a9b25ab67eeb945919652ae2cff540f727b93973f36c8d01f13e6dd96c6ae850", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -832,7 +832,7 @@ struct SimulationControl {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "f966b5d5d1c1a2ee0e59aba52ee9bb407a9af73f2a5703f325387c848ab276e3"
+        "27179d68312e145b21bad4dbc68b3e19ff2b914074223750311554d3b18b2a8f"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -1010,7 +1010,7 @@ struct SimulationControl {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "f966b5d5d1c1a2ee0e59aba52ee9bb407a9af73f2a5703f325387c848ab276e3"
+        "27179d68312e145b21bad4dbc68b3e19ff2b914074223750311554d3b18b2a8f"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1485,13 +1485,13 @@ struct SimulationControl {
     }
 
     private static func _visitSuccessors6(
-        from state: Self, _raw_16: Bool, _violation_17: Bool, _hasEligible_18: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _raw_0: Bool, _violation_1: Bool, _hasEligible_2: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`inspectAction`(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`inspectAction`(raw: _raw_0, violation: _violation_1, hasEligible: _hasEligible_2, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1743,12 +1743,12 @@ struct SimulationControl {
             return FormalActionCall(name: "noInitialStates", arguments: [])
         case .startTrace:
             return FormalActionCall(name: "startTrace", arguments: [])
-        case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
-            return FormalActionCall(name: "inspectAction", arguments: [try SwiftTLA._nativeFormalArgument(_raw_16, { value, out in
+        case .inspectAction(raw: let _raw_0, violation: let _violation_1, hasEligible: let _hasEligible_2):
+            return FormalActionCall(name: "inspectAction", arguments: [try SwiftTLA._nativeFormalArgument(_raw_0, { value, out in
                             try out.boolean(value)
-                        }), try SwiftTLA._nativeFormalArgument(_violation_17, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_violation_1, { value, out in
                             try out.boolean(value)
-                        }), try SwiftTLA._nativeFormalArgument(_hasEligible_18, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_hasEligible_2, { value, out in
                             try out.boolean(value)
                         })])
         case .step:
@@ -1839,8 +1839,8 @@ struct SimulationControl {
             return try Self._visitSuccessors4(from: self, configuration: configuration, resuming: _cursor, visit)
         case .startTrace:
             return try Self._visitSuccessors5(from: self, configuration: configuration, resuming: _cursor, visit)
-        case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
-            return try Self._visitSuccessors6(from: self, _raw_16: _raw_16, _violation_17: _violation_17, _hasEligible_18: _hasEligible_18, configuration: configuration, resuming: _cursor, visit)
+        case .inspectAction(raw: let _raw_0, violation: let _violation_1, hasEligible: let _hasEligible_2):
+            return try Self._visitSuccessors6(from: self, _raw_0: _raw_0, _violation_1: _violation_1, _hasEligible_2: _hasEligible_2, configuration: configuration, resuming: _cursor, visit)
         case .step:
             return try Self._visitSuccessors7(from: self, configuration: configuration, resuming: _cursor, visit)
         case .successorViolation:
@@ -2333,16 +2333,16 @@ struct SimulationControl {
                                 on _load: @autoclosure () throws -> SimulationControl,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
-            guard Self._domain_inspectAction_0.contains(_raw_16) else {
+        case .inspectAction(raw: let _raw_0, violation: let _violation_1, hasEligible: let _hasEligible_2):
+            guard Self._domain_inspectAction_0.contains(_raw_0) else {
                 _refusals?.record("raw is not one of its @In values")
                 return false
             }
-            guard Self._domain_inspectAction_1.contains(_violation_17) else {
+            guard Self._domain_inspectAction_1.contains(_violation_1) else {
                 _refusals?.record("violation is not one of its @In values")
                 return false
             }
-            guard Self._domain_inspectAction_2.contains(_hasEligible_18) else {
+            guard Self._domain_inspectAction_2.contains(_hasEligible_2) else {
                 _refusals?.record("hasEligible is not one of its @In values")
                 return false
             }
@@ -2378,10 +2378,10 @@ struct SimulationControl {
         }
 
         do {
-            for _raw_16 in Self._domain_inspectAction_0 {
-                for _violation_17 in Self._domain_inspectAction_1 {
-                    for _hasEligible_18 in Self._domain_inspectAction_2 {
-                        try visit(.inspectAction(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
+            for _raw_0 in Self._domain_inspectAction_0 {
+                for _violation_1 in Self._domain_inspectAction_1 {
+                    for _hasEligible_2 in Self._domain_inspectAction_2 {
+                        try visit(.inspectAction(raw: _raw_0, violation: _violation_1, hasEligible: _hasEligible_2))
                     }
                 }
             }
@@ -2977,7 +2977,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("a4212720ae43c1e4e6a0379f69d3cfc6a86f0676132b743e94b504ecd13d5c29", _build, [])
+        return ("8f654a0ce505a86f1ebd8e763d5c6635db294dd581730e0e5e804fa7f615987e", _build, [])
     }
 
     @_documentation(visibility: internal)

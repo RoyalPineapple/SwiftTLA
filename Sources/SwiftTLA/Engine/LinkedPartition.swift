@@ -8,19 +8,11 @@ package struct LinkedPartition {
     package struct Continuation: Hashable, Sendable, FormalCollectionElement {
         package let label: Int
         package let block: Int
-
-        package static func expression(`label` _field0: some SwiftTLA.TypedExpression<Int>, `block` _field1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "label", value: _field0.stateExpr), .init(name: "block", value: _field1.stateExpr)])))
-        }
     }
 
     package struct Signature: Hashable, Sendable, FormalCollectionElement {
         package let block: Int
         package let successors: Set<Continuation>
-
-        package static func expression(`block` _field0: some SwiftTLA.TypedExpression<Int>, `successors` _field1: some SwiftTLA.TypedExpression<Set<Continuation>>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "block", value: _field0.stateExpr), .init(name: "successors", value: _field1.stateExpr)])))
-        }
     }
 
     package let observations: [Int]

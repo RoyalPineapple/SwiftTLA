@@ -496,7 +496,7 @@ struct ExplorationControl {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "8387fe2e7cc8316ded467f9638f69d4ce16b6e3f2ba13caeb1801a07354fe869"
+        "10c61348ee9517032fc262adaf16bf10dc3cac4a9bfb11364b4cfacd980c883e"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -615,7 +615,7 @@ struct ExplorationControl {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "8387fe2e7cc8316ded467f9638f69d4ce16b6e3f2ba13caeb1801a07354fe869"
+        "10c61348ee9517032fc262adaf16bf10dc3cac4a9bfb11364b4cfacd980c883e"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1157,13 +1157,13 @@ struct ExplorationControl {
     }
 
     private static func _visitSuccessors11(
-        from state: Self, _lookForShorterStop_24: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _lookForShorterStop_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`arrivalViolation`(lookForShorterStop: _lookForShorterStop_24, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`arrivalViolation`(lookForShorterStop: _lookForShorterStop_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1316,8 +1316,8 @@ struct ExplorationControl {
             return FormalActionCall(name: "successorOverBudget", arguments: [])
         case .successorViolation:
             return FormalActionCall(name: "successorViolation", arguments: [])
-        case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_24):
-            return FormalActionCall(name: "arrivalViolation", arguments: [try SwiftTLA._nativeFormalArgument(_lookForShorterStop_24, { value, out in
+        case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_0):
+            return FormalActionCall(name: "arrivalViolation", arguments: [try SwiftTLA._nativeFormalArgument(_lookForShorterStop_0, { value, out in
                             try out.boolean(value)
                         })])
         case .noStop:
@@ -1400,8 +1400,8 @@ struct ExplorationControl {
             return try Self._visitSuccessors9(from: self, configuration: configuration, resuming: _cursor, visit)
         case .successorViolation:
             return try Self._visitSuccessors10(from: self, configuration: configuration, resuming: _cursor, visit)
-        case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_24):
-            return try Self._visitSuccessors11(from: self, _lookForShorterStop_24: _lookForShorterStop_24, configuration: configuration, resuming: _cursor, visit)
+        case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_0):
+            return try Self._visitSuccessors11(from: self, _lookForShorterStop_0: _lookForShorterStop_0, configuration: configuration, resuming: _cursor, visit)
         case .noStop:
             return try Self._visitSuccessors12(from: self, configuration: configuration, resuming: _cursor, visit)
         case .successorReachability:
@@ -1803,9 +1803,9 @@ struct ExplorationControl {
                                 on _load: @autoclosure () throws -> ExplorationControl,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_24):
+        case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_arrivalViolation_0(contains: _lookForShorterStop_24) else {
+            guard _model._swiftTLADomain_arrivalViolation_0(contains: _lookForShorterStop_0) else {
                 _refusals?.record("lookForShorterStop is not one of its @In values")
                 return false
             }
@@ -1861,8 +1861,8 @@ struct ExplorationControl {
         }
 
         do {
-            for _lookForShorterStop_24 in _model._swiftTLADomain_arrivalViolation_0() {
-                try visit(.arrivalViolation(lookForShorterStop: _lookForShorterStop_24))
+            for _lookForShorterStop_0 in _model._swiftTLADomain_arrivalViolation_0() {
+                try visit(.arrivalViolation(lookForShorterStop: _lookForShorterStop_0))
             }
         }
 
@@ -2328,7 +2328,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("7e74515542fca85411ae0fe3304933eccc386c8318c64394f5ed7b6842ffe99d", _build, [])
+        return ("1aaad7853a0d0984c7c497e82799739a41858f5be192e5c7e33d0726707fe452", _build, [])
     }
 
     @_documentation(visibility: internal)

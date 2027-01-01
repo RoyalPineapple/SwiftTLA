@@ -1833,11 +1833,11 @@ struct TemporalJudge {
 
     fileprivate static func _visitActionCandidates(model _model: TemporalJudge, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
-            for ___binder_4_1_38_0_4_0_1_0_s0_0 in ([] as [TemporalGraph]) {
-                for ___binder_4_1_38_0_4_0_1_1_s0_1 in ([] as [[TemporalClause]]) {
+            for _input_0 in ([] as [TemporalGraph]) {
+                for _formula_1 in ([] as [[TemporalClause]]) {
                     for _safetyPrefixes_2 in TemporalJudge._domain_judge_2 {
                         for _fairnessAvailable_3 in TemporalJudge._domain_judge_3 {
-                            try visit(.judge(input: ___binder_4_1_38_0_4_0_1_0_s0_0, formula: ___binder_4_1_38_0_4_0_1_1_s0_1, safetyPrefixes: _safetyPrefixes_2, fairnessAvailable: _fairnessAvailable_3))
+                            try visit(.judge(input: _input_0, formula: _formula_1, safetyPrefixes: _safetyPrefixes_2, fairnessAvailable: _fairnessAvailable_3))
                         }
                     }
                 }
@@ -1845,14 +1845,14 @@ struct TemporalJudge {
         }
 
         do {
-            for _prefix_4 in ([] as [Trace]) {
-                try visit(.collected(prefix: _prefix_4))
+            for _prefix_0 in ([] as [Trace]) {
+                try visit(.collected(prefix: _prefix_0))
             }
         }
 
         do {
-            for ___binder_4_1_47_0_4_0_1_0_s0_5 in ([] as [TemporalNode]) {
-                try visit(.evaluated(node: ___binder_4_1_47_0_4_0_1_0_s0_5))
+            for _node_0 in ([] as [TemporalNode]) {
+                try visit(.evaluated(node: _node_0))
             }
         }
 
@@ -1876,8 +1876,8 @@ struct TemporalJudge {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .judge(input: let ___binder_4_1_38_0_4_0_1_0_s0_0, formula: let ___binder_4_1_38_0_4_0_1_1_s0_1, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
-            return FormalActionCall(name: "judge", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_38_0_4_0_1_0_s0_0, { value, out in
+        case .judge(input: let _input_0, formula: let _formula_1, safetyPrefixes: let _safetyPrefixes_2, fairnessAvailable: let _fairnessAvailable_3):
+            return FormalActionCall(name: "judge", arguments: [try SwiftTLA._nativeFormalArgument(_input_0, { value, out in
                             try out.record(TemporalJudge._nativeFormalRecord2) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1932,7 +1932,7 @@ struct TemporalJudge {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_38_0_4_0_1_1_s0_1, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_formula_1, { value, out in
                             try out.sequence(value, { value1, out1 in
                                     try out1.record(TemporalJudge._nativeFormalRecord1) { ordinal1, out2 in
                                         switch ordinal1 {
@@ -1950,8 +1950,8 @@ struct TemporalJudge {
                         }), try SwiftTLA._nativeFormalArgument(_fairnessAvailable_3, { value, out in
                             try out.boolean(value)
                         })])
-        case .collected(prefix: let _prefix_4):
-            return FormalActionCall(name: "collected", arguments: [try SwiftTLA._nativeFormalArgument(_prefix_4, { value, out in
+        case .collected(prefix: let _prefix_0):
+            return FormalActionCall(name: "collected", arguments: [try SwiftTLA._nativeFormalArgument(_prefix_0, { value, out in
                             try out.record(TemporalJudge._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1971,8 +1971,8 @@ struct TemporalJudge {
                                 }
                             }
                         })])
-        case .evaluated(node: let ___binder_4_1_47_0_4_0_1_0_s0_5):
-            return FormalActionCall(name: "evaluated", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_47_0_4_0_1_0_s0_5, { value, out in
+        case .evaluated(node: let _node_0):
+            return FormalActionCall(name: "evaluated", arguments: [try SwiftTLA._nativeFormalArgument(_node_0, { value, out in
                             try out.record(TemporalJudge._nativeFormalRecord5) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -2004,11 +2004,11 @@ struct TemporalJudge {
     fileprivate static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .judge:
-            ["__binder_4_1_38_0_4_0_1_0_s0", "__binder_4_1_38_0_4_0_1_1_s0", "safetyPrefixes", "fairnessAvailable"]
+            ["input", "formula", "safetyPrefixes", "fairnessAvailable"]
         case .collected:
             ["prefix"]
         case .evaluated:
-            ["__binder_4_1_47_0_4_0_1_0_s0"]
+            ["node"]
         case .advance:
             []
         }
@@ -2110,6 +2110,12 @@ struct TemporalJudge {
             $0
         }
         return result
+    }
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3464,7 +3470,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("f51bb049b2a6664725b0168721f364deab82f89ba6090ec2d45880004b227151", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("37fbf044d22996df4a8efad4f1cf2db8de9c484f55a82e43e1a1e1c23a210500", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

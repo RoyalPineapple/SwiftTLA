@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Name
+import struct SwiftTLACheckedModel.Model
 
 /// Swift names and parameters exposed by the generated machine.
 package struct GeneratedMachineAPI: Sendable, Equatable {
@@ -18,34 +19,54 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     }
 
     package struct Binding: Sendable, Equatable {
-        package let binder: BinderID
+        /// The parameter's place in its checked action.
+        package let parameter: Int
+        /// The author's name of the parameter.
+        package let name: String
+        /// The argument label of the action's case. Every parameter is in the case.
         package let swiftIdentifier: String
-        package let isPublic: Bool
 
         var declarationPrefix: String { swiftIdentifier == "_" ? "" : swiftIdentifier + ": " }
         var argumentPrefix: String { declarationPrefix.replacingOccurrences(of: "`", with: "") }
 
-        init(binder: BinderID, formalName: String, isPublic: Bool) throws {
-            self.binder = binder
-            self.swiftIdentifier = formalName == "_" ? "_" : try nativeSourceIdentifier(formalName)
-            self.isPublic = isPublic
+        init(parameter: Int, name: String, label: String) throws {
+            self.parameter = parameter
+            self.name = name
+            self.swiftIdentifier = label == "_" ? "_" : try nativeSourceIdentifier(label)
         }
     }
 
     package struct Action: Sendable, Equatable {
-        package let compiledAction: ActionID
+        /// One of the checked model's actions, by its place in `Model.actions`, or the step generated for an algorithm
+        /// that can finish: once every process has finished, it leaves the state as it is (`Terminating`).
+        package enum Step: Hashable, Sendable {
+            case checked(Int)
+            case terminating
+        }
+        package let step: Step
+        /// The action's own name: a process turn's label, else the author's method (`@TLAName` first).
+        package let name: String
         package let swiftIdentifier: String
         package let bindings: [Binding]
 
-        /// The exposed form of one of the action's own resolved bindings.
-        subscript(binder: BinderID) -> Binding { bindings.first { $0.binder == binder }! }
+        /// The checked action, unless this is the generated end step.
+        package var checkedIndex: Int? {
+            if case .checked(let index) = step { return index }
+            return nil
+        }
+        package var isTermination: Bool { step == .terminating }
+
+        /// The exposed form of the action's parameter at `parameter`.
+        subscript(parameter: Int) -> Binding { bindings[parameter] }
     }
 
     package let variables: [Variable]
     package let actions: [Action]
 
+    /// `actionCases` spells each action's case as the author declared it, by action name.
     package init(
-        layout: DeclTable, actions: CompiledActionCatalog, actionCases: [String: GeneratedSurface.ActionCase] = [:]
+        layout: DeclTable, checked: Model, methods: Set<String>,
+        processes: [Model.Process], actionCases: [String: GeneratedSurface.ActionCase] = [:]
     ) throws {
         let variables = try layout.variables.filter(\.exposesPublicState).map { variable in
             try Variable(
@@ -53,27 +74,45 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
                 id: variable.id
             )
         }
-        let actionIdentifiers = Self.generatedIdentifiers(actions.map { $0.declaration.name }, fallback: "action",
+        let steps = Self.ownSteps(of: checked, methods: methods, processes: processes)
+        let actionIdentifiers = Self.generatedIdentifiers(steps.map(\.name), fallback: "action",
             fixed: actionCases.mapValues(\.identifier))
-        let generatedActions = try zip(actions, actionIdentifiers).map { action, identifier in
-            let name = action.declaration.name
-            let labels = actionCases[name]?.labels
-            let exposesAll = labels?.count == action.bindings.count
-            let visible = action.bindings.filter { exposesAll || $0.literalMembers?.count != 1 }
-            if let labels, labels.count != visible.count {
-                throw SourceParseDiagnostic(message: "Match the action payload to the number of bound arguments.", source: name)
+        let generatedActions = try zip(steps, actionIdentifiers).map { step, identifier in
+            let names = step.parameters.map(\.name.unescapedSwift)
+            let labels = actionCases[step.name]?.labels ?? names
+            guard labels.count == names.count else {
+                throw SourceParseDiagnostic(message: "Match the action payload to the number of bound arguments.", source: step.name)
             }
-            let publicNames = Dictionary(uniqueKeysWithValues:
-                zip(visible.map(\.binder), labels ?? visible.map(\.sourceName)))
-            let bindings = try action.bindings.map { binding in
-                let publicName = publicNames[binding.binder]
-                return try Binding(binder: binding.binder, formalName: publicName ?? binding.sourceName, isPublic: publicName != nil)
-            }
-            return Action(compiledAction: action.id, swiftIdentifier: identifier, bindings: bindings)
+            let bindings = try names.indices.map { try Binding(parameter: $0, name: names[$0], label: labels[$0]) }
+            return Action(step: step.step, name: step.name, swiftIdentifier: identifier, bindings: bindings)
         }
 
         self.variables = variables
         self.actions = generatedActions
+    }
+
+    /// The machine's own steps, in the checked model's order: the author's `@Action` methods (`methods`, by Swift name)
+    /// and the turns of the model's own `processes`. A held member's operations are the member's steps. An algorithm
+    /// that keeps a position, and so can finish, ends with the generated `Terminating` step.
+    private static func ownSteps(
+        of checked: Model, methods: Set<String>, processes: [Model.Process]
+    ) -> [(step: Action.Step, name: String, parameters: [Model.Parameter])] {
+        var turnNames: [Int: String] = [:]
+        for process in processes {
+            for (index, turn) in zip(process.steps, process.turns) { turnNames[index] = turn.action }
+        }
+        var steps: [(step: Action.Step, name: String, parameters: [Model.Parameter])] = []
+        for (index, action) in checked.actions.enumerated() {
+            if let turn = turnNames[index] {
+                steps.append((.checked(index), turn, action.parameters))
+            } else if methods.contains(action.name.unescapedSwift) {
+                steps.append((.checked(index), action.name.tla ?? action.name.unescapedSwift, action.parameters))
+            }
+        }
+        if processes.contains(where: { $0.plan?.canOmitPosition == false }) {
+            steps.append((.terminating, CompilerControlSymbol.terminatingAction.rawValue, []))
+        }
+        return steps
     }
 
     static func generatedIdentifiers(

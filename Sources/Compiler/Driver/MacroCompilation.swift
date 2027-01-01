@@ -227,7 +227,7 @@ package final class MacroCompilation: Sendable {
         let index: Int
     }
     typealias Method = (name: String, labels: [String?], turn: ProcessTurn?)
-    let methods: [ActionID: Method]
+    let methods: [GeneratedMachineAPI.Action.Step: Method]
     /// The actions of each process's turns, in the order of its turns.
     let processTurnActions: [[GeneratedMachineAPI.Action]]
     /// Each process's turns in reading order, then the processes in reading order: the machine's inside steps.
@@ -253,35 +253,10 @@ package final class MacroCompilation: Sendable {
     /// The integer-keyed function types the author stores only as `ZeroBasedSequence`; generated code computes with it.
     package let zeroBasedCollections: Set<CompiledValueType>
 
-    /// Actions whose enabledness is read by a compiled native consumer.
-    var nativeEnabledActionIDs: Set<ActionID> {
-        let clauses = program.behavior.constraints + program.behavior.actionConstraints
-        var ids = Set(clauses.compactMap(\.loweredQuery).flatMap(\.enabledActions))
-        for action in api.actions {
-            ids.formUnion(program.behavior.enabledActionDependencies[action.compiledAction] ?? [])
-        }
-        var enabled = surface.authoredStruct?.constraintInputs ?? []
-        if let authored = surface.authoredStruct { enabled.formUnion(authored.transitionInputs) }
-        for property in program.behavior.invariants + program.behavior.reachabilityProperties {
-            let key = program.layout.stateProperties[property.id.ordinal].declaration.name
-            let owner = surface.authoredStruct
-            if let inputs = (owner?.invariants[key] ?? owner?.reachable[key])?.enabledInputs {
-                enabled.formUnion(inputs)
-            } else if let query = property.loweredQuery {
-                ids.formUnion(query.enabledActions)
-            }
-        }
-        for input in inputActions where enabled.contains(input.method.name) { ids.insert(input.action.compiledAction) }
-        for predicate in program.behavior.temporalProperties.flatMap({ $0.expression.predicates }) {
-            ids.formUnion(predicate.enabledActions)
-        }
-        for mapping in program.generatedRefinements.flatMap(\.state) {
-            ids.formUnion(mapping.value.enabledActions)
-        }
-        for condition in program.behavior.fairness {
-            ids.formUnion(condition.enabledActions)
-        }
-        return ids
+    /// The steps whose enabledness the generated machine answers: those the model reads.
+    var enabledSteps: Set<GeneratedMachineAPI.Action.Step> {
+        let read = checked.actionsWhoseEnablednessIsRead
+        return Set(api.actions.lazy.filter { $0.checkedIndex.map(read.contains) == true }.map(\.step))
     }
 
     /// The gate's checked model of the declaration, which the machine reads in place of the lowered program's layout.
@@ -313,57 +288,33 @@ package final class MacroCompilation: Sendable {
         identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
         self.program = program
         self.surface = surface
-        api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
-            actionCases: surface.actionCases)
         let authored = surface.authoredStruct
         let processes = authored?.processes ?? []
-        var indices: [String: ProcessTurn] = [:]
+        api = try GeneratedMachineAPI(layout: program.layout, checked: checked, methods: Set((authored?.actions ?? [:]).keys),
+            processes: processes, actionCases: surface.actionCases)
+        var places: [Int: ProcessTurn] = [:]
         for (ordinal, process) in processes.enumerated() {
-            for index in process.turns.indices { indices[process.turns[index].action] = .init(process: ordinal, index: index) }
+            for (index, step) in process.steps.enumerated() { places[step] = .init(process: ordinal, index: index) }
         }
         var ordered = processes.map { [GeneratedMachineAPI.Action?](repeating: nil, count: $0.turns.count) }
         var inputs: [Input] = []
-        var methods: [ActionID: Method] = [:]
+        var methods: [GeneratedMachineAPI.Action.Step: Method] = [:]
         var terminal: String?
         for entry in api.actions {
-            let id = entry.compiledAction
-            let action = program[id]
-            if case .authoredTurn(let reference) = action.body {
-                let matches: Bool
-                switch reference.position {
-                case .input:
-                    matches = surface.isOwnPart && indices[action.declaration.name] == nil
-                        && surface.actionCases[action.declaration.name]?.name == reference.method
-                        && authored?.actions[reference.method]?.labels.count == action.bindings.count
-                case .process(let owner, let index):
-                    matches = processes.indices.contains(owner) && processes[owner].turns.indices.contains(index)
-                        && processes[owner].turns[index].action == action.declaration.name
-                        && processes[owner].turns[index].name == reference.method
-                }
-                guard matches, authored?.turnIdentity == reference.identity, !action.isTermination else {
-                    throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
-                        path: "actions.\(action.declaration.name)", expected: "the checked method and its process position",
-                        actual: "a turn from another process or declaration", nextSafeAction: "Recompile the model declaration.")
-                }
-            } else if !action.isTermination && (surface.isOwnPart || indices[action.declaration.name] != nil) {
-                throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
-                    path: "actions.\(action.declaration.name)", expected: "a checked process turn",
-                    actual: "a missing method reference", nextSafeAction: "Recompile the model declaration.")
+            guard let index = entry.checkedIndex else {
+                terminal = entry.swiftIdentifier
+                if !processes.isEmpty { methods[entry.step] = ("_swiftTLATerminating", [], nil) }
+                continue
             }
-            if let place = indices[action.declaration.name] {
+            let name = checked.actions[index].name.unescapedSwift
+            if let place = places[index] {
                 let turn = processes[place.process].turns[place.index]
                 ordered[place.process][place.index] = entry
-                methods[id] = (turn.name, turn.inputs.map(\.label), place)
-            } else if action.isTermination {
-                terminal = entry.swiftIdentifier
-                if !processes.isEmpty { methods[id] = ("_swiftTLATerminating", [], nil) }
-            } else {
-                let name = surface.actionCases[action.declaration.name]?.name ?? action.declaration.name
-                if let method = authored?.actions[name], method.labels.count == action.bindings.count {
-                    let input: Method = (name, method.labels, nil)
-                    methods[id] = input
-                    inputs.append((entry, input))
-                }
+                methods[entry.step] = (turn.name, turn.inputs.map(\.label), place)
+            } else if let method = authored?.actions[name], method.labels.count == entry.bindings.count {
+                let input: Method = (name, method.labels, nil)
+                methods[entry.step] = input
+                inputs.append((entry, input))
             }
         }
         self.methods = methods
@@ -636,12 +587,14 @@ package final class MacroCompilation: Sendable {
         checked.settings.filter(\.type.hasAliasedCases).map(\.name.unescapedSwift)
     }
 
-    /// For each `@Action` with a parameter of an enum with aliased cases, the positions of those parameters in its
+    /// For each action with a parameter of an enum with aliased cases, the positions of those parameters in its
     /// `Action` case: the generated `Action` compares them by formal value.
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
-        (surface.authoredStruct?.actions ?? [:]).sorted { $0.key < $1.key }.compactMap { name, method in
-            let positions = method.parameterModelTypes.indices.filter { method.parameterModelTypes[$0].hasAliasedCases }
-            return positions.isEmpty ? nil : (name, positions)
+        api.actions.compactMap { action in
+            let parameters = action.checkedIndex.map { checked.actions[$0].parameters } ?? []
+            let positions = parameters.indices.filter { parameters[$0].type.hasAliasedCases }
+            guard !positions.isEmpty else { return nil }
+            return (action.swiftIdentifier.filter { $0 != "`" }, positions)
         }
     }
 }
@@ -652,9 +605,8 @@ package enum SwiftBackend {
     /// members: the request, the answer's type, an optional answer's present value, and the operation the request
     /// names, spelled as TLA+ spells the action.
     package static func answerMembers(for compilation: MacroCompilation, holder: Bool) throws -> [DeclSyntax] {
-        let types = try compilation.api.actions.flatMap { api -> [DeclSyntax] in
-            let action = compilation.program[api.compiledAction]
-            guard let method = compilation.methods[action.id]?.name,
+        let types = try compilation.api.actions.flatMap { action -> [DeclSyntax] in
+            guard let method = compilation.methods[action.step]?.name,
                   let answer = compilation.surface.authoredStruct?.actions[method], let type = answer.resultType else { return [] }
             let operation = try compilation.formalName(of: action)
             return ["public typealias _LinkedResult_\(raw: method) = \(raw: type)"]

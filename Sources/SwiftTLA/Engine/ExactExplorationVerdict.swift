@@ -275,7 +275,7 @@ package struct ExactExplorationVerdict {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "1f3fca16501a179748371a139f8c2b8d8a0b7c5f16ced97ba99c7a5609798fc9"
+        "a4b427bd0cfca71cf7990f0e6673c9ff9b6bb9a3d2c3fbbf280f58bede3add9b"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -391,7 +391,7 @@ package struct ExactExplorationVerdict {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "1f3fca16501a179748371a139f8c2b8d8a0b7c5f16ced97ba99c7a5609798fc9"
+        "a4b427bd0cfca71cf7990f0e6673c9ff9b6bb9a3d2c3fbbf280f58bede3add9b"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -693,13 +693,13 @@ package struct ExactExplorationVerdict {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _reason_14: Limit, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _reason_0: Limit, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`assess`(reason: _reason_14, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`assess`(reason: _reason_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -740,8 +740,8 @@ package struct ExactExplorationVerdict {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .assess(reason: let _reason_14):
-            return FormalActionCall(name: "assess", arguments: [try SwiftTLA._nativeFormalArgument(_reason_14, { value, out in
+            case .assess(reason: let _reason_0):
+            return FormalActionCall(name: "assess", arguments: [try SwiftTLA._nativeFormalArgument(_reason_0, { value, out in
                             try out.projected(value.tlaValue)
                         })])
         case .Terminating:
@@ -764,8 +764,8 @@ package struct ExactExplorationVerdict {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .assess(reason: let _reason_14):
-        return try Self._visitSuccessors0(from: self, _reason_14: _reason_14, configuration: configuration, resuming: _cursor, visit)
+            case .assess(reason: let _reason_0):
+        return try Self._visitSuccessors0(from: self, _reason_0: _reason_0, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
             return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
         }
@@ -1077,8 +1077,8 @@ package struct ExactExplorationVerdict {
                                 on _load: @autoclosure () throws -> ExactExplorationVerdict,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .assess(reason: let _reason_14):
-            guard Self._domain_assess_0.contains(_reason_14) else {
+        case .assess(reason: let _reason_0):
+            guard Self._domain_assess_0.contains(_reason_0) else {
                 _refusals?.record("reason is not one of its @In values")
                 return false
             }
@@ -1090,8 +1090,8 @@ package struct ExactExplorationVerdict {
 
     fileprivate static func _visitActionCandidates(model _model: ExactExplorationVerdict, _ visit: (Action) throws -> Void) throws {
         do {
-            for _reason_14 in Self._domain_assess_0 {
-                try visit(.assess(reason: _reason_14))
+            for _reason_0 in Self._domain_assess_0 {
+                try visit(.assess(reason: _reason_0))
             }
         }
 
@@ -1355,7 +1355,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e51c2d623237f16d49808430ed91873ef2f58a48a4e7a6d32ac974a4933ce5eb", _build, [])
+        return ("4fbb6397ca6f747439a6e3f4fb9677faa0b46800209e7a0d1b0e4cf1d6dd85cc", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -664,11 +664,11 @@ struct FairLoopSearch {
 
     fileprivate static func _visitActionCandidates(model _model: FairLoopSearch, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
-            for ___binder_4_1_11_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                for ___binder_4_1_11_0_4_0_1_1_s0_1 in ([] as [Fairness]) {
+            for _graph_0 in ([] as [StateGraph]) {
+                for _fairness_1 in ([] as [Fairness]) {
                     for _within_2 in ([] as [StateSet]) {
-                        for ___binder_4_1_11_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
-                            try visit(.search(graph: ___binder_4_1_11_0_4_0_1_0_s0_0, fairness: ___binder_4_1_11_0_4_0_1_1_s0_1, within: _within_2, meeting: ___binder_4_1_11_0_4_0_1_3_s0_3))
+                        for _meeting_3 in ([] as [StateSet]) {
+                            try visit(.search(graph: _graph_0, fairness: _fairness_1, within: _within_2, meeting: _meeting_3))
                         }
                     }
                 }
@@ -691,8 +691,8 @@ struct FairLoopSearch {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .search(graph: let ___binder_4_1_11_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_11_0_4_0_1_1_s0_1, within: let _within_2, meeting: let ___binder_4_1_11_0_4_0_1_3_s0_3):
-            return FormalActionCall(name: "search", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_11_0_4_0_1_0_s0_0, { value, out in
+        case .search(graph: let _graph_0, fairness: let _fairness_1, within: let _within_2, meeting: let _meeting_3):
+            return FormalActionCall(name: "search", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(FairLoopSearch._nativeFormalRecord1) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -713,7 +713,7 @@ struct FairLoopSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_11_0_4_0_1_1_s0_1, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_fairness_1, { value, out in
                             try out.record(FairLoopSearch._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -743,7 +743,7 @@ struct FairLoopSearch {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_11_0_4_0_1_3_s0_3, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_meeting_3, { value, out in
                             try out.record(FairLoopSearch._nativeFormalRecord2) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -763,7 +763,7 @@ struct FairLoopSearch {
     fileprivate static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .search:
-            ["__binder_4_1_11_0_4_0_1_0_s0", "__binder_4_1_11_0_4_0_1_1_s0", "within", "__binder_4_1_11_0_4_0_1_3_s0"]
+            ["graph", "fairness", "within", "meeting"]
         case .judgeNext:
             []
         }
@@ -850,6 +850,12 @@ struct FairLoopSearch {
             $0
         }
         return result
+    }
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1793,7 +1799,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("a7c92140507a19a7bd9a8f7d8e95aebfb0e2ed87e5508a7003989c74940dd2d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("09b8da22568da1fc5c7e44a1a9e51272d63ad9ea172b614c66e3538c06745df9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

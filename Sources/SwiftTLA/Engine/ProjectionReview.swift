@@ -665,7 +665,7 @@ package struct ProjectionReview {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "d21c7e8dbf9c63382fd68bbb629b185ec6ca3b595d3ff75f19179cf6d7a0aa95"
+        "4544c5df94fda4b5bf509060e2c3e2fe1c5f0f764b919fd3074b51987712e085"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -852,7 +852,7 @@ package struct ProjectionReview {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "d21c7e8dbf9c63382fd68bbb629b185ec6ca3b595d3ff75f19179cf6d7a0aa95"
+        "4544c5df94fda4b5bf509060e2c3e2fe1c5f0f764b919fd3074b51987712e085"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1359,13 +1359,13 @@ package struct ProjectionReview {
     }
 
     private static func _visitSuccessors2(
-        from state: Self, _allowed_23: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _allowed_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`answerTransition`(allowed: _allowed_23, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`answerTransition`(allowed: _allowed_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1374,13 +1374,13 @@ package struct ProjectionReview {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _holds_31: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _holds_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`answerFairness`(holds: _holds_31, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`answerFairness`(holds: _holds_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1389,13 +1389,13 @@ package struct ProjectionReview {
     }
 
     private static func _visitSuccessors4(
-        from state: Self, _exists_40: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _exists_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`answerFairBehavior`(exists: _exists_40, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`answerFairBehavior`(exists: _exists_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1448,16 +1448,16 @@ package struct ProjectionReview {
             return FormalActionCall(name: "scanInitial", arguments: [])
         case .scanEdge:
             return FormalActionCall(name: "scanEdge", arguments: [])
-        case .answerTransition(allowed: let _allowed_23):
-            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_23, { value, out in
+        case .answerTransition(allowed: let _allowed_0):
+            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_0, { value, out in
                             try out.boolean(value)
                         })])
-        case .answerFairness(holds: let _holds_31):
-            return FormalActionCall(name: "answerFairness", arguments: [try SwiftTLA._nativeFormalArgument(_holds_31, { value, out in
+        case .answerFairness(holds: let _holds_0):
+            return FormalActionCall(name: "answerFairness", arguments: [try SwiftTLA._nativeFormalArgument(_holds_0, { value, out in
                             try out.boolean(value)
                         })])
-        case .answerFairBehavior(exists: let _exists_40):
-            return FormalActionCall(name: "answerFairBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_40, { value, out in
+        case .answerFairBehavior(exists: let _exists_0):
+            return FormalActionCall(name: "answerFairBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_0, { value, out in
                             try out.boolean(value)
                         })])
         case .Terminating:
@@ -1492,12 +1492,12 @@ package struct ProjectionReview {
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .scanEdge:
             return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
-        case .answerTransition(allowed: let _allowed_23):
-            return try Self._visitSuccessors2(from: self, _allowed_23: _allowed_23, configuration: configuration, resuming: _cursor, visit)
-        case .answerFairness(holds: let _holds_31):
-            return try Self._visitSuccessors3(from: self, _holds_31: _holds_31, configuration: configuration, resuming: _cursor, visit)
-        case .answerFairBehavior(exists: let _exists_40):
-            return try Self._visitSuccessors4(from: self, _exists_40: _exists_40, configuration: configuration, resuming: _cursor, visit)
+        case .answerTransition(allowed: let _allowed_0):
+            return try Self._visitSuccessors2(from: self, _allowed_0: _allowed_0, configuration: configuration, resuming: _cursor, visit)
+        case .answerFairness(holds: let _holds_0):
+            return try Self._visitSuccessors3(from: self, _holds_0: _holds_0, configuration: configuration, resuming: _cursor, visit)
+        case .answerFairBehavior(exists: let _exists_0):
+            return try Self._visitSuccessors4(from: self, _exists_0: _exists_0, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
             return try Self._visitSuccessors5(from: self, configuration: configuration, resuming: _cursor, visit)
         }
@@ -1933,20 +1933,20 @@ package struct ProjectionReview {
                                 on _load: @autoclosure () throws -> ProjectionReview,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .answerTransition(allowed: let _allowed_23):
-            guard Self._domain_answerTransition_0.contains(_allowed_23) else {
+        case .answerTransition(allowed: let _allowed_0):
+            guard Self._domain_answerTransition_0.contains(_allowed_0) else {
                 _refusals?.record("allowed is not one of its @In values")
                 return false
             }
             return true
-        case .answerFairness(holds: let _holds_31):
-            guard Self._domain_answerFairness_0.contains(_holds_31) else {
+        case .answerFairness(holds: let _holds_0):
+            guard Self._domain_answerFairness_0.contains(_holds_0) else {
                 _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
-        case .answerFairBehavior(exists: let _exists_40):
-            guard Self._domain_answerFairBehavior_0.contains(_exists_40) else {
+        case .answerFairBehavior(exists: let _exists_0):
+            guard Self._domain_answerFairBehavior_0.contains(_exists_0) else {
                 _refusals?.record("exists is not one of its @In values")
                 return false
             }
@@ -1966,20 +1966,20 @@ package struct ProjectionReview {
         }
 
         do {
-            for _allowed_23 in Self._domain_answerTransition_0 {
-                try visit(.answerTransition(allowed: _allowed_23))
+            for _allowed_0 in Self._domain_answerTransition_0 {
+                try visit(.answerTransition(allowed: _allowed_0))
             }
         }
 
         do {
-            for _holds_31 in Self._domain_answerFairness_0 {
-                try visit(.answerFairness(holds: _holds_31))
+            for _holds_0 in Self._domain_answerFairness_0 {
+                try visit(.answerFairness(holds: _holds_0))
             }
         }
 
         do {
-            for _exists_40 in Self._domain_answerFairBehavior_0 {
-                try visit(.answerFairBehavior(exists: _exists_40))
+            for _exists_0 in Self._domain_answerFairBehavior_0 {
+                try visit(.answerFairBehavior(exists: _exists_0))
             }
         }
 
@@ -2470,7 +2470,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("fc68dad9757df1afad9182d8c3ad1eef4ce6ae5e3f9aab5bc4a116a2e08b1f48", _build, [])
+        return ("687055b85af58bc5be5e20969f0a3e88ec84c52068d42165189542af14bd10c8", _build, [])
     }
 
     @_documentation(visibility: internal)
