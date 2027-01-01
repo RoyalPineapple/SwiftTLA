@@ -18,6 +18,8 @@ package struct FormalNames: Sendable {
     package let claims: [TLAName]
     package let temporals: [TLAName]
     package let refinements: [TLAName]
+    /// Each state view (`@StateView`) of `Model.helpers`, in order: the operator the configuration's `VIEW` names.
+    package let views: [TLAName]
     /// The step that keeps everything once every process has returned. Nil for a model without processes, which has none.
     package let terminating: TLAName?
 
@@ -30,6 +32,7 @@ package struct FormalNames: Sendable {
         claims = names.claims
         temporals = names.temporals
         refinements = names.refinements
+        views = model.helpers.indices.filter { model.helpers[$0].isStateView }.map { names.helpers[$0] }
         terminating = model.processes.isEmpty ? nil : names.terminating
     }
 }

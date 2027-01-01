@@ -22,18 +22,15 @@ extension SwiftEmitter {
 
     mutating func refinementDeclarations() throws -> [DeclSyntax] {
         var checks: [String] = []
-        for refinement in program.generatedRefinements {
+        for refinement in model.surface.refinements {
             let property = try propertyCase(named: refinement.name)
-            guard let getter = model.surface.refinementGetters[refinement.name] else {
-                throw unsupported("refinement '\(refinement.name)' without its getter")
-            }
             // The author's getter builds the target: call it on each state instead of compiling its body again. A family
             // target built with `position:` takes the positions the getter wrote; any other carries this model's storage.
-            let storage = refinement.state.contains(where: { $0.fieldName == "position" }) ? ""
+            let storage = refinement.givesPositions ? ""
                 : model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }, " : "{ (_: Self) in () }, "
             checks.append("""
             if checking.contains(.\(property)) {
-                try \(refinement.target)._swiftTLAProjectAuthored(\(storage){ (state: Self) in state.\(getter) }, from: self,
+                try \(refinement.target)._swiftTLAProjectAuthored(\(storage){ (state: Self) in state.\(refinement.getter) }, from: self,
                     { initial, mapping in
                         try visitor.visit(.\(property), initialMachines: initial,
                             abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)

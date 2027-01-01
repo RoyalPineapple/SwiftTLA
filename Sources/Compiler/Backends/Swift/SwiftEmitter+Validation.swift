@@ -155,7 +155,7 @@ extension SwiftEmitter {
             """)
         }
         if !viewVisits.isEmpty {
-            let operators = program.behavior.namedViews.map(\.name)
+            let operators = model.formalNames.views.map(\.text)
             if operators != viewNames {
                 hooks.append("public static var _formalViewNames: [\(nativeStringType)] { \(operators) }")
             }
@@ -186,7 +186,7 @@ extension SwiftEmitter {
             }.joined(separator: "\n")
             hooks.append("""
             private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-                var sink = SwiftTLA._NativeProjectionCollector()
+                \(publicFields.isEmpty ? "let" : "var") sink = SwiftTLA._NativeProjectionCollector()
                 \(publicFields)
                 return try sink.projection()
             }

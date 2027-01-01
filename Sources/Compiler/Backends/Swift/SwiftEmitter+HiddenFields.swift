@@ -1,34 +1,12 @@
 import SwiftTLA
 import SwiftTLACheckedModel
 
-/// A value the machine keeps beside the author's stored properties.
-enum HiddenField: Hashable {
-    /// Where a process stands, a value it keeps between its turns, or whether it waits: a checked field
-    /// (`SwiftEmitter.processFields`).
-    case process(FieldID)
-    /// The outputs the last step asked for, which the state keeps until they are delivered.
-    case outputs
-}
-
 extension SwiftEmitter {
-    /// The fields the machine keeps beside the author's stored properties, in the checked model's order: for each process,
-    /// where it stands (unless its plan never needs it), the values it keeps and whether it waits; then the outputs. A
-    /// procedure's saved frame is no field: the gate's plan inlines each call, so where the process stands says which call
-    /// it is in, and the export keeps no frame either.
-    var hiddenFields: [HiddenField] {
-        var fields: [HiddenField] = []
-        for process in authoredProcesses {
-            guard let plan = process.plan else { continue }
-            if !plan.canOmitPosition { fields.append(.process(process.position)) }
-            fields += plan.locals.map { .process($0.field) }
-            if let waiting = plan.waiting { fields.append(.process(waiting)) }
-        }
-        if hasOutputs { fields.append(.outputs) }
-        return fields
-    }
+    /// The fields the machine keeps beside the author's stored properties (`MacroCompilation.hiddenFields`).
+    var hiddenFields: [HiddenField] { model.hiddenFields }
 
-    /// The model says what it asks of the world (`@Outputs`), or the gate keeps a field for the outputs.
-    var hasOutputs: Bool { model.effectsType != nil || checked.fields.contains { $0.storage == .effects } }
+    /// The machine keeps outputs (`MacroCompilation.hasOutputs`).
+    var hasOutputs: Bool { model.hasOutputs }
 
     /// The name the machine gives the outputs it keeps.
     static let outputs = "_outputs"
@@ -83,19 +61,5 @@ extension SwiftEmitter {
             return storedPositions(of: ordinal, on: value)
         }
         return keptFields()?.first(where: { $0.field == field }).map { "\(value).\(localPath)\($0.property)" }
-    }
-
-    /// `heldControl(_:on:arriving:)` for the lowered variable `variable`, for the code that still walks the lowered
-    /// layout. It goes with the lowered program.
-    func heldControl(_ variable: CompiledVariableLayout, on value: String, arriving: Bool = false) -> String? {
-        hiddenField(of: variable).flatMap { heldControl($0, on: value, arriving: arriving) }
-    }
-
-    /// The hidden field the lowered variable `variable` lays out, for the code that still walks the lowered layout; `nil`
-    /// for one of the author's stored properties. It goes with the lowered program.
-    func hiddenField(of variable: CompiledVariableLayout) -> HiddenField? {
-        if variable.declaration.name == TransitionEffectCall.root { return .outputs }
-        guard let field = model.field(of: variable.id), processFields[field] != nil else { return nil }
-        return .process(field)
     }
 }

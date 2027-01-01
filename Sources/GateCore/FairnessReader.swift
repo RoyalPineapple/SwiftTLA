@@ -3,7 +3,7 @@ import SwiftTLACheckedModel
 
 extension Gate {
     package static func fixedFairnessDomain(_ parameter: String) -> String {
-        "Fairness for each participant requires a fixed domain for `\(parameter)`. Use constants or settings in `@In`."
+        "A fairness promise is made for a fixed set of values of `\(parameter)`. Use constants or settings in `@In`."
     }
 }
 

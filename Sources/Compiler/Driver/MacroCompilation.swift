@@ -33,6 +33,8 @@ package struct GeneratedSurface: Sendable {
     }
     package var actionCases: [String: ActionCase] = [:]
     package var constrainedConfigurationFields: Set<String> = []
+    /// The Swift type the author wrote on each stored property, by name, where it has an annotation.
+    package var authoredStateTypes: [String: AuthoredSwiftType] = [:]
     /// The author's Swift type of each configuration field, by field name.
     package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
     package var sourceSetIdentities: Set<String> = []
@@ -59,8 +61,20 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     /// The `@TLAName(label:)` of each claim and refinement that has one, by the name the author declared.
     package var claimDisplayLabels: [String: String] = [:]
-    /// The author's property behind each refinement, by the refinement's formal name. The generated check calls it.
-    package var refinementGetters: [String: String] = [:]
+    /// A refinement the author declared (`@Refinement`): the check calls the author's property, which builds the target.
+    package struct Refinement: Sendable {
+        /// The refinement's formal name, which names its `Property` case.
+        package let name: String
+        /// The author's property that builds the target from this model's state.
+        package let getter: String
+        /// The target model's Swift type.
+        package let target: String
+        package let behavior: SwiftTLACheckedModel.Model.Refinement.Behavior
+        /// The getter gives the target's process positions itself (`position:`).
+        package let givesPositions: Bool
+    }
+    /// The refinements, in the order the author declared them.
+    package var refinements: [Refinement] = []
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
     /// The checked operations belong to the value that holds the children.
@@ -213,9 +227,8 @@ extension SwiftTLACheckedModel.Model.Process {
     var turns: [Plan.Turn] { plan?.turns ?? [] }
 }
 
-/// The emitter's one input: the compiled program and the surface the parse read from the Swift source.
+/// The emitter's one input: the gate's checked model and the surface read from the Swift source.
 package final class MacroCompilation: Sendable {
-    package let program: IRProgram
     package let surface: GeneratedSurface
     /// A turn of a process: the process, by its place among the model's processes, and the turn's place in its plan.
     struct ProcessTurn: Hashable {
@@ -253,7 +266,7 @@ package final class MacroCompilation: Sendable {
     /// What a validation scenario was generated from (`_compilationIdentity`): a digest of the gate's checked model.
     package let identity: CompilationIdentity
 
-    package init(program: IRProgram, surface: GeneratedSurface) throws {
+    package init(surface: GeneratedSurface) throws {
         guard let checked = surface.checked else {
             throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
                 path: "model.\(surface.typeName)", expected: "the gate's checked model of the declaration",
@@ -273,7 +286,6 @@ package final class MacroCompilation: Sendable {
         encoder.outputFormatting = [.sortedKeys]
         let digest = SHA256.hash(data: (try? encoder.encode(checked)) ?? Data())
         identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
-        self.program = program
         self.surface = surface
         let authored = surface.authoredStruct
         let processes = authored?.processes ?? []
@@ -331,55 +343,6 @@ package final class MacroCompilation: Sendable {
             || checked.fairnessGroups.contains(where: \.strong)
     }
     var directOwner: Bool { surface.isOwnPart }
-    /// The checked field the lowered program lays out as `variable`: an authored stored property by its name, the outputs
-    /// by their storage, a process's counter as that process's position, and a kept value or waiting flag by the name
-    /// the plan stores it under. `nil` for the outputs slot of a model that holds a member, which the gate does not keep.
-    /// Only call sites that still hold a lowered `VariableID` use it; it goes with the lowered program.
-    package func field(of variable: VariableID) -> FieldID? {
-        let declaration = program.layout.variables[variable.ordinal].declaration
-        let fields = checked.fields
-        let index: Int?
-        switch declaration.origin {
-        case .source:
-            index = fields.firstIndex { $0.storage == .state && $0.name.unescapedSwift == declaration.name }
-        case .programCounter:
-            let processes = surface.authoredStruct?.processes ?? []
-            let process = processes.count > 1
-                ? processes.first { AlgorithmLowerer.counterName(ofProcess: $0.formalName) == declaration.name }
-                : processes.first
-            index = process?.position.index
-        default:
-            let plans = (surface.authoredStruct?.processes ?? []).compactMap(\.plan)
-            if declaration.name == TransitionEffectCall.root {
-                index = fields.firstIndex { $0.storage == .effects }
-            } else if let local = plans.flatMap(\.locals).first(where: { $0.storageName == declaration.name }) {
-                index = local.field.index
-            } else if let plan = plans.first(where: { $0.waitingStorageName == declaration.name }), let waiting = plan.waiting {
-                index = waiting.index
-            } else {
-                index = fields.firstIndex { ($0.name.tla ?? $0.name.swift) == declaration.name }
-            }
-        }
-        return index.map(FieldID.init)
-    }
-
-    /// Only actual snapshot storage travels through a refinement. A single
-    /// unconditional loop can have a process without a stored program counter.
-    var carriedFields: [CompiledVariableLayout] {
-        guard surface.authoredStruct != nil, !surface.isOwnPart else { return [] }
-        return storedVariables.filter { !$0.exposesPublicState }
-    }
-
-    /// The lowered variables the machine stores: each field of the checked model, and the journal of a step's effects.
-    /// A procedure's saved frame (its stack of calls and its argument slots) has no checked field: the gate's plan
-    /// inlines each call, so where the process stands says which call it is in. The export keeps no frame either.
-    var storedVariables: [CompiledVariableLayout] {
-        program.layout.variables.filter { field(of: $0.id) != nil || $0.declaration.name == TransitionEffectCall.root }
-    }
-
-    package var carriesStorage: Bool { !carriedFields.isEmpty }
-    package var projectsState: Bool { !storedVariables.isEmpty }
-
     /// The model has state or steps: the gate's fields (the author's, a process's position and kept locals, the
     /// outputs) or actions (inputs and process turns).
     package var hasMachine: Bool {

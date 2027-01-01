@@ -593,13 +593,6 @@ extension SwiftEmitter {
         return "Self(\(arguments.joined(separator: ", ")))"
     }
 
-    func executionPublicState(values: (VariableID) throws -> String) rethrows -> String {
-        let fields = try model.api.variables.map {
-            "\($0.argumentLabel): \(authoredStateValue($0.id, from: try values(loweredVariable(of: $0.id)!)))"
-        }.joined(separator: ", ")
-        return restoredFields(fields)
-    }
-
     private func branchLocationDeclarations() throws -> [DeclSyntax] {
         guard !branchLocations.isEmpty else { return [] }
         let locations = branchLocations.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",\n")
@@ -642,9 +635,7 @@ extension SwiftEmitter {
         // The initial value, including any string supplied by an authored default, is the value subsequent actions and
         // reports will see.
         let strings = holding ? [] : names.filter {
-            guard let variable = loweredVariable(of: $0.id) else { return false }
-            return checked.fields[$0.id.index].type == .string
-                && program.layout.variables[variable.ordinal].authoredSwiftType == .swiftString
+            checked.fields[$0.id.index].type == .string && model.surface.authoredStateTypes[$0.argumentLabel] == .swiftString
         }
         var code = roles.map { $0.select + "\n" } ?? ""
         if choices.isEmpty {
@@ -1669,9 +1660,6 @@ extension SwiftEmitter {
                 captureList: captureList)
         }
         let assumptions = model.surface.authoredStruct?.assumptions ?? []
-        guard program.behavior.assumptions.elementsEqual(assumptions, by: { $0.body.matches(swift: $1) }) else {
-            throw unsupported("the checked assumptions do not match the model's declarations")
-        }
         if !assumptions.isEmpty {
             let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
             let body = authoredModelRead(read)
