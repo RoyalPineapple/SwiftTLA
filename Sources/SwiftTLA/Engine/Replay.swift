@@ -353,20 +353,20 @@ struct Replay {
         true
     }
 
-    var _value__swiftTLA_effects_4: [SwiftTLA.TransitionEffectObservation] {
+    var _outputs: [SwiftTLA.TransitionEffectObservation] {
         self._swiftTLAArriving ?? []
     }
 
     typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_4)
+        (identity: (), stored__swiftTLA_effects: _outputs)
     }
 
-    private static func _binding(_value: Self, _value__swiftTLA_effects_4: [SwiftTLA.TransitionEffectObservation]) -> Self {
+    private static func _binding(_value: Self, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
         var _subject = _value
 
-        _subject._swiftTLAArriving = _value__swiftTLA_effects_4
+        _subject._swiftTLAArriving = _outputs
         return _subject
     }
 
@@ -383,7 +383,7 @@ struct Replay {
         guard lhs.replaying == rhs.replaying else {
             return false
         }
-        guard lhs.`_value__swiftTLA_effects_4` == rhs.`_value__swiftTLA_effects_4` else {
+        guard lhs.`_outputs` == rhs.`_outputs` else {
             return false
         }
         return true
@@ -394,11 +394,11 @@ struct Replay {
         hasher.combine(self.count)
         hasher.combine(self.step)
         hasher.combine(self.replaying)
-        hasher.combine(self.`_value__swiftTLA_effects_4`)
+        hasher.combine(self.`_outputs`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _value__swiftTLA_effects_4: carried.stored__swiftTLA_effects)
+        return Self._binding(_value: state, _outputs: carried.stored__swiftTLA_effects)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -463,7 +463,7 @@ struct Replay {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_4)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._outputs)
         return true
     }
 
@@ -546,8 +546,8 @@ struct Replay {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value__swiftTLA_effects_4: [SwiftTLA.TransitionEffectObservation] = []
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_4: _value__swiftTLA_effects_4))
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _outputs: _outputs))
 
         } while _choices.advance()
         return result
@@ -624,7 +624,7 @@ struct Replay {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_4: _effects)
+            let candidate = Self._binding(_value: _next, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -641,7 +641,7 @@ struct Replay {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_4: _effects)
+            let candidate = Self._binding(_value: _next, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -658,7 +658,7 @@ struct Replay {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_4: _effects)
+            let candidate = Self._binding(_value: _next, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -675,7 +675,7 @@ struct Replay {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_4: _effects)
+            let candidate = Self._binding(_value: _next, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -889,11 +889,11 @@ struct Replay {
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-        try snapshot._value__swiftTLA_effects_4.map(OutputRequests.describe)
+        try snapshot._outputs.map(OutputRequests.describe)
     }
 
     private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-        snapshot._value__swiftTLA_effects_4
+        snapshot._outputs
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -958,7 +958,7 @@ struct Replay {
     }
 
     public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        before != after && (!Self._sameFields(before, after) || !after._value__swiftTLA_effects_4.isEmpty)
+        before != after && (!Self._sameFields(before, after) || !after._outputs.isEmpty)
     }
 
     public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -1080,12 +1080,12 @@ struct Replay {
 
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-        (Self._binding(_value: self, _value__swiftTLA_effects_4: []), Self._effectObservations(in: self))
+        (Self._binding(_value: self, _outputs: []), Self._effectObservations(in: self))
     }
 
     @_documentation(visibility: internal)
     public func _systemStored(_ _model: Self) throws -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_4: [])
+        Self._binding(_value: _model, _outputs: [])
     }
 
     @_documentation(visibility: internal)
@@ -1484,7 +1484,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("fa0766dbaece47d7ccf51710cbc105ffe12897bce4bca46db00cf89157575ff4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("145ce51726beac1606699991f6d85f1e9f3a01a2ceea3e69295f704deaa6ad44", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

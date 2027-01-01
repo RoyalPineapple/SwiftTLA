@@ -45,7 +45,11 @@ extension SwiftEmitter {
                 assignments[field.id] = storage
             }
         }
-        let stored = fields.map { "\(slotName($0.id)): \(assignments[$0.id]!)" }.joined(separator: ", ")
+        // The machine's `_binding` takes its hidden fields in `hiddenFields` order.
+        let order = hiddenFields
+        let stored = fields.sorted { field, other in
+            (hiddenField(of: field).flatMap(order.firstIndex) ?? .max) < (hiddenField(of: other).flatMap(order.firstIndex) ?? .max)
+        }.map { "\(slotName($0.id)): \(assignments[$0.id]!)" }.joined(separator: ", ")
         return RefinementStorage(snapshot: """
             typealias _Carried = (\(types.joined(separator: ", ")))
             var _swiftTLACarried: _Carried {

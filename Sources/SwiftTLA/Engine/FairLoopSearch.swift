@@ -788,9 +788,9 @@ struct FairLoopSearch {
                 continue
             }
             let _model = FairLoopSearch(_swiftTLAMembers: _members)
-            let _value__swiftTLA_effects_8: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_8
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -1799,7 +1799,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("09b8da22568da1fc5c7e44a1a9e51272d63ad9ea172b614c66e3538c06745df9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("5ef76a367073901cbec7d0bdd6c9359f0b8bf3bc70cf063e4f11ded0e025be93", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

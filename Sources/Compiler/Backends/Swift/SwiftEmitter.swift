@@ -360,9 +360,6 @@ struct SwiftEmitter {
     /// The name of the machine's slot for the lowered variable `id`, for the loops that still walk the lowered layout.
     func slotName(_ id: VariableID) -> String { model.field(of: id).map(variable) ?? unkeptSlots[id]! }
 
-    /// Whether the lowered variable `id` is one of the author's stored properties. It goes with the lowered program.
-    func isAuthoredState(_ id: VariableID) -> Bool { model.field(of: id).map { stateMemberNames[$0] != nil } ?? false }
-
     private enum AuthoredStateProjection {
         case string
         case stringKeyedDictionary

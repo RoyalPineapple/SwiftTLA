@@ -855,25 +855,25 @@ struct PathSearch {
         true
     }
 
-    var _value__swiftTLA_effects_18: [SwiftTLA.TransitionEffectObservation] {
-        self._swiftTLAArriving ?? []
-    }
-
     var _position: PathSearch.Position {
         self._swiftTLAPosition
+    }
+
+    var _outputs: [SwiftTLA.TransitionEffectObservation] {
+        self._swiftTLAArriving ?? []
     }
 
     typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_18, stored_pc: _position.rawValue)
+        (identity: (), stored__swiftTLA_effects: _outputs, stored_pc: _position.rawValue)
     }
 
-    private static func _binding(_value: Self, _value__swiftTLA_effects_18: [SwiftTLA.TransitionEffectObservation], _position: PathSearch.Position) -> Self {
+    private static func _binding(_value: Self, _position: PathSearch.Position, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
         var _subject = _value
 
         _subject._swiftTLAPosition = _position
-        _subject._swiftTLAArriving = _value__swiftTLA_effects_18
+        _subject._swiftTLAArriving = _outputs
         return _subject
     }
 
@@ -932,10 +932,10 @@ struct PathSearch {
         guard lhs.path == rhs.path else {
             return false
         }
-        guard lhs.`_value__swiftTLA_effects_18` == rhs.`_value__swiftTLA_effects_18` else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
-        guard lhs.`_position` == rhs.`_position` else {
+        guard lhs.`_outputs` == rhs.`_outputs` else {
             return false
         }
         return true
@@ -960,17 +960,17 @@ struct PathSearch {
         hasher.combine(self.found)
         hasher.combine(self.walker)
         hasher.combine(self.path)
-        hasher.combine(self.`_value__swiftTLA_effects_18`)
         hasher.combine(self.`_position`)
+        hasher.combine(self.`_outputs`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _value__swiftTLA_effects_18: carried.stored__swiftTLA_effects, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> PathSearch.Position in
+        return Self._binding(_value: state, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> PathSearch.Position in
         guard let _position = PathSearch.Position(rawValue: _label) else {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_pc), _outputs: carried.stored__swiftTLA_effects)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1105,7 +1105,7 @@ struct PathSearch {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_18)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._outputs)
         return true
     }
 
@@ -1333,9 +1333,9 @@ struct PathSearch {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value__swiftTLA_effects_18: [SwiftTLA.TransitionEffectObservation] = []
             let _position: PathSearch.Position = PathSearch.Position.`start`
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_18: _value__swiftTLA_effects_18, _position: _position))
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position, _outputs: _outputs))
 
         } while _choices.advance()
         return result
@@ -1454,7 +1454,7 @@ struct PathSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1471,7 +1471,7 @@ struct PathSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1488,7 +1488,7 @@ struct PathSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1505,7 +1505,7 @@ struct PathSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1522,7 +1522,7 @@ struct PathSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1548,7 +1548,7 @@ struct PathSearch {
                 } else {
                     _to = PathSearch.Position.`take`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1574,7 +1574,7 @@ struct PathSearch {
                 } else {
                     _to = PathSearch.Position.`write`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1600,7 +1600,7 @@ struct PathSearch {
                 } else {
                     _to = PathSearch.Position.`take`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1626,7 +1626,7 @@ struct PathSearch {
                 } else {
                     _to = PathSearch.Position.`start`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1643,7 +1643,7 @@ struct PathSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_18: state._value__swiftTLA_effects_18, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: state._outputs)
             try visit(candidate, nil, _choices)
             })
     }
@@ -2091,11 +2091,11 @@ struct PathSearch {
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-        try snapshot._value__swiftTLA_effects_18.map(OutputRequests.describe)
+        try snapshot._outputs.map(OutputRequests.describe)
     }
 
     private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-        snapshot._value__swiftTLA_effects_18
+        snapshot._outputs
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -2259,7 +2259,7 @@ struct PathSearch {
     }
 
     public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._value__swiftTLA_effects_18.isEmpty)
+        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._outputs.isEmpty)
     }
 
     public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -2310,7 +2310,7 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-        (Self._binding(_value: self, _value__swiftTLA_effects_18: [], _position: self._position), Self._effectObservations(in: self))
+        (Self._binding(_value: self, _position: self._position, _outputs: []), Self._effectObservations(in: self))
     }
 
     @_documentation(visibility: internal)
@@ -2339,7 +2339,7 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public func _systemStored(_ _model: Self) throws -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_18: [], _position: _model._swiftTLAPosition)
+        Self._binding(_value: _model, _position: _model._swiftTLAPosition, _outputs: [])
     }
 
     @_documentation(visibility: internal)
@@ -3017,7 +3017,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("98baa7395ac5dfc5240e3def5bcd73604a33ec7261310789694809c5eaad0ed5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("40f85a92c69b1db9903a650be38c4e7c56362ef41f3b30816b8060144892970a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1573,9 +1573,9 @@ struct LassoSearch {
                 continue
             }
             let _model = LassoSearch(_swiftTLAMembers: _members)
-            let _value__swiftTLA_effects_26: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_26
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -2814,7 +2814,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("99acf26ce83725c6c243d83ac9179cb5f1044359158b7af242fc1647a67355ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("dcb70534fb43d8161a672614fc35fba7d12b8b9d875b4f4dbc744124e4582d20", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     @_documentation(visibility: internal)

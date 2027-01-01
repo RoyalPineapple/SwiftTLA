@@ -595,9 +595,9 @@ struct RetainedClaims {
                 continue
             }
             let _model = RetainedClaims(_swiftTLAMembers: _members, initialAllowed: configuration.`initialAllowed`, offsets: configuration.`offsets`, targets: configuration.`targets`, redirects: configuration.`redirects`, projections: configuration.`projections`, fairnessCount: configuration.`fairnessCount`, scope: configuration.`scope`, fairnessUnavailable: configuration.`fairnessUnavailable`)
-            let _value__swiftTLA_effects_1: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_1
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -1412,7 +1412,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("b45caa50191993191b569a0de649f309c087574e7b910be73400c8812744835e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("d2c2c7b23103d7e0c09660c50e0d2766bb4e4d4613e20f5c951fb75c4459df83", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)
