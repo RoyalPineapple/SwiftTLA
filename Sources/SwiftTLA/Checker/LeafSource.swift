@@ -290,8 +290,9 @@ public struct _AuthoredCursor: Sendable {
             do {
                 return try evaluate()
             } catch {
-                guard let assertions,
-                      let failure = error as? NativeMachineEvaluationError, case .assertionFailed = failure else {
+                // The step asked about fails with its own reason, named for its action or bare.
+                let reason = (error as? any _ActionEvaluationFailure)?.evaluationReason ?? error as? NativeMachineEvaluationError
+                guard let assertions, let failure = reason, case .assertionFailed = failure else {
                     preconditionFailure("isEnabled(_:) failed: \(error)")
                 }
                 assertions.record(.failure(failure))

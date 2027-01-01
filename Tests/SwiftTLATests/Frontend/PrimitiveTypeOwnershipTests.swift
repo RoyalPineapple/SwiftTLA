@@ -176,7 +176,10 @@ struct PrimitiveTypeOwnershipTests {
         let diagnostic = (errors.isEmpty ? message : errors.joined(separator: " ")).lowercased()
         let ownershipTerms = ["shadow", "qualifier", "swift module", "module 'swift'", "module \"swift\""]
         let identifiesQualifier = diagnostic.contains("swift") && ownershipTerms.contains(where: diagnostic.contains)
-        #expect(identifiesQualifier && (spelling.contains(type) || spelling.contains("typealias Swift")),
+        // The gate refuses the aliases that make `Swift.Int` name something else: the `Swift` alias, or the lookalike
+        // that takes a standard name, whichever it reads first.
+        let refusesLookalike = diagnostic.contains("changes what a standard name means") && spelling.contains("typealias ")
+        #expect(refusesLookalike || identifiesQualifier && (spelling.contains(type) || spelling.contains("typealias Swift")),
                 "Expected a diagnostic about the authored \(type) owner. Received: \(message)")
     }
 
