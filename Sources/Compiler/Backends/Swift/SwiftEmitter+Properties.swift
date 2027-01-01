@@ -25,6 +25,9 @@ struct ModelProperty: Hashable, Sendable {
     let displayName: String
     /// The case of the generated `Property` enum.
     let identifier: String
+    /// The checked `@Temporal` claim or temporal mark, for a temporal claim that is one. An `@Invariant` that reads
+    /// `previous` has none: it is a claim about every move.
+    let temporal: Model.Temporal?
 
     /// Checked in each state the search reaches, as an invariant is.
     var isStateInvariant: Bool { kind == .invariant || kind == .assertion }
@@ -40,11 +43,12 @@ extension MacroCompilation {
         let identifiers = GeneratedMachineAPI.generatedIdentifiers(entries.map(\.name), fallback: "property")
         return zip(entries, identifiers).map { entry, identifier in
             ModelProperty(name: entry.name, kind: entry.kind, formalName: entry.formalName,
-                displayName: surface.claimDisplayLabels[entry.name] ?? entry.name, identifier: identifier)
+                displayName: surface.claimDisplayLabels[entry.name] ?? entry.name, identifier: identifier,
+                temporal: entry.temporal)
         }
     }
 
-    private typealias Entry = (name: String, kind: ModelProperty.Kind, formalName: String)
+    private typealias Entry = (name: String, kind: ModelProperty.Kind, formalName: String, temporal: Model.Temporal?)
 
     private func authored(_ name: Name) -> String { name.tla ?? name.unescapedSwift }
 
@@ -54,7 +58,7 @@ extension MacroCompilation {
     }
 
     private func claimEntry(_ index: Int, _ kind: ModelProperty.Kind) -> Entry {
-        (authored(checked.claims[index].name), kind, formalNames.claims[index].text)
+        (authored(checked.claims[index].name), kind, formalNames.claims[index].text, nil)
     }
 
     private func claims(_ role: Model.Claim.Role) -> [Entry] {
@@ -62,7 +66,7 @@ extension MacroCompilation {
     }
 
     /// An assertion has no declaration: it is named, in the check and in the export, by its place.
-    private func assertion(_ name: String) -> Entry { (name, .assertion, name) }
+    private func assertion(_ name: String) -> Entry { (name, .assertion, name, nil) }
 
     /// The assertions of process turns, numbered across the processes in reading order.
     private var turnAssertions: [Entry] {
@@ -82,17 +86,16 @@ extension MacroCompilation {
 
     /// `@Temporal` claims, temporal marks and the `@Invariant`s that read `previous`, in the order they are written.
     private var temporalClaims: [Entry] {
-        let temporals = checked.temporals.indices.map { index in
-            (at: checked.temporals[index].span,
-             entry: Entry(authored(checked.temporals[index].name), .temporal, formalNames.temporals[index].text))
+        let temporals = zip(checked.temporals, formalNames.temporals).map { temporal, formalName in
+            (at: temporal.span, entry: Entry(authored(temporal.name), .temporal, formalName.text, temporal))
         }
         let moves = authoredClaims(.step).map { (at: checked.claims[$0].span, entry: claimEntry($0, .temporal)) }
         return (temporals + moves).sorted { $0.at.utf8.lowerBound < $1.at.utf8.lowerBound }.map(\.entry)
     }
 
     private var refinements: [Entry] {
-        checked.refinements.indices.map { index in
-            Entry(authored(checked.refinements[index].name), .refinement, formalNames.refinements[index].text)
+        zip(checked.refinements, formalNames.refinements).map { refinement, formalName in
+            Entry(authored(refinement.name), .refinement, formalName.text, nil)
         }
     }
 }

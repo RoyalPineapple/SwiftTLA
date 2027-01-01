@@ -120,3 +120,21 @@ extension Model {
             || processes.contains { !($0.plan?.turnAssertions.isEmpty ?? true) }
     }
 }
+
+extension Model.Temporal {
+    /// Whether the claim asks if one of `actions` is enabled, directly or through a helper of `model` it calls.
+    package func asksEnabledness(ofAnyOf actions: Set<Int>, in model: Model) -> Bool {
+        let queries = Model.helperQueries(model.helpers)
+        return shape.observations.contains { expression in
+            let asked = expression.calledHelpers.reduce(into: expression.queriedActions) { result, helper in
+                if queries.indices.contains(helper) { result.formUnion(queries[helper]) }
+            }
+            return !asked.isDisjoint(with: actions)
+        }
+    }
+}
+
+extension Model {
+    /// The actions that are the turns of the model's processes: a process takes them; nothing sends them.
+    package var processTurns: Set<Int> { Set(processes.flatMap(\.steps)) }
+}
