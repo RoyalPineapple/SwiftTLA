@@ -155,27 +155,6 @@ extension SwiftEmitter {
         return try authoredDomain(binding, of: action, loaded: loaded).values
     }
 
-    /// A process location in an expression of the lowered program, as the case of the author's `Position` it names.
-    /// The processes share one terminal location: with several, `.finished` takes its type from the other operand.
-    func positionLiteral(_ id: ControlLocationID) throws -> String {
-        guard let location = program.layout.controlLocations.first(where: { $0.id == id }) else {
-            throw unsupported("a control location outside the layout")
-        }
-        if location.isTerminal {
-            guard authoredProcesses.count == 1 else { return ".finished" }
-            return position(nil, of: 0)
-        }
-        let turns = authoredProcesses.indices.flatMap { ordinal in
-            authoredProcesses[ordinal].turns.indices.compactMap { index in
-                authoredProcesses[ordinal].turns[index].action == location.renderedName ? (ordinal, index) : nil
-            }
-        }
-        guard turns.count == 1, let (ordinal, index) = turns.first else {
-            throw unsupported("a control location that is no single step of a process")
-        }
-        return position(index, of: ordinal)
-    }
-
     /// A label read back into process `ordinal`'s `Position`, or a projection error.
     func positionDecoder(of ordinal: Int) -> String {
         positionDecoder(type: positionType(of: ordinal))

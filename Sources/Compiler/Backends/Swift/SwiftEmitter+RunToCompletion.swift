@@ -31,11 +31,11 @@ package struct MachineExecutionReport: Hashable, Sendable {
 
     /// Why the machine has no `runToCompletion(maximumSteps:)`.
     package enum Unavailable: Hashable, Sendable {
-        /// The program has no control location, so it has no end to run to.
+        /// The model has no process, so it has no end to run to.
         case noControlLocation
-        /// The program has one control location for each process. The processes interleave, so no single next step exists.
+        /// The model has several processes. They interleave, so no single next step exists.
         case controlLocationPerProcess
-        /// The program has no terminating action, so no control location marks its end.
+        /// The model has no terminating step, so no position marks its end.
         case noTermination
         /// The named action does not begin with a guard on the control location.
         case actionOutsideControl(String)
@@ -162,7 +162,7 @@ extension SwiftEmitter {
         return .plan(.init(counter: counter, end: end, steps: steps, locations: locations))
     }
 
-    /// `runToCompletion(maximumSteps:)`, for a program that is one sequential algorithm. A run that can hold the
+    /// `runToCompletion(maximumSteps:)`, for a model that is one sequential algorithm. A run that can hold the
     /// author's struct takes its steps on it (`authoredRunDeclarations`); any other run sends each step.
     mutating func runToCompletionDeclarations() throws -> [DeclSyntax] {
         guard case .plan(let plan) = runToCompletionSupport() else { return [] }

@@ -155,7 +155,7 @@ extension SwiftEmitter {
             """)
         }
         if !viewVisits.isEmpty {
-            let operators = program.behavior.namedViews.map(\.name)
+            let operators = model.formalNames.views.map(\.text)
             if operators != viewNames {
                 hooks.append("public static var _formalViewNames: [\(nativeStringType)] { \(operators) }")
             }

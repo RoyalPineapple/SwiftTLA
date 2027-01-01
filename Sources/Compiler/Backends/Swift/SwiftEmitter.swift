@@ -14,16 +14,13 @@ let nativeStringValueType = "Swift.String"
 /// Generated lazy locals that hold a snapshot's projected state variables begin with this prefix.
 let nativeStateProjectionPrefix = "_projected"
 
-/// Translates the resolved compiler program into typed Swift expressions.
+/// Writes the generated Swift for one checked model.
 /// This object exists only while expanding the macro.
 struct SwiftEmitter {
     var branchLocations: [Int: String] { model.branchLocations }
     let model: MacroCompilation
-    var program: IRProgram { model.program }
     /// The Swift name of each of the author's stored properties, by checked field.
     let stateMemberNames: [FieldID: String]
-    /// The author's stored properties whose zero-based sequence is checked for offsets `0..<count` when written.
-    let zeroBasedStateFields: Set<FieldID>
 
     let ownerQueries: Bool
     /// The steps whose enabledness the generated machine answers.
@@ -32,16 +29,6 @@ struct SwiftEmitter {
     let properties: [ModelProperty]
     /// The name the machine gives each field it keeps, by checked field.
     private let variableNames: [FieldID: String]
-    /// The slots the lowered program lays out that the gate keeps no field for: the outputs of a model that holds a
-    /// member. They go with the lowered program.
-    private let unkeptSlots: [VariableID: String]
-    /// The lowered variable of each checked field that still has one, for the state reads not yet moved to the checked
-    /// model (`storageProjection`, `nativeStateValue`, `stateValue`). It goes with the lowered program.
-    private let loweredVariables: [FieldID: VariableID]
-
-    /// The lowered variable of checked field `id`, for the maps still keyed by the lowered layout. It goes with the
-    /// lowered program.
-    func loweredVariable(of id: FieldID) -> VariableID? { loweredVariables[id] }
     /// The fields the machine keeps for each process, paired with the gate's process plan.
     let processFields: [FieldID: ProcessField]
     // Emitter copies that contribute to one model share its private functions.
@@ -76,33 +63,16 @@ struct SwiftEmitter {
     init(model: MacroCompilation, ownerQueries: Bool = false) {
         self.ownerQueries = ownerQueries
         self.model = model
-        let program = model.program
         properties = model.properties()
         enabledSteps = model.enabledSteps
         let processes = model.surface.authoredStruct?.processes ?? []
         processFields = Self.processFields(processes)
-        var unkept: [VariableID: String] = [:], lowered: [FieldID: VariableID] = [:]
-        for (id, name) in nativeVariableSlots(program.layout) {
-            guard let field = model.field(of: id) else {
-                unkept[id] = program.layout.variables[id.ordinal].declaration.name == TransitionEffectCall.root ? Self.outputs : name
-                continue
-            }
-            lowered[field] = id
-        }
         let kept = processFields
         variableNames = Dictionary(uniqueKeysWithValues: model.checked.fields.indices.map { index in
             let id = FieldID(index)
             if let field = kept[id] { return (id, Self.processFieldName(field, processes: processes)) }
             if model.checked.fields[index].storage == .effects { return (id, Self.outputs) }
             return (id, "_value_" + model.checked.fields[index].name.unescapedSwift)
-        })
-        unkeptSlots = unkept
-        loweredVariables = lowered
-        // A stored zero-based sequence is checked for offsets 0..<count when written.
-        zeroBasedStateFields = Set(model.api.variables.compactMap { field -> FieldID? in
-            guard model.authoredHeader?.state != nil, let variable = lowered[field.id],
-                  case .zeroBasedSequence = program.layout.variables[variable.ordinal].authoredSwiftType else { return nil }
-            return field.id
         })
         stateMemberNames = Dictionary(uniqueKeysWithValues: model.api.variables.map { ($0.id, $0.swiftIdentifier) })
     }
@@ -139,14 +109,9 @@ struct SwiftEmitter {
     /// The name of the field the machine keeps for checked field `id`.
     func variable(_ id: FieldID) -> String { variableNames[id]! }
 
-    /// The name of the machine's slot for the lowered variable `id`, for the loops that still walk the lowered layout.
-    func slotName(_ id: VariableID) -> String { model.field(of: id).map(variable) ?? unkeptSlots[id]! }
-
-    /// The author's stored property `id`, as the machine writes it back: a zero-based sequence is checked for offsets
-    /// `0..<count`.
-    func authoredStateValue(_ id: FieldID, from value: String) -> String {
-        zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
-    }
+    /// The name of the machine's slot for the stored variable `id`: its checked field's, or the outputs for the journal
+    /// of a step's effects, the one stored variable without a field.
+    func slotName(_ id: VariableID) -> String { model.field(of: id).map(variable) ?? Self.outputs }
 
     /// Owned conditions read the holder's authored fields and continuation directly.
     var readsOwnedValue: Bool { model.directOwner }
@@ -165,20 +130,6 @@ struct SwiftEmitter {
         }
         return prefix + field
     }
-
-    /// `stateValue(_:prefix:)` for the lowered variable `variable`, for the loops that still walk the lowered layout.
-    /// It goes with the lowered program.
-    func stateValue(of variable: VariableID, prefix: String = "state.") throws -> String {
-        if let field = model.field(of: variable) { return try stateValue(field, prefix: prefix) }
-        guard !prefix.isEmpty else { return slotName(variable) }
-        guard readsOwnedValue else { return prefix + slotName(variable) }
-        guard let value = heldControl(program.layout.variables[variable.ordinal], on: String(prefix.dropLast())) else {
-            throw unsupported("a projected holder variable without authored storage")
-        }
-        return value
-    }
-
-    func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
 
     /// The generated local that holds the argument for `binding`.
     func argumentName(_ binding: GeneratedMachineAPI.Binding) -> String { "_\(binding.name)_\(binding.parameter)" }

@@ -1,7 +1,6 @@
 import SwiftTLACheckedModel
 
-/// The facts the machine reads from the gate's checked model (`MacroCompilation.checked`) in place of the lowered
-/// program's layout. Each read moves here as it leaves `IRProgram`; `NOTES-emitter-machine.md` maps the rest.
+/// The facts the machine reads from the gate's checked model (`MacroCompilation.checked`).
 extension SwiftEmitter {
     var checked: SwiftTLACheckedModel.Model { model.checked }
 

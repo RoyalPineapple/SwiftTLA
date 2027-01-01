@@ -85,14 +85,7 @@ extension SwiftEmitter {
         return keptFields()?.first(where: { $0.field == field }).map { "\(value).\(localPath)\($0.property)" }
     }
 
-    /// `heldControl(_:on:arriving:)` for the lowered variable `variable`, for the code that still walks the lowered
-    /// layout. It goes with the lowered program.
-    func heldControl(_ variable: CompiledVariableLayout, on value: String, arriving: Bool = false) -> String? {
-        hiddenField(of: variable).flatMap { heldControl($0, on: value, arriving: arriving) }
-    }
-
-    /// The hidden field the lowered variable `variable` lays out, for the code that still walks the lowered layout; `nil`
-    /// for one of the author's stored properties. It goes with the lowered program.
+    /// The hidden field that stored variable `variable` holds; `nil` for one of the author's stored properties.
     func hiddenField(of variable: CompiledVariableLayout) -> HiddenField? {
         if variable.declaration.name == TransitionEffectCall.root { return .outputs }
         guard let field = model.field(of: variable.id), processFields[field] != nil else { return nil }

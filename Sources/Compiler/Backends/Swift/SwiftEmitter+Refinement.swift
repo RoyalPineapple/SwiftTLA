@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 
 extension SwiftEmitter {
     func parameterlessRefinementTarget() throws -> [DeclSyntax] {
@@ -22,18 +23,20 @@ extension SwiftEmitter {
 
     mutating func refinementDeclarations() throws -> [DeclSyntax] {
         var checks: [String] = []
-        for refinement in program.generatedRefinements {
-            let property = try propertyCase(named: refinement.name)
-            guard let getter = model.surface.refinementGetters[refinement.name] else {
-                throw unsupported("refinement '\(refinement.name)' without its getter")
+        for refinement in checked.refinements {
+            let name = refinement.name.tla ?? refinement.name.unescapedSwift
+            let property = try propertyCase(named: name)
+            guard let getter = model.surface.refinementGetters[name] else {
+                throw unsupported("refinement '\(name)' without its getter")
             }
-            // The author's getter builds the target: call it on each state instead of compiling its body again. A family
-            // target built with `position:` takes the positions the getter wrote; any other carries this model's storage.
-            let storage = refinement.state.contains(where: { $0.fieldName == "position" }) ? ""
+            // The author's getter builds the target: call it on each state instead of compiling its body again. A target
+            // whose positions the author mapped with `position:` takes the positions the getter wrote; any other carries
+            // this model's storage. The getter's type names the target, however the author qualified it.
+            let storage = mapsPositions(refinement) ? ""
                 : model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }, " : "{ (_: Self) in () }, "
             checks.append("""
             if checking.contains(.\(property)) {
-                try \(refinement.target)._swiftTLAProjectAuthored(\(storage){ (state: Self) in state.\(getter) }, from: self,
+                try type(of: self.\(getter))._swiftTLAProjectAuthored(\(storage){ (state: Self) in state.\(getter) }, from: self,
                     { initial, mapping in
                         try visitor.visit(.\(property), initialMachines: initial,
                             abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
@@ -52,5 +55,15 @@ extension SwiftEmitter {
             \(body)
         }
         """)
+    }
+
+    /// Whether the author mapped the target's positions with `position:`, a table from this model's steps. Otherwise the
+    /// target's position is this model's own, read as it is.
+    private func mapsPositions(_ refinement: SwiftTLACheckedModel.Model.Refinement) -> Bool {
+        refinement.target.processes.contains { process in
+            guard process.path.isEmpty else { return false }
+            if case .field = refinement.fields[process.position.index].kind { return false }
+            return true
+        }
     }
 }
