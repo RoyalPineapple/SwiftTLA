@@ -1,9 +1,6 @@
 import SwiftTLACompilerSupport
 import SwiftTLAExport
 import UpstreamParity
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
-@testable import SwiftTLA
 import Testing
 
 struct TypedFiniteConstantTests {
