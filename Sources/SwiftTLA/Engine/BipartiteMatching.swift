@@ -1712,6 +1712,11 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2145,7 +2150,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("90c1ca789a97190f1e34451984e5cda3429a30fec7c38db2c2184aef79d6b331", _build, [])
+        return ("51981d041cc4b4be4fdba77561a925144f2db51e7332441b9d64cb75f3773041", _build, [])
     }
 
     @_documentation(visibility: internal)

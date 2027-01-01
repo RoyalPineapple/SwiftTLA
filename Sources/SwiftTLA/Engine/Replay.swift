@@ -1070,6 +1070,11 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1451,7 +1456,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("427289b0c3f9210e1b4ace7ead27ae0b90a404b949937be929edfd30ea8b863b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e47165de3414c583dccc2234a20c7fbf3466665fad5ea0bec23ef1725d60a2b4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -1853,6 +1853,11 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -2486,7 +2491,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("3d7adbdbbabe9347b83da40e2cfe59a3bff6dbf38313477dd3278e993201c8e3", _build, [])
+        return ("e7e03373f9a8fc3e95d0bf6f6e60f66e7983146f7f052e90cf864a5c15cafe8a", _build, [])
     }
 
     @_documentation(visibility: internal)

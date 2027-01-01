@@ -1731,6 +1731,18 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2284,7 +2296,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("e5812738bbfb5619eed738f9ec2ae4ceaa426ba64ee94b8be0038b818dcca54f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("53d8b1dfcd2d47d85cea9117b24b36a4255b8ad940a047f85f79d3db80181e33", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

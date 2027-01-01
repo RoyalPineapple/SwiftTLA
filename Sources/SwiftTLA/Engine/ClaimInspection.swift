@@ -1157,6 +1157,11 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1590,7 +1595,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("923e9658a65ab3ea864066e43097562791d3d4c9bea009562fae6c4b4298c076", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("114eb5389bfb2dfe76f9956e778724c3d298a828a529409284e4978accb7191f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
