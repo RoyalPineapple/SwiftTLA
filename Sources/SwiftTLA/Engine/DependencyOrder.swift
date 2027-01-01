@@ -633,10 +633,10 @@ package struct DependencyOrder {
         self._swiftTLAPosition
     }
 
-    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+    typealias _Carried = (identity: (), stored_position: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored_pc: _position.rawValue)
+        (identity: (), stored_position: _position.rawValue)
     }
 
     private static func _binding(_value: Self, _position: DependencyOrder.Position) -> Self {
@@ -699,7 +699,7 @@ package struct DependencyOrder {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_position))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -779,7 +779,7 @@ package struct DependencyOrder {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, SwiftTLA._nativeFormalProjectionToken(validating: "onPath")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowest")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, SwiftTLA._nativeFormalProjectionToken(validating: "onPath")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowest")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -2074,7 +2074,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("535845935e892614e39a74210766bcc228ecabe0138e4678cc25db2a545ea979", _build, [])
+        return ("80ac42d4cac2e1fd1a1884d1b3b3c37d42e33a21bea49a198d751712a58f0464", _build, [])
     }
 
     @_documentation(visibility: internal)

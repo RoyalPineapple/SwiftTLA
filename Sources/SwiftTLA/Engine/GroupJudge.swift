@@ -318,10 +318,10 @@ struct GroupJudge {
         self._swiftTLAArriving ?? []
     }
 
-    typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
+    typealias _Carried = (identity: (), stored_outputs: [SwiftTLA.TransitionEffectObservation])
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _outputs)
+        (identity: (), stored_outputs: _outputs)
     }
 
     private static func _binding(_value: Self, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
@@ -351,7 +351,7 @@ struct GroupJudge {
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _outputs: carried.stored__swiftTLA_effects)
+        return Self._binding(_value: state, _outputs: carried.stored_outputs)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -885,49 +885,6 @@ struct GroupJudge {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    enum NativeUnion0: Hashable, Sendable {
-        case alternative1(Record_retry)
-        case alternative2(Record_fair)
-        case alternative3(Record_unfair)
-    }
-
-    struct Record_retry: Hashable, Sendable {
-        let `retry`: Record_group_with
-        init(`retry` _field0: Record_group_with) {
-            self.`retry` = _field0
-        }
-    }
-
-    struct Record_group_with: Hashable, Sendable {
-        let `group`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        let `with`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        init(`group` _field0: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `with` _field1: Set<SwiftTLA.TLAValue.IntegerLiteralType>) {
-            self.`group` = _field0
-            self.`with` = _field1
-        }
-    }
-
-    struct Record_fair: Hashable, Sendable {
-        let `fair`: Record_group
-        init(`fair` _field0: Record_group) {
-            self.`fair` = _field0
-        }
-    }
-
-    struct Record_group: Hashable, Sendable {
-        let `group`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
-        init(`group` _field0: Set<SwiftTLA.TLAValue.IntegerLiteralType>) {
-            self.`group` = _field0
-        }
-    }
-
-    struct Record_unfair: Hashable, Sendable {
-        let `unfair`: Record_group
-        init(`unfair` _field0: Record_group) {
-            self.`unfair` = _field0
-        }
-    }
-
     public typealias SystemModel = GroupJudge
 
     public typealias SystemEffects = OutputRequests
@@ -1242,7 +1199,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("a99e20c0bbac71d5b23a025af4b5145792d252988dd3508981298ab9f20b6f78", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5063eeed86f12f607148cf0233b96dd367559918a03a55400831ce513d18c669", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

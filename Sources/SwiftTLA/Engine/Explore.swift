@@ -1856,12 +1856,6 @@ struct Explore {
         return result
     }
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     @_documentation(visibility: internal)
     public mutating func _swiftTLAStartCopy() {
     }
@@ -2884,7 +2878,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("4bdd04a9649c0163ce76fc1910dc320b6699498a6665c8b5b2e4c485df82d339", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("8b09a2fb89353cc8c56f5cf60b3158c8c4645112951e3ca47789d55fc6a6c32c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

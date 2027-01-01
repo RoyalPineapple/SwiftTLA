@@ -605,10 +605,10 @@ package struct InitializationCertificate {
         self._swiftTLAPosition
     }
 
-    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+    typealias _Carried = (identity: (), stored_position: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored_pc: _position.rawValue)
+        (identity: (), stored_position: _position.rawValue)
     }
 
     private static func _binding(_value: Self, _position: InitializationCertificate.Position) -> Self {
@@ -659,7 +659,7 @@ package struct InitializationCertificate {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_position))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -724,7 +724,7 @@ package struct InitializationCertificate {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "initializedBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "reason")!, SwiftTLA._nativeFormalProjectionToken(validating: "offendingEntry")!, SwiftTLA._nativeFormalProjectionToken(validating: "offender")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "initializedBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "reason")!, SwiftTLA._nativeFormalProjectionToken(validating: "offendingEntry")!, SwiftTLA._nativeFormalProjectionToken(validating: "offender")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -1951,7 +1951,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("08f99e7e680ce3b170bc37c97d932a968aa55cc494c341739c50765d87fe45e9", _build, [])
+        return ("32b0a8bc5c790bbec3b3658bad53f0cf8ddf095617987b1933557752fe0a40f3", _build, [])
     }
 
     @_documentation(visibility: internal)

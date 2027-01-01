@@ -863,10 +863,10 @@ struct PathSearch {
         self._swiftTLAArriving ?? []
     }
 
-    typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+    typealias _Carried = (identity: (), stored_position: SwiftTLA.TLAValue.StringLiteralType, stored_outputs: [SwiftTLA.TransitionEffectObservation])
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _outputs, stored_pc: _position.rawValue)
+        (identity: (), stored_position: _position.rawValue, stored_outputs: _outputs)
     }
 
     private static func _binding(_value: Self, _position: PathSearch.Position, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
@@ -970,7 +970,7 @@ struct PathSearch {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc), _outputs: carried.stored__swiftTLA_effects)
+                })(carried.stored_position), _outputs: carried.stored_outputs)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1095,7 +1095,7 @@ struct PathSearch {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "collecting")!, SwiftTLA._nativeFormalProjectionToken(validating: "to")!, SwiftTLA._nativeFormalProjectionToken(validating: "within")!, SwiftTLA._nativeFormalProjectionToken(validating: "keeping")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "via")!, SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, SwiftTLA._nativeFormalProjectionToken(validating: "ends")!, SwiftTLA._nativeFormalProjectionToken(validating: "started")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "found")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "collecting")!, SwiftTLA._nativeFormalProjectionToken(validating: "to")!, SwiftTLA._nativeFormalProjectionToken(validating: "within")!, SwiftTLA._nativeFormalProjectionToken(validating: "keeping")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "via")!, SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, SwiftTLA._nativeFormalProjectionToken(validating: "ends")!, SwiftTLA._nativeFormalProjectionToken(validating: "started")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "found")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -1230,18 +1230,18 @@ struct PathSearch {
         if visitor.finished {
             return
         }
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), { model in
-                model._position
-            }, { position, out in
-                try out.string(position.rawValue)
-            })
-        if visitor.finished {
-            return
-        }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
             }, { value, out in
                 try out.projected(value.tlaValue)
+            })
+        if visitor.finished {
+            return
+        }
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), { model in
+                model._position
+            }, { position, out in
+                try out.string(position.rawValue)
             })
         if visitor.finished {
             return
@@ -1257,7 +1257,7 @@ struct PathSearch {
             return
         }
         let arriving = visitor.arrivals
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), { model in
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), { model in
                 arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
             }, {
                 try $1.projected(.tuple(try $0.map {
@@ -2280,12 +2280,6 @@ struct PathSearch {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     public typealias SystemModel = PathSearch
 
     public typealias SystemEffects = OutputRequests
@@ -3017,7 +3011,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ff091610882bad99f6ff0229746152b5241d3f3f07b7db2ca0e318e6b10f38a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("90d8bc9851eb921fe441fa224025c84831b3b0ebc975ba53b402324bceee62a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

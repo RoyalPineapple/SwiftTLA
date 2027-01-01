@@ -852,12 +852,6 @@ struct FairLoopSearch {
         return result
     }
 
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
     @_documentation(visibility: internal)
     public mutating func _swiftTLAStartCopy() {
     }
@@ -1799,7 +1793,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("5ef76a367073901cbec7d0bdd6c9359f0b8bf3bc70cf063e4f11ded0e025be93", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("aaff13b56617c394ffa6e9c879c2d3033da13b0a728682758eef8c326cf368d5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     @_documentation(visibility: internal)

@@ -814,10 +814,10 @@ package struct VisibleSymbols {
         self._swiftTLAPosition
     }
 
-    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+    typealias _Carried = (identity: (), stored_position: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored_pc: _position.rawValue)
+        (identity: (), stored_position: _position.rawValue)
     }
 
     private static func _binding(_value: Self, _position: VisibleSymbols.Position) -> Self {
@@ -896,7 +896,7 @@ package struct VisibleSymbols {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_position))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -996,7 +996,7 @@ package struct VisibleSymbols {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "members")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairAtoms")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairSymbols")!, SwiftTLA._nativeFormalProjectionToken(validating: "module")!, SwiftTLA._nativeFormalProjectionToken(validating: "local")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "member")!, SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "high")!, SwiftTLA._nativeFormalProjectionToken(validating: "low")!, SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "members")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairAtoms")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairSymbols")!, SwiftTLA._nativeFormalProjectionToken(validating: "module")!, SwiftTLA._nativeFormalProjectionToken(validating: "local")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "member")!, SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "high")!, SwiftTLA._nativeFormalProjectionToken(validating: "low")!, SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -2387,7 +2387,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("c4d1d569f70c51066cb818b4085429ac8d86db377e29af0a9b3a81bc0c33b543", _build, [])
+        return ("8f326290c3dd28657df0bf1551a15f42c392ca3da2a56493481e0ba3238839bb", _build, [])
     }
 
     @_documentation(visibility: internal)

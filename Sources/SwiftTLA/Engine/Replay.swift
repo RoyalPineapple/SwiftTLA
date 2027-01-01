@@ -357,10 +357,10 @@ struct Replay {
         self._swiftTLAArriving ?? []
     }
 
-    typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
+    typealias _Carried = (identity: (), stored_outputs: [SwiftTLA.TransitionEffectObservation])
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _outputs)
+        (identity: (), stored_outputs: _outputs)
     }
 
     private static func _binding(_value: Self, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
@@ -398,7 +398,7 @@ struct Replay {
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _outputs: carried.stored__swiftTLA_effects)
+        return Self._binding(_value: state, _outputs: carried.stored_outputs)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -979,86 +979,6 @@ struct Replay {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    enum NativeUnion0: Hashable, Sendable {
-        case alternative1(Record_confirmed)
-        case alternative2(Record_diverged)
-        case alternative3(Record_confirm)
-    }
-
-    struct Record_confirmed: Hashable, Sendable {
-        let `confirmed`: Tuple0
-        init(`confirmed` _field0: Tuple0) {
-            self.`confirmed` = _field0
-        }
-    }
-
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
-
-    struct Record_diverged: Hashable, Sendable {
-        let `diverged`: Record_at
-        init(`diverged` _field0: Record_at) {
-            self.`diverged` = _field0
-        }
-    }
-
-    struct Record_at: Hashable, Sendable, SwiftTLA._GeneratedRecordValue {
-        let `at`: SwiftTLA.TLAValue.IntegerLiteralType
-        init(`at` _field0: SwiftTLA.TLAValue.IntegerLiteralType) {
-            self.`at` = _field0
-        }
-        static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            SwiftTLA._formalValuesEqual(lhs.`at`, rhs.`at`)
-        }
-        static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._FormalHash.record(namesWord: 0xb73a6ef1760e722a, into: &hasher)
-        SwiftTLA._combineFormalHash(value.`at`, into: &hasher)
-        }
-        static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _formallyEqual(lhs, rhs)
-        }
-        static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            _formalHash(value, into: &hasher)
-        }
-        static var _formalKind: SwiftTLA._FormalKind {
-            .record(namesWord: 0xb73a6ef1760e722a)
-        }
-        static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
-            if keyPath == \Self.`at` {
-            return "at"
-        }
-            return nil
-        }
-        static var defaultValue: Self {
-            Self(at: Self._formalRecordDefault(for: \Self.`at`))
-        }
-        static var formalValueShape: SwiftTLA.FormalValueShape {
-            .record([.init(name: "at", shape: Self._formalRecordShape(for: \Self.`at`))])
-        }
-        var tlaValue: SwiftTLA.TLAValue {
-            .record(SwiftTLA.TLARecord([.init("at", self.`at`.tlaValue)]))
-        }
-        init?(formalValue: SwiftTLA.TLAValue) {
-            guard case .record(let record) = formalValue,
-        record.fields.count == 1,
-        record.fields[0].name.utf8.elementsEqual("at".utf8),
-        let raw0 = record.value(named: "at"), let value0 = Self._formalRecordValue(raw0, for: \Self.`at`) else {
-            return nil
-        }
-            self.init(at: value0)
-        }
-    }
-
-    struct Record_confirm: Hashable, Sendable {
-        let `confirm`: Record_at
-        init(`confirm` _field0: Record_at) {
-            self.`confirm` = _field0
-        }
-    }
-
     public typealias SystemModel = Replay
 
     public typealias SystemEffects = OutputRequests
@@ -1484,7 +1404,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("15078a594445208b5f14279199a1c89614c7123ab0837657c404983ec83b29cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9e5cc9e770619cf1a819987dc2f0234755cd09f3b9a18b47fc3cf032657b180a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
