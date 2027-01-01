@@ -52,11 +52,9 @@ struct AuthoredRunToCompletionTests {
         }
 
         let original = try model(terminalSuffix: "")
-        #expect(original.executionReport.runToCompletion == .available)
         #expect(try original.nativeMembers().map(\.description).joined().contains("func runToCompletion("))
 
         let modified = try model(terminalSuffix: statement)
-        #expect(modified.executionReport.runToCompletion == .unavailable(.actionOutsideControl("Terminating")))
         #expect(try !modified.nativeMembers().map(\.description).joined().contains("func runToCompletion("))
     }
 }

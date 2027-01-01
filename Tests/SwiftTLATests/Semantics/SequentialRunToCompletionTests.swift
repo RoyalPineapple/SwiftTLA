@@ -22,10 +22,6 @@ private func functionNames(_ emitter: inout SwiftEmitter) throws -> Set<String> 
     Set(try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self)?.name.text })
 }
 
-private func runStep(_ name: String, in report: MachineExecutionReport) -> MachineExecutionReport.RunStep? {
-    report.actions.first { $0.name == name }?.run
-}
-
 struct SequentialRunToCompletionTests {
     @Test("send and checking publish the reached arm's collection write", arguments: [[3, 5], [3, 5, 7]])
     func publishesCapturedCollection(input: [Int]) throws {
@@ -103,8 +99,6 @@ struct SequentialRunToCompletionTests {
 
     @Test("a step the run sends with two outcomes picks one: the checker's strict step is the only one that refuses")
     func sentStepPicks() throws {
-        let report = try compiledFixture(SequentialPickAfterWrite.self, in: fixtures).executionReport
-        #expect(runStep("pick", in: report) == .send)
         let start = try SequentialPickAfterWrite(configuredWith: .init())
         var stepped = start
         try stepped.step(.prepare)
@@ -195,29 +189,23 @@ struct SequentialRunToCompletionTests {
     }
 
     @Test("one sequential algorithm can run to completion; processes and control-free models cannot")
-    func reportsAvailability() throws {
+    func declaresRunToCompletion() throws {
         let sequential = [
             try emitter(SequentialInputSum.self), try emitter(SequentialDoubling.self),
             try emitter(SequentialTwoArmStep.self), try emitter(SequentialTwoMemberChoice.self),
             try emitter(SequentialBlockedStep.self)
         ]
-        for model in sequential {
-            #expect(model.executionReport().runToCompletion == .available)
-            #expect(SwiftBackend.executionReport(for: model.model) == model.executionReport())
+        for var model in sequential {
+            #expect(try functionNames(&model).contains("runToCompletion"))
         }
-        // Two processes each have a control location, so there is no single next step.
+        // Two processes each stand somewhere, so there is no single next step.
         var processes = try emitter(GeneratedAlgorithmCounter.self, in: "GeneratedStateMachineFixtures.swift")
-        #expect(processes.executionReport().runToCompletion == .unavailable(.controlLocationPerProcess))
         #expect(try !functionNames(&processes).contains("runToCompletion"))
-        // An endless loop of one step has no control location.
-        let endless = try emitter(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
-        #expect(endless.executionReport().runToCompletion == .unavailable(.noControlLocation))
+        // An endless loop of one step has no place to stand.
+        var endless = try emitter(GuardedEndlessLoop.self, in: "SequentialLoopControlFixtures.swift")
+        #expect(try !functionNames(&endless).contains("runToCompletion"))
         var plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift")
-        #expect(plain.executionReport().runToCompletion == .unavailable(.noControlLocation))
         #expect(try !functionNames(&plain).contains("runToCompletion"))
-
-        var sum = try emitter(SequentialInputSum.self)
-        #expect(try functionNames(&sum).contains("runToCompletion"))
     }
 
     @Test("a step the run takes in place writes the array in its own buffer, at one address from step to step")
@@ -241,9 +229,6 @@ struct SequentialRunToCompletionTests {
         #expect(try machine.runToCompletion(maximumSteps: 2) == 1)
         #expect(machine.items == Array(1...8))
         #expect(address(machine) == start)
-
-        let report = try compiledFixture(SequentialElementWrites.self, in: fixtures).executionReport
-        #expect(runStep("write", in: report) == .authoredInPlace)
     }
 
     @Test("a step that says no before it writes runs in place, and the run keeps the state before it")
@@ -257,20 +242,10 @@ struct SequentialRunToCompletionTests {
         #expect(machine.items == [1])
         #expect(machine.value == 1)
         #expect(machine.snapshot == stepped.snapshot)
-
-        let report = try compiledFixture(SequentialLateRefusal.self, in: fixtures).executionReport
-        #expect(runStep("prepare", in: report) == .authoredInPlace)
-        #expect(runStep("stall", in: report) == .authoredInPlace)
     }
 
     @Test("renamed process steps retain their dispatch and continuation in the run")
     func runsRenamedSteps() throws {
-        let report = try compiledFixture(SequentialRenamedSteps.self, in: fixtures).executionReport
-        #expect(report.runToCompletion == .available)
-        #expect(runStep("SeedValue", in: report) == .authoredInPlace)
-        #expect(runStep("DeliverValue", in: report) == .authoredInPlace)
-        #expect(runStep("CloseValue", in: report) == .authoredInPlace)
-
         let start = try SequentialRenamedSteps(configuredWith: .init())
         var stepped = start
         var run = start
@@ -294,26 +269,6 @@ struct SequentialRunToCompletionTests {
         #expect(run.snapshot == stepped.snapshot)
     }
 
-    @Test("the report of a model of the author's methods says which steps the run takes in place")
-    func reportsAuthoredRunSteps() throws {
-        // `pick` chooses with `try #oneOf` before it writes: the run takes it in place, trying the next value after a
-        // refused one.
-        let between = try compiledFixture(SequentialSendBetweenInlineSteps.self, in: fixtures).executionReport
-        #expect(runStep("grow", in: between) == .authoredInPlace)
-        #expect(runStep("pick", in: between) == .authoredInPlace)
-        #expect(runStep("mark", in: between) == .authoredInPlace)
-        #expect(runStep("finish", in: between) == .authoredInPlace)
-        // `wait` refuses only in its first statement, before it writes.
-        let blocked = try compiledFixture(SequentialBlockedStep.self, in: fixtures).executionReport
-        #expect(runStep("wait", in: blocked) == .authoredInPlace)
-        let arms = try compiledFixture(SequentialTwoArmStep.self, in: fixtures).executionReport
-        #expect(runStep("prepare", in: arms) == .authoredInPlace)
-        #expect(runStep("fork", in: arms) == .authoredInPlace)
-
-        // Without a run, no action has a run step.
-        let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
-        #expect(plain.actions.allSatisfy { $0.run == nil })
-    }
 }
 
 // A read before the start of the input in the author's method stops the program, as it does in the app.

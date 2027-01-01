@@ -69,12 +69,6 @@ struct AssertionPathTests {
         #expect(log.contains("value = 2"), "\(log)")
     }
 
-    @Test("A step that asserts runs in place")
-    func assertingStepRunsInPlace() throws {
-        let report = try compiledFixture(InPlaceAssertion.self, in: fixtures).executionReport
-        #expect(report.actions.first { $0.name == "write" }?.run == .authoredInPlace)
-    }
-
     /// `CheckedOutputTLCTests.assertionPathsHaveTheMachinesEdges` holds TLC's graph of the export to these edges.
     @Test("The machine takes TLC's labelled edges past a false assertion")
     func edgesPastAFalseAssertion() throws {
