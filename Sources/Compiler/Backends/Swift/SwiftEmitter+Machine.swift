@@ -7,14 +7,6 @@ import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 
 extension SwiftEmitter {
-    var hasRandomSubsetInitializer: Bool {
-        program.behavior.initializations.contains { initialization in
-            guard case .memberOf(let expression) = initialization.initialization else { return false }
-            if case .randomSubset = expression.computation.operation { return true }
-            return false
-        }
-    }
-
     private var hasReplies: Bool {
         model.surface.authoredStruct?.actions.values.contains(where: { $0.resultType != nil }) == true
     }
@@ -1001,188 +993,77 @@ extension SwiftEmitter {
             "public static var authoredBranchLocations: [\(nativeIntType): SwiftTLA.AuthoredBranchLocation] { [\(locations)] }")
     }
 
-    private func initialFailureBindingsSource(
-        _ prefix: ArraySlice<(variable: VariableID, initialization: CompiledVariableInitialization)>,
-        fragments: NativeExpressionFragments
-    ) throws -> String {
-        let captures = prefix.map { variable($0.variable) }
-        let entries = try prefix.map { entry in
-            let value = program.layout.variables[entry.variable.ordinal].declaration.name == TransitionEffectCall.root
-                ? "SwiftTLA.TLAValue.tuple(try \(variable(entry.variable)).map { try $0.formalValue })"
-                : try formalValue(variable(entry.variable), type: program.variableTypes[entry.variable]!)
-            let projected = fragments.insert(value)
-            return "SwiftTLA._nativeFormalProjectionEntry(\(formalTokens), at: \(entry.variable.ordinal), value: \(projected))"
-        }
-        let capture = captures.isEmpty ? "" : "[" + captures.joined(separator: ", ") + "] in "
-        return "{ \(capture)try SwiftTLA._nativeFormalProjection([\(entries.joined(separator: ", "))]) }"
-    }
-
-    private func selectedInitialRead(_ id: VariableID, field: String) throws -> String {
-        if needsStateProjection(id) {
-            let value = try nativeStateValue(id, from: "$0.\(field)")
-            let effect = storesAuthoredString(id) ? "" : "try "
-            return "\(effect)_selectedInitial.map { \(value) }"
-        }
-        return "_selectedInitial.map(\\.\(field))"
-    }
-
-    /// Swift executes stored defaults before the written init body. The IR also contains
-    /// compiler-owned control cells, which are initialized only after projecting the authored state.
+    /// One start: the author's own initializer, run with the checker's choices, so each `#anyOf` takes the next value
+    /// the checker chooses and everything else is the author's Swift (a fault in it traps, as in a step). A selected start
+    /// (`_selectedInitial`, or a holder's `_saved` projection) supplies each chosen value, which must be one of the
+    /// values its `#anyOf` offers. A choice with no value ends this start. The machine's own fields start where each
+    /// process plan enters.
     private mutating func initialStateSource(
-        fragments: NativeExpressionFragments, roles: (select: String, arguments: [String])? = nil, parameters: [String]? = nil
+        roles: (select: String, arguments: [String])? = nil, parameters: [String]? = nil
     ) throws -> String {
         let facts = model.surface.authoredStruct
         let names = model.api.variables
-        let starts = program.behavior.initializations
-        let ordered = try (facts?.startChoices ?? []).map { name in
+        let visible = Set(names.map(\.id))
+        let hidden = program.behavior.initializations.filter { !visible.contains($0.variable) }
+        let holding = roles != nil
+        var arguments = roles?.arguments ?? []
+        let choices = try (facts?.startChoices ?? []).map { name in
             guard let field = names.first(where: { $0.argumentLabel == name }) else {
                 throw unsupported("the checked start has no stored field for \(name)")
             }
-            return field.id
+            return field
         }
-        let visible = Set(names.map(\.id))
-        let hidden = starts.filter { !visible.contains($0.variable) }
-        var needed: Set<VariableID> = []
-        func reads(_ expression: IRExpr) {
-            var pending = [expression]
-            var functions: Set<ResolvedFunctionID> = []
-            while let next = pending.popLast() {
-                switch next.operation {
-                case .stateVariable(let id): needed.insert(id)
-                case .call(let id):
-                    if functions.insert(id).inserted { pending.append(program[id].body) }
-                default: break
-                }
-                pending.append(contentsOf: next.children)
+        if !choices.isEmpty { arguments.append("_swiftTLAStart: _choices") }
+        for field in choices {
+            let selected: String
+            if holding {
+                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(field.id.ordinal))"
+                selected = "try SwiftTLA._restoredStart(_saved, \(token))"
+            } else {
+                guard let member = stateMemberNames[field.id] else { throw unsupported("a chosen start without its field") }
+                selected = "_selectedInitial.map(\\.\(member))"
             }
+            arguments.append("_swiftTLAChoice_\(field.argumentLabel): \(selected)")
         }
-        for entry in hidden {
-            switch entry.initialization {
-            case .value(let value), .memberOf(let value): reads(value)
-            }
-        }
-        let controlReads = needed
-        needed.removeAll(keepingCapacity: true)
-        for item in starts.reversed() where visible.contains(item.variable) {
-            switch item.initialization {
-            case .value(let value):
-                if needed.contains(item.variable) { reads(value) }
-            case .memberOf(let domain): reads(domain)
-            }
-        }
-
-        // Bind only checked offers and the fields their domains actually need. Swift evaluates
-        // all other user expressions, including those whose faults have no throwing override.
-        var code = ""
-        let holding = roles != nil
-        var prefix = Array(starts.prefix(0))
-        func binding(_ id: VariableID) -> String { "_choice\(id.ordinal)" }
-        var pending = starts.filter { entry in
-            guard visible.contains(entry.variable) else { return false }
-            if case .memberOf = entry.initialization { return true }
-            return needed.contains(entry.variable)
-        }
-        var domainReads: [VariableID: Set<VariableID>] = [:]
-        for item in pending {
-            let expression: IRExpr
-            switch item.initialization {
-            case .value(let value), .memberOf(let value): expression = value
-            }
-            needed.removeAll(keepingCapacity: true)
-            reads(expression)
-            domainReads[item.variable] = needed
-        }
-        var bound: Set<VariableID> = []
-        var request = ordered[...]
-        while !pending.isEmpty {
-            guard let index = pending.firstIndex(where: { entry in
-                guard domainReads[entry.variable]!.isSubset(of: bound) else { return false }
-                if case .memberOf = entry.initialization { return entry.variable == request.first }
-                return true
-            }) else { throw unsupported("initial choice has no earlier Swift binding") }
-            let entry = pending.remove(at: index)
-            let id = entry.variable
-            let type = program.variableTypes[id]!
-            let name = variable(id)
-            let before = try initialFailureBindingsSource(prefix[...], fragments: fragments)
-            let read = "try SwiftTLA._checkedInitialValue(at: \(id.ordinal), projectingBefore: \(before)"
-            switch entry.initialization {
-            case .value(let expression):
-                code += "let \(name): \(try swiftType(type)) = \(read)) { \(try self.expression(expression, state: "")) }\n"
-            case .memberOf(let expression):
-                request = request.dropFirst()
-                code += try initialChoice(id, expression: expression, read: read, holding: holding)
-                code += """
-                let \(binding(id)) = _choices.binding(\(authoredStateValue(id, from: name)), for: \\Self.\(stateMemberNames[id]!))
-
-                """
-            }
-            bound.insert(id)
-            prefix.append(entry)
-        }
-
-        guard request.isEmpty else { throw unsupported("a Swift choice has no checked offer") }
-        let settings = (parameters ?? facts?.startParameters ?? []).map { "\($0): configuration.`\($0)`" }
-        // Offers follow Swift's evaluation order. The initializer takes the
-        // resulting fields in declaration order, even when init assigns them in reverse.
-        let choices = Set(ordered)
-        var arguments = roles?.arguments ?? []
-        for field in names where choices.contains(field.id) {
-            arguments.append("_swiftTLAChoice_\(field.argumentLabel): .some(\(binding(field.id)))")
-        }
-        // A computed prerequisite already ran while constructing its dependent offer.
-        // Leave every other default and assignment to the authored initializer.
-        for field in names where bound.contains(field.id) && !choices.contains(field.id) {
-            let value = authoredStateValue(field.id, from: variable(field.id))
-            arguments.append("_swiftTLAValue_\(field.argumentLabel): .some(\(value))")
-        }
-        arguments += settings
+        arguments += (parameters ?? facts?.startParameters ?? []).map { "\($0): configuration.`\($0)`" }
         let make = "\(model.surface.typeName)(\(arguments.joined(separator: ", ")))"
-        if let roles {
+        // The initial value, including any string supplied by an authored default, is the value subsequent actions and
+        // reports will see.
+        let strings = holding ? [] : names.filter {
+            program.variableTypes[$0.id] == .string
+                && program.layout.variables[$0.id.ordinal].authoredSwiftType == .swiftString
+        }
+        var code = roles.map { $0.select + "\n" } ?? ""
+        if choices.isEmpty {
+            code += "\(strings.isEmpty ? "let" : "var") _model = \(make)\n"
+        } else {
             code += """
-            \(roles.select)
-            let _model = \(make)
+            \(strings.isEmpty ? "let" : "var") _model: \(model.surface.typeName)
+            do {
+                _model = try \(make)
+            } catch is SwiftTLA._NoInitialValue {
+                continue
+            }
 
             """
-        } else {
-            // The initial value, including any string supplied by an authored
-            // default, is the value subsequent actions and reports will see.
-            let strings = names.filter {
-                program.variableTypes[$0.id] == .string
-                    && program.layout.variables[$0.id.ordinal].authoredSwiftType == .swiftString
-            }
-            code += "\(strings.isEmpty ? "let" : "var") _model = \(make)\n"
-            for field in strings {
-                let value = "_model.\(field.swiftIdentifier)"
-                code += "\(value) = SwiftTLA._nativeSwiftString(\(value))\n"
-            }
-            code += "if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) { continue }\n"
         }
-        let stored = "_model"
-        for field in names where controlReads.contains(field.id) && !bound.contains(field.id) {
-            code += "let \(variable(field.id)) = \(try nativeStateValue(field.id, from: "\(stored).\(field.swiftIdentifier)"))\n"
+        for field in strings {
+            let value = "_model.\(field.swiftIdentifier)"
+            code += "\(value) = SwiftTLA._nativeSwiftString(\(value))\n"
         }
+        if !holding { code += "if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) { continue }\n" }
         for entry in hidden {
             let id = entry.variable
             if program.layout.variables[id.ordinal].declaration.name == TransitionEffectCall.root {
                 guard bindsControls else { continue }
                 code += "let \(variable(id)): [SwiftTLA.TransitionEffectObservation] = []\n"
-            } else {
-                let type = try hiddenFieldType(program.layout.variables[id.ordinal])
-                let before = try initialFailureBindingsSource(prefix[...], fragments: fragments)
-                let read = "try SwiftTLA._checkedInitialValue(at: \(id.ordinal), projectingBefore: \(before)"
-                switch entry.initialization {
-                case .value:
-                    // A process starts where its plan enters, with its kept values at their starts.
-                    guard let start = try processFieldStart(id, loaded: stored) ?? procedureStart(id, loaded: stored) else {
-                        throw unsupported("a hidden field with a start that no process plan gives")
-                    }
-                    code += "let \(variable(id)): \(type) = \(read)) { \(start) }\n"
-                case .memberOf(let expression):
-                    code += try initialChoice(id, expression: expression, read: read, holding: holding)
-                }
+                continue
             }
-            prefix.append(entry)
+            guard case .value = entry.initialization,
+                  let start = try processFieldStart(id, loaded: "_model") ?? procedureStart(id, loaded: "_model") else {
+                throw unsupported("a hidden field with a start that no process plan gives")
+            }
+            code += "let \(variable(id)): \(try hiddenFieldType(program.layout.variables[id.ordinal])) = \(start)\n"
         }
         if holding {
             let controls = try initialControl(receiver: "_root")
@@ -1200,140 +1081,27 @@ extension SwiftEmitter {
         return code
     }
 
-    /// Keep the domain lazy and out of the nested fault and choice closures.
-    private mutating func initialChoice(_ id: VariableID, expression: IRExpr, read: String, holding: Bool) throws -> String {
-        let name = variable(id)
-        let type = try swiftType(program.variableTypes[id]!)
-        return """
-        func \(name)_offer() throws -> [\(type)] {
-            \(try initialOffer(id, expression: expression, holding: holding))
-        }
-        guard let \(name): \(type) = \(read), {
-            try _choices.next(\(name)_offer)
-        }) else { continue }
-
-        """
-    }
-
-    private mutating func initialOffer(_ id: VariableID, expression: IRExpr, holding: Bool) throws -> String {
-        let name = variable(id)
-        let type = program.variableTypes[id]!
-        var code = ""
-        let randomSubsetOperands: (count: IRExpr, domain: IRExpr)?
-        if case .randomSubset = expression.computation.operation {
-            randomSubsetOperands = (expression.computation.children[0], expression.computation.children[1])
-        } else {
-            randomSubsetOperands = nil
-        }
-        if let operands = randomSubsetOperands {
-            code += "let \(name)_sampleLimit = \(try self.expression(operands.count, state: ""))\n"
-            code += "try SwiftTLA._nativeValidateRandomSubsetCount(\(name)_sampleLimit)\n"
-        }
-        let candidateSource: String
-        if let operands = randomSubsetOperands {
-            let domain = try self.expression(operands.domain, state: "")
-            let sample: String
-            let exhaustive: String
-            if case .functionSet = operands.domain.operation,
-               case .set(.dictionary) = expression.computation.resultType {
-                let from = try self.expression(operands.domain.children[0], state: "")
-                let to = try self.expression(operands.domain.children[1], state: "")
-                let forming = ", forming: \(try swiftType(expression.computation.resultType)).self"
-                sample = "try SwiftTLA._nativeRandomFunctionSubset(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
-                exhaustive = "try SwiftTLA._nativeRandomFunctionInitialSupport(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
-            } else {
-                sample = "try SwiftTLA._nativeRandomSubset(\(name)_sampleLimit, from: \(domain))"
-                exhaustive = "try SwiftTLA._nativeRandomSubsetInitialSupport(upTo: \(name)_sampleLimit, from: \(domain))"
-            }
-            candidateSource = "SwiftTLA._nativeSorted(_sampleRandomSubset ? (\(sample)) : (\(exhaustive)), by: \(try ordering(type)))"
-        } else if case .setMap(let index) = expression.operation,
-                  case .tupleDynamicAccess = expression.children[0].operation,
-                  case .boundValue(let binding) = expression.children[0].children[1].operation, binding == index,
-                  case .domain = expression.children[1].operation,
-                  expression.children[1].children[0].repeats(expression.children[0].children[0]),
-                  case .array = expression.children[0].children[0].resultType {
-            // A collection converted to a membership set retains its written order for first-fault
-            // enumeration. A repeated member still describes only one initial alternative.
-            candidateSource = "SwiftTLA._initialMembers(\(try self.expression(expression.children[0].children[0], state: "")))"
-        } else if let members = try nominalSetElements(expression, state: "") {
-            candidateSource = "\(members).sorted(by: \(try crossOrdering(type, type)))"
-        } else {
-            candidateSource = "\(try self.expression(expression, state: "")).sorted(by: \(try ordering(type)))"
-        }
-        if let field = stateMemberNames[id] {
-            let selecting: String
-            if holding {
-                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(id.ordinal))"
-                selecting = """
-                _saved.map { _start in
-                    guard let _value = _start._restoringField(\(token), as: \(try swiftType(type)).self) else {
-                        throw SwiftTLA.GeneratedMachineError.invalidInitialState
-                    }
-                    return _value
-                }
-                """
-            } else {
-                selecting = try selectedInitialRead(id, field: field)
-            }
-            let membershipDomain = randomSubsetOperands?.domain ?? expression
-            let membership = IRExpr(operation: .in, resultType: .bool, children: [
-                IRExpr(operation: .stateVariable(id), resultType: type, children: []),
-                membershipDomain
-            ])
-            let eligible = randomSubsetOperands == nil
-                ? "\(name)_isMember"
-                : "\(name)_sampleLimit > 0 && \(name)_isMember"
-            let membershipSource = try self.expression(membership, state: "")
-            code += """
-            return try SwiftTLA._nativeInitialCandidates(
-                selecting: \(selecting),
-                enumerate: { \(candidateSource) },
-                contains: { \(name) in
-                let \(name)_isMember = \(membershipSource)
-                return \(eligible)
-                }
-            )
-            """
-        } else {
-            if holding { code += "guard _saved == nil else { throw SwiftTLA.GeneratedMachineError.invalidInitialState }\n" }
-            code += "return " + candidateSource
-        }
-        return code
-    }
-
     /// Supply the selected roles and the owner's own checked offers to one
     /// construction of the complete value. Child choices follow their owner.
     mutating func ownedInitialDeclarations(for system: WiredSystemSyntax.System, memberSettings: [String: String]) throws -> [DeclSyntax] {
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
         let configuration = system.configuration.isEmpty ? "" : "let configuration = _configuration"
-        let sampling = hasRandomSubsetInitializer ? "let _sampleRandomSubset = false" : ""
         let source = try SwiftBackend.initialValuesSource(system, memberSettings: memberSettings) { roles in
-            let initial = try initialStateSource(fragments: fragments, roles: roles, parameters: system.startParameters)
-            return configuration + "\n" + sampling + "\n" + initial
+            let initial = try initialStateSource(roles: roles, parameters: system.startParameters)
+            return configuration + "\n" + initial
         }
-        return try fragments.declarations(source)
+        return try nativeDeclarations(source)
     }
 
     mutating func initialDeclarations(parameters: String, arguments: String) throws -> [DeclSyntax] {
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
-        let source = try initialStateSource(fragments: fragments)
-        let hasRandomSubset = hasRandomSubsetInitializer
+        let source = try initialStateSource()
         let appendedParameters = parameters.isEmpty ? "" : ", " + parameters
         let appendedArguments = arguments.isEmpty ? "" : ", " + arguments
-        let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType)" : ""
-        let selection = hasRandomSubset ? ", _sampleRandomSubset: false" : ""
-        let unselectedArguments = "_selectedInitial: nil as Self?, _checking: true\(selection)\(appendedArguments)"
+        let unselectedArguments = "_selectedInitial: nil as Self?, _checking: true\(appendedArguments)"
         // Require an explicit selection and mode. With defaults, an exact caller overload
         // of _initialStates(_selectedInitial:) can intercept startup and selected replay.
-        let checking = "_checking: \(nativeBoolType)\(samplingParameter)\(appendedParameters)"
-        let initial = try FunctionDeclSyntax(
-            "private static func _initialStates(_selectedInitial: Self?, \(raw: checking)) throws -> [Self]"
-        ) {
-            fragments.statements("""
+        let checking = "_checking: \(nativeBoolType)\(appendedParameters)"
+        var declarations = try nativeDeclarations("""
+        private static func _initialStates(_selectedInitial: Self?, \(checking)) throws -> [Self] {
             var result: [Self] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -1341,8 +1109,8 @@ extension SwiftEmitter {
                 \(source)
             } while _choices.advance()
             return result
-            """)
         }
+        """)
         // Keep the checked start distinct from the ordinary initializer called by _initialStates.
         let configured = !parameters.isEmpty
         let setting = configured ? "configuredWith configuration: Configuration" : "configuredWith _: SwiftTLA.EmptyModelConfiguration"
@@ -1362,12 +1130,11 @@ extension SwiftEmitter {
             public init(\(configured ? setting + ", " : "")using generator:
                 inout some SwiftTLA._NativeRandomNumberGenerator) throws {
                 try self.init(_swiftTLAStarts:
-                    Self._initialStates(_selectedInitial: nil as Self?, _checking: false\(selection)\(appendedArguments)) as [Self],
+                    Self._initialStates(_selectedInitial: nil as Self?, _checking: false\(appendedArguments)) as [Self],
                     using: &generator)
             }
             """
         }
-        var declarations = [DeclSyntax(initial)]
         declarations += try nativeDeclarations("""
         public static func initialMachines(\(parameters)) throws -> [Self] {
             try Self._initialStates(\(unselectedArguments))
@@ -1378,16 +1145,9 @@ extension SwiftEmitter {
         \(randomStart)
         public init(validating initial: Self\(configured ? ", " + setting : "")) throws {
             try self.init(_swiftTLAValidating:
-                Self._initialStates(_selectedInitial: initial as Self?, _checking: false\(selection)\(appendedArguments)) as [Self])
+                Self._initialStates(_selectedInitial: initial as Self?, _checking: false\(appendedArguments)) as [Self])
         }
         """)
-        if hasRandomSubset {
-            declarations += try nativeDeclarations("""
-            public static func sampledInitialMachines(\(parameters)) throws -> [Self] {
-                try Self._initialStates(_selectedInitial: nil as Self?, _checking: true, _sampleRandomSubset: true\(appendedArguments))
-            }
-            """)
-        }
         // The selected constructor derives process frames and empty outboxes. Never
         // enumerate alternatives for a hidden field with its own start choice.
         let visible = Set(model.api.variables.map(\.id))
@@ -1428,38 +1188,7 @@ extension SwiftEmitter {
             }
             """)
         }
-        if hasRandomSubset {
-            declarations += try selectedInitialDeclarations(selectedSettings: selectedSettings)
-        }
         return declarations
-    }
-
-    private func selectedInitialDeclarations(selectedSettings: String) throws -> [DeclSyntax] {
-        let decoded = try program.layout.variables.enumerated().compactMap { index, variable -> String? in
-            guard stateMemberNames[variable.id] != nil else { return nil }
-            let type = program.variableTypes[variable.id]!
-            return """
-            guard let _json\(index) = formalJSON.value(for: SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))) else {
-                throw TLAStateProjectionDiagnostic.invalidKey(path: \(String(reflecting: model.formalName(of: variable.id))))
-            }
-            let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
-            """
-        }.joined(separator: "\n")
-        let state = executionPublicState { "_decoded\($0.ordinal)" }
-        return try nativeDeclarations("""
-        @_documentation(visibility: internal)
-        public func selectedInitialMachine(from formalJSON: TLAJSONStateProjection) throws -> Self? {
-            guard formalJSON.count == \(program.layout.variables.count) else { return nil }
-            do {
-                \(decoded)
-                return try Self(validating: \(state)\(selectedSettings))
-            } catch is TLAStateProjectionDiagnostic {
-                return nil
-            } catch GeneratedMachineError.invalidInitialState {
-                return nil
-            }
-        }
-        """)
     }
 
     /// The author's rule that `condition` came from: the first rule not yet `used`, in source order, with the same
@@ -2014,9 +1743,6 @@ extension SwiftEmitter {
             public func formalCall(for action: Action) throws -> FormalActionCall {\(formalBody)}
             """)
         }
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
         var visitorCases: [String] = []
         // The in-place input (`_apply`) calls the author's method with the sent arguments, so it
         // asks the same `@In` membership as the visitor first: the app takes no input the check would refuse.
@@ -2200,7 +1926,7 @@ extension SwiftEmitter {
         }
         """)
         if model.directOwner {
-            domains += try fragments.declarations("""
+            domains += try nativeDeclarations("""
             fileprivate static func _recordedOwnerAction(_ call: SwiftTLA.FormalActionCall,
                                                          pools: SwiftTLA.MemberIDPools) throws -> _SwiftTLASystem.Action? {
                 switch call.name {
@@ -2240,7 +1966,7 @@ extension SwiftEmitter {
             }
         }
         """
-        let declarations = try fragments.declarations("""
+        let declarations = try nativeDeclarations("""
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
             switch call.name {
@@ -2344,15 +2070,12 @@ extension SwiftEmitter {
     mutating func propertyDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
         let set = swiftCollectionName("Set")
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
         let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
         var declarations: [DeclSyntax] = []
         var checks: [String] = []
-        declarations += try fragments.declarations("public static var checksDeadlock: \(nativeBoolType) { \(checksDeadlock) }")
+        declarations += try nativeDeclarations("public static var checksDeadlock: \(nativeBoolType) { \(checksDeadlock) }")
         if !authoredProcesses.isEmpty {
-            declarations += try fragments.declarations("public static var hasProcess: \(nativeBoolType) { true }")
+            declarations += try nativeDeclarations("public static var hasProcess: \(nativeBoolType) { true }")
             // A stop is a finding only while some process has not finished.
             let unfinished = authoredProcesses.indices.map { ordinal -> String in
                 let process = authoredProcesses[ordinal]
@@ -2361,7 +2084,7 @@ extension SwiftEmitter {
                 let finished = position(nil, of: ordinal)
                 return process.family != nil ? "\(slot).values.contains { $0 != \(finished) }" : "\(slot) != \(finished)"
             }.joined(separator: " || ")
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
                 @_documentation(visibility: internal)
                 public var _hasUnfinishedProcess: \(nativeBoolType) { \(unfinished) }
                 """)
@@ -2381,7 +2104,7 @@ extension SwiftEmitter {
                 }
                 return String(reflecting: name)
             }.joined(separator: ", ")
-            declarations += try fragments.declarations("public static var \(property): [\(nativeStringType)] { [\(list)] }")
+            declarations += try nativeDeclarations("public static var \(property): [\(nativeStringType)] { [\(list)] }")
         }
         let reading = "reading query: SwiftTLA._AuthoredCursor.Query = .observation"
         func bind(_ source: String) -> String {
@@ -2392,14 +2115,14 @@ extension SwiftEmitter {
                 reads.expression($0.swiftName, on: "self", query: "query")
             }.joined(separator: " && ")
             let needsQuery = constraints.contains { reads.contains($0.swiftName) }
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             public func satisfiesStateConstraint(\(reading)) throws -> \(nativeBoolType) {
                 \(needsQuery ? bind("self") : "")return \(read)
             }
             """)
         } else {
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             public func satisfiesStateConstraint(\(reading)) throws -> \(nativeBoolType) { true }
             """)
         }
@@ -2417,7 +2140,7 @@ extension SwiftEmitter {
         } else {
             predicate = "nil"
         }
-        declarations += try fragments.declarations("""
+        declarations += try nativeDeclarations("""
         public static var _actionConstraint: (@Sendable (Self, Self, SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType))? {
             return \(predicate)
         }
@@ -2438,7 +2161,7 @@ extension SwiftEmitter {
                         ?? stepAssertion(named: invariant.name, function: function, configurationParameters: configurationParameters)
                 else { throw unsupported("the assertion \(invariant.name) without the author's step") }
                 bindsInvariants = true
-                declarations += try fragments.declarations(declaration)
+                declarations += try nativeDeclarations(declaration)
                 failed = "try !Self.\(function)(in: self\(arguments), reading: query)"
             } else {
                 guard let authored = model.surface.authoredStruct, let claim = authored.invariants[layout.declaration.name],
@@ -2449,7 +2172,7 @@ extension SwiftEmitter {
                 if needsQuery { bindsInvariants = true }
                 var value = authored.reads.expression(claim.getter, on: "self", query: "query")
                 if !model.surface.isOwnPart, let query = claim.query, !query.checked {
-                    declarations += try fragments.declarations("""
+                    declarations += try nativeDeclarations("""
                     fileprivate static func _readInvariant\(ordinal)(_ _model: \(model.surface.typeName)) -> \(nativeBoolType) {
                         return _model.`\(claim.getter)`
                     }
@@ -2465,7 +2188,7 @@ extension SwiftEmitter {
             guard !checks.isEmpty else { return "return []" }
             return (sharing ? bind("self") : "") + "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result"
         }
-        declarations += try fragments.declarations("""
+        declarations += try nativeDeclarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func violatedInvariants(\(checking), atLevel level: \(nativeIntType), \(reading)) throws -> [Property] {
             \(review(checks, sharing: bindsInvariants))
@@ -2485,7 +2208,7 @@ extension SwiftEmitter {
                 "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[property.id]!)), \(value) "
                 + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[property.id]!)) }")
         }
-        declarations += try fragments.declarations("""
+        declarations += try nativeDeclarations("""
         public static var reachabilityProperties: [Property] { \
         [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
         public func matchedReachabilityProperties(\(checking), \(reading)) throws -> [Property] {
@@ -2499,14 +2222,14 @@ extension SwiftEmitter {
             // The machine checks the author's own property.
             let (declaration, check) = try authoredTemporalProperty(property,
                 configurationParameters: configurationParameters, arguments: arguments)
-            declarations += try fragments.declarations(declaration)
+            declarations += try nativeDeclarations(declaration)
             temporalProperties.append(check)
         }
         let conditionType = "SwiftTLA._TemporalBinding<Self>"
         let propertyBody = temporalProperties.isEmpty ? "return [:]" :
             "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result"
         let callable = "TemporalCondition<@Sendable (Self, Self) throws -> \(nativeBoolType)>"
-        declarations += try fragments.declarations("""
+        declarations += try nativeDeclarations("""
         @_documentation(visibility: internal)
         public func _temporalBindings(\(checking)) throws -> [Property: \(conditionType)] {
             \(propertyBody)
@@ -2517,7 +2240,7 @@ extension SwiftEmitter {
         }
         """)
         if program.behavior.temporalProperties.contains(where: { !$0.bindings.isEmpty }) {
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             public func temporalPropertyIds(\(checking)) throws -> [Property: [\(nativeStringType)]] {
                 try _temporalBindings(checking: checking).compactMapValues { $0.ids }
             }
@@ -2536,7 +2259,7 @@ extension SwiftEmitter {
                 changed.append("before.\(variable(field.id)) != after.\(variable(field.id))")
             }
             changed.append("!after.\(variable(effects.id)).isEmpty")
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             public static func _moves(from before: Self, to after: Self) -> \(nativeBoolType) {
                 before != after && (\(changed.joined(separator: " || ")))
             }
@@ -2555,7 +2278,7 @@ extension SwiftEmitter {
         if !assumptions.isEmpty {
             let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
             let body = authoredModelRead(read)
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             public static var _firstFixedAssumption: \(nativeStringType)? { \(String(reflecting: assumptions[0])) }
             private static func _assumptionsHold(in state: Self\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(body)
@@ -2565,7 +2288,7 @@ extension SwiftEmitter {
             }
             """)
         } else {
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             public static var _firstFixedAssumption: \(nativeStringType)? { nil }
             public func assumptionsHold() throws -> \(nativeBoolType) { true }
             """)
@@ -2577,7 +2300,6 @@ extension SwiftEmitter {
         _ conditions: [CompiledFairnessCondition], methodName: String, suffix: String,
         configurationParameters: String, arguments: String, captureList: String
     ) throws -> [DeclSyntax] {
-        let fragments = expressionFragments ?? NativeExpressionFragments()
         var declarations: [DeclSyntax] = []
         // A composed owner's predicates read the authored value itself. The
         // standalone emitter reads its snapshot. The checked action catalog,
@@ -2599,7 +2321,7 @@ extension SwiftEmitter {
                 }
                 return "\(try stateValue(field.id, prefix: "before.")) != \(try stateValue(field.id, prefix: "after."))"
             }
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             private static func _moves(from before: Self, to after: Self) throws -> \(nativeBoolType) {
                 \(moves.isEmpty ? "false" : moves.joined(separator: " || "))
             }
@@ -2622,7 +2344,7 @@ extension SwiftEmitter {
                 let preserved = rule.preserving.map { "state.\($0) == nextState.\($0)" }
                 let body = preserved.map { "guard \(changed) else { return false }\nreturn \($0)" } ?? "return " + changed
                 let function = "_fairnessChanges\(suffix)_\(index)"
-                declarations += try fragments.declarations("""
+                declarations += try nativeDeclarations("""
                 private static func \(function)(\(states)) throws -> \(nativeBoolType) {
                     \(body)
                 }
@@ -2731,7 +2453,7 @@ extension SwiftEmitter {
             let settingType = !hasSettings ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
             signature = "public static func _memberFairness(configuration: \(settingType), pools _: SwiftTLA.MemberIDPools)"
             let settings = !hasSettings ? "SwiftTLA.EmptyModelConfiguration()" : "configuration"
-            declarations += try fragments.declarations("""
+            declarations += try nativeDeclarations("""
             public func fairnessConditions() throws -> [\(conditionType)] {
                 try Self._memberFairness(configuration: \(settings), pools: .unbounded)
             }
@@ -2739,7 +2461,7 @@ extension SwiftEmitter {
         } else {
             signature = "\(methodName == "fairnessConditions" ? "public" : "fileprivate") func \(methodName)()"
         }
-        declarations += try fragments.declarations("""
+        declarations += try nativeDeclarations("""
         \(signature) throws -> [\(conditionType)] {
             \(configuredFairness.isEmpty ? "let" : "var") _fairness: [\(conditionType)] = [\(fairness.joined(separator: ",\n"))]
             \(configuredFairness.joined(separator: "\n"))
@@ -2749,58 +2471,6 @@ extension SwiftEmitter {
         return declarations
     }
 
-}
-
-// Parse the control structure separately so each already parsed operand is installed exactly once.
-final class NativeExpressionFragments: SyntaxRewriter {
-    private var operands: [String: ExprSyntax] = [:]
-    private var pending: [(name: String, source: String)] = []
-
-    func insert(_ operand: ExprSyntax) -> String {
-        let name = "_swiftTLA_operand_\(operands.count + pending.count)"
-        operands[name] = operand
-        return "#\(name)()"
-    }
-
-    // Children are registered before their parents. Parse after expression emission unwinds.
-    func insert(_ source: String) -> String {
-        let name = "_swiftTLA_operand_\(operands.count + pending.count)"
-        pending.append((name, source))
-        return "#\(name)()"
-    }
-
-    private func fill<Node: SyntaxProtocol>(_ node: Node) -> Node {
-        operands.isEmpty ? node : rewrite(node).cast(Node.self)
-    }
-
-    func assemble<Node: SyntaxProtocol>(_ node: Node) -> Node {
-        for entry in pending {
-            operands[entry.name] = fill(Self.parse(entry.source))
-        }
-        pending.removeAll(keepingCapacity: true)
-        return fill(node)
-    }
-
-    static func parse(_ source: String, fragments: NativeExpressionFragments? = nil) -> ExprSyntax {
-        var parser = Parser(source, maximumNestingLevel: 256)
-        let parsed = ExprSyntax.parse(from: &parser)
-        return fragments?.assemble(parsed) ?? parsed
-    }
-
-    func declarations(_ source: String) throws -> [DeclSyntax] {
-        try nativeDeclarations(source).map(assemble)
-    }
-
-    func statements(_ source: String) -> CodeBlockItemListSyntax {
-        var parser = Parser(source, maximumNestingLevel: 256)
-        return assemble(SourceFileSyntax.parse(from: &parser).statements)
-    }
-
-    override func visit(_ node: MacroExpansionExprSyntax) -> ExprSyntax {
-        guard let operand = operands[node.macroName.text] else { return super.visit(node) }
-        return operand.with(\.leadingTrivia, node.leadingTrivia + operand.leadingTrivia)
-            .with(\.trailingTrivia, operand.trailingTrivia + node.trailingTrivia)
-    }
 }
 
 extension SwiftEmitter {

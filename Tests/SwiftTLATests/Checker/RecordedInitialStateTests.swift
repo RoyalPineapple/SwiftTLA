@@ -11,11 +11,21 @@ struct RecordedInitialStateTests {
         }
 
         let events = Locked<[Event]>([])
-        func startingInitial() { events.withLock { $0.append(.begin) } }
-        func startingChoice(_ selected: Int, of count: Int) {
-            events.withLock { $0.append(.binding(selected, count)) }
-        }
+        func startingInitial() { record(.begin) }
+        func startingChoice(_ selected: Int, of count: Int) { record(.binding(selected, count)) }
         let directory: URL
+        /// Also writes each event to standard output, where a parent process reads those a trap leaves behind.
+        var echoes = false
+
+        private func record(_ event: Event) {
+            events.withLock { $0.append(event) }
+            guard echoes else { return }
+            let line = switch event {
+            case .begin: "begin\n"
+            case .binding(let selected, let count): "binding \(selected) \(count)\n"
+            }
+            FileHandle.standardOutput.write(Data(line.utf8))
+        }
         func beginSearch(retaining: Bool) -> URL? { retaining ? directory : nil }
         func source(_ id: Int) {}
         func site(_ phase: String) {}
@@ -69,28 +79,37 @@ struct RecordedInitialStateTests {
         )
     }
 
-    @Test("The checked offer cursor ends on the first invalid binding even when a sibling succeeded")
-    func stopsAtFirstFault() throws {
-        for order in [[1, 0], [0, 1], [0, 1, 2]] {
-            let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
-            do {
-                _ = try CheckBreadcrumbs.$current.withValue(recorder) {
-                    try CheckedOfferStart.initialMachines(configuration: .init(order: order))
-                }
-                Issue.record("The checked add must overflow")
-            } catch let event as InitialEvaluationFailure {
-                #expect(event.site == .initializer(1))
-                #expect(event.failure == .integerOverflow(.addition, operands: [1, Int.max]))
-            }
-            // Prefix 0 also binds the singleton second offer. Prefix 1 faults while
-            // computing that offer, before it can bind anything or advance to 2.
-            var expected: [Recorder.Event] = []
-            if order.first == 0 { expected = [.begin, .binding(0, order.count), .binding(0, 1)] }
-            expected += [.begin, .binding(order.first == 0 ? 1 : 0, order.count)]
-            let observed = recorder.events.withLock { $0 }
-            #expect(observed == expected)
+    #if os(macOS) || os(Linux)
+    @Test("The start stops at the first faulting binding even when a sibling succeeded")
+    func stopsAtFirstFault() async throws {
+        // Prefix 0 also binds the singleton second offer. Prefix 1 traps while
+        // computing that offer, before it can bind anything or advance to 2.
+        let first = try await #require(processExitsWith: .failure, observing: [\.standardOutputContent]) {
+            RecordedInitialStateTests.startChecked(order: [1, 0])
+        }
+        #expect(Self.events(first) == ["begin", "binding 0 2"])
+        let second = try await #require(processExitsWith: .failure, observing: [\.standardOutputContent]) {
+            RecordedInitialStateTests.startChecked(order: [0, 1])
+        }
+        #expect(Self.events(second) == ["begin", "binding 0 2", "binding 0 1", "begin", "binding 1 2"])
+        let third = try await #require(processExitsWith: .failure, observing: [\.standardOutputContent]) {
+            RecordedInitialStateTests.startChecked(order: [0, 1, 2])
+        }
+        #expect(Self.events(third) == ["begin", "binding 0 3", "binding 0 1", "begin", "binding 1 3"])
+    }
+
+    fileprivate static func startChecked(order: [Int]) {
+        var recorder = Recorder(directory: FileManager.default.temporaryDirectory)
+        recorder.echoes = true
+        _ = try? CheckBreadcrumbs.$current.withValue(recorder) {
+            try CheckedOfferStart.initialMachines(configuration: .init(order: order))
         }
     }
+
+    private static func events(_ child: ExitTest.Result) -> [String] {
+        String(decoding: child.standardOutputContent, as: UTF8.self).split(separator: "\n").map(String.init)
+    }
+    #endif
 
     @Test("An empty inner offer skips just that prefix and leaves no stale second pick")
     func skipsEmptyPrefix() throws {

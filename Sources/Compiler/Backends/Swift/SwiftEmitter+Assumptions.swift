@@ -19,9 +19,6 @@ extension SwiftEmitter {
         }
         var declarations = try configurationDeclarations(includeStoredConfiguration: false)
         declarations += try valueTypeDeclarations()
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
         let configured = !program.layout.parameters.isEmpty
         let parameterArgument = configured ? "configuration: Configuration" : ""
         // The loading initializer the macro declares in an extension takes each setting as the author's struct
@@ -29,7 +26,7 @@ extension SwiftEmitter {
         let load = configured ? "try Self(_swiftTLAAssuming: configuration)" : "Self(_swiftTLAAssuming: ())"
         let read = assumptions.map { "(\(String(reflecting: $0)), { _model.`\($0)` })" }.joined(separator: ", ")
         let names = assumptions.map { String(reflecting: $0) }.joined(separator: ", ")
-        declarations += try fragments.declarations("""
+        declarations += try nativeDeclarations("""
         public static func evaluateAssumptions(\(parameterArgument)) throws -> AssumptionEvaluation {
             let _model = \(load)
             return SwiftTLA._authoredAssumptions([\(read)])

@@ -282,6 +282,15 @@ where Members.Element: Hashable {
     Dictionary(members.map { ($0, start) }) { first, _ in first }
 }
 
+/// The value a restored start selects for one chosen field, or `nil` when no start is restored. A restored start that
+/// lacks the field is not a start of the model.
+@_documentation(visibility: internal)
+public func _restoredStart<Value>(_ saved: TLAStateProjection?, _ token: TLAStateProjection.Token) throws -> Value? {
+    guard let saved else { return nil }
+    guard let value = saved._restoringField(token, as: Value.self) else { throw GeneratedMachineError.invalidInitialState }
+    return value
+}
+
 /// Preserve the first occurrence of each member in an ordered offer.
 @_documentation(visibility: internal)
 public func _initialMembers<Value: Hashable>(_ values: [Value]) -> [Value] {

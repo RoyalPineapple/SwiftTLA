@@ -133,7 +133,7 @@ extension ModelExpansion {
                 linked: Set(held.filter(\.isLinked).map(\.handle)), targetBinding: targetBinding))
         }
         let arguments = settings.map { "\($0.name.text): \($0.name.text)" }
-        let forward = "self.init(" + (start.labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
+        let forward = StartArguments.forward(start.labels, arguments: arguments)
         // Moving defaults to backing slots suppresses Swift's ordinary memberwise initializer.
         // Preserve its omitted arguments in declaration order, without evaluating supplied fields.
         let memberwiseDefaults = needsExplicitStart ? Set<String>() : Set(initialized.map(\.name))
@@ -265,15 +265,18 @@ extension ModelExpansion {
 struct StartArguments {
     let members: Set<String>
     let choices: [String]
-    private let values: Set<String>
     var labels: [String] {
-        (members.isEmpty ? [] : ["_swiftTLAMembers"]) + choices.map { "_swiftTLAChoice_" + $0 }
+        (members.isEmpty ? [] : ["_swiftTLAMembers"]) + (choices.isEmpty ? [] : [Self.startLabel])
+            + choices.map { "_swiftTLAChoice_" + $0 }
     }
+
+    /// The checker's choices, which each `#anyOf` of a start asks for its value. Without them a start takes only a
+    /// selected value, and a public start that makes a choice traps as `#anyOf` always has.
+    static let startLabel = "_swiftTLAStart"
 
     init(_ stored: [Gate.StoredProperty], initializer: InitializerDeclSyntax?) {
         var initialized = Set<String>()
         var offers = Set<String>()
-        var beforeChoice = Set<String>()
         // Swift runs stored defaults before init. Only a choice inside init
         // can read fields that already have a value.
         for field in stored {
@@ -283,19 +286,11 @@ struct StartArguments {
         }
         for item in initializer?.body?.statements ?? [] {
             guard let (name, _, value) = Self.assignment(item) else { continue }
-            if value.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" {
-                beforeChoice = initialized
-                offers.insert(name)
-            }
+            if value.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" { offers.insert(name) }
             initialized.insert(name)
         }
         members = Set(stored.filter { $0.isMember && initialized.contains($0.name) }.map(\.name))
         choices = stored.map(\.name).filter(offers.contains)
-        // The macro can run before sibling declarations are bound. The emitter
-        // supplies only the values the checked choice domains actually needed.
-        values = Set(stored.filter {
-            !$0.setting && !$0.isMember && beforeChoice.contains($0.name) && !offers.contains($0.name)
-        }.map(\.name))
     }
 
     private static func assignment(_ item: CodeBlockItemSyntax) -> (String, ExprSyntax, ExprSyntax)? {
@@ -307,17 +302,28 @@ struct StartArguments {
     }
 
     static func forward(_ labels: [String], parameters: FunctionParameterListSyntax) -> String {
-        let arguments = parameters.map { parameter in
+        forward(labels, arguments: parameters.map { parameter in
             let label = parameter.firstName.text
             return (label == "_" ? "" : label + ": ") + (parameter.secondName ?? parameter.firstName).text
-        }
-        return "self.init(" + (labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
+        })
+    }
+
+    /// A public start enters the selecting initializer with nothing selected. That initializer throws only when a
+    /// choice finds no value, which a public start never reaches: its `#anyOf` traps first.
+    static func forward(_ labels: [String], arguments: [String]) -> String {
+        let call = "self.init(" + (labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
+        return labels.contains(startLabel) ? "try! " + call : call
+    }
+
+    /// `#anyOf(values)` in a start: the value the checker's choices select, or the selected value when it is one of
+    /// `values`.
+    private static func choice(_ macro: MacroExpansionExprSyntax, selected: String) -> String {
+        "try SwiftTLA._anyOf(\(macro.arguments.trimmedDescription), start: \(startLabel), selected: \(selected))"
     }
 
     private func selection(_ name: String) -> String? {
         if members.contains(name) { return "_swiftTLAMembers?._" + name }
         if choices.contains(name) { return "_swiftTLAChoice_" + name }
-        if values.contains(name) { return "_swiftTLAValue_" + name }
         return nil
     }
 
@@ -329,13 +335,17 @@ struct StartArguments {
         for field in fields where choices.contains(field.name.sourceIdentifierName) {
             inputs.append("_swiftTLAChoice_\(field.name.sourceIdentifierName): Swift.Optional<\(field.type)>")
         }
-        for field in fields where values.contains(field.name.sourceIdentifierName) {
-            inputs.append("_swiftTLAValue_\(field.name.sourceIdentifierName): Swift.Optional<\(field.type)> = nil")
-        }
+        if !choices.isEmpty { inputs.insert("\(Self.startLabel): SwiftTLA._InitialChoices?", at: members.isEmpty ? 0 : 1) }
         var body = initialized.map { field -> String in
             let fallback = "Self._swiftTLAStart_\(field.name)"
             let target = "self.\(field.backingName) = "
             guard var selected = selection(field.name) else { return target + fallback }
+            if choices.contains(field.name), let value = field.binding.initializer?.value {
+                let start = StartReads([:]).visit(value)
+                if let macro = start.as(MacroExpansionExprSyntax.self), macro.macroName.text == "anyOf" {
+                    return target + Self.choice(macro, selected: selected)
+                }
+            }
             if linked.contains(field.name) {
                 selected = "_swiftTLAMembers.map { .init($0._\(field.name), role: Self._swiftTLALink_\(field.name)) }"
             }
@@ -353,9 +363,11 @@ struct StartArguments {
                     continue
                 }
                 let field = target.as(DeclReferenceExprSyntax.self).map { "self." + $0.baseName.text } ?? target.trimmedDescription
-                let expression = value.as(MacroExpansionExprSyntax.self).flatMap {
-                    $0.macroName.text == "anyOf" ? ModelWord.anyOf.expression(of: $0) : nil
-                } ?? value
+                if let macro = value.as(MacroExpansionExprSyntax.self), macro.macroName.text == "anyOf" {
+                    body.append("\(field) = \(Self.choice(macro, selected: selected))")
+                    continue
+                }
+                let expression = value
                 body.append("""
                     if let _selected = \(selected) {
                         \(field) = _selected
@@ -369,6 +381,7 @@ struct StartArguments {
             body += settings.map(\.assignment)
         }
         let access = targetBinding ? "" : "private "
-        return "\(raw: access)init(\(raw: inputs.joined(separator: ", "))) { \(raw: body.joined(separator: "\n")) }"
+        let effects = choices.isEmpty ? "" : " throws"
+        return "\(raw: access)init(\(raw: inputs.joined(separator: ", ")))\(raw: effects) { \(raw: body.joined(separator: "\n")) }"
     }
 }

@@ -46,7 +46,7 @@ Claim quantifiers reach it only through 3 (temporal bindings without a domain me
    membership test of a supplied start and the family start map. Until then the renderer, `SwiftLowering` and the
    helper copies stay, reached only from starts.
 
-## Blocker: where a fault in a start is reported
+## Decided: a fault in a start traps (was the blocker)
 
 Today `initialStateSource` evaluates every `#anyOf` domain, and every start value a domain reads, as lowered IR with
 checked arithmetic, inside `_checkedInitialValue(at:projectingBefore:)`. A fault (overflow, division by zero, a
@@ -75,3 +75,10 @@ Plan once decided:
 - then delete `SwiftEmitter.expression` and everything only it reaches (most of `SwiftEmitter.swift`,
   `SwiftEmitter+Boolean.swift`, `SwiftLowering.swift`, `sharedHelperDeclarations`/`ownerWriterDeclarations`,
   `NativeExpressionFragments`, `IRExpr+DictionaryKeyChange.swift`).
+
+Done (1 Jan): the lead chose the trap. The plan above is in; the six test files check the trap in a child process
+(`#expect(processExitsWith: .failure)`), so a faulting start can never come out as a held check.
+`InitialBranchFailureTests` calls the runtime's `_checkedInitialValue` directly and stays as it was.
+`sharedHelperDeclarations`/`ownerWriterDeclarations` stay as two one-liners: they still emit the rank, conversion,
+formal-value and comparator helpers the state walk and the union code ask for, none of them an author expression.
+`NativeTypeDeclarations` still walks the IR's expressions to find the types to declare; that is the type slice's.
