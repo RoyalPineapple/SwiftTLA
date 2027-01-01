@@ -65,7 +65,7 @@ struct EnumEncodingTests {
                         self.init(rawValue: name)
                     }
                 }
-                private(set) var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+                private(set) var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.allCases.map { member in (member, 0) })
                 @Action mutating func choose(member: Member) { chosen[member] = 1 }
             }
             """, file: "Population.swift")

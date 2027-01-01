@@ -7,7 +7,7 @@ struct ComparisonOptionTests {
         @TLAModel struct Choice {
             enum Member: CaseIterable { case a, b }
             private(set) var chosen = false
-            @TLAName("MemberSymmetry") @Symmetry var group: Set<Member> { Set(Member.all) }
+            @TLAName("MemberSymmetry") @Symmetry var group: Set<Member> { Set(Member.allCases) }
             @TLAName("IsChosen") @StateView var observed: Bool { chosen }
             @Fair @Action mutating func choose() { chosen = true }
             @Fair(.each) @Action mutating func skip(urgent: Bool) {}
