@@ -16,6 +16,14 @@ extension SwiftEmitter {
     enum ProjectedField: Hashable {
         case authored(FieldID)
         case hidden(HiddenField)
+
+        /// The checked field it is, when it is one: the author's, or a process's.
+        var checkedField: FieldID? {
+            switch self {
+            case .authored(let id), .hidden(.process(let id)): id
+            case .hidden(.outputs): nil
+            }
+        }
     }
 
     /// The fields the state projects, in the order of the token table.
@@ -34,7 +42,7 @@ extension SwiftEmitter {
 
     /// The TLA+ name of projected field `field`, as the export names it. A holder keeps outputs the gate keeps no field
     /// for; they take the name the gate gives outputs.
-    private func formalName(of field: ProjectedField) -> String {
+    func formalName(of field: ProjectedField) -> String {
         switch field {
         case .authored(let id), .hidden(.process(let id)): model.formalName(of: id)
         case .hidden(.outputs):

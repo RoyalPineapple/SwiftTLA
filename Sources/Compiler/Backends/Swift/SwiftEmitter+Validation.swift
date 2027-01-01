@@ -74,9 +74,10 @@ extension SwiftEmitter {
     mutating func validationDeclarations() throws -> [DeclSyntax] {
         guard model.namespace else { return [] }
         let hasConfiguration = hasSettings
-        let projectionSlots = Dictionary(uniqueKeysWithValues: model.storedVariables.map(\.id).sorted {
-            model.formalName(of: $0).utf8.lexicographicallyPrecedes(model.formalName(of: $1).utf8)
-        }.enumerated().compactMap { entry in model.field(of: entry.element).map { ($0, entry.offset) } })
+        // A projection lists its entries by formal name, so a view reads a field at its place in that order.
+        let projectionSlots = Dictionary(uniqueKeysWithValues: projectedFields.sorted {
+            formalName(of: $0).utf8.lexicographicallyPrecedes(formalName(of: $1).utf8)
+        }.enumerated().compactMap { slot, field in field.checkedField.map { ($0, slot) } })
         var viewVisits: [String] = []
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
