@@ -11,48 +11,9 @@ import SwiftTLA
 /// The members are written from the declaration alone. A payload's type is read from the case's own constructor,
 /// through a generic function, because the extension is written outside the model and cannot name the model's other
 /// nested types. Equality and hashing are written case by case, as Swift would synthesize them (`identity`).
-public protocol VariantValueExpansion: ExtensionMacro, MemberMacro {}
+public protocol VariantValueExpansion: ExtensionMacro {}
 
 extension VariantValueExpansion {
-    /// Generates a symbolic constructor for each case with a payload. Given typed expressions `manager` and `ballot`,
-    /// `Message.prepare(ins: manager, bal: ballot)` produces an `Expr<Message>` with that case's tag and payload fields.
-    public static func expansion(
-        of node: AttributeSyntax,
-        providingMembersOf declaration: some DeclGroupSyntax,
-        conformingTo _: [TypeSyntax],
-        in context: some MacroExpansionContext
-    ) throws -> [DeclSyntax] {
-        guard let variant = declaration.as(EnumDeclSyntax.self) else { return [] }
-        let bounds = ReceiverValueRequirements(variant, context: context)
-        let access = variantAccessPrefix(variant, in: context)
-        let tagField = String(reflecting: VariantValueMembers.tagFieldName(variant))
-        return VariantValueMembers.taggedElements(variant).compactMap { element, tag -> DeclSyntax? in
-            let parameters = Array(element.parameterClause?.parameters ?? [])
-            guard !parameters.isEmpty else { return nil }
-            let labels = VariantValueMembers.labels(parameters)
-            let spelled = parameters.enumerated().map { index, parameter in
-                let label = labels.isEmpty ? "_" : "`\(labels[index])`"
-                return "\(label) _payload\(index): some SwiftTLA.TypedExpression<\(bounds.expressionType(parameter.type.trimmedDescription))>"
-            }
-            var fields = [".init(name: \(tagField), value: .value(.string(\(String(reflecting: tag)))))"]
-            if labels.isEmpty {
-                let values = parameters.indices.map { "_payload\($0).stateExpr" }.joined(separator: ", ")
-                fields.append(".init(name: \(String(reflecting: CompiledVariantCase.valuesField)), value: .tupleLiteral([\(values)]))")
-            } else {
-                fields += labels.enumerated().map { index, label in
-                    ".init(name: \(String(reflecting: label)), value: _payload\(index).stateExpr)"
-                }
-            }
-            let arguments = spelled.joined(separator: ", ")
-            return """
-            @_disfavoredOverload
-            \(raw: access)static func `\(raw: element.name.text)`(\(raw: arguments)) -> SwiftTLA.Expr<Self>\(raw: bounds.clause) {
-                SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [\(raw: fields.joined(separator: ", "))])))
-            }
-            """
-        }
-    }
-
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,
