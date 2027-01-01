@@ -29,15 +29,9 @@ extension SwiftEmitter {
         return index
     }
 
-    /// One family member indexes every per-process field. A position can
-    /// store its enum key by raw value while a result map uses the enum itself.
-    func processKey(_ binding: BinderID?, for field: VariableID) throws -> String? {
-        guard let binding else { return nil }
-        guard let type = program.bindingTypes[binding],
-              case .dictionary(let key, _)? = program.variableTypes[field] else {
-            throw unsupported("a process field without its family key")
-        }
-        return try projected(binder(binding), from: type, to: key)
+    /// One family member indexes every per-process field: each is keyed by the family's own member type.
+    func processKey(_ binding: BinderID?) -> String? {
+        binding.map(binder)
     }
 
     /// The saved locals and waiting flag of a process, by checked field.
@@ -75,8 +69,8 @@ extension SwiftEmitter {
             switch operation {
             case .dictValue:
                 let key: String
-                if case .field(let field) = operands[0].kind, let slot = slots[field] {
-                    key = try processKey(binding, for: slot) ?? parts[1]
+                if case .field(let field) = operands[0].kind, slots[field] != nil {
+                    key = processKey(binding) ?? parts[1]
                 } else {
                     key = parts[1]
                 }
@@ -128,7 +122,7 @@ extension SwiftEmitter {
         let binding = action.bindings.first
         func value(_ id: VariableID) throws -> String {
             let whole = try stateValue(id)
-            return try processKey(binding?.binder, for: id).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(whole)))" } ?? whole
+            return processKey(binding?.binder).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(whole)))" } ?? whole
         }
         let slots = try processSlots(plan)
         var waits: [String] = []
@@ -276,7 +270,7 @@ extension SwiftEmitter {
         func write(_ field: FieldID, _ value: String) throws -> String {
             written.insert(field)
             let name = try slot(field, before: false)
-            let key = try slots[field].flatMap { try processKey(binding, for: $0) }
+            let key = slots[field].flatMap { _ in processKey(binding) }
             return key.map { "\(name) = SwiftTLA._nativeFunctionUpdated(\(name), at: \($0), to: \(value))" }
                 ?? "\(name) = \(value)"
         }
@@ -393,7 +387,7 @@ extension SwiftEmitter {
         var opening = entry
         if let invocation = call.call, !receiving, let waiting = slots[invocation.waiting] {
             let value = try initial(waiting)
-            let pending = try processKey(binding, for: waiting).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(value)))" } ?? value
+            let pending = processKey(binding).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(value)))" } ?? value
             opening = """
                 guard !\(pending) else {
                     \(storage == nil ? "_cursor" : "_choices")?.refusals?.record("The process is waiting for an answer")
@@ -432,18 +426,15 @@ extension SwiftEmitter {
             let binding = program[model.processTurnActions[0][index].compiledAction].bindings.first?.binder
             var family = "guard address.family == nil else { throw SwiftTLA.TransitionEffectError.invalidRequest }"
             if let binding {
-                guard let type = program.bindingTypes[binding] else {
-                    throw unsupported("a linked process without its family type")
-                }
                 let name = binder(binding)
                 family = """
                 guard let _family = address.family,
-                      let \(name) = \(try swiftType(type))(formalValue: _family), \(name).tlaValue == _family
+                      let \(name) = \(try familyType(of: 0))(formalValue: _family), \(name).tlaValue == _family
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 """
             }
             let position = "_model._swiftTLAPosition" + suffix + (binding.map { "[\(binder($0))]" } ?? "")
-            let waitingKey = try processKey(binding, for: waiting.id)
+            let waitingKey = processKey(binding)
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
             var kept: [VariableID: String] = [:]
             if let slots = process.procedureSlots {

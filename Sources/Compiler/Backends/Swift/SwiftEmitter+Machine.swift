@@ -5,6 +5,8 @@ import SwiftParser
 import SwiftTLA
 import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
+import enum SwiftTLACheckedModel.ModelType
+import struct SwiftTLACheckedModel.Name
 
 extension SwiftEmitter {
     private var hasReplies: Bool {
@@ -84,9 +86,13 @@ extension SwiftEmitter {
         \(storage?.snapshot ?? "")
         \(binding)
         """)
-        declarations += try structuralIdentityMembers(fields: hiddenVariables.map {
-            (name: variable($0.id), type: program.variableTypes[$0.id]!)
-        }, cases: [], includingPublicState: true)
+        // The fields kept beside the author's state (where each process stands, its kept values, the waiting flag, the
+        // arriving outputs) hold the author's values and the library's: their Swift equality is their identity.
+        let hiddenIdentity = hiddenVariables.map { field -> (path: String, comparison: IdentityMembers.Comparison) in
+            let name = variable(field.id)
+            return (name.hasPrefix("`") ? name : "`" + name + "`", .swift)
+        }
+        declarations += IdentityMembers.members(IdentityMembers.structBodies(publicIdentity + hiddenIdentity))
         if let storage { declarations += try nativeDeclarations(storage.factory) }
         declarations += try nativeDeclarations("""
         public func describeForReport(_ snapshot: Self) -> \(nativeStringType) { snapshot._nativeReportFields }
@@ -224,8 +230,8 @@ extension SwiftEmitter {
             }
             // Only a blocked binding needs to ask where the process stands here.
             // On admission its normal step already applies this same guard.
-            let current = try counter(of: place.process).map { pc in
-                let key = try processKey(action.bindings.first?.binder, for: pc.id)
+            let current = counter(of: place.process).map { pc in
+                let key = processKey(action.bindings.first?.binder)
                 return turnPosition("self." + variable(pc.id), key: key, at: position(place.index, of: place.process))
             }
             let name = action.swiftIdentifier
@@ -582,10 +588,9 @@ extension SwiftEmitter {
 
     func addStructuralIdentity(
         to declarations: inout [DeclSyntax], fields: [(name: String, type: CompiledValueType)] = [],
-        cases: [(name: String, types: [CompiledValueType])] = [], includingPublicState: Bool = false
+        cases: [(name: String, types: [CompiledValueType])] = []
     ) throws {
-        let identity = try structuralIdentityMembers(fields: fields, cases: cases,
-            includingPublicState: includingPublicState)
+        let identity = try structuralIdentityMembers(fields: fields, cases: cases)
         guard !identity.isEmpty else { return }
         let first = declarations.first
         guard var block = first?.as(StructDeclSyntax.self)?.memberBlock
@@ -622,20 +627,17 @@ extension SwiftEmitter {
 
     private func structuralIdentityMembers(
         fields: [(name: String, type: CompiledValueType)],
-        cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool
+        cases: [(name: String, types: [CompiledValueType])]
     ) throws -> [DeclSyntax] {
         guard fields.contains(where: { program.enums.hasAliasedCases($0.type) })
-                || cases.contains(where: { $0.types.contains(where: program.enums.hasAliasedCases) })
-                || includingPublicState else { return [] }
-        let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
-            includingPublicState: includingPublicState)
+                || cases.contains(where: { $0.types.contains(where: program.enums.hasAliasedCases) }) else { return [] }
+        let bodies = try structuralIdentityBodies(fields: fields, cases: cases)
         return IdentityMembers.members(bodies)
     }
 
     private func structuralIdentityBodies(
         fields: [(name: String, type: CompiledValueType)],
-        cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool,
-        value: CompiledValueType? = nil
+        cases: [(name: String, types: [CompiledValueType])], value: CompiledValueType? = nil
     ) throws -> (equality: String, hashing: String) {
         let hasherType = "SwiftTLA._NativeMachineOperations.StateHasher"
         var types: [CompiledValueType] = []
@@ -667,8 +669,7 @@ extension SwiftEmitter {
                 .init(equal: { equal(type, $0, $1) }, hash: { hash(type, $0, into: "hasher") })
             }
             if cases.isEmpty {
-                let state = includingPublicState ? publicIdentity : []
-                (equality, hashing) = IdentityMembers.structBodies(state + fields.map { (member($0.name), typed($0.type)) })
+                (equality, hashing) = IdentityMembers.structBodies(fields.map { (member($0.name), typed($0.type)) })
             } else {
                 (equality, hashing) = IdentityMembers.enumBodies(cases.map { ($0.name, $0.types.map(typed)) })
             }
@@ -867,7 +868,7 @@ extension SwiftEmitter {
                 declarations += try nativeDeclarations("\(access(element))typealias _SetIdentity\(index) = \(try identityEmitter.swiftType(element))")
                 continue
             }
-            let bodies = try identityEmitter.structuralIdentityBodies(fields: [], cases: [], includingPublicState: false, value: element)
+            let bodies = try identityEmitter.structuralIdentityBodies(fields: [], cases: [], value: element)
             let exposed = publicTypes.contains(element)
             let typeAccess = access(element)
             let memberAccess = exposed ? "public " : ""
@@ -952,26 +953,13 @@ extension SwiftEmitter {
     }
 
     func actionDeclarations() throws -> [DeclSyntax] {
-        var identityCases: [(name: String, types: [CompiledValueType])] = []
-        let cases = try model.api.actions.map { api in
-            let bindings = api.bindings.filter(\.isPublic)
-            identityCases.append((name: api.swiftIdentifier,
-                types: bindings.map { program.bindingTypes[$0.binder]! }))
-            let parameters = try bindings.map { binding in
-                "\(binding.declarationPrefix)\(try swiftType(program.bindingTypes[binding.binder]!))"
-            }.joined(separator: ", ")
-            return "case \(api.swiftIdentifier)" + (parameters.isEmpty ? "" : "(\(parameters))")
-        }.joined(separator: "\n")
         if let action = model.authoredHeader?.actions {
             return action == "Action" ? [] : try nativeDeclarations("public typealias Action = \(action)")
         }
-        var declarations = try nativeDeclarations("""
-        public enum Action: Hashable, Sendable {
-            \(cases)
-        }
-        """)
-        try addStructuralIdentity(to: &declarations, cases: identityCases)
-        return declarations
+        // A model without its own machine (the own part of a model whose only steps are `@Outputs` methods) takes no
+        // input of its own.
+        guard model.api.actions.isEmpty else { throw unsupported("an input of a model without its own steps") }
+        return try nativeDeclarations("public enum Action: Hashable, Sendable {}")
     }
 
     func restoredFields(_ fields: String) -> String {
@@ -1161,10 +1149,11 @@ extension SwiftEmitter {
             let bindings = try program.layout.variables.enumerated().compactMap { index, variable -> String? in
                 guard visible.contains(variable.id) else { return nil }
                 let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
-                let type = try swiftType(program.variableTypes[variable.id]!)
+                let type = try stateFieldType(named: variable.declaration.name).swift
                 return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
-            let state = executionPublicState { "_decoded\($0.ordinal)" }
+            // Each field is restored as the author's own type: the struct takes it as it is.
+            let state = restoredFields(model.api.variables.map { "\($0.argumentLabel): _decoded\($0.id.ordinal)" }.joined(separator: ", "))
             let select = "try Self(validating: \(state)\(selectedSettings))"
             let restore = hasControls ? """
                 let _initial = \(select)
@@ -1264,8 +1253,11 @@ extension SwiftEmitter {
             if method.sentByHolder.contains(index) {
                 // Only the holder calls the action, with a value it computed: the model alone tries none, and the
                 // holder's value is the author's argument, never refused for not being one of some values.
-                let element = program.bindingTypes[binding.binder]!
-                return AuthoredDomain(parameter: parameter, values: "([] as [\(try swiftType(element))])", membership: nil, readsModel: false)
+                guard method.parameterTypes.indices.contains(index) else {
+                    throw unsupported("a parameter of '\(name)' without the Swift type its author wrote")
+                }
+                return AuthoredDomain(parameter: parameter, values: "([] as [\(method.parameterTypes[index])])",
+                    membership: nil, readsModel: false)
             }
             switch method.domains[index].domain {
             case .copyID(let type):
@@ -1282,7 +1274,7 @@ extension SwiftEmitter {
         }
         // A Bool or a finite enum ranges over every value of its type, which the compiler knows: one generated domain
         // (`finiteDomainDeclarations`) that every use reads.
-        guard try finiteDomain(binding) != nil else {
+        guard let type = try? finiteParameterType(method, index: index), finiteDomain(type) != nil else {
             throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
         }
         let values = "\(admissionOwner).\(finiteDomainName(name, index: index))"
@@ -1297,22 +1289,53 @@ extension SwiftEmitter {
         "_domain_\(method.filter { $0 != "`" })_\(index)"
     }
 
-    /// Every value of a Bool or finite enum parameter written without `@In`, in the canonical order of
-    /// `SwiftTLA._authoredDomain`, or nil for a parameter with an `@In` domain or of another type.
-    func finiteDomain(_ binding: CompiledActionBinding) throws -> String? {
-        let members: [CompiledValue]
-        if let literal = binding.literalMembers {
-            members = literal
-        } else if case .value(.set(let values)) = binding.domain.operation {
-            // An inferred finite enum domain is a formal set. Render its members in the same canonical
-            // order _authoredDomain uses at runtime, independently of Swift's randomized Set iteration.
-            members = values.sorted()
-        } else {
-            return nil
+    /// Every value of a Bool or payloadless enum parameter written without `@In`, in the canonical order of
+    /// `SwiftTLA._authoredDomain`, or nil for a parameter of another type.
+    func finiteDomain(_ type: EmitterType) -> String? {
+        let members: [String]
+        switch type.model {
+        case .bool: members = ["false", "true"]
+        case .enumeration(let declared) where !declared.isUnion && declared.cases.allSatisfy(\.fields.isEmpty):
+            members = declared.cases.map { "\(type.swift).`\(Name.unescaped($0.name))`" }
+        default: return nil
         }
-        let element = program.bindingTypes[binding.binder]!
-        return "SwiftTLA._authoredDomain([\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
-            + " as [\(try swiftType(element))])"
+        return "SwiftTLA._authoredDomain([\(members.joined(separator: ", "))] as [\(type.swift)])"
+    }
+
+    /// The Swift type the author wrote for `binder` of `action`: its `@Action` method's parameter, or the member type
+    /// of a process family whose turn it is.
+    func authoredBindingType(_ binder: BinderID, of action: CompiledAction) throws -> String {
+        guard let method = authoredMethod(of: action.id), let index = action.bindings.firstIndex(where: { $0.binder == binder }) else {
+            throw unsupported("a parameter of '\(action.renderedName)' without the Swift type its author wrote")
+        }
+        if let turn = method.turn {
+            guard index == 0 else { throw unsupported("a parameter of turn '\(method.name)' that is not the process identifier") }
+            return try familyType(of: turn.process)
+        }
+        return try authoredParameterTypes(method.name, count: action.bindings.count)[index]
+    }
+
+    /// The checked type of `binder` of `action`.
+    func checkedBindingType(_ binder: BinderID, of action: CompiledAction) throws -> ModelType {
+        guard let method = authoredMethod(of: action.id), let index = action.bindings.firstIndex(where: { $0.binder == binder }) else {
+            throw unsupported("a parameter of '\(action.renderedName)' without its checked type")
+        }
+        return try finiteParameterType(method, index: index).model
+    }
+
+    /// Parameter `index` of the author's method: an `@Action`'s, or a process family's member.
+    private func finiteParameterType(_ method: MacroCompilation.Method, index: Int) throws -> EmitterType {
+        if let turn = method.turn {
+            guard index == 0, let family = authoredProcesses[turn.process].family else {
+                throw unsupported("a parameter of turn '\(method.name)' that is not the process identifier")
+            }
+            return EmitterType(family.type, authored: try familyType(of: turn.process))
+        }
+        guard let action = model.surface.authoredStruct?.actions[method.name],
+              action.parameterModelTypes.indices.contains(index), action.parameterTypes.indices.contains(index) else {
+            throw unsupported("a parameter of '\(method.name)' without its checked type")
+        }
+        return EmitterType(action.parameterModelTypes[index], authored: action.parameterTypes[index])
     }
 
     /// The one domain of each finite parameter written without `@In`, which guarding a sent action, guarding it in
@@ -1321,25 +1344,22 @@ extension SwiftEmitter {
     func finiteDomainDeclarations() throws -> [DeclSyntax] {
         guard let authored = model.surface.authoredStruct else { return [] }
         var declarations: [String] = []
+        func declare(_ method: MacroCompilation.Method, index: Int) throws {
+            let type = try finiteParameterType(method, index: index)
+            guard let values = finiteDomain(type) else { return }
+            let name = finiteDomainName(method.name, index: index)
+            declarations.append(checked.keyParameters.isEmpty
+                ? "static let \(name): [\(type.swift)] = \(values)"
+                : "static var \(name): [\(type.swift)] { \(values) }")
+        }
         for action in program.behavior.actions {
             guard let method = authoredMethod(of: action.id) else { continue }
-            if method.turn == nil {
+            if let turn = method.turn {
+                guard authored.processes[turn.process].family?.domain == .wholeType, !action.bindings.isEmpty else { continue }
+                try declare(method, index: 0)
+            } else {
                 guard let domains = authored.actions[method.name]?.domains, domains.count == action.bindings.count else { continue }
-                for (index, binding) in action.bindings.enumerated() where domains[index].domain == nil {
-                    guard let values = try finiteDomain(binding) else { continue }
-                    let type = try swiftType(program.bindingTypes[binding.binder]!)
-                    let name = finiteDomainName(method.name, index: index)
-                    declarations.append(program.typeParameters.isEmpty
-                        ? "static let \(name): [\(type)] = \(values)"
-                        : "static var \(name): [\(type)] { \(values) }")
-                }
-            } else if let turn = method.turn, let family = authored.processes[turn.process].family, family.domain == .wholeType,
-                      let binding = action.bindings.first, let values = try finiteDomain(binding) {
-                let type = try swiftType(program.bindingTypes[binding.binder]!)
-                let name = finiteDomainName(method.name, index: 0)
-                declarations.append(program.typeParameters.isEmpty
-                    ? "static let \(name): [\(type)] = \(values)"
-                    : "static var \(name): [\(type)] { \(values) }")
+                for index in domains.indices where domains[index].domain == nil { try declare(method, index: index) }
             }
         }
         return try nativeDeclarations(Array(Set(declarations)).sorted().joined(separator: "\n"))
@@ -1355,7 +1375,7 @@ extension SwiftEmitter {
                 throw unsupported("enabledness of an action without a native binding")
             }
             let unary = action.bindings.count == 1
-            let selectionParameter = try unary ? ", for selected: \(swiftType(program.bindingTypes[action.bindings[0].binder]!))? = nil" : ""
+            let selectionParameter = try unary ? ", for selected: \(authoredBindingType(action.bindings[0].binder, of: action))? = nil" : ""
             var loops = ""
             var closing = ""
             var arguments: [String] = []
@@ -1413,19 +1433,9 @@ extension SwiftEmitter {
         guard let authored = model.surface.authoredStruct else { return ([], []) }
         var positions: [String] = []
         // `position` in the author's struct reads where each process stands in this state.
-        for (ordinal, process) in authored.processes.enumerated() {
+        for ordinal in authored.processes.indices {
             guard let counter = counter(of: ordinal) else { continue }
-            let slot = variable(counter.id)
-            // The machine keeps the author's `Position`. A family keyed by another value than its member is rekeyed
-            // with the same conversion from a member to the stored key that a turn uses.
-            var value = slot
-            if process.family != nil, let turn = process.turns.first,
-               let action = emittedActions.first(where: { $0.declaration.name == turn.action }),
-               let binding = action.bindings.first?.binder,
-               let read = try processKey(binding, for: counter.id), read != binder(binding) {
-                value = "SwiftTLA._authoredPositions(\(slot), { $0 }, key: { \(binder(binding)) in \(read) })"
-            }
-            positions.append("\(receiver)._swiftTLAPosition\(positionSuffix(of: ordinal)) = \(value)")
+            positions.append("\(receiver)._swiftTLAPosition\(positionSuffix(of: ordinal)) = \(variable(counter.id))")
         }
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "\(receiver).\(localPath)\($0.property) = \(variable($0.variable))" }
@@ -1507,7 +1517,7 @@ extension SwiftEmitter {
             let slot = variable.declaration.origin == .compiler ? slots[variable.declaration.name] : nil
             guard isStack || slot != nil, let stored = program.variableTypes[variable.id] else { continue }
             var type = stored
-            let entry = try processKey(binding, for: variable.id)
+            let entry = processKey(binding)
             if entry != nil, case .dictionary(_, let element) = stored { type = element }
             func value(_ frames: [ProcedureFrame]) throws -> String {
                 if isStack {
@@ -1635,7 +1645,7 @@ extension SwiftEmitter {
                         throw unsupported("a process turn without its checked family binding")
                     }
                     let binding = action.bindings.first?.binder
-                    let key = try processKey(binding, for: counter.id)
+                    let key = processKey(binding)
                     entry = """
                         guard \(turnPosition(slot, key: key, at: here)) else {
                             _cursor?.refusals?.record("The process is not at this step")
@@ -1712,7 +1722,7 @@ extension SwiftEmitter {
 
     mutating func successorFunction(_ action: CompiledAction, configurationParameters: String, configurationArguments: String) throws -> DeclSyntax {
         let parameters = try action.bindings.map { binding in
-            "\(binder(binding.binder)): \(try swiftType(program.bindingTypes[binding.binder]!))"
+            "\(binder(binding.binder)): \(try authoredBindingType(binding.binder, of: action))"
         }.joined(separator: ", ")
         guard let body = try authoredStepBody(action, configurationArguments: configurationArguments) else {
             throw unsupported("action '\(action.renderedName)' without an authored method")
@@ -1774,17 +1784,17 @@ extension SwiftEmitter {
             for binding in action.bindings {
                 let apiBinding = api[binding.binder]
                 let name = binder(binding.binder)
-                let type = program.bindingTypes[binding.binder]!
                 if apiBinding.isPublic {
                     pattern.append("\(apiBinding.argumentPrefix)let \(name)")
                     actionArguments.append("\(apiBinding.argumentPrefix)\(name)")
-                    if model.directOwner, case .parameter(let parameter) = type,
-                       CompiledValueType.memberIDModel(parameter: parameter) != nil {
+                    if model.directOwner, case .identifier = try checkedBindingType(binding.binder, of: action) {
                         recordedArguments.append("\(apiBinding.argumentPrefix)try call._recordedMemberID(\(formalArguments.count), pools: pools)")
                     } else {
                         recordedArguments.append("\(apiBinding.argumentPrefix)try call._recordedArgument(\(formalArguments.count))")
                     }
-                    formalArguments.append(try formalValue(name, type: type))
+                    // The argument is the author's value: it is written by its checked type.
+                    let checkedType = try checkedBindingType(binding.binder, of: action)
+                    formalArguments.append("try SwiftTLA._nativeFormalArgument(\(name), \(formalWrite(checkedType)))")
                     // The author's struct holds the state: the domain is the author's expression evaluated on it, in the
                     // order the machine offers values, and a sent argument is a member when the values contain it.
                     let authored = try authoredDomain(binding, of: action, loaded: "_model")
@@ -1808,7 +1818,7 @@ extension SwiftEmitter {
                     guard let members = binding.literalMembers, members.count == 1, let value = members.first else {
                         throw unsupported("a hidden action argument requires a literal singleton domain")
                     }
-                    invocation.append("\(name): \(try literal(value, as: type))")
+                    invocation.append("\(name): \(try literal(value, as: program.bindingTypes[binding.binder]!))")
                     formalArguments.append(try formalLiteral(value))
                 }
             }

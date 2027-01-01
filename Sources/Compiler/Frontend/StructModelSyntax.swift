@@ -132,7 +132,8 @@ package struct StructModelSyntax {
                     }
                     return (name, parameter.isMemberID ? .copyID(parameter.type.trimmedDescription) : nil)
                 }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription,
-                parameterTypes: action.parameters.map(\.type.trimmedDescription)))
+                parameterTypes: action.parameters.map(\.type.trimmedDescription),
+                parameterModelTypes: checked?.parameters.map(\.type) ?? []))
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))
@@ -169,6 +170,10 @@ package struct StructModelSyntax {
         facts.hasPreferredStart = !preferredStart.isEmpty
         facts.emptyValues = InPlaceStepSyntax.emptyValues(of: stateFields)
         facts.isGeneric = model.genericParameterClause != nil
+        facts.stateTypes = Dictionary(state.compactMap { field in
+            field.binding.typeAnnotation.map { (field.name, $0.type.trimmedDescription) }
+        }) { first, _ in first }
+        facts.processFamilyTypes = processes.map { $0.parameter?.type.trimmedDescription }
         facts.constraints = claimNames(.constraint)
         facts.actionConstraints = claimNames(.actionConstraint)
         facts.assumptions = claimNames(.assumption).map(\.swiftName)

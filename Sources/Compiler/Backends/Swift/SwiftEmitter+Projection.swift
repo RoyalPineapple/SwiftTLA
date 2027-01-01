@@ -26,7 +26,7 @@ extension SwiftEmitter {
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
         }.joined(separator: ", ")
         // Generic declarations compute the table because they cannot store a static property.
-        let table = DeclSyntax(stringLiteral: program.typeParameters.isEmpty ? """
+        let table = DeclSyntax(stringLiteral: checked.keyParameters.isEmpty ? """
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [\(tokens)]
         """ : """
         private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }
@@ -47,7 +47,7 @@ extension SwiftEmitter {
                 (property: property, type: try checkedStateField(named: variable.declaration.name).type)
             }
             var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
-                : try authored.map { formalWrite($0.type) } ?? formalVisit(field.type)
+                : try authored.map { formalWrite($0.type) } ?? processFieldWrite(field.id) ?? formalVisit(field.type)
             if let authored {
                 calls.append(member
                     ? "try visitor.field(\(token), { model in model.\(authored.property) }, \(write))"

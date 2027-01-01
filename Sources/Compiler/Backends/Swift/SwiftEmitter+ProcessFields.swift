@@ -89,10 +89,58 @@ extension SwiftEmitter {
         case .waiting: value = nativeBoolType
         }
         guard authoredProcesses[field.process].family != nil else { return value }
-        guard case .dictionary(let key, _)? = program.variableTypes[id] else {
-            throw unsupported("a process family field without its member key")
+        return "[\(try familyType(of: field.process)): \(value)]"
+    }
+
+    /// The member type of process family `ordinal`, as its function's parameter is written.
+    func familyType(of ordinal: Int) throws -> String {
+        guard let spelled = model.surface.authoredStruct?.processFamilyTypes[ordinal] else {
+            throw unsupported("a process family without its member type")
         }
-        return "[\(try swiftType(key)): \(value)]"
+        return spelled
+    }
+
+    /// The closure that writes the formal value of a field the machine keeps for a process, from its plan: a position is
+    /// the label of the author's `Position`, a loop counter an integer, a value from a step the sequence of at most one
+    /// value, the waiting flag a Boolean; a family's field is a function of its member. `nil` for any other field.
+    func processFieldWrite(_ id: VariableID) throws -> String? {
+        guard let field = processFields[id] else { return nil }
+        let one: String
+        switch field {
+        case .position: one = "{ position, out in try out.string(position.rawValue) }"
+        case .kept(_, let local):
+            if local.start != nil {
+                one = formalWrite(.int)
+            } else {
+                // Until the step that gives it, the value is kept as a sequence of at most one value.
+                guard case .optional(let wrapped) = local.type else { return nil }
+                one = formalWrite(.array(wrapped))
+            }
+        case .waiting: one = formalWrite(.bool)
+        }
+        guard let family = authoredProcesses[field.process].family else { return one }
+        return "{ value, out in \(memberFunction(of: family.type, "value", into: "out", value: one)) }"
+    }
+
+    /// Writes `entries`, a map from each member of a process family, as the export writes a function on `key`: a
+    /// sequence or function on integers, a record on strings, otherwise a mapping.
+    private func memberFunction(of key: ModelType, _ entries: String, into out: String, value: String) -> String {
+        switch key {
+        case .int: return "try \(out).integerFunction(\(entries), value: \(value))"
+        case .string: return "try \(out).stringFunction(\(entries), key: { $0 }, value: \(value))"
+        case .enumeration(let declared) where !declared.tagged && !declared.isUnion
+            && declared.cases.allSatisfy({ $0.encoding == .string && $0.fields.isEmpty }):
+            let cases = declared.cases.map { "case .`\(Name.unescaped($0.name))`: \(String(reflecting: $0.text))" }
+            return """
+            try \(out).stringFunction(\(entries), key: { member in
+                switch member {
+                \(cases.joined(separator: "\n"))
+                }
+            }, value: \(value))
+            """
+        default:
+            return "try \(out).function(\(entries), key: { member, key in try key.projected(member.tlaValue) }, value: \(value))"
+        }
     }
 
     /// The Swift type of a field the machine keeps beside the author's State.

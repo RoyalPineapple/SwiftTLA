@@ -111,7 +111,7 @@ extension SwiftBackend {
                     }
                     // Projection copies the Swift value itself. Its formal storage can differ, e.g. TotalMap.
                     let type = try property.binding.typeAnnotation?.type.trimmedDescription
-                        ?? emitter.swiftType(own.program.variableTypes[variable.id]!)
+                        ?? emitter.stateFieldType(named: name).swift
                     fields.append((name, type, "_model.\(variable.swiftIdentifier)"))
                     argumentsByField[name] = "_state.\(variable.swiftIdentifier)"
                     loads.append("self.`\(property.backingName)` = _state.\(variable.swiftIdentifier)")

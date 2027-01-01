@@ -30,10 +30,12 @@ extension SwiftEmitter {
             throw unsupported("a temporal claim whose parameters are not its domains")
         }
         var values: [String] = []
-        for (index, binding) in property.bindings.enumerated() {
+        for index in property.bindings.indices {
             if let function = domains?[index] {
                 values.append("self.\(function)()")
-            } else if let finite = try finiteDomain(binding) {
+            } else if let parameters = checked.temporals.first(where: { $0.name.unescapedSwift == Name.unescaped(name) })?.parameters,
+                      parameters.indices.contains(index),
+                      let finite = finiteDomain(EmitterType(parameters[index].type, authored: nil)) {
                 // A Bool or enum parameter written without `@In` ranges over every value of its type.
                 values.append(finite)
             } else {
