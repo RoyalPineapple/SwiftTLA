@@ -1174,7 +1174,7 @@ extension SwiftEmitter {
                 switch entry.initialization {
                 case .value:
                     // A process starts where its plan enters, with its kept values at their starts.
-                    guard let start = try processFieldStart(id, loaded: stored) else {
+                    guard let start = try processFieldStart(id, loaded: stored) ?? procedureStart(id, loaded: stored) else {
                         throw unsupported("a hidden field with a start that no process plan gives")
                     }
                     code += "let \(variable(id)): \(type) = \(read)) { \(start) }\n"
