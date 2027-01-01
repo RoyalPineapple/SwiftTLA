@@ -178,7 +178,7 @@ struct PrimitiveTypeOwnershipTests {
         let identifiesQualifier = diagnostic.contains("swift") && ownershipTerms.contains(where: diagnostic.contains)
         // The gate refuses the aliases that make `Swift.Int` name something else: the `Swift` alias, or the lookalike
         // that takes a standard name, whichever it reads first.
-        let refusesLookalike = diagnostic.contains("changes what a standard name means") && spelling.contains("typealias ")
+        let refusesLookalike = diagnostic.contains("`typealias int` changes what a standard name means")
         #expect(refusesLookalike || identifiesQualifier && (spelling.contains(type) || spelling.contains("typealias Swift")),
                 "Expected a diagnostic about the authored \(type) owner. Received: \(message)")
     }
