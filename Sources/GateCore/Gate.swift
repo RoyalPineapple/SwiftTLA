@@ -737,8 +737,9 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 struct Refusal: Error {
     let reason: Reason
     let span: SourceSpan
-    /// Whether a sibling declaration can affect this refusal.
-    enum Evidence { case unresolved, missingName, targetName, writeOrder }
+    /// Whether a sibling declaration can affect this refusal. No sibling changes a `local` refusal: it is about what the
+    /// model itself declares, such as a label's spelling or a domain that reads the model's own state.
+    enum Evidence { case unresolved, missingName, targetName, writeOrder, local }
     var evidence: Evidence = .unresolved
 
     init(_ reason: Reason, span: SourceSpan, evidence: Evidence = .unresolved) {

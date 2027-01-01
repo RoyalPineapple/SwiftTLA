@@ -86,6 +86,8 @@ package enum GateRule: String, Sendable, CaseIterable {
     case genericHelperCycle = "generic-helper-cycle"
     case lastOutputsOutsideInvariant = "last-outputs-outside-invariant"
     case unorderedFirst = "unordered-first"
+    case unionAlternatives = "union-alternatives"
+    case finiteValuesList = "finite-values-list"
 }
 
 extension Refusal {

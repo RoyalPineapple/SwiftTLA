@@ -21,7 +21,10 @@ struct ConfiguredProcessExportTests {
 
     @Test("configured process visits initialize state for every member and update only the acting member")
     func visitedGraph() throws {
-        let checked = try CheckedTurn(model: RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift").checked
+        // The gate's checked model, read without exporting it: the export needs the configured members to split the
+        // conditional temporal properties, and the state's shape doesn't.
+        let file = testSourceFile("../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift")
+        let checked = try checkedModel(source: String(contentsOf: file, encoding: .utf8), declaration: "RecurringPopulation")
         let visited = try #require(checked.fields.first { ($0.name.tla ?? $0.name.swift) == "visited" })
         #expect(visited.type == .dictionary(.int, .bool))
 

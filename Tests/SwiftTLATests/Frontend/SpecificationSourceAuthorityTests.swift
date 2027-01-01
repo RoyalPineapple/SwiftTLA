@@ -35,10 +35,12 @@ struct SpecificationSourceAuthorityTests {
 
     @Test("conditional branches retain the declared union instead of narrowing to one alternative", arguments: [false, true])
     func conditionalUnionContext(_ reverse: Bool) throws {
-        let branches = reverse ? "true ? value : Value.first(1)" : "true ? Value.first(1) : value"
+        let branches = reverse ? "true ? value : Value.first(Mark(weight: 1))" : "true ? Value.first(Mark(weight: 1)) : value"
         let model = try declaration("""
-        typealias Value = OneOf<Int, Bool>
-        private(set) var value: Value = Value.second(false)
+        struct Mark: Hashable, Sendable, FormalCollectionElement { let weight: Int }
+        enum Tag: CaseIterable { case none }
+        typealias Value = OneOf<Mark, Tag>
+        private(set) var value: Value = Value.second(Tag.none)
         @Action mutating func update() {
             let selected = \(branches)
             value = selected
@@ -53,6 +55,17 @@ struct SpecificationSourceAuthorityTests {
         }
         #expect(checked.locals[local.index].type == field.type)
         #expect(selected.type == field.type)
+    }
+
+    @Test("A union of two primitive types is refused where it is written")
+    func primitiveUnionIsRefused() throws {
+        let source = """
+        @TLAModel struct Model {
+            private(set) var value: OneOf<Int, Bool> = OneOf<Int, Bool>.second(false)
+            @Action mutating func update() { value = OneOf<Int, Bool>.first(1) }
+        }
+        """
+        #expect(try gateRefusals(in: source).first == GateRefusal(.unionAlternatives, line: 2))
     }
 
     @Test("Initial domains retain lexical bindings, declared types, and formal variable names", arguments: [false, true])
@@ -190,9 +203,9 @@ struct SpecificationSourceAuthorityTests {
         }
     }
 
-    @Test("Finite domains preserve every admitted case and empty domain")
+    @Test("Finite domains preserve every admitted case, and the gate takes only every case in declaration order")
     func literalEnumDomainsArePreserved() throws {
-        for (initializer, count) in [("[.second, Self.first]", 2), ("[]", 0), ("allCases", 2)] {
+        for (initializer, count) in [("[.first, Self.second]", 2), ("[.second, Self.first]", 2), ("[]", 0), ("allCases", 2)] {
             let declaration = try declaration("""
             enum Phase: String, CaseIterable, FiniteTLAValueDomain {
                 case first = "e\u{301}", second = "é"
@@ -206,7 +219,14 @@ struct SpecificationSourceAuthorityTests {
             let domain = try #require(enums.first?.finiteValues)
             #expect(domain.count == count)
             #expect(enums.first?.cases.map(\.name) == ["first", "second"])
-            if count > 0 { _ = try ModelSourceCompiler.parseForExpansion(declaration).model }
+            // A list out of declaration order, or one leaving cases out, is refused at the list: the gate never widens
+            // or reorders a Swift domain.
+            if initializer == "allCases" || initializer == "[.first, Self.second]" {
+                _ = try ModelSourceCompiler.parseForExpansion(declaration).model
+            } else {
+                let refusals = try gateRefusals(in: "@TLAModel " + declaration.description)
+                #expect(refusals.map(\.rule) == [.finiteValuesList], "\(initializer)")
+            }
         }
     }
 

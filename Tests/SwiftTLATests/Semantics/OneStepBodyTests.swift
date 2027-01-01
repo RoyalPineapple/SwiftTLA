@@ -425,7 +425,7 @@ struct OneStepBodyTests {
         let stale = BasicMacroExpansionContext()
         _ = try? expand(early, claim: "EngineGraphs.firstEdge(of: 1, in: graph) == 1", in: stale)
         // The target's library has no `firstEdge`, so the gate refuses the claim at the call.
-        #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["EngineGraphs"])
+        #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["EngineGraphs.firstEdge(of: 1, in: graph) == 1"])
     }
 
     @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
