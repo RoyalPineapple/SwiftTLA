@@ -3,6 +3,7 @@ import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
+import enum SwiftTLAGateCore.GateRule
 
 /// `@Linked` members: what is sent through a linked member's door, and what it answers, is in flight. The run of an
 /// input does not deliver it; a `MachineActor` delivers it afterwards, and lets other inputs in between. The check
@@ -299,18 +300,20 @@ struct LinkedMemberTests {
         "@Action mutating func poke() throws { try #when(loud); pokes += 1 }\nvar loud: Bool { chime.heard > 1 }",
     ])
     func ownCodeCannotTouchPeers(own: String) {
-        let message = diagnostic(own)
-        #expect(message?.contains("'chime' is @Linked") == true, "\(message ?? "compiled")")
+        // The model's own code is on lines 27 and 28 of the door.
+        let refusals = targetRefusals(in: Self.door(own))
+        #expect(refusals.map(\.rule) == [.linkedRead], "\(refusals)")
+        #expect(refusals.allSatisfy { [27, 28].contains($0.line) })
     }
 
     @Test("Claims and helpers cannot read through a linked door", arguments: [
-        "@Invariant var leak: Bool { look($chime.heard) > 0 }",
+        "@Invariant var leak: Bool { Self.look($chime.heard) > 0 }\nstatic func look(_ n: Int) -> Int { n }",
         "@Invariant var leak: Bool { $chime.heard > 0 }",
         "func leak() -> Int { _chime.heard }",
         "var leak: Int { self.$chime.heard }",
     ])
     func privateReads(_ source: String) {
-        #expect(diagnostic(source)?.contains("@Linked") == true)
+        #expect(targetRefusals(in: Self.door(source)) == [GateRefusal(.linkedRead, line: 27)])
     }
 
     @Test("A member is @Owned or @Linked, not both")

@@ -2,6 +2,7 @@
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
+import enum SwiftTLAGateCore.GateRule
 
 /// A model with a `@Process` is a member of a model with members. Its actions are inputs; the turns of its process are
 /// inside steps of the model holding it, numbered after its wires and taken only by it, as a nested model's deliveries
@@ -238,14 +239,14 @@ struct ProcessMemberModelTests {
     /// name, passing `self` on or calling a method the struct does not declare, is refused where it does so. Each of
     /// these compiled once, and the check and the app both read a lamp that was never toggled, or trapped.
     @Test("Own code of a holder that could reach a member unseen is refused", arguments: [
-        ("FreeDesk", "@Step private mutating func t() { if litFree(self) { ticks += 1 } }", "uses `self` only as"),
+        ("FreeDesk", "@Step private mutating func t() { if litFree(self) { ticks += 1 } }", GateRule.unknownFunction),
         ("LocalDesk", "@Process private mutating func run() async throws { let me = self; if me.lamp.on { ticks += 1 } }",
-         "uses `self` only as"),
-        ("ParenDesk", "@Step private mutating func t() { (self).lamp.toggle(); ticks += 1 }", "uses `self` only as"),
-        ("ExtensionDesk", "@Step private mutating func t() { poke(); ticks += 1 }", "'poke' is not declared in 'ExtensionDesk'"),
-        ("ActionDesk", "@Action mutating func press() { if litFree(self) { ticks += 1 } }", "uses `self` only as")
+         GateRule.selfAsValue),
+        ("ParenDesk", "@Step private mutating func t() { (self).lamp.toggle(); ticks += 1 }", GateRule.assignmentTarget),
+        ("ExtensionDesk", "@Step private mutating func t() { poke(); ticks += 1 }", GateRule.unknownCall),
+        ("ActionDesk", "@Action mutating func press() { if litFree(self) { ticks += 1 } }", GateRule.unknownFunction)
     ])
-    func hiddenMemberUseIsRefused(name: String, code: String, message: String) {
+    func hiddenMemberUseIsRefused(name: String, code: String, rule: GateRule) {
         let process = code.contains("@Step") ? "@Process private static func run() async throws { try await t() }" : ""
         let source = """
             @TLAModel
@@ -264,23 +265,22 @@ struct ProcessMemberModelTests {
             func litFree(_ desk: \(name)) -> Bool { desk.lamp.on }
             extension \(name) { mutating func poke() { lamp.toggle() } }
             """
-        do {
-            _ = try CompiledModel(source: source, declarationNamed: name)
-            Issue.record("\(name) compiled")
-        } catch {
-            #expect(String(describing: error).contains(message), "\(error)")
-        }
+        // The code is on line 12.
+        #expect(targetRefusals(in: source) == [GateRefusal(rule, line: 12)])
     }
 
-    /// A holder's step runs as written on a copy that a refusal drops, so a check or a choice after a member call is
-    /// accepted: what is left is `CompiledModel`'s own rule that a composed model is checked through its machine.
-    @Test("A holder's action that says no after calling a member is accepted", arguments: [
-        ("LateWhen", "@Action mutating func press() throws { lamp.toggle(); try #when(ticks == 0) }"),
-        ("LateChoice", "@Action mutating func press() throws { lamp.toggle(); ticks = try #oneOf(0...1) }"),
-        ("LateInArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle(); try #when(ticks == 0) } }"),
-        ("AfterArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle() }; try #when(ticks == 0) }")
+    /// A member call changes the model, and a refusal after a write is a compile error in every model (checks before
+    /// writes, no undo), so a holder's `try #when` after a member call is refused at the check. A `#oneOf` from a closed
+    /// range of literals always has a value, so it may come after the call.
+    @Test("A holder's action that says no after calling a member is refused at the check", arguments: [
+        ("LateWhen", "@Action mutating func press() throws { lamp.toggle(); try #when(ticks == 0) }", [GateRefusal(.refusalAfterWrite, line: 11)]),
+        ("LateChoice", "@Action mutating func press() throws { lamp.toggle(); ticks = try #oneOf(0...1) }", []),
+        ("LateInArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle(); try #when(ticks == 0) } }",
+         [GateRefusal(.refusalAfterWrite, line: 11)]),
+        ("AfterArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle() }; try #when(ticks == 0) }",
+         [GateRefusal(.refusalAfterWrite, line: 11)])
     ])
-    func lateRefusalIsAccepted(name: String, action: String) {
+    func lateRefusalIsRefused(name: String, action: String, refusals: [GateRefusal]) {
         let source = """
             @TLAModel
             struct Lamp {
@@ -295,12 +295,8 @@ struct ProcessMemberModelTests {
                 \(action)
             }
             """
-        do {
-            _ = try CompiledModel(source: source, declarationNamed: name)
-            Issue.record("\(name) compiled")
-        } catch {
-            #expect(String(describing: error).contains("through its authored model value"), "\(error)")
-        }
+        // The action is on line 11.
+        #expect(targetRefusals(in: source) == refusals)
     }
 
     /// The own part's process runs on a machine without the members or their doors, so a step that sends through a

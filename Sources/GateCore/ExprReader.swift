@@ -115,8 +115,8 @@ struct ExprReader {
     }
 
     private func refuseDoorRead(_ name: String, in scope: Scope, at site: some SyntaxProtocol) throws(Refusal) {
-        if scope.isDoor(name) {
-            throw refuse(site, "An @Linked member runs independently. Check its state there, or handle its output here.")
+        if scope.isDoor(name), let member = scope.linkedMember(spelled: name) {
+            throw refuse(site, .linkedRead(member))
         }
     }
 
@@ -152,7 +152,7 @@ struct ExprReader {
                 if Name.unescaped(name) == "isIdle", scope.pendingDeliveryQueues != nil {
                     return try idleOnWires(node, &scope)
                 }
-                if Name.unescaped(name) == "pendingDeliveries" {
+                if ["pendingDeliveries", "isIdle"].contains(Name.unescaped(name)) {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
                 if name == Self.lastOutputs, let (field, type) = scope.outputs {
@@ -166,6 +166,8 @@ struct ExprReader {
                 if namesModel(node, scope) {
                     throw refuse(node, "Call the model's own functions through `Self`, as `Self.name(...)`.")
                 }
+                if let member = scope.linkedMember(spelled: name) { throw refuse(node, .linkedRead(member)) }
+                if name == "self" { throw refuse(node, .selfAsValue) }
                 var refusal = refuse(node, .unknownName(name))
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
                 if reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id {
@@ -345,7 +347,7 @@ struct ExprReader {
     /// What the move into a state said, in order, which only the checker knows: `lastOutputs == [.sent]`.
     static let lastOutputs = "lastOutputs"
 
-    private static let pendingDeliveryForm = "Read `pendingDeliveries.count` or `pendingDeliveries.isEmpty` in a claim of a model with its own wires."
+    private static let pendingDeliveryForm = Refusal.Reason.wireObservation
 
     private func pendingDeliveryReceiver(_ base: ExprSyntax, scope: Scope) -> Bool {
         if let reference = base.as(DeclReferenceExprSyntax.self), Name.unescaped(reference.baseName.text) == "pendingDeliveries" {
@@ -581,7 +583,7 @@ struct ExprReader {
         if name == "toHolder", let bound = try outputPlan(access, scope: &scope) { return bound }
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
             guard let (field, type) = scope.field(name) else {
-                throw refuse(access, "Read a stored state property through `next`.")
+                throw refuse(access, .nextReadsStoredProperty)
             }
             return .parameter(ParameterID(field.index), type, at: span(access))
         }
@@ -631,6 +633,7 @@ struct ExprReader {
                     return try idleOnWires(access, &scope)
                 }
                 if Name.unescaped(name) == "pendingDeliveries" { throw refuse(access, Self.pendingDeliveryForm) }
+                if let member = scope.linkedMember(spelled: name) { throw refuse(access, .linkedRead(member)) }
                 throw refuse(access, "`\(name)` is not a property of this model.")
             }
             return value
@@ -793,7 +796,7 @@ struct ExprReader {
             return try specialize(template, name: name, at: call, scope: &scope)
         }
         guard !functions.isEmpty, call.trailingClosure == nil else {
-            throw refuse(call.calledExpression, "`\(name)` is not a function of this model that returns a value.")
+            throw refuse(call.calledExpression, .unknownFunction(name))
         }
         let labels = call.arguments.map { $0.label?.text }
         let candidates = functions.filter { $0.1.labels == labels }

@@ -173,14 +173,14 @@ extension Gate {
                           only.label?.text == "from", modelPropertyName(in: only.expression, model: model.name.text) != nil,
                           let name = only.expression.as(KeyPathExprSyntax.self)?.components.first?.component
                             .as(KeyPathPropertyComponentSyntax.self)?.declName else {
-                        throw HeaderError(message: checking.propertyForm, source: mark)
+                        throw HeaderError(.checkingShape(checking.propertyForm), source: mark)
                     }
                     source = name
                     role = checking
                     continue
                 }
                 if let argument = mark.argumentList?.first {
-                    if checking == .actionConstraint { throw HeaderError(message: checking.methodForm, source: mark) }
+                    if checking == .actionConstraint { throw HeaderError(.checkingShape(checking.methodForm), source: mark) }
                     if checking != .assumption, checking != .constraint, argument.label == nil,
                        let literal = argument.expression.as(StringLiteralExprSyntax.self) {
                         let written = String(reflecting: literal.representedLiteralValue ?? "X")
@@ -234,23 +234,23 @@ extension Gate {
                   method.genericParameterClause == nil, method.signature.effectSpecifiers == nil,
                   role == .temporal ? !parameters.isEmpty : parameters.count == 1,
                   let type = method.signature.returnClause?.type, role.accepts(type), method.body != nil else {
-                throw HeaderError(message: role.methodForm, source: method.signature)
+                throw HeaderError(.checkingShape(role.methodForm), source: method.signature)
             }
             if role == .actionConstraint {
                 guard let next = parameters.first, next.firstName.text == "next", next.secondName == nil, next.attributes.isEmpty,
                       next.defaultValue == nil, next.ellipsis == nil, next.type.trimmedDescription == "Self" else {
-                    throw HeaderError(message: role.methodForm, source: method.signature)
+                    throw HeaderError(.checkingShape(role.methodForm), source: method.signature)
                 }
             }
             return method.name
         }
-        guard role != .actionConstraint else { throw HeaderError(message: role.methodForm, source: declaration) }
+        guard role != .actionConstraint else { throw HeaderError(.checkingShape(role.methodForm), source: declaration) }
         guard let variable = declaration.as(VariableDeclSyntax.self),
               !variable.modifiers.contains(where: { $0.name.text == "static" }),
               variable.bindingSpecifier.text == "var", variable.bindings.count == 1, let binding = variable.bindings.first,
               let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
               let type = binding.typeAnnotation?.type, role.accepts(type), binding.accessorBlock != nil else {
-            throw HeaderError(message: role.propertyForm, source: declaration)
+            throw HeaderError(.checkingShape(role.propertyForm), source: declaration)
         }
         return token
     }

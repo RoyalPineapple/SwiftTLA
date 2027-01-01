@@ -76,6 +76,12 @@ struct Scope {
         fields.contains { $0.name == name && $0.storage == .linked }
     }
 
+    /// `chime`, `_chime` or `$chime` when the model links `chime`: the names an author might use to reach into it.
+    func linkedMember(spelled name: String) -> String? {
+        let bare = String(name.drop { $0 == "$" || $0 == "_" })
+        return fields.contains { $0.storage == .linked && $0.name.drop { $0 == "$" || $0 == "_" } == bare } ? bare : nil
+    }
+
     /// A generated operator can have parameters that are not in the caller's lexical scope.
     private var reserved: Set<String> = []
 
