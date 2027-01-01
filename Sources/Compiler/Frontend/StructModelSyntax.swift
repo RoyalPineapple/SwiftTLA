@@ -52,6 +52,12 @@ package struct StructModelSyntax {
             return declaration.as(FunctionDeclSyntax.self)?.name.text
         }
 
+        /// The author's method name of a `@Fairness` method, one promise for each value of its parameter.
+        var fairnessMethod: String? {
+            guard role == .fairness else { return nil }
+            return declaration.as(FunctionDeclSyntax.self)?.name.text
+        }
+
         /// The key type and the ids of a claim per id written `TotalMap(keys: ids) { ... }`: ids fixed by the author.
         var perIdKeys: (key: TypeSyntax, ids: ExprSyntax)? {
             guard role.temporalWord != nil, case .fixed(let key)? = Gate.PerIdClaim.Result(resultType),
@@ -315,9 +321,14 @@ package struct StructModelSyntax {
             let labels = Set(call.arguments.compactMap { $0.label?.text })
             guard labels.contains("on") || labels.contains("preserving") else { continue }
             let name = property.check.name.unescapedSwift
-            rules.append(.init(action: target == "next" ? nil : target.filter { $0 != "`" }, strong: kind == "strong",
-                on: labels.contains("on") ? Self.fairnessValueName(name, label: "on") : nil,
-                preserving: labels.contains("preserving") ? Self.fairnessValueName(name, label: "preserving") : nil))
+            var rule = GeneratedSurface.FairnessProjection(action: target == "next" ? nil : target.filter { $0 != "`" },
+                strong: kind == "strong", on: labels.contains("on") ? Self.fairnessValueName(name, label: "on") : nil,
+                preserving: labels.contains("preserving") ? Self.fairnessValueName(name, label: "preserving") : nil)
+            if let method = property.fairnessMethod, let participant = property.parameters.first {
+                rule.participant = (participant.type.trimmedDescription,
+                    participant.domain.map { _ in Self.domainFunctionName(method: method, parameter: 0) })
+            }
+            rules.append(rule)
         }
         return rules
     }
@@ -418,8 +429,14 @@ package struct StructModelSyntax {
             }
             """]
         }
+        // A `@Fairness` group for each participant also makes its promises before any state exists.
+        let groupedActions = Set(checkedModel?.fairnessGroups.flatMap { group -> [String] in
+            guard case .each = group.target else { return [] }
+            return group.actions.compactMap { checkedModel?.actions[$0].name.unescapedSwift }
+        } ?? [])
         var functions = actions.filter { !$0.isProcessTurn }.flatMap { action in
             let fair = action.function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Fair" }
+                || action.input.map { groupedActions.contains($0.name.unescapedSwift) } == true
             return action.parameters.indices.flatMap {
                 let name = Self.domainFunctionName(method: action.swiftName, parameter: $0)
                 return function(name, action.parameters[$0]) + (fair ? fixed(name, action.parameters[$0]) : [])
@@ -429,6 +446,12 @@ package struct StructModelSyntax {
             guard let parameter = process.parameter else { continue }
             let name = GeneratedSurface.AuthoredStruct.processDomainFunctionName + process.position.suffix
             functions += function(name, parameter) + fixed(name, parameter)
+        }
+        // A `@Fairness` method is one promise for each value of its participant, which may be `@In(values)`.
+        for property in properties {
+            guard let method = property.fairnessMethod, let participant = property.parameters.first else { continue }
+            let name = Self.domainFunctionName(method: method, parameter: 0)
+            functions += function(name, participant) + fixed(name, participant)
         }
         // A `@Temporal` method is one claim for each value of its `@In` parameters.
         for property in properties {

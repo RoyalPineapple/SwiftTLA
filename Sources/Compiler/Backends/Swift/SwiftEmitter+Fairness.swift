@@ -30,9 +30,9 @@ struct FairnessPromise {
     let steps: Steps
     let strong: Bool
     var projection: Projection?
-    /// One promise for each value of the rule's parameter, whose `on:` and `preserving:` values read that value. The
-    /// steps are the same for every value.
-    var forEachParticipant = false
+    /// The rule's parameter, when the rule is one promise for each of its values: its `on:` and `preserving:` values read
+    /// that value, and the steps are the same for every value.
+    var participant: Model.Parameter?
     /// A step that answers a service request: every taken alternative consumes the reply, so it always moves.
     var consumesReply = false
 }

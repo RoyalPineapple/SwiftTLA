@@ -94,6 +94,9 @@ package struct GeneratedSurface: Sendable {
         package let strong: Bool
         package let on: String?
         package let preserving: String?
+        /// A rule for each participant: the Swift type of the rule's parameter, and the domain methods the macro writes
+        /// for its `@In(values)`, if it has one.
+        package var participant: (type: String, domain: String?)?
     }
 
     package struct AuthoredStruct: Sendable {
