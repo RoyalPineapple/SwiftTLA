@@ -4,6 +4,7 @@ import SwiftSyntaxMacroExpansion
 import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
+import SwiftTLACompiler
 
 private func field(_ name: String, in block: MemberBlockSyntax) throws -> PatternBindingSyntax {
     let matches = block.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
@@ -166,20 +167,20 @@ struct LinkedStorageExpansionTests {
                 @Action mutating func refresh() throws { try client.refresh() }
             }
             """),
-        ])
+        ], attachedImports: ModelSourceCompiler.standardImports)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         #expect(checked.models.contains { $0.name.swift == "Store" })
         let record = try #require(checked.memberRecords.first { $0.name == "Client" })
         let demand = record.demandName(module: "Fixtures", operation: "refresh", link: "inventory")
         #expect(checked.demandDeclarations(module: "Fixtures").contains("var \(demand): Swift.Int { 1 }"))
-        let file = Parser.parse(source: source)
+        // The client names `Inventory`, which only the whole target declares, so its machine comes from the
+        // target read, as the build plugin writes it.
+        let imported = try #require(checked.importedModels.first { $0.record.name == "Client" })
+        let file = try #require(imported.declaration.root.as(SourceFileSyntax.self))
         let context = BasicMacroExpansionContext(sourceFiles: [
             file: .init(moduleName: "Fixtures", fullFilePath: "Client.swift")
         ])
-        // The client names `Inventory`, which only the whole target declares, so its machine comes from the
-        // target read, as the build plugin writes it.
-        let prepared = try #require(checked.importedModels.first { $0.record.name == "Client" }?.owner)
-        let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: prepared)
+        let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: imported.owner)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
         #expect(expanded.contains(demand))
         let generated = Parser.parse(source: expanded)

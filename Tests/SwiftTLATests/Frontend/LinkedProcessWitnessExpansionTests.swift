@@ -10,6 +10,33 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LinkedProcessWitnessExpansionTests {
+    /// A linked model whose one action answers whether it reserved. `configured` gives it a `depth` setting.
+    static func inventory(configured: Bool) -> String { """
+        @TLAModel
+        struct Inventory {
+            \(configured ? "let depth: Int" : "")
+            private(set) var available = true
+            @Action mutating func reserve() -> Bool {
+                let accepted = available
+                available = false
+                return accepted
+            }
+        }
+        """
+    }
+
+    /// The holder as the SwiftTLAGate plugin reads it, with `Inventory` declared in a sibling file: the declaration in
+    /// that target's tree and the gate's answer for it. The attached macro leaves this holder to the plugin.
+    static func targetRead(
+        _ holder: String, named name: String, configured: Bool = false
+    ) throws -> (StructDeclSyntax, Gate.DeclarationResult) {
+        let target = Gate.check(sources: [("Holder.swift", holder), ("Inventory.swift", inventory(configured: configured))],
+            attachedImports: ModelSourceCompiler.standardImports)
+        try #require(target.diagnostics.isEmpty, "\(target.diagnostics.map(\.message))")
+        let imported = try #require(target.importedModels.first { $0.record.name == name })
+        return (imported.declaration, imported.owner)
+    }
+
     @Test func returningProcedureWitnessPreservesItsResultType() throws {
         let source = Parser.parse(source: """
             @_TLAProcessWitness private mutating func fetch() async throws -> Bool {
@@ -46,13 +73,15 @@ struct LinkedProcessWitnessExpansionTests {
                 @Step private mutating func commit() { finished = true }
             }
             """)
-        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let checked = Gate.check(declaration: holder)
+        let alone = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: alone)
         let continuation = try #require(checked.processes.first?.plan)
-        let sibling = try #require(checked.unresolved.first { $0.message.contains("Inventory") })
-        let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+        // Read alone, the sibling is unresolved, so the macro leaves the holder's machine to the plugin.
+        #expect(checked.unresolved.contains { $0.message.contains("Inventory") })
+        #expect(checked.needsTargetNames)
+        let (holder, owner) = try Self.targetRead(source.description, named: "StockObserver")
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: owner))
         let own = try #require(system.own)
-        #expect(own.checked.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
         let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
         let plan = try #require(compiled.authored.processes.first?.plan)
         #expect(plan == continuation)
@@ -186,9 +215,10 @@ struct LinkedProcessWitnessExpansionTests {
                 }
             }
             """)
-        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let checked = Gate.check(declaration: holder)
-        let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+        let alone = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        #expect(Gate.check(declaration: alone).needsTargetNames)
+        let (holder, owner) = try Self.targetRead(source.description, named: "ConfiguredObserver", configured: true)
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: owner))
         let own = try #require(system.own)
         let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
         let facts = try #require(compiled.model.surface.authoredStruct)

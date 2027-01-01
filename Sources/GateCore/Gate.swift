@@ -149,6 +149,14 @@ public enum Gate {
         }
     }
 
+    /// The name of the library `checkedDeclaration` read from `file`, one of its `linked` texts.
+    package static func libraryName(in file: String, linked: [String]) -> String? {
+        guard file.hasPrefix("Linked"), file.hasSuffix(".swift"),
+              let index = Int(file.dropFirst("Linked".count).dropLast(".swift".count)), linked.indices.contains(index)
+        else { return nil }
+        return parse(linked[index]).statements.first?.item.as(EnumDeclSyntax.self)?.name.text
+    }
+
     static func parse(_ source: String) -> SourceFileSyntax {
         CompilerStack.run(required: CompilerStack.parserStack) {
             var parser = Parser(source, maximumNestingLevel: CompilerStack.maximumNestingLevel)

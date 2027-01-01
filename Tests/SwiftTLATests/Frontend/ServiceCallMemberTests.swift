@@ -3,6 +3,8 @@ import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLAModelExpansion
+import SwiftTLACompiler
+import SwiftTLAGateCore
 
 /// A model that awaits a service's reply can't be a member yet; one whose requests are all answered in place can. Swift
 /// refuses the first at the holder: the model's `_SwiftTLAHoldable` is unavailable, and the holder names it for each
@@ -44,13 +46,30 @@ struct ServiceCallMemberTests {
 
     @Test("a holder names each member's model, so Swift refuses a member that makes service calls")
     func holderNamesItsMembers() throws {
-        let expanded = try Self.expand("""
-            @TLAModel
-            struct Room {
-                @Owned private(set) var light = Light()
-                @Action mutating func flip() throws { try light.flip() }
-            }
-            """)
+        // `Light` is declared in a sibling file, so the plugin writes the holder's machine from the whole target.
+        let target = Gate.check(sources: [
+            ("Room.swift", """
+                @TLAModel
+                struct Room {
+                    @Owned private(set) var light = Light()
+                    @Action mutating func flip() throws { try light.flip() }
+                }
+                """),
+            ("Light.swift", """
+                @TLAModel
+                struct Light {
+                    private(set) var on = false
+                    @Action mutating func flip() { on = !on }
+                }
+                """),
+        ], attachedImports: ModelSourceCompiler.standardImports)
+        try #require(target.diagnostics.isEmpty, "\(target.diagnostics.map(\.message))")
+        let room = try #require(target.importedModels.first { $0.record.name == "Room" })
+        let file = try #require(room.declaration.root.as(SourceFileSyntax.self))
+        let context = BasicMacroExpansionContext()
+        let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: room.owner)
+            .filter { !$0.isWhitespace }
+        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
         #expect(expanded.contains("_=Light._SwiftTLAHoldable.self"), "\(expanded)")
     }
 }

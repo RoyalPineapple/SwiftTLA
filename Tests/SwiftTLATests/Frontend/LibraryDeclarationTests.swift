@@ -350,6 +350,10 @@ struct LibraryDeclarationTests {
             Issue.record("Compiled a library enum that the model does not declare")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.actual.contains(reason), "\(diagnostic)")
+        } catch let refusal as SourceParseDiagnostic {
+            // The gate reads the library with the model and refuses its `Reading`, which only the library declares.
+            #expect(refusal.message.contains("`Reading`"), "\(refusal)")
+            if declaration.isEmpty { #expect(refusal.source == "ReadingLibrary.advance(count)", "\(refusal)") }
         }
     }
 
