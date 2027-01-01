@@ -669,25 +669,25 @@ struct TarjanSplitter {
         true
     }
 
-    var _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] {
-        self._swiftTLAArriving ?? []
-    }
-
     var _position: TarjanSplitter.Position {
         self._swiftTLAPosition
+    }
+
+    var _outputs: [SwiftTLA.TransitionEffectObservation] {
+        self._swiftTLAArriving ?? []
     }
 
     typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_15, stored_pc: _position.rawValue)
+        (identity: (), stored__swiftTLA_effects: _outputs, stored_pc: _position.rawValue)
     }
 
-    private static func _binding(_value: Self, _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation], _position: TarjanSplitter.Position) -> Self {
+    private static func _binding(_value: Self, _position: TarjanSplitter.Position, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
         var _subject = _value
 
         _subject._swiftTLAPosition = _position
-        _subject._swiftTLAArriving = _value__swiftTLA_effects_15
+        _subject._swiftTLAArriving = _outputs
         return _subject
     }
 
@@ -737,10 +737,10 @@ struct TarjanSplitter {
         guard lhs.groups == rhs.groups else {
             return false
         }
-        guard lhs.`_value__swiftTLA_effects_15` == rhs.`_value__swiftTLA_effects_15` else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
-        guard lhs.`_position` == rhs.`_position` else {
+        guard lhs.`_outputs` == rhs.`_outputs` else {
             return false
         }
         return true
@@ -762,17 +762,17 @@ struct TarjanSplitter {
         hasher.combine(self.height)
         hasher.combine(self.path)
         hasher.combine(self.groups)
-        hasher.combine(self.`_value__swiftTLA_effects_15`)
         hasher.combine(self.`_position`)
+        hasher.combine(self.`_outputs`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _value__swiftTLA_effects_15: carried.stored__swiftTLA_effects, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> TarjanSplitter.Position in
+        return Self._binding(_value: state, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> TarjanSplitter.Position in
         guard let _position = TarjanSplitter.Position(rawValue: _label) else {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_pc), _outputs: carried.stored__swiftTLA_effects)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -892,7 +892,7 @@ struct TarjanSplitter {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_15)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._outputs)
         return true
     }
 
@@ -1094,9 +1094,9 @@ struct TarjanSplitter {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] = []
             let _position: TarjanSplitter.Position = TarjanSplitter.Position.`takeRequest`
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_15: _value__swiftTLA_effects_15, _position: _position))
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position, _outputs: _outputs))
 
         } while _choices.advance()
         return result
@@ -1206,7 +1206,7 @@ struct TarjanSplitter {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1228,7 +1228,7 @@ struct TarjanSplitter {
             }, effects: { _next, _effects, _choices in
             let _to: TarjanSplitter.Position
                 _to = TarjanSplitter.Position.`startWalk`
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1254,7 +1254,7 @@ struct TarjanSplitter {
                 } else {
                     _to = TarjanSplitter.Position.`answer`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1280,7 +1280,7 @@ struct TarjanSplitter {
                 } else {
                     _to = TarjanSplitter.Position.`startWalk`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1302,7 +1302,7 @@ struct TarjanSplitter {
             }, effects: { _next, _effects, _choices in
             let _to: TarjanSplitter.Position
                 _to = TarjanSplitter.Position.`takeRequest`
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1319,7 +1319,7 @@ struct TarjanSplitter {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: state._value__swiftTLA_effects_15, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: state._outputs)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1575,11 +1575,11 @@ struct TarjanSplitter {
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-        try snapshot._value__swiftTLA_effects_15.map(OutputRequests.describe)
+        try snapshot._outputs.map(OutputRequests.describe)
     }
 
     private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-        snapshot._value__swiftTLA_effects_15
+        snapshot._outputs
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1688,7 +1688,7 @@ struct TarjanSplitter {
     }
 
     public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._value__swiftTLA_effects_15.isEmpty)
+        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._outputs.isEmpty)
     }
 
     public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -1739,7 +1739,7 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-        (Self._binding(_value: self, _value__swiftTLA_effects_15: [], _position: self._position), Self._effectObservations(in: self))
+        (Self._binding(_value: self, _position: self._position, _outputs: []), Self._effectObservations(in: self))
     }
 
     @_documentation(visibility: internal)
@@ -1768,7 +1768,7 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public func _systemStored(_ _model: Self) throws -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_15: [], _position: _model._swiftTLAPosition)
+        Self._binding(_value: _model, _position: _model._swiftTLAPosition, _outputs: [])
     }
 
     @_documentation(visibility: internal)
@@ -2344,7 +2344,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("b078d76b61083cb36fdb967aee7f743756a7aa6d403269c5a600fe2f26101779", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a6d8edf05572742e8e70f648604b06678b68b5a3fab4b245509942eccc6896a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)
