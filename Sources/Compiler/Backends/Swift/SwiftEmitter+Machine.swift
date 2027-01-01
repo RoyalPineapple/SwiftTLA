@@ -1172,14 +1172,10 @@ extension SwiftEmitter {
                 let before = try initialFailureBindingsSource(prefix[...], fragments: fragments)
                 let read = "try SwiftTLA._checkedInitialValue(at: \(id.ordinal), projectingBefore: \(before)"
                 switch entry.initialization {
-                case .value(let expression):
+                case .value:
                     // A process starts where its plan enters, with its kept values at their starts.
-                    var start = processFieldStart(id) ?? ""
-                    if start.isEmpty {
-                        // A family's start maps each member to where the process enters.
-                        startingProcess = processFields[id]?.process
-                        defer { startingProcess = nil }
-                        start = try self.expression(expression, state: "")
+                    guard let start = try processFieldStart(id, loaded: stored) else {
+                        throw unsupported("a hidden field with a start that no process plan gives")
                     }
                     code += "let \(variable(id)): \(type) = \(read)) { \(start) }\n"
                 case .memberOf(let expression):

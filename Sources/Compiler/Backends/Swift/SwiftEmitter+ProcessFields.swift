@@ -105,13 +105,23 @@ extension SwiftEmitter {
 
     /// The start of a field the machine keeps for one process outside a family, from the plan: where the process
     /// enters, a loop's lower bound, an empty sequence, or not waiting. `nil` for a family or any other field.
-    func processFieldStart(_ id: VariableID) -> String? {
-        guard let field = processFields[id], authoredProcesses[field.process].family == nil else { return nil }
+    /// A family's field starts at the same value for each member of the family, whose ids are the author's domain read
+    /// on `loaded`.
+    func processFieldStart(_ id: VariableID, loaded: String) throws -> String? {
+        guard let field = processFields[id] else { return nil }
+        let start: String
         switch field {
-        case .position(let process): return position(authoredProcesses[process].plan?.entry, of: process)
-        case .kept(_, let local): return local.start.map(String.init) ?? "[]"
-        case .waiting: return "false"
+        case .position(let process): start = position(authoredProcesses[process].plan?.entry, of: process)
+        case .kept(_, let local): start = local.start.map(String.init) ?? "[]"
+        case .waiting: start = "false"
         }
+        guard authoredProcesses[field.process].family != nil else { return start }
+        guard let (action, _) = model.methods.first(where: { $0.value.turn?.process == field.process }),
+              let binding = program[action].bindings.first else {
+            throw unsupported("a process family without a turn that names its members")
+        }
+        let members = try authoredDomain(binding, of: program[action], loaded: loaded).values
+        return "SwiftTLA._familyStart(\(members), \(start))"
     }
 
     /// A process location in an expression of the lowered program, as the case of the author's `Position` it names.

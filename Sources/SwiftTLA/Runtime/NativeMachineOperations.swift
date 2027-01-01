@@ -275,6 +275,13 @@ public func _checkedInitialValue<Value>(
     }
 }
 
+/// A process family's field at its start: the same `start` for each member of the family.
+@_documentation(visibility: internal)
+public func _familyStart<Members: Sequence, Value>(_ members: Members, _ start: Value) -> [Members.Element: Value]
+where Members.Element: Hashable {
+    Dictionary(members.map { ($0, start) }) { first, _ in first }
+}
+
 /// Preserve the first occurrence of each member in an ordered offer.
 @_documentation(visibility: internal)
 public func _initialMembers<Value: Hashable>(_ values: [Value]) -> [Value] {

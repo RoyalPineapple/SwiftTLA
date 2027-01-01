@@ -37,8 +37,40 @@ Claim quantifiers reach it only through 3 (temporal bindings without a domain me
    `_swiftTLAFairness_preserving_<rule>: AnyHashable` from a `@Fairness` getter's `on:`/`preserving:` text; an action's
    `@Fair(on: \Self.x)` reads `x`. `GeneratedSurface.FairnessProjection` lists them in source order; each IR condition
    with a projection takes the first unused rule with the same action, strength and kinds of value.
-5. **Starts** (not done). Needs a redesign, not a port: `#anyOf` in a start should take a choice cursor as `#oneOf`
+5. **Starts.** Done: a process family's hidden start (positions, kept values, waiting flag) is
+   `SwiftTLA._familyStart(<author's family domain on _model>, <entry>)`, no longer the lowered start map.
+   Not done, and blocked on a decision (below): Needs a redesign, not a port: `#anyOf` in a start should take a choice cursor as `#oneOf`
    does (`_anyOf(values, choices:)`), and `_initialStates` should run the author's init under it, as steps run under
    `_AuthoredCursor`. That replaces `initialStateSource`'s IR ordering (`domainReads`, `needed`), random subsets, the
    membership test of a supplied start and the family start map. Until then the renderer, `SwiftLowering` and the
    helper copies stay, reached only from starts.
+
+## Blocker: where a fault in a start is reported
+
+Today `initialStateSource` evaluates every `#anyOf` domain, and every start value a domain reads, as lowered IR with
+checked arithmetic, inside `_checkedInitialValue(at:projectingBefore:)`. A fault (overflow, division by zero, a
+sequence index out of range) becomes a thrown `InitialEvaluationFailure(site: .initializer(n), failure:)` with the
+formal bindings before it. Running the author's own `init` under a choice cursor (the design in item 5) makes the same
+fault a Swift trap in the author's code, as a fault in a step already is. Tests that assert the thrown failure on a
+model: `Tests/TestingTests/ConfigurationAdmissionTests.swift`, `Semantics/InitialBranchFailureTests.swift`,
+`Semantics/CollectionDomainTests.swift`, `Semantics/AuthoredStateLoadingTests.swift` (`CheckedOfferStart`),
+`Checker/InitialFailureBehindConstraintTests.swift`, `Checker/RecordedInitialStateTests.swift`. Either they become
+exit tests (`#expect(processExitsWith:)`) that check the trap and its breadcrumb, or starts keep a second evaluator.
+The rule "never regenerate author logic" says the first; it changes what an author sees for a start fault, so the
+lead decides. `InitialEvaluationFailure`'s other users (UpstreamParity, TLAExport) keep working for the export path.
+
+Plan once decided:
+- runtime: `_anyOf(values, start: _InitialChoices?, selected: Value?) throws -> Value` (written order for an array,
+  `_authoredDomain` order otherwise; `selected` must be a member; an empty domain throws a no-start error the loop
+  turns into `continue`; `start == nil` and no selection keeps today's precondition failure);
+- macro (`ModelInitializers.StartArguments.constructor`): the choice init takes `_swiftTLAStart` and throws; each
+  `#anyOf` becomes `try SwiftTLA._anyOf(<values>, start: _swiftTLAStart, selected: _swiftTLAChoice_<field>)`, defaults
+  included (no `_swiftTLAStart_<field>` for a choice); `_swiftTLAValue_<field>` inputs go; the public init forwards
+  with `try!` and no start;
+- emitter: `initialStateSource` becomes one `repeat { begin; do { _model = try Model(_swiftTLAStart: _choices, ...) }
+  catch is NoStart { continue } ... } while advance`, with `_selectedInitial`/`_saved` passed as selections; delete
+  `initialChoice`, `initialOffer`, `initialFailureBindingsSource`, `selectedInitialRead`, `hasRandomSubsetInitializer`
+  (struct models cannot write a random subset);
+- then delete `SwiftEmitter.expression` and everything only it reaches (most of `SwiftEmitter.swift`,
+  `SwiftEmitter+Boolean.swift`, `SwiftLowering.swift`, `sharedHelperDeclarations`/`ownerWriterDeclarations`,
+  `NativeExpressionFragments`, `IRExpr+DictionaryKeyChange.swift`).
