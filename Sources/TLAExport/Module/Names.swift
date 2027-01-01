@@ -184,12 +184,18 @@ struct Names {
         for list in declaredLists {
             authored += list
         }
-        // Swift permits a helper and an action to overload one another. Keep the
-        // externally visible action name and reserve both operators for the helper.
+        // A helper's name is derived (a library function `Math.Twice` is `Math_Twice`), so it can meet a name
+        // the author wrote, such as an action overloaded by the helper or a claim named `Math_Twice`. Keep the
+        // author's name, which reports show, and move the helper and its `_defined` operator aside.
         func defined(_ name: TLAName) -> TLAName { TLAName(known: name.text + "_defined") }
-        let actionNames = Set(actions)
+        let authoredNames = Set(authored)
         var reservedHelpers = Set(authored + wantedFields + wantedHelpers + wantedHelpers.map(defined))
-        for index in wantedHelpers.indices where model.helpers[index].name.tla == nil && actionNames.contains(wantedHelpers[index]) {
+        // The gate spells a library function's qualified name into `tla`; only a different spelling was authored.
+        func derived(_ name: Name) -> Bool {
+            name.tla.map { $0 == DeclarationNames.tlaDeclarationStem(name.swift.split(separator: ".").joined(separator: "_")) } ?? true
+        }
+        for index in wantedHelpers.indices where derived(model.helpers[index].name)
+            && (authoredNames.contains(wantedHelpers[index]) || authoredNames.contains(defined(wantedHelpers[index]))) {
             var candidate = wantedHelpers[index]
             repeat {
                 candidate = TLAName(known: candidate.text + "_")

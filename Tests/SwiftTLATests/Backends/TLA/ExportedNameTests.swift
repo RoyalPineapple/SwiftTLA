@@ -76,8 +76,9 @@ struct ExportedNameTests {
     #expect(bundle.imports.isEmpty)
   }
 
-  @Test("a library function and a model declaration that would share an emitted name stay apart")
-  func libraryNamespaceAvoidsTheModelsNames() throws {
+  @Test("a library function and a model declaration that would share an emitted name stay apart",
+        arguments: ["Math_Twice", "Math_Twice_defined"])
+  func libraryNamespaceAvoidsTheModelsNames(claim: String) throws {
     let bundle = try Self.bundle("""
       @TLALibrary enum Math {
         static func Twice(_ value: Int) -> Int { value * 2 }
@@ -85,15 +86,16 @@ struct ExportedNameTests {
       @TLAModel struct CrowdedNamespace {
         private(set) var value = 1
         @Action mutating func Stay() { #when(value == 1) }
-        @Invariant var Math_Twice: Bool { Math.Twice(value) == 2 }
+        @Invariant var \(claim): Bool { Math.Twice(value) == 2 }
       }
       """, declaration: "CrowdedNamespace")
     let module = try Self.parse(bundle.tla)
     let names = module.module.units.compactMap { $0.as(OperatorDeclSyntax.self)?.definedName }
     #expect(Set(names).count == names.count, "\(names)")
-    let invariant = try Self.definition("Math_Twice", in: module)
+    // The claim keeps the author's name; the library function moves aside.
+    let invariant = try Self.definition(claim, in: module)
     let call = try #require(invariant.split(separator: "(").first.map(String.init))
-    #expect(call != "Math_Twice")
+    #expect(call != claim && call.hasPrefix("Math_Twice"))
     #expect(try Self.definition(call, in: module) == "value2 * 2")
     #expect(invariant == "\(call)(value) = 2")
   }

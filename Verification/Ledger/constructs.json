@@ -459,7 +459,7 @@
     {
       "id": "I5z",
       "title": "Allocate physical formal-instance namespaces while retaining source handles and IDs.",
-      "state": "open",
+      "state": "closed",
       "tests": [
         {
           "file": "Tests/SwiftTLATests/Backends/TLA/ExportedNameTests.swift",
@@ -476,7 +476,7 @@
         "ledger-tests"
       ],
       "open": "Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open.",
-      "note": "Through @TLAModel and the gate: a library namespace named Init, Next, Spec, vars, Len, TRUE, FALSE, BOOLEAN, STRING, WF_/SF_-prefixed or `_1` exports its functions under legal, parseable names. OPEN: libraryNamespaceAvoidsTheModelsNames fails: a claim named Math_Twice beside library function Math.Twice passes the gate, but export throws \"two declarations share a TLA+ name\". Close when it passes."
+      "note": "Through @TLAModel and the gate: a library namespace named Init, Next, Spec, vars, Len, TRUE, FALSE, BOOLEAN, STRING, WF_/SF_-prefixed or `_1` exports its functions under legal, parseable names. A library function whose derived name (Math_Twice, or its Math_Twice_defined operator) meets a claim's name moves aside; the claim keeps the author's name."
     },
     {
       "id": "I5aa",

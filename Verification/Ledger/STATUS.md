@@ -10,7 +10,7 @@ Test references are checked against Swift source declarations.
 
 ## Summary
 
-- Rows: 121 (33 closed, 56 open, 32 retired)
+- Rows: 121 (34 closed, 55 open, 32 retired)
 - Rows naming at least one test: 38
 - Closed rows naming no guarding test: 0
 - Problems found by this run: 0
@@ -93,7 +93,7 @@ These IDs are retained for historical reference.
 | `I5w` | Allocate physical operator names without changing source lookup or operator identity. | closed | 3/3 | ledger-tests | Explicit contracts and general namespace/source/backend correspondence remain open. |
 | `I5x` | Preserve accepted model-parameter keyword names while allocating legal formal constants. | closed | 1/1 | ledger-tests | Arbitrary value encoding, explicit contracts and general name correspondence remain open. |
 | `I5y` | Reserve predefined TLA names during physical declaration and binder allocation. | closed | 1/1 | ledger-tests | Constants/model values and explicit module contracts retain separate encoding obligations. |
-| `I5z` | Allocate physical formal-instance namespaces while retaining source handles and IDs. | open | 2/2 | ledger-tests | Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open. |
+| `I5z` | Allocate physical formal-instance namespaces while retaining source handles and IDs. | closed | 2/2 | ledger-tests | Module names, generated-instance contracts, raw values and general namespace/source/backend interpretation remain open. |
 | `I5aa` | Allocate module-file names consistently across headers, references and export metadata. | closed | 1/1 | ledger-tests | General namespace soundness, generated/opaque module contracts, raw values, SANY interpretation and all complete six-link proof rows remain open. |
 | `I5ab` | Preserve record keys through legal TLA construction, access and configured-value transport. | closed | 2/2 | ledger-tests | Duplicate raw keys, nested function/effectful children, generic projection, source/backend/kernel interpretation and complete observations remain open. |
 | `I5ac` | Preserve literal constructors in source keys and compilation fingerprints. | retired | 0/0 |  | General source-key injectivity, source/ID/backend interpretation and all complete six-link proof rows remain open. |
