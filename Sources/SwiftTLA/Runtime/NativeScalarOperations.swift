@@ -108,11 +108,6 @@ where Identity.IdentifiedValue: Hashable {
 }
 
 @_documentation(visibility: internal)
-public func _nativeRefinementRawValue<Target: RawRepresentable>(_ raw: Target.RawValue) throws -> Target {
-    try _NativeMachineOperations.refinementRawValue(raw)
-}
-
-@_documentation(visibility: internal)
 public func _nativeIntegerSet() throws -> Set<Int> { try _NativeMachineOperations.integerSet() }
 
 @_documentation(visibility: internal)

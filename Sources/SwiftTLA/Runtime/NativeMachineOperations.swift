@@ -1,12 +1,5 @@
 import Foundation
 
-/// Applies one generated refinement mapping. `Target` is the abstract model's field type, which the call takes
-/// from the field it is passed to; the generated body builds that type field by field or case by case.
-@inlinable
-public func _refinementMapping<Source, Target>(_ value: Source, _ convert: (Source) throws -> Target) rethrows -> Target {
-    try convert(value)
-}
-
 /// Applies one generated refinement mapping to a function: `Target` is the abstract model's dictionary type,
 /// taken from the field it is passed to, so each key and value conversion is inferred from its key and value types.
 @inlinable
@@ -18,49 +11,8 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     return result
 }
 
-/// A concrete string mapped into the abstract model: the same string, or the abstract enum case whose raw value is
-/// that string. Swift picks the overload from the field it is passed to.
-@inlinable
-public func _refinementString(_ value: String) throws -> String { value }
-
-@inlinable
-public func _refinementString<Target: RawRepresentable>(_ value: String) throws -> Target where Target.RawValue == String {
-    try _NativeMachineOperations.refinementRawValue(value)
-}
-
-/// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
-/// it is. Swift picks the overload from the field it is passed to.
-@inlinable
-public func _refinementInteger(_ value: Int) throws -> Int { value }
-
-@inlinable
-public func _refinementInteger<Target: RawRepresentable>(_ value: Int) throws -> Target where Target.RawValue == Int {
-    try _NativeMachineOperations.refinementRawValue(value)
-}
-
-/// A concrete enum case mapped into the abstract model: the same value when the field has the same type, or the
-/// abstract case with the same raw value. A case the abstract enum lacks throws at that value.
-@inlinable
-public func _refinementCase<Value>(_ value: Value) throws -> Value { value }
-
-@inlinable
-public func _refinementCase<Source: RawRepresentable, Target: RawRepresentable>(_ value: Source) throws -> Target
-where Source.RawValue == Target.RawValue {
-    try _NativeMachineOperations.refinementRawValue(value.rawValue)
-}
-
 /// An enum with no raw type: each case is the TLC model value its macro names.
 public protocol _ModelValueEnum: CaseIterable, TLAValueType {}
-
-/// A concrete model-value case mapped into the abstract model: the abstract case with the same model value.
-@inlinable
-public func _refinementCase<Source: _ModelValueEnum, Target: _ModelValueEnum>(_ value: Source) throws -> Target {
-    let formal = value.tlaValue
-    guard let match = Target.allCases.first(where: { $0.tlaValue == formal }) else {
-        throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
-    }
-    return match
-}
 
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
@@ -476,14 +428,6 @@ public enum _NativeMachineOperations: Sendable {
             throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Set<Identity.IdentifiedValue>.self))
         }
         return members
-    }
-
-    /// A concrete model value mapped to the abstract model's case with the same formal name.
-    public static func refinementRawValue<Target: RawRepresentable>(_ name: Target.RawValue) throws -> Target {
-        guard let value = Target(rawValue: name) else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
-        }
-        return value
     }
 
     public static func stringSet<Element: Hashable>() throws -> Set<Element> {

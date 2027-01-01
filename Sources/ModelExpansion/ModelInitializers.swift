@@ -112,14 +112,13 @@ extension ModelExpansion {
             projection.append("\(raw: visibility)init(\(raw: inputs.joined(separator: ", "))) { \(raw: assignments.joined(separator: "\n")) }")
         }
         if projectsState {
-            projection.append(Self.projection(fields, carriesStorage: carriesStorage))
             projection.append(Self.authoredProjection(fields, carriesStorage: carriesStorage))
         }
         var signatures = [fields]
         if let positionType {
             // A family can be the target of an identity mapping or a translation between
             // different algorithms. Only the latter supplies the waiting positions.
-            projection.append(Self.projection(fields, positionType: positionType))
+            projection.append(Self.authoredPositions(fields))
             signatures.append(fields + [InitializerField(name: .identifier("position"), type: positionType, setting: false,
                 assignment: "self._swiftTLAPosition = position")])
         }
@@ -205,54 +204,18 @@ extension ModelExpansion {
             """
     }
 
-    /// Only the target knows which inputs stay fixed. Its setting closures receive no state,
-    /// so a mapping that reads a snapshot to bind a setting cannot type-check. A state
-    /// property can depend on the snapshot or be a constant.
-    private static func projection(
-        _ fields: [InitializerField], positionType: String? = nil, carriesStorage: Bool = false
-    ) -> DeclSyntax {
-        var inputs = fields.enumerated().map { index, field in
-            let argument = field.setting ? "(())" : "@escaping (_Source)"
-            return "\(field.name.text) _field\(index): \(argument) throws -> \(field.type)"
-        }.joined(separator: ", ")
-        if let positionType {
-            if !inputs.isEmpty { inputs += ", " }
-            inputs += "position _position: @escaping (_Source) throws -> \(positionType)"
-        }
-        if !inputs.isEmpty { inputs += "," }
-        func arguments(settings: Bool) -> String {
-            fields.enumerated().compactMap { index, field -> String? in
-                guard field.setting == settings else { return nil }
-                return "\(field.name.sourceIdentifierName): _field\(index)(\(settings ? "()" : "_snapshot"))"
-            }.joined(separator: ", ")
-        }
-        let configuration = arguments(settings: true)
-        let setup = configuration.isEmpty ? "" : "let _configuration = try Configuration(\(configuration))"
-        let initial = configuration.isEmpty ? "" : "configuration: _configuration"
-        let mapped = configuration.isEmpty ? "" : ", configuration: _configuration"
-        let factory: String
-        if positionType != nil {
-            factory = "try Self._machineForRefinement(state, position: _position(_snapshot))"
-        } else if carriesStorage {
-            factory = "try Self._machineForRefinement(state, carrying: _carry(_snapshot)\(mapped))"
-        } else {
-            factory = "state"
-        }
-        // The source supplies its hidden fields without exposing them as public API. A target
-        // with no hidden state accepts any source. Otherwise the tuple labels and types must agree.
-        let storage = carriesStorage ? "@escaping (_Source) -> Self._Carried" : "(_Source) -> _Storage"
-        let generic = carriesStorage ? "" : ", _Storage"
-        let attempt = fields.contains { !$0.setting } ? "try " : ""
-        let supplied = ["_swiftTLAFields: ()", arguments(settings: false), initial].filter { !$0.isEmpty }.joined(separator: ", ")
+    /// A refinement that translates between two algorithms builds this family target with `position:`, the waiting
+    /// step of each process. The source's getter runs on each source state; the machine takes the positions it wrote.
+    private static func authoredPositions(_ fields: [InitializerField]) -> DeclSyntax {
+        let copied = fields.filter { !$0.setting }.map { ", \($0.name.sourceIdentifierName): _mapped.\($0.name.text)" }.joined()
         return """
-            static func _swiftTLAProject<_Source, _Result\(raw: generic)>(
-                _ _carry: \(raw: storage), \(raw: inputs)
+            static func _swiftTLAProjectAuthored<_Source, _Result>(
+                _ _mapping: @escaping (_Source) throws -> Self, from _: _Source,
                 _ check: ([Self], (_Source) throws -> Self) throws -> _Result
             ) throws -> _Result {
-                \(raw: setup)
-                return try check(Self.initialMachines(\(raw: initial))) { _snapshot in
-                    let state = \(raw: attempt)Self(\(raw: supplied))
-                    return \(raw: factory)
+                try check(Self.initialMachines()) { _snapshot in
+                    let _mapped = try _mapping(_snapshot)
+                    return try Self._machineForRefinement(Self(_swiftTLAFields: ()\(raw: copied)), position: _mapped._swiftTLAPosition)
                 }
             }
             """
