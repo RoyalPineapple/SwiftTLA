@@ -300,7 +300,7 @@ package struct StructModelSyntax {
                     on: member.hasPrefix(".") ? String(member.dropFirst()) : member, preserving: nil))
             }
         }
-        for property in properties where property.role == .fairness && property.declaration.is(VariableDeclSyntax.self) {
+        for property in properties where property.role == .fairness {
             guard let call = Gate.FairnessSelection.call(in: property.body),
                   let kind = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
                   let target = call.arguments.first?.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
@@ -441,13 +441,19 @@ package struct StructModelSyntax {
             }
             """)
         }
-        // A fairness rule's `on:` and `preserving:` values, read on the state as the author wrote them in the rule.
-        for property in properties where property.role == .fairness && property.declaration.is(VariableDeclSyntax.self) {
+        // A fairness rule's `on:` and `preserving:` values, read on the state as the author wrote them in the rule. A rule
+        // for each participant reads them with the participant it is given.
+        for property in properties where property.role == .fairness {
             guard let call = Gate.FairnessSelection.call(in: property.body) else { continue }
+            let participant = property.declaration.as(FunctionDeclSyntax.self)?.signature.parameterClause.parameters.first
             for argument in call.arguments {
                 guard let label = argument.label?.text, label == "on" || label == "preserving" else { continue }
+                let name = Self.fairnessValueName(property.check.name.unescapedSwift, label: label)
+                let declaration = participant.map {
+                    "func \(name)(_ \(($0.secondName ?? $0.firstName).text): \($0.type.trimmedDescription)) -> Swift.AnyHashable"
+                } ?? "var \(name): Swift.AnyHashable"
                 functions.append("""
-                var \(Self.fairnessValueName(property.check.name.unescapedSwift, label: label)): Swift.AnyHashable {
+                \(declaration) {
                     Swift.AnyHashable(\(argument.expression.trimmedDescription))
                 }
                 """)
