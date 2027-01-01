@@ -6,14 +6,21 @@ import TLAPlusParser
 
 extension Gate {
     package struct HeaderError: Error, DiagnosticMessage {
+        package let rule: GateRule
         package let message: String
         package let source: Syntax
-        package var diagnosticID: MessageID { .init(domain: "SwiftTLA", id: "model-header") }
+        package var diagnosticID: MessageID { .init(domain: "SwiftTLA", id: rule.rawValue) }
         package var severity: DiagnosticSeverity { .error }
 
-        init(message: String, source: some SyntaxProtocol) {
-            self.message = message
+        init(_ reason: Refusal.Reason, source: some SyntaxProtocol) {
+            rule = reason.rule
+            message = reason.message
             self.source = Syntax(source)
+        }
+
+        /// A refusal whose rule has no case of its own yet.
+        init(message: String, source: some SyntaxProtocol) {
+            self.init(.unsorted(message), source: source)
         }
     }
 
