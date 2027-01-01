@@ -636,7 +636,7 @@ package struct CheckVerdict {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "a2c8aa321f3205910616438b59716816fc6a77c06d79f3edd538d8f3420a0547"
+        "2c980d587f4cc1a8991ab5f4fe38675f03b2f0bfbce04f947156703fec818292"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -749,7 +749,7 @@ package struct CheckVerdict {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "a2c8aa321f3205910616438b59716816fc6a77c06d79f3edd538d8f3420a0547"
+        "2c980d587f4cc1a8991ab5f4fe38675f03b2f0bfbce04f947156703fec818292"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2107,7 +2107,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("36d79550cdd5c2a6dd0e8309f7128ab3a6b96be792e630945b8e2f2a6f38b6e5", _build, [])
+        return ("c38b82476d0bd1fa10082ab11e8205eef70887a49a5879ac286933f466058b7e", _build, [])
     }
 
     @_documentation(visibility: internal)
