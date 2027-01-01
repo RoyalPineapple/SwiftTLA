@@ -174,7 +174,6 @@ before using a result as evidence of a complete invariant run.
 | Authored form | What the modeled operation does |
 | --- | --- |
 | `[Element]` sequence field | Uses Swift indices `0..<count`. The compiler converts the offset to a one-based TLA+ sequence index. An out-of-range lookup or replacement fails. |
-| `ZeroBasedSequence<Element>` | Uses offsets `0..<count`. A value with a gap cannot be stored in this field. |
 | `[Key: Value]` | Looks up domain keys, including sparse integer keys. A modeled read of an absent key fails. Use `updateValue(_:forKey:)` to add or replace a mapping and `removeValue(forKey:)` to remove it. |
 | Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. |
 | Sequence folds | `reduce` takes the accumulator first and visits elements from first to last. `foldRight` takes the element first and visits them from last to first. Use an explicit sequence when the order affects the result or the first failure. |

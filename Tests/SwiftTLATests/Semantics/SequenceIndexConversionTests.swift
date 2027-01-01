@@ -11,28 +11,28 @@ import Testing
 struct SequenceIndexConversionTests {
     @Test("Zero-based length counts positions, including repeated elements")
     func typedLengthInSwift() {
-        #expect(ZeroBasedSequenceOperators.length(of: ZeroBasedSequence<Int>()) == 0)
+        #expect(ZeroBasedSequenceOperators.length(of: [Int: Int]()) == 0)
         #expect(ZeroBasedSequenceOperators.length(of: AuthoredSequenceStorageModel.initial.zero) == 3)
     }
 
     @Test("direct Swift rotation preserves repeated values, negative offsets and empty input")
     func typedRotationInSwift() {
-        let source: ZeroBasedSequence<Int> = [0: 3, 1: 1, 2: 3]
+        let source: [Int: Int] = [0: 3, 1: 1, 2: 3]
         let negative = ZeroBasedSequenceOperators.rotation(of: source, leftBy: -1)
         let wrapped = ZeroBasedSequenceOperators.rotation(of: source, leftBy: 4)
-        #expect((0..<3).map { negative.element(at: $0) } == [3, 3, 1])
-        #expect((0..<3).map { wrapped.element(at: $0) } == [1, 3, 3])
-        #expect(ZeroBasedSequenceOperators.rotation(of: ZeroBasedSequence<Int>(), leftBy: Int.max).count == 0)
+        #expect((0..<3).map { negative[$0] } == [3, 3, 1])
+        #expect((0..<3).map { wrapped[$0] } == [1, 3, 3])
+        #expect(ZeroBasedSequenceOperators.rotation(of: [Int: Int](), leftBy: Int.max).count == 0)
     }
 
     @Test("authored sequence aliases keep repeated elements through rotation and unrelated writes")
     func authoredSequenceAliasSurvivesRotation() throws {
         var machine = try AuthoredSequenceStorageModel(configuredWith: .init())
         let input: AuthoredSequenceStorageModel.Offsets = machine.zero
-        #expect((0..<3).compactMap { input.element(at: $0) } == [3, 1, 3])
+        #expect((0..<3).compactMap { input[$0] } == [3, 1, 3])
         try machine.send(.rotate)
         let rotated = machine.zero
-        #expect((0..<3).compactMap { rotated.element(at: $0) } == [1, 3, 3])
+        #expect((0..<3).compactMap { rotated[$0] } == [1, 3, 3])
         #expect(machine.one == [3, 1, 3])
         #expect(!machine.marked)
         try machine.send(.mark)
@@ -45,7 +45,7 @@ struct SequenceIndexConversionTests {
     func typedRotationByNegativeShift() throws {
         var machine = try AuthoredSequenceStorageModel(configuredWith: .init())
         try machine.send(.reverse)
-        #expect((0..<3).map { machine.zero.element(at: $0) } == [3, 3, 1])
+        #expect((0..<3).map { machine.zero[$0] } == [3, 3, 1])
     }
 
     @Test("a preferred zero-based sequence alias preserves all legal starts")
@@ -56,8 +56,8 @@ struct SequenceIndexConversionTests {
         #expect(Set(starts.map(\.marked)) == [false, true])
         for start in starts {
             let sequence: Model.Offsets = start.zero
-            #expect((0..<3).map { sequence.element(at: $0) } == [3, 1, 3])
-            #expect(sequence.element(at: 3) == nil)
+            #expect((0..<3).map { sequence[$0] } == [3, 1, 3])
+            #expect(sequence[3] == nil)
         }
 
         let preferred = try Model(configuredWith: .init())

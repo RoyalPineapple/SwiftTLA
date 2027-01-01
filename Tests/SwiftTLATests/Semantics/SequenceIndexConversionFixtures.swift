@@ -5,7 +5,7 @@ import SwiftTLAMacros
 /// field; `one` is never written, so the tests can see that a write of `zero` leaves it alone.
 @TLAModel
 struct AuthoredSequenceStorageModel {
-    typealias Offsets = ZeroBasedSequence<Int>
+    typealias Offsets = [Int: Int]
 
     private(set) var zero: Offsets = [0: 3, 1: 1, 2: 3]
     private(set) var one: [Int] = [3, 1, 3]

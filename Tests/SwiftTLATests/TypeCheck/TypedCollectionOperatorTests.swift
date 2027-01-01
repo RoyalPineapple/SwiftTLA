@@ -92,36 +92,13 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         let anotherPartial = try #require(PartialFunction<PartialFiniteDomain, DecodedLiteral>(formalValue: raw))
         #expect(Set([total, anotherTotal]).count == 1)
         #expect(Set([partial, anotherPartial]).count == 1)
-
-        let sequenceValue: TLAValue = .function([.int(0): .int(1), .int(1): .int(2)])
-        let sequence = try #require(ZeroBasedSequence<DecodedLiteral>(formalValue: sequenceValue))
-        let first = try #require(sequence.element(at: 0))
-        #expect(sequence.element(at: 0)?.decodingID == first.decodingID)
-        #expect(sequence.element(at: 1)?.number == 2)
-        #expect(sequence.element(at: -1) == nil)
-        #expect(sequence.element(at: 2) == nil)
-        #expect(sequence.tlaValue == sequenceValue)
-        let anotherSequence = try #require(ZeroBasedSequence<DecodedLiteral>(formalValue: sequenceValue))
-        #expect(Set([sequence, anotherSequence]).count == 1)
     }
 
-    @Test("Indexed values reject invalid decoded members and malformed domains")
+    @Test("Indexed values reject invalid decoded members")
     func indexedValuesRejectInvalidData() {
         let invalid: TLAValue = .function([.string("first"): .int(-1)])
         #expect(Function<PartialFiniteDomain, DecodedLiteral>(formalValue: invalid) == nil)
         #expect(PartialFunction<PartialFiniteDomain, DecodedLiteral>(formalValue: invalid) == nil)
-        let malformedSequences: [TLAValue] = [
-            .function([.int(0): .int(-1)]),
-            .function([.int(-1): .int(1)]),
-            .function([.int(1): .int(1)]),
-            .function([.int(0): .int(1), .int(2): .int(2)]),
-            .function([.string("0"): .int(1)]),
-            .function([.int(0): .bool(true)])
-        ]
-        for value in malformedSequences {
-            #expect(ZeroBasedSequence<DecodedLiteral>(formalValue: value) == nil)
-        }
-        #expect(ZeroBasedSequence<DecodedLiteral>(formalValue: .function([:])) != nil)
     }
 
     @Test("Native collection access uses contextual enum keys and values")

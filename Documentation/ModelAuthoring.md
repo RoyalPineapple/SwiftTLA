@@ -724,8 +724,8 @@ shape without adding a tag to its formal value. When a branch needs fields
 from one alternative, establish that case before reading its fields.
 
 Arrays use Swift's zero-based subscripts. Use a typed dictionary for sparse
-keys and `ZeroBasedSequence` for a sequence represented by a contiguous
-function with zero-based offsets. A collection operation preserves its
+keys, and `[Int: Element]` for a TLA+ function over `0..n-1`, such as a
+`ZSequences` word. A collection operation preserves its
 formal identity even when computation uses a different backing representation.
 
 ### Authored collection types
@@ -739,9 +739,7 @@ The build refuses a model that breaks either rule.
 **One spelling of each collection type.** A model
 writes each collection type the same way everywhere in its stored fields,
 `Configuration` and records. Models write Swift's `Set`, `Dictionary` and
-`String`; SwiftTLA's formal collection types are internal to the package. Use
-`ZeroBasedSequence` for contiguous offsets starting at zero and `Dictionary`
-for sparse keys.
+`String`; SwiftTLA's formal collection types are internal to the package.
 
 **No hand-written equality in model state.**
 Model state compares every value by its formal identity: two values are equal

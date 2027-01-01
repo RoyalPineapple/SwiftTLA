@@ -15,9 +15,8 @@ Generic code can use `ModelDefinition` for standalone models and `CheckableModel
 - `Property`: a model-owned identity for each invariant, reachability goal, temporal property, and refinement.
 
 The generated state keeps the authored collection types, including Swift
-`Set`, `Array` and `Dictionary` and the modeled `ZeroBasedSequence`.
-Set members and dictionary keys use formal identity. `ZeroBasedSequence` uses
-contiguous offsets from zero. Records use generated immutable
+`Set`, `Array` and `Dictionary`.
+Set members and dictionary keys use formal identity. Records use generated immutable
 structs, and finite unions use generated enums.
 [Collection and indexing guide](../../../Documentation/ModelAuthoring.md)
 

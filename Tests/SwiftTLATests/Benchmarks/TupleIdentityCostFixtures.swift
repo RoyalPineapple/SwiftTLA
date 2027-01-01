@@ -69,7 +69,7 @@ struct TupleViewIdentityModel {
 /// Both views omit `omitted`, so the four starts merge into two representatives.
 @TLAModel
 struct TupleViewAdmissionModel {
-    private(set) var offsets: ZeroBasedSequence<Int> = [0: 7]
+    private(set) var offsets: [Int: Int] = [0: 7]
     private(set) var key: Int = #anyOf(0...1)
     private(set) var omitted: Int = #anyOf(0...1)
 
@@ -77,6 +77,6 @@ struct TupleViewAdmissionModel {
         try #when(true)
     }
 
-    @StateView var fields: Pair<ZeroBasedSequence<Int>, Int> { Pair(first: offsets, second: key) }
-    @StateView var evaluated: Pair<ZeroBasedSequence<Int>, Int> { Pair(first: offsets, second: key + 1) }
+    @StateView var fields: Pair<[Int: Int], Int> { Pair(first: offsets, second: key) }
+    @StateView var evaluated: Pair<[Int: Int], Int> { Pair(first: offsets, second: key + 1) }
 }

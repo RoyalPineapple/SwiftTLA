@@ -21,7 +21,7 @@ import Testing
     }
 
     @Test("A type the model does not declare, or a constructor with the wrong arguments, is refused at its field", arguments: [
-        "MissingType", "Set", "ZeroBasedSequence<Int, Bool>", "Int??", "(Int, Bool)"
+        "MissingType", "Set", "Array<Int, Bool>", "Int??", "(Int, Bool)"
     ])
     func unsupportedFieldType(_ type: String) {
         #expect(Self.refusedLines("    private(set) var v: \(type)") == [2])
