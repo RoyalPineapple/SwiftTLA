@@ -131,6 +131,21 @@ public enum Gate {
         }
     }
 
+    /// One model of a whole source file, read as the SwiftTLAGate plugin reads the target: every sibling
+    /// declaration is in scope. The result refers to the file's own tree and offsets. A refusal anywhere in
+    /// the file comes back instead, so a caller reports the refusal the plugin would.
+    package static func checkedDeclaration(
+        named name: String, in tree: SourceFileSyntax, file: String
+    ) -> (diagnostics: [Diagnostic], declaration: DeclarationResult?) {
+        CompilerStack.run {
+            var found: DeclarationResult?
+            let result = read(trees: [(file, tree)], values: [:], copies: [:], libraries: [:]) { _, checked in
+                if checked.header?.name.swift == name { found = checked }
+            }
+            return (result.diagnostics, result.diagnostics.isEmpty ? found : nil)
+        }
+    }
+
     static func parse(_ source: String) -> SourceFileSyntax {
         CompilerStack.run(required: CompilerStack.parserStack) {
             var parser = Parser(source, maximumNestingLevel: CompilerStack.maximumNestingLevel)

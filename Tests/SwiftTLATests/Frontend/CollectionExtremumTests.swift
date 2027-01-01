@@ -1,4 +1,5 @@
 import Testing
+import SwiftTLAGateCore
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -59,20 +60,20 @@ struct CollectionExtremumTests {
         #expect(!read.contains("<<\(elements)>>"), "\(read)")
     }
 
-    @Test("min() and max() without ! are an error that names the accepted form", arguments: [
+    @Test("min() and max() unwrapped with ?? are refused at the call, naming the accepted form", arguments: [
         ("chosen = members.min() ?? 0", "members.min()", "members.min()!", "min"),
         ("chosen = list.max() ?? 0", "list.max()", "list.max()!", "max")
     ])
     func rejectsOptionalExtremum(statement: String, call: String, accepted: String, name: String) throws {
-        do {
-            _ = try CompiledModel(source: Self.source(statement), declarationNamed: "Extremes")
-            Issue.record("Accepted \(statement)")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "`\(name)()` gives an Optional, which a model value cannot be. Write `\(accepted)`.",
-                "\(diagnostic)")
-            #expect(diagnostic.source == call)
-            #expect(diagnostic.expected == accepted)
-        }
+        let source = Self.source(statement)
+        let start = try #require(source.range(of: call)).lowerBound
+        let span = source[..<start].utf8.count..<(source[..<start].utf8.count + call.utf8.count)
+        let result = Gate.check(source: source, file: "Extremes.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.contains {
+            $0.message == "`\(name)()` gives an Optional, which a model value cannot be. Write `\(accepted)`."
+                && $0.span.utf8 == span
+        }, "\(result.diagnostics)")
     }
 
     @Test("The checked graph has the hand-counted states and keeps every invariant")

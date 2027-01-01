@@ -744,6 +744,13 @@ struct ExprReader {
             let empty = try apply(.optionalIsNil, [optional], node, at)
             return token.text == "==" ? empty : try apply(.not, [empty], node, at)
         }
+        // `list.min() ?? 0` is how Swift unwraps, but the subset has no `??`. Name the form it has.
+        if token.text == "??", let call = node.leftOperand.as(FunctionCallExprSyntax.self), call.arguments.isEmpty,
+           call.trailingClosure == nil, let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           ["min", "max"].contains(member.declName.baseName.text) {
+            let name = member.declName.baseName.text
+            throw refuse(call, "`\(name)()` gives an Optional, which a model value cannot be. Write `\(call.trimmedDescription)!`.")
+        }
         guard let candidates = Subset.infix[token.text] else { throw refuse(token, "The operator `\(token.text)` is not in the subset.") }
         // Each side may need the other to say its type (`.red == light`, `x == []`).
         var left: Expr

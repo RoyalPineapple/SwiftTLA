@@ -18,10 +18,16 @@ struct RecursiveHelperTests {
             #expect(tla.contains("RECURSIVE \(name)(_)"))
             #expect(tla.contains("IF n > 0 THEN \(name)(n - 1) ELSE Assert(FALSE"))
         }
-        for change in ["even(n)", "even(n + 1)", "even(n - 2)"] {
+        for change in ["even(n + 1)", "even(n - 2)"] {
             let mutant = text.replacingOccurrences(of: "even(n - 1)", with: change)
             #expect(Gate.check(source: mutant, file: "Helpers.swift").diagnostics.contains { $0.message.contains("calls itself") })
         }
+        // `odd` passing `n` on unchanged under its own guard is the other accepted pair: `even` takes the step, and
+        // only `odd`'s guarded call checks progress, so calling `even` directly at the bound never asserts.
+        let forwarding = try export(text.replacingOccurrences(of: "even(n - 1)", with: "even(n)")).tla
+        #expect(forwarding.contains("IF n > 0 THEN even(n) ELSE Assert(FALSE"))
+        #expect(forwarding.contains("THEN TRUE ELSE odd(n - 1)"))
+        #expect(!forwarding.contains("THEN odd(n - 1) ELSE Assert(FALSE"))
         let shifted = text.replacingOccurrences(of: "n == 0 ? false", with: "n == 1 ? false")
         #expect(Gate.check(source: shifted, file: "Helpers.swift").diagnostics.contains { $0.message.contains("calls itself") })
     }
