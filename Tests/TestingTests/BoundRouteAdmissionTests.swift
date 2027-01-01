@@ -265,34 +265,32 @@ struct BoundRouteAdmissionTests {
         try reachesSenderAssertion(machine, .deliver_self__send_relay)
     }
 
-    @Test("The quiet and loud calls both wait for the full handler, but only the loud call enqueues")
+    @Test("Only the loud call waits for the handler's room, because the quiet call's case sends nothing")
     func wholeHandler() throws {
         typealias Machine = _CheckedSubject<RoomDoor>
         var door = try Machine(configuredWith: .init())
-        for input in [Machine.Action.ring, .warn] {
-            #expect(RoomDoor._SwiftTLASystem._sends(input) == LinkSlots([0, 2, 1]))
-        }
+        #expect(RoomDoor._SwiftTLASystem._sends(.ring) == LinkSlots([0, 0, 0]))
+        #expect(RoomDoor._SwiftTLASystem._sends(.warn) == LinkSlots([0, 2, 1]))
 
         try door.step(.warn)
         #expect(door.snapshot.queues.map(\.pending.count) == [2, 1])
         let waiting = door.snapshot
-        for input in [Machine.Action.ring, .warn] {
-            #expect(try !door.isEnabled(input))
-            var offered = 0
-            try door.visitLive(input, inputOnly: true) { _ in offered += 1; return true }
-            #expect(offered == 0)
-            #expect(throws: GeneratedMachineError.self) { try door.step(input) }
-            #expect(door.snapshot == waiting)
-        }
+        #expect(try !door.isEnabled(.warn))
+        var offered = 0
+        try door.visitLive(.warn, inputOnly: true) { _ in offered += 1; return true }
+        #expect(offered == 0)
+        #expect(throws: GeneratedMachineError.self) { try door.step(.warn) }
+        #expect(door.snapshot == waiting)
 
-        try door.step(.deliver_self__send_first)
-        let exact = door.snapshot
-        #expect(exact.queues.map(\.pending.count) == [1, 1])
+        // The quiet output's case sends nothing, so a full first inbox doesn't hold the ring back.
         var accepted = 0
         try door.visitLive(.ring, inputOnly: true) { _ in accepted += 1; return true }
         #expect(accepted == 1)
         try door.step(.ring)
-        #expect(door.snapshot == exact)
+        #expect(door.snapshot == waiting)
+
+        try door.step(.deliver_self__send_first)
+        #expect(door.snapshot.queues.map(\.pending.count) == [1, 1])
         try door.step(.warn)
         #expect(door.snapshot.queues.map(\.pending.count) == [3, 2])
 
@@ -302,13 +300,14 @@ struct BoundRouteAdmissionTests {
         try door.step(.deliver_self__send_first)
         let full = door.snapshot
         #expect(full.queues.map(\.pending.count) == [1, 3])
-        #expect(try !door.isEnabled(.ring))
+        #expect(try !door.isEnabled(.warn))
         var blocked = 0
-        try door.visitLive(.ring, inputOnly: true) { _ in blocked += 1; return true }
+        try door.visitLive(.warn, inputOnly: true) { _ in blocked += 1; return true }
         #expect(blocked == 0)
+        #expect(try door.isEnabled(.ring))
         #expect(door.snapshot == full)
         try door.step(.deliver_self__send_second)
-        #expect(try door.isEnabled(.ring))
+        #expect(try door.isEnabled(.warn))
         try door.step(.warn)
         #expect(door.snapshot.queues.map(\.pending.count) == [3, 3])
     }
@@ -345,8 +344,9 @@ struct BoundRouteAdmissionTests {
     @Test("With distinct bindings the quiet call actually sends twice to the first port")
     func separateDestinations() throws {
         let input = _CheckedSubject<RoomSwitchboard>.Action.ring
-        #expect(RoomSwitchboard._sends(input) == LinkSlots([0, 2, 1]))
-        #expect(RoomSplitHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2, 1]))
+        // The ring says only `quiet`, so the `loud` case's send to the second port is never reserved.
+        #expect(RoomSwitchboard._sends(input) == LinkSlots([0, 2, 0]))
+        #expect(RoomSplitHall._SwiftTLASystem._sends(.ring) == LinkSlots([0, 2, 0]))
         var hall = try _CheckedSubject<RoomSplitHall>(configuredWith: .init())
         try hall.step(.ring)
         #expect(hall.snapshot.queues.map(\.pending.count) == [2, 0])

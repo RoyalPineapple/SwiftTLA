@@ -914,7 +914,7 @@ struct ModelReader {
                     // A nested receipt has already resolved its symbolic rates here.
                     targets.formUnion(held.bindings.values.map(MessageDestination.requirement))
                     held.aliasedResponses = Stmt.responseBounds(handlers: held.member.responseBodies,
-                                                               destinations: targets, bindings: held.bindings)
+                                                               destinations: targets, bindings: held.bindings, outputs: held.member.outputs)
                 }
                 holding.owned[held.name] = held
             } catch {
@@ -2013,11 +2013,10 @@ struct ModelReader {
             return nil
         }
         var roomTargets = Set(rooms.map { MessageDestination.queue($0.field, path: $0.path) })
-        if let effects = fields.firstIndex(where: { $0.storage == .effects }) {
-            roomTargets.insert(.queue(FieldID(effects), path: []))
-        }
+        let ownOutputs = fields.firstIndex(where: { $0.storage == .effects }).map(FieldID.init)
+        if let ownOutputs { roomTargets.insert(.queue(ownOutputs, path: [])) }
         roomTargets.formUnion(holding.requiredLinks.keys.map(MessageDestination.requirement))
-        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets)
+        let responses = Stmt.responseBounds(handlers: responseBodies, destinations: roomTargets, outputs: ownOutputs)
         // The carried actions already have physical field identities. Resolve copies
         // and synchronous sends once for admission, fairness and both projections.
         var admissions: [Int: LinkedDelivery.Admission] = [:]
@@ -2107,19 +2106,22 @@ struct ModelReader {
                             if let adding = most[destination], adding > 0 {
                                 if adding > room, path.isEmpty {
                                     let link = fields[field.index].name.swift
-                                    func warning(_ count: Int, for input: String? = nil) -> Refusal {
+                                    // A step that needs more room than its link can ever hold never runs, so a claim that
+                                    // it would break is never tested. That is a build error, not a warning.
+                                    func refusal(_ count: Int, for input: String? = nil) -> Refusal {
                                         let operation = input.map { " for `\($0)`" } ?? ""
                                         return Refusal(message: "`\(action.name.swift)`\(operation) can add \(count) messages to `\(link)`, "
-                                            + "which holds \(room): the batch never fits, even when empty.", span: action.span)
+                                            + "which holds \(room), so it could never run: give the link room for \(count) or send fewer in "
+                                            + "one step.", span: action.span)
                                     }
                                     if let dispatch = admissions[index], case .enumeration(let inputs) = dispatch.head.type {
                                         for (input, row) in zip(inputs.cases, dispatch.operations) {
                                             if let count = row[destination], count > room {
-                                                warnings.append(warning(count, for: input.name))
+                                                refusals.append(refusal(count, for: input.name))
                                             }
                                         }
                                     } else {
-                                        warnings.append(warning(adding))
+                                        refusals.append(refusal(adding))
                                     }
                                 }
                                 if let dispatch = admissions[index],
