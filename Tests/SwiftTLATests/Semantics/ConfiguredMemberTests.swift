@@ -1,6 +1,8 @@
 @testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.GateRule
 import Testing
 
 /// Members with a Configuration: the model holding them builds each from its own configuration or from literals.
@@ -43,8 +45,8 @@ struct ConfiguredMemberTests {
 
     // MARK: - Diagnostics
 
-    private func diagnostic(_ body: String) -> String? {
-        let source = """
+    private func source(_ body: String) -> String {
+        """
             import SwiftTLA
             @TLAModel
             struct TickSource {
@@ -70,8 +72,11 @@ struct ConfiguredMemberTests {
                 }
             }
             """
+    }
+
+    private func diagnostic(_ body: String) -> String? {
         do {
-            _ = try CompiledModel(source: source, declarationNamed: "Holder")
+            _ = try CompiledModel(source: source(body), declarationNamed: "Holder")
             return nil
         } catch {
             return String(describing: error)
@@ -124,14 +129,18 @@ struct ConfiguredMemberTests {
     }
 
     @Test("A member is built in one place")
-    func builtTwice() {
-        expectDiagnostic("""
+    func builtTwice() throws {
+        let source = source("""
             let limit: Int
             @Owned private(set) var ticker = TickSource(limit: 1)
             init(limit: Int) {
                 self.limit = limit
                 ticker = TickSource(limit: limit)
             }
-            """, "Build it in one place")
+            """)
+        let refusal = try #require(Gate.check(source: source, file: "Holder.swift").diagnostics.first)
+        #expect(refusal.rule == .memberBuiltTwice)
+        let declared = try #require(source.range(of: "@Owned private(set) var ticker"))
+        #expect(refusal.line == source[..<declared.lowerBound].count { $0 == "\n" } + 1)
     }
 }

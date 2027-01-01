@@ -1,6 +1,8 @@
 @testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.GateRule
 import Testing
 
 struct WiredSystemTests {
@@ -357,12 +359,15 @@ struct WiredSystemTests {
     }
 
     @Test("A member with a Configuration built without its fields is reported at the member")
-    func memberWithConfiguration() {
-        expectDiagnostic(WiredSystemSourceFixture.source(
+    func memberWithConfiguration() throws {
+        let source = WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, Self.worker],
             stored: WiredSystemSourceFixture.stored + "\n@Owned private(set) var worker = Worker()",
-            extra: "@Action mutating func finish() throws { try worker.finish() }"),
-            "The member 'worker' has a Configuration. Build it with a value for each configuration field")
+            extra: "@Action mutating func finish() throws { try worker.finish() }")
+        let refusal = try #require(Gate.check(source: source, file: "Linked.swift").diagnostics.first)
+        #expect(refusal.rule == .memberSetting)
+        let built = try #require(source.range(of: "Worker()"))
+        #expect(refusal.line == source[..<built.lowerBound].count { $0 == "\n" } + 1)
     }
 
     @Test("A claim is not named after a built-in check")

@@ -346,7 +346,7 @@ struct ModelReader {
                         } else {
                             let assigned = initialization.members[Name.unescaped(name)]
                             guard binding.initializer == nil || assigned == nil else {
-                                throw expressions.refuse(variable, "Construct each model member once, here or in `init`.")
+                                throw expressions.refuse(variable, .memberBuiltTwice)
                             }
                             let source = binding.initializer?.value ?? assigned.map(ExprSyntax.init)
                             if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
@@ -772,7 +772,7 @@ struct ModelReader {
                             continue
                         }
                         guard let argument = made.settings[address] else {
-                            throw expressions.refuse(node, "Supply the member's '\(setting.name.swift)' setting.")
+                            throw expressions.refuse(node, .memberSetting(setting.name.swift))
                         }
                         let value = try expressions.read(argument.expression, &scope, expecting: setting.type)
                         guard value.type == setting.type, readsOnlyValues(value) else {

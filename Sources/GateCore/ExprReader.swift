@@ -1328,12 +1328,12 @@ struct ExprReader {
 
     func apply(_ op: Op, _ operands: [Expr], _ node: some SyntaxProtocol, _ at: SourceSpan) throws(Refusal) -> Expr {
         do { return try Expr.apply(op, operands, at: at) } catch {
-            throw refuse(node, "This does not type-check in the subset: \(error.description).")
+            throw refuse(node, .typeMismatch(error.description))
         }
     }
 
     func malformed(_ node: some SyntaxProtocol, _ build: () throws(Expr.Malformed) -> Expr) throws(Refusal) -> Expr {
-        do { return try build() } catch { throw refuse(node, "This does not type-check in the subset: \(error.description).") }
+        do { return try build() } catch { throw refuse(node, .typeMismatch(error.description)) }
     }
 }
 

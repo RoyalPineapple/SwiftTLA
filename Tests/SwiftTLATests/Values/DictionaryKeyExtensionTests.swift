@@ -67,18 +67,13 @@ struct DictionaryKeyExtensionTests {
                 let group: Bool
                 static func == (lhs: Self, rhs: Self) -> Bool { lhs.group == rhs.group }
                 """)
-            do {
-                _ = try CompiledModel(source: inline, declarationNamed: "ExtensionDictionaryKeys")
-                Issue.record("Accepted a handwritten equality witness")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.code == .customEqualityInModelState)
-                #expect(diagnostic.path == "types.ExtensionDictionaryKeys.Key")
-            }
+            let inlineCheck = Gate.check(source: inline, file: "KeyModel.swift")
+            #expect(inlineCheck.diagnostics.contains { $0.rule == .handWrittenIdentity }, "\(inlineCheck.diagnostics)")
+            #expect(throws: (any Error).self) { try CompiledModel(source: inline, declarationNamed: "ExtensionDictionaryKeys") }
         }
         let result = Gate.check(sources: files)
-        for word in ["==", "hash"] {
-            #expect(result.diagnostics.contains { $0.message.contains("`ExtensionDictionaryKeys.Key` has a hand-written `\(word)") })
-        }
+        // One for `==` and one for `hash(into:)`.
+        #expect(result.diagnostics.filter { $0.rule == .handWrittenIdentity }.count == 2, "\(result.diagnostics)")
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))

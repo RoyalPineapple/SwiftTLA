@@ -67,7 +67,7 @@ struct HelperReader {
 
     private func final(_ value: ExprSyntax, _ scope: inout Scope, _ result: ModelType?) throws(Refusal) -> Expr {
         let read = try expressions.read(value, &scope, expecting: result)
-        if let result, read.type != result { throw expressions.refuse(value, "This helper gives \(result) but this is \(read.type).") }
+        if let result, read.type != result { throw expressions.refuse(value, .resultType(expected: "\(result)", found: "\(read.type)")) }
         return read
     }
 
@@ -76,7 +76,7 @@ struct HelperReader {
     }
 
     private func checked(_ node: some SyntaxProtocol, _ build: () throws(Expr.Malformed) -> Expr) throws(Refusal) -> Expr {
-        do { return try build() } catch { throw expressions.refuse(node, "This does not type-check in the subset: \(error.description).") }
+        do { return try build() } catch { throw expressions.refuse(node, .typeMismatch(error.description)) }
     }
 
     /// `if c { a } else { b }`, or `if c { return a }` in front of the rest.

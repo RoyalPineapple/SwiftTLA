@@ -1,4 +1,5 @@
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.GateRule
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
@@ -44,24 +45,22 @@ struct TransitionPropertyTests {
         }
     }
 
+    // The claim is on line 5.
     @Test("Malformed step predicates fail compilation", arguments: [
-        (".alwaysStep(on: value) { before in before > 0 }", "Write one temporal formula"),
-        (".alwaysStep(on: value) { before, after in 1 }", "incompatible shapes Bool and Int"),
-        (".alwaysStep(value) { before, after in after > before }", "Write one temporal formula")
+        (".alwaysStep(on: value) { before in before > 0 }", GateRule.alwaysStepShape),
+        (".alwaysStep(on: value) { before, after in 1 }", .resultType),
+        (".alwaysStep(value) { before, after in after > before }", .alwaysStepShape)
     ])
-    func rejectsMalformedSyntax(_ condition: String, reason: String) throws {
-        #expect {
-            _ = try CompiledModel(source: """
-                @TLAModel
-                struct Invalid {
-                    private(set) var value = 0
-                    @Action mutating func tick() { value += 1 }
-                    @Temporal var claim: TemporalProperty { \(condition) }
-                }
-                """, declarationNamed: "Invalid")
-        } throws: { error in
-            String(describing: error).contains(reason)
-        }
+    func rejectsMalformedSyntax(_ condition: String, rule: GateRule) throws {
+        let source = """
+            @TLAModel
+            struct Invalid {
+                private(set) var value = 0
+                @Action mutating func tick() { value += 1 }
+                @Temporal var claim: TemporalProperty { \(condition) }
+            }
+            """
+        #expect(try gateRefusals(in: source) == [GateRefusal(rule, line: 5)])
     }
 
     /// The message a model's rejection carries, or nil when the model compiles.
