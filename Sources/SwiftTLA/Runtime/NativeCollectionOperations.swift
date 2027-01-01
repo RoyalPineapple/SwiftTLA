@@ -44,6 +44,13 @@
     try _NativeMachineOperations.functionValue(at: key, in: function)
 }
 
+/// A `TotalMap`'s value at `key`: a key outside the map is outside the function's domain, as in the export.
+@_documentation(visibility: internal)
+@inlinable public func _nativeFunctionValue<Key: Hashable, Value>(at key: Key, in function: TotalMap<Key, Value>) throws -> Value {
+    guard let value = function.storage[key] else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }
+    return value
+}
+
 @_documentation(visibility: internal)
 @inlinable public func _nativeFunctionUpdated<Function: _NativeFunctionStorage & Sendable>(
     _ function: Function, at key: Function.Key, to value: Function.Value

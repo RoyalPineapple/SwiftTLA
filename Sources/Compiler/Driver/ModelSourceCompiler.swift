@@ -357,6 +357,7 @@ package enum ModelSourceCompiler {
             let name = field.identifier.sourceIdentifierName
             if field.variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "In" }) {
                 surface.constrainedConfigurationFields.insert(name)
+                surface.settingDomainSettings[name] = StructModelSyntax.settingDomainSetting(field)
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)

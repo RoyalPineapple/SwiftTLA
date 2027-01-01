@@ -41,8 +41,10 @@ extension SwiftEmitter {
         // A setting's `@In(values)` is the author's own expression, in the static test the macro writes beside it.
         for setting in names where model.constrainedConfigurationFields.contains(setting) {
             let value = "input.`\(setting)`"
+            let contained = model.surface.settingDomainSettings[setting].map { "input.`\($0)`.contains(\(value))" }
+                ?? "Self.\(StructModelSyntax.settingDomainFunctionName(setting))(contains: \(value))"
             body.append("""
-            guard Self.\(StructModelSyntax.settingDomainFunctionName(setting))(contains: \(value)) else {
+            guard \(contained) else {
                 throw GeneratedMachineStateDiagnostic.typeMismatch(
                     path: \(String(reflecting: "configuration." + setting)),
                     expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(value)))

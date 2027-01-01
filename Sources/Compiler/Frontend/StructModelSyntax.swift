@@ -280,6 +280,13 @@ package struct StructModelSyntax {
             .arguments?.as(LabeledExprListSyntax.self)?.first?.expression
     }
 
+    /// The earlier setting whose values a setting's `@In(\Self.name)` names, if its domain is such a key path.
+    package static func settingDomainSetting(_ setting: Gate.StoredProperty) -> String? {
+        guard let path = settingDomain(setting)?.as(KeyPathExprSyntax.self), path.components.count == 1,
+              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self) else { return nil }
+        return property.declName.baseName.sourceIdentifierName
+    }
+
     private static func fairnessValueName(_ rule: String, label: String) -> String {
         "_swiftTLAFairness_\(label)_\(rule)"
     }
@@ -432,7 +439,9 @@ package struct StructModelSyntax {
         }
         // A setting's `@In(values)` is read without a state: one static test the configuration's validation calls.
         for setting in settings {
-            guard let domain = Self.settingDomain(setting), let type = setting.binding.typeAnnotation?.type else { continue }
+            // A key path names an earlier setting: the configuration's validation reads that setting's values itself.
+            guard let domain = Self.settingDomain(setting), Self.settingDomainSetting(setting) == nil,
+                  let type = setting.binding.typeAnnotation?.type else { continue }
             let membership = Self.subsetsMembers(of: domain).map { "_swiftTLAValue.isSubset(of: \($0))" }
                 ?? "(\(domain.trimmedDescription)).contains(_swiftTLAValue)"
             functions.append("""
