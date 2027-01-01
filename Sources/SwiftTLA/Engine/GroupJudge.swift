@@ -247,7 +247,7 @@ struct GroupJudge {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "4d17eccbc3662bbd1f52d4bad464cdaea833a035e50d1128c16ec456559bafeb"
+        "9ff5d60a1f5ded85c4ee82b92b1d9b0b921aba7e49381d670dac49f839cc4f1e"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -256,8 +256,50 @@ struct GroupJudge {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, value: try GroupJudge._nativeFormalValue1(state.graph)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, value: try GroupJudge._nativeFormalValue3(state.fairness))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, state.graph, { value, out in
+                try out.record(GroupJudge._nativeFormalRecord0) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.integer(value.`count`)
+                    case 1:
+                        try out1.sequence(value.`offsets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`targets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 3:
+                        try out1.sequence(value.`initial`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, state.fairness, { value, out in
+                try out.record(GroupJudge._nativeFormalRecord1) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.sequence(value.`strong`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    case 1:
+                        try out1.sequence(value.`takes`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`enabled`, { value2, out2 in
+                                try out2.boolean(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -290,21 +332,19 @@ struct GroupJudge {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.graph == rhs.graph else {
             return false
         }
         guard lhs.fairness == rhs.fairness else {
             return false
         }
-        guard (lhs.`_value__swiftTLA_effects_2` == rhs.`_value__swiftTLA_effects_2`) else {
+        guard lhs.`_value__swiftTLA_effects_2` == rhs.`_value__swiftTLA_effects_2` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.graph)
         hasher.combine(self.fairness)
         hasher.combine(self.`_value__swiftTLA_effects_2`)
@@ -377,7 +417,7 @@ struct GroupJudge {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.fairness
             }, { value, out in
-                try out.record(GroupJudge._nativeFormalRecord4) { ordinal0, out1 in
+                try out.record(GroupJudge._nativeFormalRecord1) { ordinal0, out1 in
                     switch ordinal0 {
                     case 0:
                         try out1.sequence(value.`strong`, { value2, out2 in
@@ -402,7 +442,7 @@ struct GroupJudge {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.graph
             }, { value, out in
-                try out.record(GroupJudge._nativeFormalRecord5) { ordinal0, out1 in
+                try out.record(GroupJudge._nativeFormalRecord0) { ordinal0, out1 in
                     switch ordinal0 {
                     case 0:
                         try out1.integer(value.`count`)
@@ -528,7 +568,7 @@ struct GroupJudge {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _group_5: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -563,9 +603,53 @@ struct GroupJudge {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
-            return FormalActionCall(name: "load", arguments: [try GroupJudge._nativeFormalValue1(___binder_4_1_3_0_4_0_1_0_s0_0), try GroupJudge._nativeFormalValue3(___binder_4_1_3_0_4_0_1_1_s0_1)])
+            return FormalActionCall(name: "load", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_3_0_4_0_1_0_s0_0, { value, out in
+                            try out.record(GroupJudge._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.integer(value.`count`)
+                                case 1:
+                                    try out1.sequence(value.`offsets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`targets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`initial`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_3_0_4_0_1_1_s0_1, { value, out in
+                            try out.record(GroupJudge._nativeFormalRecord1) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.sequence(value.`strong`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 1:
+                                    try out1.sequence(value.`takes`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`enabled`, { value2, out2 in
+                                            try out2.boolean(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        })])
         case .judge(group: let _group_5):
-            return FormalActionCall(name: "judge", arguments: [try GroupJudge._nativeFormalValue6(_group_5)])
+            return FormalActionCall(name: "judge", arguments: [try SwiftTLA._nativeFormalArgument(_group_5, { value, out in
+                            try out.members(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         }
     }
 
@@ -935,35 +1019,9 @@ struct GroupJudge {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
+    private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
-    private static func _nativeFormalValue1(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try GroupJudge._nativeFormalValue0(value.`offsets`)), .init("targets", try GroupJudge._nativeFormalValue0(value.`targets`)), .init("initial", try GroupJudge._nativeFormalValue0(value.`initial`))]))
-    }
-
-    private static func _nativeFormalValue2(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue3(_ value: Fairness) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try GroupJudge._nativeFormalValue2(value.`strong`)), .init("takes", try GroupJudge._nativeFormalValue2(value.`takes`)), .init("enabled", try GroupJudge._nativeFormalValue2(value.`enabled`))]))
-    }
-
-    private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
-
-    private static let _nativeFormalRecord5: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-
-    private static func _nativeFormalValue6(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            SwiftTLA._nativeFormalInt(element)
-        }
-    }
+    private static let _nativeFormalRecord1: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
 
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
@@ -990,18 +1048,12 @@ struct GroupJudge {
         }
 
         do {
-            for _group_5 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
+            for _group_5 in ([] as [Set<Int>]) {
                 try visit(.judge(group: _group_5))
             }
         }
 
     }
-
-    static let _domain_judge_0: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
-
-    static let _domain_load_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-
-    static let _domain_load_1: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
 
     public typealias StepInput = Action
 
@@ -1190,7 +1242,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("ddde574ca33cab30ab5c9824f12439340d3ef5352dfcd839495c1d3487d11bdd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4a05555a42cc5eeea5500c6facf568bf9340f25001140ca2c0e2f382b53f25ed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

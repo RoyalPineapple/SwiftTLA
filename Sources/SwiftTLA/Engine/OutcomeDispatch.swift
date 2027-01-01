@@ -317,7 +317,7 @@ package struct OutcomeDispatch {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "6067b8e47bee1228de2551975e4c12220dc1387159e5f22e9aec5c400b4bcf32"
+        "581478ccf8760415a62049ac7ef8fefe0e8ea36028a2f6fbb236621c6613461c"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -401,7 +401,7 @@ package struct OutcomeDispatch {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "6067b8e47bee1228de2551975e4c12220dc1387159e5f22e9aec5c400b4bcf32"
+        "581478ccf8760415a62049ac7ef8fefe0e8ea36028a2f6fbb236621c6613461c"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -410,10 +410,22 @@ package struct OutcomeDispatch {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observations")!, value: try OutcomeDispatch._nativeFormalValue0(state.observations)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "successes")!, value: SwiftTLA._nativeFormalInt(state.successes)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, value: try OutcomeDispatch._nativeFormalValue1(state.outcome)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try OutcomeDispatch._nativeFormalValue2(state.phase))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "observations")!, state.observations, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "successes")!, state.successes, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, state.outcome, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, state.phase, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -433,7 +445,6 @@ package struct OutcomeDispatch {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.observations == rhs.observations else {
             return false
         }
@@ -450,7 +461,6 @@ package struct OutcomeDispatch {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.observations)
         hasher.combine(self.successes)
         hasher.combine(self.outcome)
@@ -620,10 +630,10 @@ package struct OutcomeDispatch {
         guard _saved.entries.count == 4 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.BooleanLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Bool].self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Swift.Int.self) else {
             return nil
         }
         guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Verdict.self) else {
@@ -643,7 +653,7 @@ package struct OutcomeDispatch {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _succeeds_2: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _succeeds_2: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -708,7 +718,9 @@ package struct OutcomeDispatch {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .visit(succeeds: let _succeeds_2):
-            return FormalActionCall(name: "visit", arguments: [SwiftTLA.TLAValue.bool(_succeeds_2)])
+            return FormalActionCall(name: "visit", arguments: [try SwiftTLA._nativeFormalArgument(_succeeds_2, { value, out in
+                            try out.boolean(value)
+                        })])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
         case .Terminating:
@@ -1069,38 +1081,6 @@ package struct OutcomeDispatch {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: Verdict) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`ambiguous`:
-                return SwiftTLA._nativeFormalString("ambiguous")
-            case .`missing`:
-                return SwiftTLA._nativeFormalString("missing")
-            case .`one`:
-                return SwiftTLA._nativeFormalString("one")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue2(_ value: Phase) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`done`:
-                return SwiftTLA._nativeFormalString("done")
-            case .`failed`:
-                return SwiftTLA._nativeFormalString("failed")
-            case .`visiting`:
-                return SwiftTLA._nativeFormalString("visiting")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1403,7 +1383,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("1a63726b0e6bb6d937d1f5cc4eaed61b4bd4015e2efd9f4794ad0fa24ab15770", _build, [])
+        return ("3a51ef6d53d50d36a36c33c3a434e82337364a90b88f493d98c8107f913ca823", _build, [])
     }
 
     @_documentation(visibility: internal)

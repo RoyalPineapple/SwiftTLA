@@ -867,17 +867,29 @@ package struct LiveExecution {
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .begin(inDomain: let _inDomain_2):
-            return FormalActionCall(name: "begin", arguments: [SwiftTLA.TLAValue.bool(_inDomain_2)])
+            return FormalActionCall(name: "begin", arguments: [try SwiftTLA._nativeFormalArgument(_inDomain_2, { value, out in
+                            try out.boolean(value)
+                        })])
         case .commitInput:
             return FormalActionCall(name: "commitInput", arguments: [])
         case .prepare(count: let _count_4, previous: let _previous_6):
-            return FormalActionCall(name: "prepare", arguments: [SwiftTLA._nativeFormalInt(_count_4), try LiveExecution._nativeFormalValue0(_previous_6)])
+            return FormalActionCall(name: "prepare", arguments: [try SwiftTLA._nativeFormalArgument(_count_4, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_previous_6, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         case .commit(position: let _position_8):
-            return FormalActionCall(name: "commit", arguments: [SwiftTLA._nativeFormalInt(_position_8)])
+            return FormalActionCall(name: "commit", arguments: [try SwiftTLA._nativeFormalArgument(_position_8, { value, out in
+                            try out.integer(value)
+                        })])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
         case .fail(cause: let _cause_10):
-            return FormalActionCall(name: "fail", arguments: [try LiveExecution._nativeFormalValue1(_cause_10)])
+            return FormalActionCall(name: "fail", arguments: [try SwiftTLA._nativeFormalArgument(_cause_10, { value, out in
+                            try out.projected(value.tlaValue)
+                        })])
         }
     }
 
@@ -977,29 +989,6 @@ package struct LiveExecution {
         }
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: Failure) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`actor`:
-                return SwiftTLA._nativeFormalString("actor")
-            case .`drain`:
-                return SwiftTLA._nativeFormalString("drain")
-            case .`invalidReply`:
-                return SwiftTLA._nativeFormalString("invalidReply")
-            case .`none`:
-                return SwiftTLA._nativeFormalString("none")
-            case .`session`:
-                return SwiftTLA._nativeFormalString("session")
-            }
-        }()
-    }
-
     private enum _EnabledStep: Sendable {
         case action(Action)
     }
@@ -1066,13 +1055,13 @@ package struct LiveExecution {
 
     public struct OwnedState {
         public let `phase`: Phase
-        public let `prepared`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `prepared`: Swift.Bool
         public let `inputCommitted`: Bool
         public let `committed`: Int
         public let `failure`: Failure
         public let `everStopped`: Bool
         public let `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState
-        public init(`phase`: Phase, `prepared`: SwiftTLA.TLAValue.BooleanLiteralType, `inputCommitted`: Bool, `committed`: Int, `failure`: Failure, `everStopped`: Bool, `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState) {
+        public init(`phase`: Phase, `prepared`: Swift.Bool, `inputCommitted`: Bool, `committed`: Int, `failure`: Failure, `everStopped`: Bool, `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState) {
             self.`phase` = `phase`
             self.`prepared` = `prepared`
             self.`inputCommitted` = `inputCommitted`
@@ -1789,7 +1778,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("8f38ae766e5bed9df805f0728127be6bc090f2630fcdda8fc33908cdfd90007b", _build, [Scheduler.self])
+        return ("687b03e7830959c880dbcf267ab288b852727615f434f6c80a52feeb8acf8237", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

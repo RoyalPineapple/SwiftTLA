@@ -293,7 +293,7 @@ package struct NumericFold {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
+        "488d57ed6d639e3785a1c432d3cba60fd24c78e90c09d6a37c7cc2f619f25fb9"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -392,7 +392,7 @@ package struct NumericFold {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "3f441bbd40b34b3528512e5bde1e8548db3b5930e05302a250b924f3e44a2ac8"
+        "488d57ed6d639e3785a1c432d3cba60fd24c78e90c09d6a37c7cc2f619f25fb9"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -401,11 +401,27 @@ package struct NumericFold {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, value: try NumericFold._nativeFormalValue0(state.negative)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, value: try NumericFold._nativeFormalValue0(state.nonnegative)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "total")!, value: SwiftTLA._nativeFormalInt(state.total)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, value: SwiftTLA._nativeFormalInt(state.accumulated)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, value: SwiftTLA.TLAValue.bool(state.overflow))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "negative")!, state.negative, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "nonnegative")!, state.nonnegative, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "total")!, state.total, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "accumulated")!, state.accumulated, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "overflow")!, state.overflow, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -442,7 +458,6 @@ package struct NumericFold {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.negative == rhs.negative else {
             return false
         }
@@ -458,14 +473,13 @@ package struct NumericFold {
         guard lhs.overflow == rhs.overflow else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.negative)
         hasher.combine(self.nonnegative)
         hasher.combine(self.total)
@@ -596,7 +610,9 @@ package struct NumericFold {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model._position
-            }, NumericFold._nativeFormalVisit1)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -679,19 +695,19 @@ package struct NumericFold {
         guard _saved.entries.count == 6 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [Int].self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Int.self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Int.self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: Bool.self) else {
             return nil
         }
         let _initial = try Self(validating: Self(_swiftTLAFields: (), negative: _decoded0, nonnegative: _decoded1, total: _decoded2, accumulated: _decoded3, overflow: _decoded4, configuration: configuration), configuredWith: configuration)
@@ -1301,18 +1317,6 @@ package struct NumericFold {
         return false
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1570,7 +1574,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("397654d85f921d644cbdf48eb069c851c3ba2746ecc603fe5122738938baa824", _build, [])
+        return ("710933365bdb1a89906322745fe0105cc785b80c81aac82f6ba1aafec556bc40", _build, [])
     }
 
     @_documentation(visibility: internal)

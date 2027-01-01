@@ -1030,19 +1030,37 @@ struct ArrivalReview {
         case .beginInitial:
             return FormalActionCall(name: "beginInitial", arguments: [])
         case .arrive(frozen: let _frozen_4, permitted: let _permitted_6):
-            return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_4), SwiftTLA.TLAValue.bool(_permitted_6)])
+            return FormalActionCall(name: "arrive", arguments: [try SwiftTLA._nativeFormalArgument(_frozen_4, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_permitted_6, { value, out in
+                            try out.boolean(value)
+                        })])
         case .constraint(holds: let _holds_8):
-            return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_8)])
+            return FormalActionCall(name: "constraint", arguments: [try SwiftTLA._nativeFormalArgument(_holds_8, { value, out in
+                            try out.boolean(value)
+                        })])
         case .identity(state: let _state_9, moved: let _moved_11):
-            return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_state_9), SwiftTLA.TLAValue.bool(_moved_11)])
+            return FormalActionCall(name: "identity", arguments: [try SwiftTLA._nativeFormalArgument(_state_9, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_moved_11, { value, out in
+                            try out.boolean(value)
+                        })])
         case .reviewMove(state: let _state_12):
-            return FormalActionCall(name: "reviewMove", arguments: [SwiftTLA._nativeFormalInt(_state_12)])
+            return FormalActionCall(name: "reviewMove", arguments: [try SwiftTLA._nativeFormalArgument(_state_12, { value, out in
+                            try out.integer(value)
+                        })])
         case .probed(violation: let _violation_14):
-            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_14)])
+            return FormalActionCall(name: "probed", arguments: [try SwiftTLA._nativeFormalArgument(_violation_14, { value, out in
+                            try out.boolean(value)
+                        })])
         case .observedGoal(found: let _found_16):
-            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_16)])
+            return FormalActionCall(name: "observedGoal", arguments: [try SwiftTLA._nativeFormalArgument(_found_16, { value, out in
+                            try out.boolean(value)
+                        })])
         case .safety(violation: let _violation_18):
-            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_18)])
+            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_violation_18, { value, out in
+                            try out.boolean(value)
+                        })])
         }
     }
 
@@ -1225,13 +1243,13 @@ struct ArrivalReview {
 
     public struct OwnedState {
         public let `phase`: Phase
-        public let `excluded`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `initial`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `redirected`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `excluded`: Swift.Bool
+        public let `initial`: Swift.Bool
+        public let `redirected`: Swift.Bool
         public let `decision`: Decision
         public let `seenState`: Int
         public let `review`: SwiftTLA._CheckedSubject<ClaimReview>._OwnedState
-        public init(`phase`: Phase, `excluded`: SwiftTLA.TLAValue.BooleanLiteralType, `initial`: SwiftTLA.TLAValue.BooleanLiteralType, `redirected`: SwiftTLA.TLAValue.BooleanLiteralType, `decision`: Decision, `seenState`: Int, `review`: SwiftTLA._CheckedSubject<ClaimReview>._OwnedState) {
+        public init(`phase`: Phase, `excluded`: Swift.Bool, `initial`: Swift.Bool, `redirected`: Swift.Bool, `decision`: Decision, `seenState`: Int, `review`: SwiftTLA._CheckedSubject<ClaimReview>._OwnedState) {
             self.`phase` = `phase`
             self.`excluded` = `excluded`
             self.`initial` = `initial`
@@ -1916,7 +1934,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("991e97b66ce0ab1fa0a40cfc89c3743682fd5f86e0ccedef7088125933449555", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("2b5cf6bab663eaa42b549d3d80354670704eba032a4c3809e6a42ae3b66aa11c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -89,7 +89,7 @@ package struct Scheduler {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "7104453e57959672b8c58a28b9bf115e7cd0fdb29505c4b4017e50bc34af2eae"
+        "98ba8281a4a9949c6a9ab8c87a2d7db15502b658ba64e8694e60a495da492405"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -98,7 +98,13 @@ package struct Scheduler {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try Scheduler._nativeFormalValue0(state.order))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "order")!, state.order, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -114,7 +120,6 @@ package struct Scheduler {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.order == rhs.order else {
             return false
         }
@@ -122,7 +127,6 @@ package struct Scheduler {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.order)
     }
 
@@ -243,7 +247,7 @@ package struct Scheduler {
         guard _saved.entries.count == 1 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), order: _decoded0))
@@ -257,7 +261,7 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _present_1: [SwiftTLA.TLAValue.IntegerLiteralType], _previous_3: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _present_1: [Int], _previous_3: [Int], resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -272,7 +276,7 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _turn_6: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _turn_6: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -305,9 +309,19 @@ package struct Scheduler {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .reconcile(present: let _present_1, in: let _previous_3):
-            return FormalActionCall(name: "reconcile", arguments: [try Scheduler._nativeFormalValue0(_present_1), try Scheduler._nativeFormalValue0(_previous_3)])
+            return FormalActionCall(name: "reconcile", arguments: [try SwiftTLA._nativeFormalArgument(_present_1, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(_previous_3, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         case .record(turn: let _turn_6):
-            return FormalActionCall(name: "record", arguments: [SwiftTLA._nativeFormalInt(_turn_6)])
+            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_turn_6, { value, out in
+                            try out.integer(value)
+                        })])
         }
     }
 
@@ -605,12 +619,6 @@ package struct Scheduler {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -849,7 +857,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("30bd79bcfb865fd4caa2c6632c5bc2e3c82d0583b0c0f98b31c91656a1da6090", _build, [])
+        return ("2dad619a6f125694b7222e39dc6a1bac0035e3d0d378f38cb5a43b294242f680", _build, [])
     }
 
     @_documentation(visibility: internal)

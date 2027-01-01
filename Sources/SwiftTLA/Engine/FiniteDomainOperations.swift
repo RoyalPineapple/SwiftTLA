@@ -434,7 +434,7 @@ package struct FiniteDomainOperations {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "7dd1b6f1636e681c9b91f7a12f3c3cc10c510d7aaf43e458087f9cd4fdb493d6"
+        "d5edc7f15d37e6f065d23ef17ef1c6db9622d54d0f231cf7662e360e5ea5f37a"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -539,7 +539,7 @@ package struct FiniteDomainOperations {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "7dd1b6f1636e681c9b91f7a12f3c3cc10c510d7aaf43e458087f9cd4fdb493d6"
+        "d5edc7f15d37e6f065d23ef17ef1c6db9622d54d0f231cf7662e360e5ea5f37a"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -548,10 +548,26 @@ package struct FiniteDomainOperations {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try FiniteDomainOperations._nativeFormalValue0(state.phase)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, value: SwiftTLA._nativeFormalInt(state.rank)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "points")!, value: try FiniteDomainOperations._nativeFormalValue2(state.points)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "picked")!, value: try FiniteDomainOperations._nativeFormalValue3(state.picked))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, state.phase, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "rank")!, state.rank, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "points")!, state.points, { value, out in
+                try out.members(value, { value1, out1 in
+                        try out1.sequence(value1, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "picked")!, state.picked, { value, out in
+                try out.members(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -571,7 +587,6 @@ package struct FiniteDomainOperations {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -588,7 +603,6 @@ package struct FiniteDomainOperations {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.rank)
         hasher.combine(self.points)
@@ -792,13 +806,13 @@ package struct FiniteDomainOperations {
         guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Phase.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Int.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<[SwiftTLA.TLAValue.IntegerLiteralType]>.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<[Int]>.self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Set<Int>.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), phase: _decoded0, rank: _decoded1, points: _decoded2, picked: _decoded3, configuration: configuration), configuredWith: configuration)
@@ -857,7 +871,7 @@ package struct FiniteDomainOperations {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _choice_13: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _choice_13: Int, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -934,7 +948,9 @@ package struct FiniteDomainOperations {
         case .finishEnumeration:
             return FormalActionCall(name: "finishEnumeration", arguments: [])
         case .draw(choice: let _choice_13):
-            return FormalActionCall(name: "draw", arguments: [SwiftTLA._nativeFormalInt(_choice_13)])
+            return FormalActionCall(name: "draw", arguments: [try SwiftTLA._nativeFormalArgument(_choice_13, { value, out in
+                            try out.integer(value)
+                        })])
         case .finishSample:
             return FormalActionCall(name: "finishSample", arguments: [])
         case .Terminating:
@@ -1315,39 +1331,6 @@ package struct FiniteDomainOperations {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`done`:
-                return SwiftTLA._nativeFormalString("done")
-            case .`enumerating`:
-                return SwiftTLA._nativeFormalString("enumerating")
-            case .`sampling`:
-                return SwiftTLA._nativeFormalString("sampling")
-            case .`start`:
-                return SwiftTLA._nativeFormalString("start")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue2(_ value: Set<[SwiftTLA.TLAValue.IntegerLiteralType]>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            try FiniteDomainOperations._nativeFormalValue1(element)
-        }
-    }
-
-    private static func _nativeFormalValue3(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            SwiftTLA._nativeFormalInt(element)
-        }
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1696,7 +1679,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("9658f5a49f7c807e90e3eca06ec9d86043c05532e29826e920de8bd17a409d59", _build, [])
+        return ("31c9e389930f766433f9045219ceba32f7618b0a0f37cc08891d719d59cee640", _build, [])
     }
 
     @_documentation(visibility: internal)

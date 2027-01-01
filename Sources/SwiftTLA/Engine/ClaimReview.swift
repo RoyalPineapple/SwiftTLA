@@ -510,13 +510,27 @@ struct ClaimReview {
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
         case .begin(excluded: let _excluded_1, redirected: let _redirected_3, violations: let _violations_5, goals: let _goals_7):
-            return FormalActionCall(name: "begin", arguments: [SwiftTLA.TLAValue.bool(_excluded_1), SwiftTLA.TLAValue.bool(_redirected_3), SwiftTLA.TLAValue.bool(_violations_5), SwiftTLA.TLAValue.bool(_goals_7)])
+            return FormalActionCall(name: "begin", arguments: [try SwiftTLA._nativeFormalArgument(_excluded_1, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_redirected_3, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_violations_5, { value, out in
+                            try out.boolean(value)
+                        }), try SwiftTLA._nativeFormalArgument(_goals_7, { value, out in
+                            try out.boolean(value)
+                        })])
         case .observedGoal(found: let _found_9):
-            return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_9)])
+            return FormalActionCall(name: "observedGoal", arguments: [try SwiftTLA._nativeFormalArgument(_found_9, { value, out in
+                            try out.boolean(value)
+                        })])
         case .safety(violation: let _violation_11):
-            return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_11)])
+            return FormalActionCall(name: "safety", arguments: [try SwiftTLA._nativeFormalArgument(_violation_11, { value, out in
+                            try out.boolean(value)
+                        })])
         case .probed(violation: let _violation_13):
-            return FormalActionCall(name: "probed", arguments: [SwiftTLA.TLAValue.bool(_violation_13)])
+            return FormalActionCall(name: "probed", arguments: [try SwiftTLA._nativeFormalArgument(_violation_13, { value, out in
+                            try out.boolean(value)
+                        })])
         }
     }
 
@@ -666,10 +680,10 @@ struct ClaimReview {
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
     public struct OwnedState {
-        public let `stopOnViolation`: SwiftTLA.TLAValue.BooleanLiteralType
-        public let `stopOnReachability`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `stopOnViolation`: Swift.Bool
+        public let `stopOnReachability`: Swift.Bool
         public let `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState
-        public init(`stopOnViolation`: SwiftTLA.TLAValue.BooleanLiteralType, `stopOnReachability`: SwiftTLA.TLAValue.BooleanLiteralType, `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState) {
+        public init(`stopOnViolation`: Swift.Bool, `stopOnReachability`: Swift.Bool, `inspection`: SwiftTLA._CheckedSubject<ClaimInspection>._OwnedState) {
             self.`stopOnViolation` = `stopOnViolation`
             self.`stopOnReachability` = `stopOnReachability`
             self.`inspection` = `inspection`
@@ -1249,7 +1263,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e3bcb769724b580028a6f925e22523f31c143524b58448c6798d441701e4ad44", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("c359013bc339d6af0f9ddef0298bd12a44904967eb7e121ee0ad595e4db2520a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

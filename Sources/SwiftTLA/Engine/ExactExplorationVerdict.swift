@@ -275,7 +275,7 @@ package struct ExactExplorationVerdict {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "f21a0528291174a8a58519ba42182743340c9fb47699d9b57775f9b441dd9fa5"
+        "a4b427bd0cfca71cf7990f0e6673c9ff9b6bb9a3d2c3fbbf280f58bede3add9b"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -391,7 +391,7 @@ package struct ExactExplorationVerdict {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "f21a0528291174a8a58519ba42182743340c9fb47699d9b57775f9b441dd9fa5"
+        "a4b427bd0cfca71cf7990f0e6673c9ff9b6bb9a3d2c3fbbf280f58bede3add9b"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -400,9 +400,17 @@ package struct ExactExplorationVerdict {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, value: try ExactExplorationVerdict._nativeFormalValue0(state.limit)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, value: SwiftTLA.TLAValue.bool(state.applies)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, state.limit, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, state.applies, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, state.finished, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -422,7 +430,6 @@ package struct ExactExplorationVerdict {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.limit == rhs.limit else {
             return false
         }
@@ -436,7 +443,6 @@ package struct ExactExplorationVerdict {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.limit)
         hasher.combine(self.applies)
         hasher.combine(self.finished)
@@ -670,10 +676,10 @@ package struct ExactExplorationVerdict {
         guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Limit.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Bool.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Bool.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), limit: _decoded0, applies: _decoded1, finished: _decoded2, configuration: configuration), configuredWith: configuration)
@@ -735,7 +741,9 @@ package struct ExactExplorationVerdict {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .assess(reason: let _reason_14):
-            return FormalActionCall(name: "assess", arguments: [try ExactExplorationVerdict._nativeFormalValue0(_reason_14)])
+            return FormalActionCall(name: "assess", arguments: [try SwiftTLA._nativeFormalArgument(_reason_14, { value, out in
+                            try out.projected(value.tlaValue)
+                        })])
         case .Terminating:
             return FormalActionCall(name: "Terminating", arguments: [])
         }
@@ -1056,35 +1064,6 @@ package struct ExactExplorationVerdict {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: Limit) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`deadlockNotSelected`:
-                return SwiftTLA._nativeFormalString("deadlockNotSelected")
-            case .`deadlockUndetermined`:
-                return SwiftTLA._nativeFormalString("deadlockUndetermined")
-            case .`excluded`:
-                return SwiftTLA._nativeFormalString("excluded")
-            case .`fingerprints`:
-                return SwiftTLA._nativeFormalString("fingerprints")
-            case .`projected`:
-                return SwiftTLA._nativeFormalString("projected")
-            case .`propertiesNotSelected`:
-                return SwiftTLA._nativeFormalString("propertiesNotSelected")
-            case .`propertiesUndetermined`:
-                return SwiftTLA._nativeFormalString("propertiesUndetermined")
-            case .`starts`:
-                return SwiftTLA._nativeFormalString("starts")
-            case .`stopped`:
-                return SwiftTLA._nativeFormalString("stopped")
-            case .`traversalDependent`:
-                return SwiftTLA._nativeFormalString("traversalDependent")
-            case .`unavailable`:
-                return SwiftTLA._nativeFormalString("unavailable")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1122,7 +1101,7 @@ package struct ExactExplorationVerdict {
 
     }
 
-    static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit])
+    static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`projected`, Limit.`fingerprints`, Limit.`starts`, Limit.`stopped`, Limit.`excluded`, Limit.`traversalDependent`, Limit.`unavailable`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`] as [Limit])
 
     public typealias StepInput = Action
 
@@ -1376,7 +1355,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3cc8bb9357214ee9e763a20841bb74e2fe8def0b4ddfab49906b5b52163ccb7d", _build, [])
+        return ("dde16c2d5f0dfbe7719c71ace451b739b5d7706f82b4b23054eefdac9c0061e9", _build, [])
     }
 
     @_documentation(visibility: internal)
