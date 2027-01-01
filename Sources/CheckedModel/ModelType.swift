@@ -220,3 +220,16 @@ extension ModelType {
         }
     }
 }
+
+extension ModelType {
+    /// An enum where two Swift cases share one formal value: they are different in Swift and equal in TLA+.
+    package var hasAliasedCases: Bool {
+        guard case .enumeration(let declared) = self else { return false }
+        return Set(declared.cases.map { CaseValue(text: $0.text, encoding: $0.encoding) }).count != declared.cases.count
+    }
+
+    private struct CaseValue: Hashable {
+        let text: String
+        let encoding: Enumeration.Encoding
+    }
+}
