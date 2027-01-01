@@ -36,7 +36,9 @@ struct RefinementBindingLiteralTests {
     @Test("A refinement configuration passes a constant-encoded enum literal as the enum, not as a model value")
     func bindsConstantEncodedEnumLiteral() throws {
         // The refined model is another declaration of the target, so the build plugin writes the members.
-        let result = Gate.check(source: Self.abstract + "\n" + Self.source, file: "Model.swift")
+        // The plugin asks the macro's question of each declaration, with the same standard library, to find those.
+        let result = Gate.check(sources: [("Model.swift", Self.abstract + "\n" + Self.source)],
+            attachedImports: ModelSourceCompiler.standardImports)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let swift = try MacroExpansionHost.importedMembers(result.importedModels, module: "Client",
             libraries: result.importedFiles, siblings: result.siblingFiles)
