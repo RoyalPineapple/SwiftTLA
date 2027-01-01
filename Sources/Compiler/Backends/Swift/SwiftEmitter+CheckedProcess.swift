@@ -121,13 +121,13 @@ extension SwiftEmitter {
         let action = program[api.compiledAction]
         let binding = action.bindings.first
         func value(_ id: VariableID) throws -> String {
-            let whole = try stateValue(id)
+            let whole = try stateValue(of: id)
             return processKey(binding?.binder).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(whole)))" } ?? whole
         }
         let slots = try processSlots(plan)
         var waits: [String] = []
         if let counter = counter(of: process) {
-            waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), \(position(index, of: process)))")
+            waits.append("SwiftTLA._nativeEqual(\(try value(loweredVariable(of: counter)!)), \(position(index, of: process)))")
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
         let at = assertionLocation(plan, turn: index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
@@ -234,7 +234,7 @@ extension SwiftEmitter {
     func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?, result: String) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
-        let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
+        let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue(of: $0) }
         let step = turnInvocation(turn, on: "_attempt", Self.attemptArguments(arguments))
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
@@ -256,7 +256,7 @@ extension SwiftEmitter {
         let locals = plan.locals
         let slots = try processSlots(plan)
         func initial(_ id: VariableID) throws -> String {
-            guard let storage else { return try stateValue(id) }
+            guard let storage else { return try stateValue(of: id) }
             guard let value = storage[id] else { throw unsupported("a continuation outside the process value") }
             return value
         }
@@ -413,7 +413,10 @@ extension SwiftEmitter {
             throw unsupported("a linked process without its held continuation")
         }
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
-        for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "_model." + name) }
+        for (field, name) in stateMemberNames {
+            guard let variable = loweredVariable(of: field) else { continue }
+            storage[variable] = try nativeStateValue(field, from: "_model." + name)
+        }
         guard let waitingValue = storage[waiting.id] else { throw unsupported("a missing linked wait field") }
         let suffix = positionSuffix(of: 0)
         var cases: [String] = []

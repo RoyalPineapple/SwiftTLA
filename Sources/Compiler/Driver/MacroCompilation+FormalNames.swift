@@ -1,4 +1,5 @@
 import SwiftTLA
+import typealias SwiftTLACheckedModel.FieldID
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import struct SwiftTLAExport.FormalNames
@@ -25,6 +26,9 @@ extension MacroCompilation {
         }
         return field.map { formalNames.fields[$0].text } ?? layout.formalName
     }
+
+    /// The exported name of checked field `field`.
+    package func formalName(of field: FieldID) -> String { formalNames.fields[field.index].text }
 
     /// The exported name of a configuration parameter: the checked setting with the same Swift name.
     package func formalName(of parameter: CompiledParameterLayout) throws -> String {

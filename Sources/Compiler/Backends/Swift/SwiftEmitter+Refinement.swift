@@ -8,14 +8,15 @@ extension SwiftEmitter {
             return try nativeDeclarations("public typealias Configuration = SwiftTLA.EmptyModelConfiguration")
         }
         // The machine stores the family's positions as the author's struct does, so the target takes them as given.
-        guard hidden.count == 1, let pc = hidden.first, case .position(let ordinal)? = processFields[pc.id],
-              authoredProcesses[ordinal].family != nil, let type = try processFieldType(pc.id) else {
+        guard hidden.count == 1, let pc = hidden.first.flatMap({ model.field(of: $0.id) }),
+              case .position(let ordinal)? = processFields[pc],
+              authoredProcesses[ordinal].family != nil, let type = try processFieldType(pc) else {
             throw unsupported("refinement target requires a mapping for every hidden variable")
         }
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
         static func _machineForRefinement(_ state: Self, position: \(type)) throws -> Self {
-            Self._binding(_value: state, \(variable(pc.id)): position)
+            Self._binding(_value: state, \(variable(pc)): position)
         }
         """)
     }

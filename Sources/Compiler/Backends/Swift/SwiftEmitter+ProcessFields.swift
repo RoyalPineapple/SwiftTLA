@@ -19,26 +19,15 @@ enum ProcessField {
 }
 
 extension SwiftEmitter {
-    /// The lowered program still keys the machine's fields by `VariableID`: pair each field it keeps for a process with
-    /// the process and its plan. One process has one counter; several each name theirs after their position field.
-    static func processFields(
-        program: IRProgram, processes: [SwiftTLACheckedModel.Model.Process]
-    ) -> [VariableID: ProcessField] {
-        var fields: [VariableID: ProcessField] = [:]
-        let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
-        func named(_ name: String) -> VariableID? {
-            program.layout.variables.first { $0.declaration.name == name }?.id
-        }
+    /// The fields the machine keeps for each process, from the gate's plans: where it stands, the values it keeps between
+    /// turns, and whether it waits for a linked member's answer.
+    static func processFields(_ processes: [SwiftTLACheckedModel.Model.Process]) -> [FieldID: ProcessField] {
+        var fields: [FieldID: ProcessField] = [:]
         for (ordinal, process) in processes.enumerated() {
-            let counter = processes.count > 1
-                ? counters.first { $0.declaration.name == AlgorithmLowerer.counterName(ofProcess: process.formalName) }
-                : counters.first
-            if let counter { fields[counter.id] = .position(process: ordinal) }
+            fields[process.position] = .position(process: ordinal)
             guard let plan = process.plan else { continue }
-            for local in plan.locals {
-                if let id = named(local.storageName) { fields[id] = .kept(process: ordinal, local: local) }
-            }
-            if let name = plan.waitingStorageName, let id = named(name) { fields[id] = .waiting(process: ordinal) }
+            for local in plan.locals { fields[local.field] = .kept(process: ordinal, local: local) }
+            if let waiting = plan.waiting { fields[waiting] = .waiting(process: ordinal) }
         }
         return fields
     }
@@ -67,18 +56,16 @@ extension SwiftEmitter {
         return positionType(of: ordinal) + ".`" + Name.unescaped(name) + "`"
     }
 
-    /// Where process `process` stands, when the machine keeps it.
-    func counter(of process: Int) -> CompiledVariableLayout? {
-        program.layout.variables.first { variable in
-            guard case .position(let owner)? = processFields[variable.id] else { return false }
-            return owner == process
-        }
+    /// Where process `process` stands, when the machine keeps it beside the author's state.
+    func counter(of process: Int) -> FieldID? {
+        let position = authoredProcesses[process].position
+        return program.layout.variables.contains { model.field(of: $0.id) == position } ? position : nil
     }
 
     /// The Swift type of a field the machine keeps for a process, as the author's struct stores it: the author's
     /// `Position`, a kept value in the author's spelling (an empty or one-value sequence until the step that gives it, a
     /// loop counter itself), or the waiting flag; one for each member of a family. `nil` for any other field.
-    func processFieldType(_ id: VariableID) throws -> String? {
+    func processFieldType(_ id: FieldID) throws -> String? {
         guard let field = processFields[id] else { return nil }
         let value: String
         switch field {
@@ -103,7 +90,7 @@ extension SwiftEmitter {
     /// The closure that writes the formal value of a field the machine keeps for a process, from its plan: a position is
     /// the label of the author's `Position`, a loop counter an integer, a value from a step the sequence of at most one
     /// value, the waiting flag a Boolean; a family's field is a function of its member. `nil` for any other field.
-    func processFieldWrite(_ id: VariableID) throws -> String? {
+    func processFieldWrite(_ id: FieldID) throws -> String? {
         guard let field = processFields[id] else { return nil }
         let one: String
         switch field {
@@ -146,7 +133,7 @@ extension SwiftEmitter {
     /// The Swift type of a field the machine keeps beside the author's State.
     func hiddenFieldType(_ field: CompiledVariableLayout) throws -> String {
         if field.declaration.name == TransitionEffectCall.root { return "[SwiftTLA.TransitionEffectObservation]" }
-        if let type = try processFieldType(field.id) { return type }
+        if let id = model.field(of: field.id), let type = try processFieldType(id) { return type }
         guard let type = program.variableTypes[field.id] else { throw unsupported("a hidden field without a type") }
         return try swiftType(type)
     }
@@ -155,7 +142,7 @@ extension SwiftEmitter {
     /// enters, a loop's lower bound, an empty sequence, or not waiting. `nil` for a family or any other field.
     /// A family's field starts at the same value for each member of the family, whose ids are the author's domain read
     /// on `loaded`.
-    func processFieldStart(_ id: VariableID, loaded: String) throws -> String? {
+    func processFieldStart(_ id: FieldID, loaded: String) throws -> String? {
         guard let field = processFields[id] else { return nil }
         let start: String
         switch field {

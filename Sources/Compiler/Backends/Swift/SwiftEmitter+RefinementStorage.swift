@@ -17,10 +17,10 @@ extension SwiftEmitter {
         var values = ["identity: ()"]
         var assignments: [VariableID: String] = [:]
         for (field, label) in zip(sorted, labels) {
-            let name = variable(field.id)
+            let name = slotName(field.id)
             let storage = "carried." + label
             let type = program.variableTypes[field.id]!
-            if case .position(let ordinal)? = processFields[field.id] {
+            if case .position(let ordinal)? = model.field(of: field.id).flatMap({ processFields[$0] }) {
                 // A position is carried by its label, the raw value of the author's `Position`.
                 let decode = positionDecoder(of: ordinal)
                 if authoredProcesses[ordinal].family != nil {
@@ -44,7 +44,7 @@ extension SwiftEmitter {
                 assignments[field.id] = storage
             }
         }
-        let stored = fields.map { "\(variable($0.id)): \(assignments[$0.id]!)" }.joined(separator: ", ")
+        let stored = fields.map { "\(slotName($0.id)): \(assignments[$0.id]!)" }.joined(separator: ", ")
         return RefinementStorage(snapshot: """
             typealias _Carried = (\(types.joined(separator: ", ")))
             var _swiftTLACarried: _Carried {
