@@ -1466,14 +1466,34 @@ extension SwiftEmitter {
         """)
     }
 
-    mutating func actionDomain(_ binding: CompiledActionBinding, state: String) throws -> String {
-        if let members = try nominalSetElements(binding.domain, state: state) { return members }
-        if let members = binding.literalMembers {
-            let element = program.bindingTypes[binding.binder]!
-            if members.isEmpty { return "[\(try swiftType(element))]()" }
-            return "[\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
+    /// The author's rule that `condition` came from: the first rule not yet `used`, in source order, with the same
+    /// action, strength and kinds of value.
+    private func fairnessProjection(
+        _ condition: CompiledFairnessCondition, used: inout Set<Int>
+    ) throws -> GeneratedSurface.FairnessProjection {
+        let action: String?
+        switch condition.scope {
+        case .next: action = nil
+        case .action(let id), .eachAction(let id): action = authoredMethod(of: id).map { $0.name.filter { $0 != "`" } }
+        default: throw unsupported("a fairness projection of an action group")
         }
-        return try expression(binding.domain, state: state)
+        let rules = model.surface.authoredStruct?.fairnessProjections ?? []
+        guard let index = rules.indices.first(where: { index in
+            let rule = rules[index]
+            return !used.contains(index) && rule.action == action && rule.strong == condition.isStrong
+                && (rule.on != nil) == (condition.projection != nil) && (rule.preserving != nil) == (condition.preserved != nil)
+        }) else { throw unsupported("a fairness projection without its rule in the model") }
+        used.insert(index)
+        return rules[index]
+    }
+
+    /// The values a fairness promise for each value ranges over: the author's `@In(values)` read on this state, or,
+    /// before any state exists (a member's or an owner's fairness), its static form read from the settings.
+    func fairnessDomain(_ binding: CompiledActionBinding, of action: CompiledAction, onState: Bool) throws -> String {
+        let domain = try authoredDomain(binding, of: action, loaded: "self")
+        guard !onState, let function = domain.function else { return domain.values }
+        let settings = checkedSettings.map { "`\($0.name.unescapedSwift)`: configuration.`\($0.name.unescapedSwift)`" }
+        return "\(admissionOwner).\(StructModelSyntax.fixedDomainFunctionName(function))(\(settings.joined(separator: ", ")))"
     }
 
     /// The values of one action parameter on the author's struct, and whether a value is one of them.
@@ -1486,6 +1506,8 @@ extension SwiftEmitter {
         let membership: ((_ value: String) -> String)?
         /// Whether either expression reads the author's struct.
         let readsModel: Bool
+        /// The domain method the macro writes from the author's `@In(values)`, if any.
+        var function: String?
     }
 
     /// The values of `binding` of `action`, read from the author's struct `loaded`: the methods the macro declares for
@@ -1530,7 +1552,7 @@ extension SwiftEmitter {
         }
         if let function {
             return AuthoredDomain(parameter: parameter, values: "\(loaded).\(function)()",
-                membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true)
+                membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true, function: function)
         }
         // A Bool or a finite enum ranges over every value of its type, which the compiler knows: one generated domain
         // (`finiteDomainDeclarations`) that every use reads.
@@ -1551,7 +1573,7 @@ extension SwiftEmitter {
 
     /// Every value of a Bool or finite enum parameter written without `@In`, in the canonical order of
     /// `SwiftTLA._authoredDomain`, or nil for a parameter with an `@In` domain or of another type.
-    private func finiteDomain(_ binding: CompiledActionBinding) throws -> String? {
+    func finiteDomain(_ binding: CompiledActionBinding) throws -> String? {
         let members: [CompiledValue]
         if let literal = binding.literalMembers {
             members = literal
@@ -2568,6 +2590,9 @@ extension SwiftEmitter {
         let stateType = owner ? model.typeName : "Self"
         let member = model.isSystemMember && methodName == "fairnessConditions"
         let call = owner || member ? "Self._formalCall" : "formalCall"
+        var usedProjections: Set<Int> = []
+        // Only the machine's own `fairnessConditions()` has a state; a member's and an owner's are static.
+        let onState = !owner && !member
         if owner, conditions.contains(where: { $0.preserved != nil && $0.projection == nil }) {
             // The unprojected move test for a preserving clause covers only
             // this role's variables, even when the same turn mutates a child.
@@ -2594,18 +2619,12 @@ extension SwiftEmitter {
             let matcher: String
             let changes: String
             if condition.projection != nil || condition.preserved != nil {
-                let (projections, (changed, preserved)) = try projectingTransitionOnce { emitter in
-                    let changed = try condition.projection.map {
-                        "\(try emitter.expression($0)) != \(try emitter.expression($0, state: "nextState."))"
-                    } ?? (owner ? "try Self._moves(from: state, to: nextState)" : "Self._moves(from: state, to: nextState)")
-                    let preserved = try condition.preserved.map {
-                        "\(try emitter.expression($0)) == \(try emitter.expression($0, state: "nextState."))"
-                    }
-                    return (changed, preserved)
-                }
-                let result = preserved.map { "guard \(changed) else { return false }\nreturn \($0)" }
-                    ?? (projections.isEmpty ? changed : "return " + changed)
-                let body = (projections + [result]).joined(separator: "\n")
+                // The author's own `on:` and `preserving:` values, read on the states before and after the step.
+                let rule = try fairnessProjection(condition, used: &usedProjections)
+                let changed = rule.on.map { "state.\($0) != nextState.\($0)" }
+                    ?? (owner ? "try Self._moves(from: state, to: nextState)" : "Self._moves(from: state, to: nextState)")
+                let preserved = rule.preserving.map { "state.\($0) == nextState.\($0)" }
+                let body = preserved.map { "guard \(changed) else { return false }\nreturn \($0)" } ?? "return " + changed
                 let function = "_fairnessChanges\(suffix)_\(index)"
                 declarations += try fragments.declarations("""
                 private static func \(function)(\(states)) throws -> \(nativeBoolType) {
@@ -2654,7 +2673,7 @@ extension SwiftEmitter {
                 var loops: [String] = []
                 var arguments: [String] = []
                 for binding in bindings {
-                    loops.append("for \(binder(binding.binder)) in \(try actionDomain(binding, state: "")) {")
+                    loops.append("for \(binder(binding.binder)) in \(try fairnessDomain(binding, of: program[id], onState: onState)) {")
                     let apiBinding = action[binding.binder]
                     if apiBinding.isPublic {
                         arguments.append("\(apiBinding.argumentPrefix)\(binder(binding.binder))")
@@ -2683,9 +2702,8 @@ extension SwiftEmitter {
                     var add = "_actions.append(\(call))"
                     for slot in member.suffix.reversed() {
                         let binding = catalog[slot]
-                        let domain = try actionDomain(binding, state: "")
-                        let order = try ordering(program.bindingTypes[binding.binder]!)
-                        add = "for \(binder(binding.binder)) in (\(domain)).sorted(by: \(order)) {\n\(add)\n}"
+                        let domain = try fairnessDomain(binding, of: program[slot.action], onState: onState)
+                        add = "for \(binder(binding.binder)) in \(domain) {\n\(add)\n}"
                     }
                     let localActor = catalog[member.actor].binder
                     if !member.suffix.isEmpty, localActor != actor.binder {
@@ -2695,7 +2713,7 @@ extension SwiftEmitter {
                     members.append(add)
                 }
                 configuredFairness.append("""
-                for \(outer) in \(try actionDomain(actor, state: "")) {
+                for \(outer) in \(try fairnessDomain(actor, of: program[group.population.action], onState: onState)) {
                     _ = \(outer)
                     var _actions: [Action] = []
                     \(members.joined(separator: "\n"))

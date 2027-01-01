@@ -37,15 +37,7 @@ extension SwiftEmitter {
         guard model.authoredHeader?.configuration != nil else {
             throw unsupported("settings without the Configuration that @TLAModel declares from the model's own settings")
         }
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
         let parameters = program.layout.parameters
-        let inputs = Dictionary(uniqueKeysWithValues: parameters.map { ($0.binder, "input.`\($0.reference.name)`") })
-        let nativeInputs = Dictionary(uniqueKeysWithValues: try parameters.map { parameter in
-            (parameter.binder, try nativeConfigurationValue(inputs[parameter.binder]!,
-                field: parameter.reference.name, type: program.bindingTypes[parameter.binder]!))
-        })
         let formalNames = try parameters.map { parameter in
             let formalName = try model.formalName(of: parameter)
             return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), "
@@ -64,19 +56,14 @@ extension SwiftEmitter {
             public var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }
             """ : ""
         var body: [String] = []
-        // The lowered `@In` domain of a setting (NOTES-types.md: it should call a domain method the macro declares).
-        for parameter in parameters where model.constrainedConfigurationFields.contains(parameter.reference.name) {
-            guard let domain = program.behavior.parameterDomains[parameter.binder] else { continue }
-            let membership = IRExpr(operation: .in, resultType: .bool, children: [
-                IRExpr(operation: .boundValue(parameter.binder),
-                    resultType: program.bindingTypes[parameter.binder]!, children: []),
-                domain
-            ])
+        // A setting's `@In(values)` is the author's own expression, in the static test the macro writes beside it.
+        for setting in parameters.map(\.reference.name) where model.constrainedConfigurationFields.contains(setting) {
+            let value = "input.`\(setting)`"
             body.append("""
-            guard \(try expression(membership, state: "", substitutions: nativeInputs)) else {
+            guard Self.\(StructModelSyntax.settingDomainFunctionName(setting))(contains: \(value)) else {
                 throw GeneratedMachineStateDiagnostic.typeMismatch(
-                    path: \(String(reflecting: "configuration." + parameter.reference.name)),
-                    expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(inputs[parameter.binder]!)))
+                    path: \(String(reflecting: "configuration." + setting)),
+                    expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(value)))
             }
             """)
         }
@@ -85,7 +72,7 @@ extension SwiftEmitter {
             \(body.joined(separator: "\n"))
         }
         """
-        return try fragments.declarations("""
+        return try nativeDeclarations("""
         \(validator)
         fileprivate static var _configurationIdentity: String { \(String(reflecting: program.identity.value)) }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {

@@ -71,6 +71,15 @@ package struct GeneratedSurface: Sendable {
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
+    /// A fairness rule that counts only the steps that change `on` or keep `preserving`, members of the author's struct
+    /// read on the states before and after a step. `action` is the Swift name of the rule's action, `nil` for `.next`.
+    package struct FairnessProjection: Sendable {
+        package let action: String?
+        package let strong: Bool
+        package let on: String?
+        package let preserving: String?
+    }
+
     package struct AuthoredStruct: Sendable {
         package var reads = Gate.EnabledReads()
         package enum Domain: Sendable {
@@ -175,6 +184,8 @@ package struct GeneratedSurface: Sendable {
         package var views: [String: String] = [:]
         /// The Swift name of each @Fairness property, by formal name.
         package var fairnessGroups: [String: String] = [:]
+        /// The fairness rules with `on:` or `preserving:` (`StructModelSyntax.fairnessProjections`).
+        package var fairnessProjections: [FairnessProjection] = []
     }
 
     package init(typeName: String) {
