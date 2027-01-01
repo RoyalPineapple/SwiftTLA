@@ -28,7 +28,7 @@ struct OwnedCheckerAuditTests {
 
 extension OwnedCheckerAuditTests {
     /// Removing 1111 from Init leaves every reachable state and edge intact.
-    /// Check the starts separately, in native binding order.
+    /// Check the starts separately, in the order the author's init makes its choices.
     @Test func independentStartsAndEveryAdvance() throws {
         typealias Root = _CheckedSubject<ChosenStore>
         func row(_ snapshot: Root) throws -> [Int] {
@@ -38,8 +38,9 @@ extension OwnedCheckerAuditTests {
                     model.shelf.end, model.shelf.limit.end, model.other.end]
         }
         let starts = try Root.initialMachines()
+        // The author's init makes its choices in this order, first slowest: shelf limit, shelf pick, other limit, place.
         let expected: [[Int]] = (0..<16).map { bits in
-            [bits / 8, bits / 4 % 2, bits / 2 % 2, bits % 2, 7, 7, 5]
+            [bits % 2, bits / 4 % 2, bits / 8, bits / 2 % 2, 7, 7, 5]
         }
         let actual = try starts.map { try row($0.snapshot) }
         #expect(actual == expected)

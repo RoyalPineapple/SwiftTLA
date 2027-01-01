@@ -102,13 +102,12 @@ struct ConfiguredCompositionTests {
             #expect(exported["service"] != nil && exported["factor"] == nil)
             #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
             for (name, value) in fields where name.hasPrefix("process_") {
+                // A kept local is its saved value, or `None` before the process saves one.
                 let key = String(name.dropFirst("process_".count))
-                guard case .tuple(let values) = value else { continue }
-                let expected = values.first ?? TLAValue.constant("None")
-                #expect(exported[key] == expected)
-                #expect(local.value(named: key) == expected)
+                #expect(exported[key] == value)
+                #expect(local.value(named: key) == value)
                 #expect(exported[name] == nil && local.value(named: name) == nil)
-                retained.insert(expected)
+                retained.insert(value)
             }
         }
         let first = ConfiguredMeterProcess(factor: factor)

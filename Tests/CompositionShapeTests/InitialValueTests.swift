@@ -66,8 +66,10 @@ struct InitialValueTests {
         #expect(values.count == 16)
         #expect(Set(values.map(\.structuralIdentity)).count == 16)
         #expect(values.allSatisfy { $0.shelf.end == 7 && $0.shelf.limit.end == 7 && $0.other.end == 5 })
-        let rows = values.map { $0.place * 8 + $0.shelf.pick * 4 + $0.shelf.limit.value * 2 + $0.other.value }
-        #expect(rows == Array(0...15))
+        // The author's init builds the members first, in declaration order, and then the model's own `#anyOf`.
+        // The first choice made varies slowest: the shelf's limit, the shelf's pick, the other limit, the place.
+        let rows = values.map { [$0.shelf.limit.value, $0.shelf.pick, $0.other.value, $0.place] }
+        #expect(rows == rows.sorted { $0.lexicographicallyPrecedes($1) })
         let machines = try _CheckedSubject<ChosenStore>.initialMachines()
         let recorded = try machines.map { try $0._liveState.structuralIdentity }
         #expect(recorded == values.map(\.structuralIdentity))
