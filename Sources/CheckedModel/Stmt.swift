@@ -256,7 +256,7 @@ package struct OperationEffects: Sendable {
 
 extension Model.Action {
     /// Resolve sends while alternatives are still distinct. For a linked call, the caller supplies the
-    /// directed reply's queue. A synchronous call has no such queue. A lowered delivery already contains
+    /// directed reply's queue. A synchronous call has no such queue. A checked delivery already contains
     /// its reply append.
     ///
     /// The resolver can ignore ordinary array fields and diagnose an unbound requirement at its source.

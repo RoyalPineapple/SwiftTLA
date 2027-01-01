@@ -11,7 +11,7 @@ import struct SwiftTLACheckedModel.Name
 import struct SwiftTLACheckedModel.SourceSpan
 import struct SwiftTLAExport.FormalNames
 
-/// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
+/// What the generated Swift takes from the model's Swift source beyond the gate's checked model: Swift spellings and
 /// storage choices, the registered header and the diagnostic locations.
 ///
 /// It is computed in one place (`ModelSourceCompiler.surface`) from the author's syntax and the gate's checked result;
@@ -161,7 +161,7 @@ package struct GeneratedSurface: Sendable {
         package var actions: [String: Method]
         /// The generated method returning the domain of a process family.
         static let processDomainFunctionName = "_swiftTLAProcessDomain"
-        /// The process functions in reading order and the continuations the parser resolved for both backends.
+        /// The checked process functions in reading order, with their continuations.
         package var processes: [SwiftTLACheckedModel.Model.Process] = []
         /// The type annotation of each stored state property that has one, by name, as the author wrote it.
         package var stateTypes: [String: String] = [:]
@@ -260,7 +260,7 @@ package final class MacroCompilation: Sendable {
         return Set(api.actions.lazy.filter { $0.checkedIndex.map(read.contains) == true }.map(\.step))
     }
 
-    /// The gate's checked model of the declaration, which the machine reads in place of the lowered program's layout.
+    /// The gate's checked model of the declaration, which the machine reads.
     package let checked: SwiftTLACheckedModel.Model
     /// The export's name for each declaration of `checked` (`MacroCompilation+FormalNames.swift`).
     package let formalNames: FormalNames

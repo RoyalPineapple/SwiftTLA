@@ -16,8 +16,8 @@ package struct LinkedDeclarations: Sendable {
 
     package let librarySources: [String: LibrarySource]
 
-    /// The gate uses folded imports. The formal parser and identity walk use
-    /// the same target's original declarations, even on a bootstrap build.
+    /// The checked target's own declarations. The gate reads `imports`, folded for it. The shared-type
+    /// lookup and the generated identity read `byName`, the original declarations, even on a bootstrap build.
     package struct Target: Sendable {
         package enum Declaration: Sendable {
             case value(DeclSyntax)
@@ -30,7 +30,7 @@ package struct LinkedDeclarations: Sendable {
 
     package let target: Target?
 
-    /// The declaration gate sees the same unambiguous authored libraries as the model parser.
+    /// The unambiguous authored libraries, as the gate reads them.
     /// The linked text omits its marker, just like TLAStandardLibrary.authoredLibraries.
     package var gateSourceTexts: [String] {
         librarySources.keys.sorted().compactMap { name in
