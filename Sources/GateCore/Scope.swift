@@ -4,7 +4,7 @@ import SwiftSyntax
 /// Names to ids. Every name in a body is resolved here, once.
 struct Scope {
     private(set) var constants: [(name: String, type: ModelType)] = []
-    private(set) var fields: [(name: String, type: ModelType)] = []
+    private(set) var fields: [(name: String, type: ModelType, storage: Model.Field.Storage)] = []
     private(set) var settings: [(name: String, type: ModelType)] = []
     var positionDomain: Expr?
     /// A named physical publication bound in the action currently being bound.
@@ -30,7 +30,9 @@ struct Scope {
     private var visible: [(name: String, id: LocalID)] = []
 
     mutating func declare(constant name: String, _ type: ModelType) { constants.append((name, type)) }
-    mutating func declare(field name: String, _ type: ModelType) { fields.append((name, type)) }
+    mutating func declare(field name: String, _ type: ModelType, storage: Model.Field.Storage = .state) {
+        fields.append((name, type, storage))
+    }
 
     mutating func discardProcessFields(_ count: Int) { fields.removeLast(count) }
 
@@ -62,6 +64,16 @@ struct Scope {
 
     func field(_ name: String) -> (FieldID, ModelType)? {
         fields.firstIndex { $0.name == name }.map { (FieldID($0), fields[$0].type) }
+    }
+
+    /// The field that keeps the outputs of the step being taken, when the model has outputs.
+    var outputs: (FieldID, ModelType)? {
+        fields.firstIndex { $0.storage == .effects }.map { (FieldID($0), fields[$0].type) }
+    }
+
+    /// Whether `name` (written `$member`) is the door of an `@Linked` member.
+    func isDoor(_ name: String) -> Bool {
+        fields.contains { $0.name == name && $0.storage == .linked }
     }
 
     /// A generated operator can have parameters that are not in the caller's lexical scope.

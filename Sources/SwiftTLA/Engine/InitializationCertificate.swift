@@ -1564,6 +1564,11 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -1995,7 +2000,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("b10bb89afe4bfbd54479bb1507458d4a1de7f0275bfe4b0440e7c172744921e5", _build, [])
+        return ("b469dae08608ee5dbf8ed34d1aae0d17233239bceafb70d26e58ade43d420ff4", _build, [])
     }
 
     @_documentation(visibility: internal)

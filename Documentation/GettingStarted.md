@@ -206,6 +206,8 @@ A check covers the starts, the configuration and the state limit it was given, a
 | `.violated(claim)` | "These steps break the claim." Read the trace in the report. |
 | `.stopped` | "A process has not finished and no step is possible." The trace leads to it. |
 | `.crashed(crash)` | "The model's own code stopped the process here." Check the report for the last recorded operation. |
+| `.neverIdle` | "After an input, the model can keep taking its own steps forever, so `send` may never return." The trace ends in the steps that repeat. |
+| `.runsPastGuard(steps:guard:)` | "Every run stops, but one takes more steps after an input than a running model allows." A running model stops at that guard. |
 | `.held` | "Every checked claim held in every state this search could reach, from these starts and with this configuration." |
 | `.stateLimitReached` | "The search stopped with work left." The search cannot establish that all claims hold. |
 | `.undetermined(claim)` | "The search finished, but the checker could not decide this claim." |
@@ -214,7 +216,7 @@ Read reachability results separately. A `.reached` goal has a trace in `witnesse
 
 ## Next steps
 
-- [Read the camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) to see how an app distinguishes successive recording attempts and their callbacks.
+- [Read the camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L95-L105) to see how an app distinguishes successive recording attempts and their callbacks.
 - [Explore generated machines](GeneratedMachines.md) for action arguments, SwiftUI, actors and effects.
 - [Compare independent steps and algorithms](ModelAuthoring.md#independent-atomic-steps) to choose when order belongs in the model.
 - [Check several models together](CheckingMachinesTogether.md) when one model's outputs are another's inputs.

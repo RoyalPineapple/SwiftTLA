@@ -2057,6 +2057,11 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 5)
     }
@@ -2603,7 +2608,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("d7bc6199a0750956aa6616b8508ef9c6008463155cbe1a8fdcfe57b2c5b60aa6", _build, [])
+        return ("3e3f1d10b9a76e600c17cafaddd2f20f03713f7d3bc871fd3dbb63863fba46b9", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1477,10 +1477,12 @@ extension SwiftBackend {
                                           hasTurnBindings: Bool) -> String {
         let first = system.own == nil ? 0 : 1
         var current: [String] = []
+        var refuses: [String] = []
         var cases: [String] = []
         let own = compiled?.insideTurnActions ?? []
         if !own.isEmpty {
             current.append("case 0: return self._currentOwnTurn(_turn)")
+            refuses.append("case 0: return self._ownTurnRefuses(_turn)")
             let name = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
             if hasTurnBindings {
                 cases.append("case 0: return .`\(name)`(SwiftTLA._boundAction(_turn, as: Self.Action.self))")
@@ -1505,12 +1507,19 @@ extension SwiftBackend {
                 return _child._turnIsCurrent(_turn._memberSite)
                 """ : "return \(value)._turnIsCurrent(_turn._memberSite)"
             current.append("case \(index + first): \(test)")
+            if !member.isCopies { refuses.append("case \(index + first): return \(value)._turnRefuses(_turn._memberSite)") }
         }
         return """
             @_documentation(visibility: internal)
             public func _turnIsCurrent(_ _turn: _Turn) -> Swift.Bool {
                 switch _turn.box {
                 \((current + ["default: return false"]).joined(separator: "\n"))
+                }
+            }
+            @_documentation(visibility: internal)
+            public func _turnRefuses(_ _turn: _Turn) -> Swift.Bool {
+                switch _turn.box {
+                \((refuses + ["default: return false"]).joined(separator: "\n"))
                 }
             }
             @_documentation(visibility: internal)

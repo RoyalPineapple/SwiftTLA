@@ -1,9 +1,12 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Two buyers, one seat. A payment can finish after another buyer has started.
+/// Two buyers, one seat. `begin` starts a buyer's payment; `approve` or `decline` is the bank's answer.
+/// A payment can finish after another buyer has started, so two payments can both be approved.
 @TLAModel
 public struct TicketOffice {
+    /// The fix: while one buyer's payment is open, nobody else may begin.
+    /// With `false`, `oneSeat` fails; with `true`, it holds.
     public let reserveFirst: Bool
     private(set) public var pending: Set<Int> = []
     private(set) public var booked: Set<Int> = []

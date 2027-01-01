@@ -989,6 +989,11 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         []
     }
@@ -1384,7 +1389,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f99605676cfde6203713cfb751b137f719ea81bd24bcbf018c4f35e7fbb01517", _build, [])
+        return ("5b50a6bfceb57f81a4018d6453797b7efb14e7bfbcb6ceda32baadf834461f63", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -2,6 +2,8 @@ import DeliMenu
 import SwiftTLA
 import SwiftTLAMacros
 
+/// Chapter 2's kitchen with one bug on purpose: `prepare()` cooks the newest slip, not the oldest.
+/// Everything else is the same as `Deli.swift`. `firstInFirstOut` fails.
 @TLAModel
 struct PileKitchen {
     @Outputs

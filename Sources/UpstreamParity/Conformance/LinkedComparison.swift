@@ -63,7 +63,7 @@ extension LinkedEncoding {
         var rows: [String: [Row]] = [:]
         for (role, values) in tables {
             let refusal = EvidenceFormatError.invalidField(record: model.name.swift, field: "$" + role)
-            guard let field = model.fields.first(where: { $0.name.swift == "$" + role }),
+            guard let field = model.fields.first(where: { $0.isDoor(of: role) }),
                   case .record(let record) = field.type else { throw refusal }
             var classes: [[Scalar]: Int] = [:]
             for (projection, block) in values {

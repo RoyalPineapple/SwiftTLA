@@ -18,30 +18,30 @@ Reached
 Trace
   0. start: counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.rail: []
      in flight: none
-  1. self.order(item: blt) (Chapter02/PileDeli.swift:129:5) → handle self.counterSaid (Chapter02/PileDeli.swift:145:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
+  1. self.order(item: blt) (Chapter02/PileDeli.swift:131:5) → handle self.counterSaid (Chapter02/PileDeli.swift:147:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
      queued self.accept(number: one, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen
-  2. self.order(item: blt) (Chapter02/PileDeli.swift:129:5) → handle self.counterSaid (Chapter02/PileDeli.swift:145:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt)]
+  2. self.order(item: blt) (Chapter02/PileDeli.swift:131:5) → handle self.counterSaid (Chapter02/PileDeli.swift:147:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt)]
      queued self.accept(number: two, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen, self.accept(number: two, item: blt) → kitchen
-  3. deliver to kitchen.accept (Chapter02/PileDeli.swift:28:5): kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: blt)] → [accept(number: two, item: blt)], kitchen.rail: [] → [Slip(number: one, item: blt)]
+  3. deliver to kitchen.accept (Chapter02/PileDeli.swift:30:5): kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: blt)] → [accept(number: two, item: blt)], kitchen.rail: [] → [Slip(number: one, item: blt)]
      delivered self.accept(number: one, item: blt) → kitchen
      in flight: self.accept(number: two, item: blt) → kitchen
-  4. deliver to kitchen.accept (Chapter02/PileDeli.swift:28:5): kitchen.inputs waiting: [accept(number: two, item: blt)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: blt)]
+  4. deliver to kitchen.accept (Chapter02/PileDeli.swift:30:5): kitchen.inputs waiting: [accept(number: two, item: blt)] → [], kitchen.rail: [Slip(number: one, item: blt)] → [Slip(number: one, item: blt), Slip(number: two, item: blt)]
      delivered self.accept(number: two, item: blt) → kitchen
      in flight: none
-  5. kitchen.prepare (Chapter02/PileDeli.swift:40:5): kitchen.grill: empty → cooking(slip: Slip(number: two, item: blt))
+  5. kitchen.prepare (Chapter02/PileDeli.swift:42:5): kitchen.grill: empty → cooking(slip: Slip(number: two, item: blt))
      in flight: none
 
 Witness: allBusy is reached
   0. start: counter.self.rack: [one, two, three], counter.self.toGoWindow: [], kitchen.grill: empty, kitchen.inputs waiting: [], kitchen.outputs waiting: [], kitchen.rail: []
      in flight: none
-  1. self.order(item: blt) (Chapter02/PileDeli.swift:129:5) → handle self.counterSaid (Chapter02/PileDeli.swift:145:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
+  1. self.order(item: blt) (Chapter02/PileDeli.swift:131:5) → handle self.counterSaid (Chapter02/PileDeli.swift:147:5) for counter.buzzer(number: one) → self: counter.self.rack: [one, two, three] → [two, three], kitchen.inputs waiting: [] → [accept(number: one, item: blt)]
      queued self.accept(number: one, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen
-  2. self.order(item: blt) (Chapter02/PileDeli.swift:129:5) → handle self.counterSaid (Chapter02/PileDeli.swift:145:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt)]
+  2. self.order(item: blt) (Chapter02/PileDeli.swift:131:5) → handle self.counterSaid (Chapter02/PileDeli.swift:147:5) for counter.buzzer(number: two) → self: counter.self.rack: [two, three] → [three], kitchen.inputs waiting: [accept(number: one, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt)]
      queued self.accept(number: two, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen, self.accept(number: two, item: blt) → kitchen
-  3. self.order(item: blt) (Chapter02/PileDeli.swift:129:5) → handle self.counterSaid (Chapter02/PileDeli.swift:145:5) for counter.buzzer(number: three) → self: counter.self.rack: [three] → [], kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt), accept(number: three, item: blt)]
+  3. self.order(item: blt) (Chapter02/PileDeli.swift:131:5) → handle self.counterSaid (Chapter02/PileDeli.swift:147:5) for counter.buzzer(number: three) → self: counter.self.rack: [three] → [], kitchen.inputs waiting: [accept(number: one, item: blt), accept(number: two, item: blt)] → [accept(number: one, item: blt), accept(number: two, item: blt), accept(number: three, item: blt)]
      queued self.accept(number: three, item: blt) → kitchen
      in flight: self.accept(number: one, item: blt) → kitchen, self.accept(number: two, item: blt) → kitchen, self.accept(number: three, item: blt) → kitchen

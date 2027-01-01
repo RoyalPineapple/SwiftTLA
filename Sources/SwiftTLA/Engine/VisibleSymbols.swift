@@ -1892,6 +1892,11 @@ package struct VisibleSymbols {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -2381,7 +2386,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("0383edb4189189495bb9155f02757d06e65fddc4fe07068014e61bb9d1d513f0", _build, [])
+        return ("ccc39e2c77f026b263662c07a819a08fe6a8006215a0ff457e8d013b54d0c2e6", _build, [])
     }
 
     @_documentation(visibility: internal)

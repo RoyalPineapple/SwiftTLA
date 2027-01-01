@@ -2336,6 +2336,18 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
+    public func _turnRefuses(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        switch _turn.turn {
+        case 1:
+            return SwiftTLA._probeRefuses(self) {
+                try Self._heldTake(_turn.turn, on: &$0, includeStutters: true, choices: $1, assertions: $2)
+            }
+        default:
+            return false
+        }
+    }
+
+    @_documentation(visibility: internal)
     public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
         .init(1 ... 4)
     }
@@ -3134,7 +3146,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ec5ad748e3efd3f6ad10bbc45e0a92aea104254bbc21d1ea132fe8c0c741a6e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5229ee4345ab83143cbea7ae6cd0dbb7b552e45f32551d74a76ffbef1900e4f1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

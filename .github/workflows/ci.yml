@@ -1,15 +1,18 @@
 name: CI
 
-# Static checks, the product's tests and the external consumers, on Linux, on every pull request and on
-# every push to main. A draft pull request runs only the cheap checks (documentation, lint, compiling and
-# running authored Swift, the engine machines): the test suites, the demo and isolation clients, and the macOS
-# apps (Demo/MacApps) start when it is marked ready, and swift-tests counts a skipped one as not passed. exported-tla.yml also runs on
-# both. There are no schedules.
+# Drafts report their own checks. Marking a PR ready starts the full suite and publishes
+# the required check names, even if the commit has not changed. Pushes to main run in full.
+# exported-tla.yml runs independently on pull requests and pushes to main.
 # Upstream example comparisons, port tests and the scenario suite run only when this workflow
 # is dispatched with upstream_examples.
+# The liveness sweeps (ordinary-temporal) run on main, nightly, on manual runs and on pull requests that
+# change what they compile (`sweeps` in the changes job). Other pull requests skip them.
 on:
   push:
     branches: [main]
+  schedule:
+    # Nightly, 03:00 UTC: the full workflow on main, sweeps included, even when no merge ran them.
+    - cron: '0 3 * * *'
   pull_request:
     branches: [main]
     # ready_for_review starts the jobs a draft skips.
@@ -68,6 +71,7 @@ jobs:
       pull-requests: read
     outputs:
       prose_only: ${{ steps.classify.outputs.prose_only }}
+      sweeps: ${{ steps.classify.outputs.sweeps }}
       # Supplemental runs must never publish a successful required check for an untested branch.
       tlc_only: ${{ github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && 'true' || 'false' }}
     steps:
@@ -86,6 +90,7 @@ jobs:
             exit 1
           fi
           prose_only=false
+          sweeps=true
           if [ "$EVENT_NAME" = pull_request ]; then
             : > files.txt
             page=1
@@ -105,8 +110,17 @@ jobs:
                ! grep -Eq '^(Examples/|Tests/|\.github/)' files.txt; then
               prose_only=true
             fi
+            # The liveness sweeps compile nearly all of Sources: the engine models they run are expanded by
+            # the macros, which build on the gate and the compiler. A fully listed pull request that changes
+            # nothing under Sources/, Plugins/, the manifest, this workflow or the sweeps' own tests skips
+            # them; main and the nightly run still run them.
+            if [ "$CHANGED_FILES" -ge 1 ] && [ "$CHANGED_FILES" -lt 3000 ] && [ -s files.txt ] &&
+               ! grep -Eq '^(Sources/|Plugins/|Tests/(LinkedCompositionTests|ModelRunSupport)/|Package\.(swift|resolved)$|\.github/workflows/ci\.yml$)' files.txt; then
+              sweeps=false
+            fi
           fi
           echo "prose_only=$prose_only" | tee -a "$GITHUB_OUTPUT"
+          echo "sweeps=$sweeps" | tee -a "$GITHUB_OUTPUT"
 
   documentation:
     needs: changes
@@ -176,46 +190,71 @@ jobs:
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
 
-  # SwiftPM runs the Deli test products in sequence. Give each chapter its own
-  # runner and run its complete product serially, even if another chapter fails.
+  # Share the Debug build across chapters. Each product still runs alone, serially.
   infinite-deli:
-    name: The Infinite Deli · ${{ matrix.chapter }}
+    name: The Infinite Deli · ${{ matrix.chapters }}
     needs: changes
     if: ${{ !cancelled() && !inputs.upstream_examples && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Chapter 1 can take 34 minutes to build cold and 12 minutes to run.
+    timeout-minutes: ${{ matrix.configuration == 'release' && 60 || 45 }}
     strategy:
       fail-fast: false
       matrix:
-        chapter: [Chapter01, Chapter02, Chapter03, Chapter04]
+        include:
+          - configuration: release
+            chapters: Chapter01
+          - configuration: debug
+            chapters: Chapter02 Chapter03 Chapter04
+    env:
+      CONFIGURATION: ${{ matrix.configuration }}
+      SWIFTTLA_DELI_CHAPTERS: ${{ matrix.chapters }}
+    defaults:
+      run:
+        working-directory: Documentation/TheInfiniteDeli
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.SWIFT_TLA_SHA }}
-      - name: Build and run the chapter tests
-        working-directory: Documentation/TheInfiniteDeli
+      - name: Identify the Swift toolchain
+        id: swift
         run: |
           set -euo pipefail
-          swift --version
-          # SwiftPM 6.4 on Linux can build a selected product without its test runner.
-          export SWIFTTLA_DELI_CHAPTER="${{ matrix.chapter }}"
-          # Chapter 1 visits one million states. Optimize the run and keep runtime assertions enabled.
-          configuration=debug
+          swift --version | tee "$RUNNER_TEMP/toolchain.txt"
+          echo "id=$(sha256sum "$RUNNER_TEMP/toolchain.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse the Deli dependency build
+        uses: actions/cache@v4
+        with:
+          path: Documentation/TheInfiniteDeli/.build
+          key: deli-${{ runner.arch }}-${{ steps.swift.outputs.id }}-${{ matrix.configuration }}-${{ hashFiles('Documentation/TheInfiniteDeli/Package.resolved') }}
+      - name: Build chapter tests and launchers together
+        timeout-minutes: ${{ matrix.configuration == 'release' && 40 || 15 }}
+        run: |
+          set -euo pipefail
           build=(-j 3)
-          if [[ "$SWIFTTLA_DELI_CHAPTER" == Chapter01 ]]; then
-            configuration=release
-            # Match the optimized Linux suites. Keep source locations without emitting full debug info.
+          if [[ "$CONFIGURATION" == release ]]; then
             build=(-j 4 -Xswiftc -gline-tables-only)
           fi
-          swift build --build-tests "${build[@]}" -c "$configuration" -Xswiftc -assert-config -Xswiftc Debug
-          stdbuf -oL -eL swift test -c "$configuration" --skip-build --no-parallel 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
-          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
+          swift build --build-tests "${build[@]}" -c "$CONFIGURATION" -Xswiftc -assert-config -Xswiftc Debug
+      - name: Run each chapter serially
+        timeout-minutes: ${{ matrix.configuration == 'release' && 20 || 30 }}
+        run: |
+          set -euo pipefail
+          result=0
+          for chapter in $SWIFTTLA_DELI_CHAPTERS; do
+            echo "::group::$chapter"
+            log="$RUNNER_TEMP/$chapter.log"
+            stdbuf -oL -eL swift test -c "$CONFIGURATION" --skip-build --no-parallel --test-product "$chapter" \
+              2>&1 | tee "$log" || result=1
+            grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log" || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
 
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
   # build and pass their tests here. Only Demo/MacApps needs a Mac.
   portable-clients:
     name: Run the demo models and the isolation clients on Ubuntu
-    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.tlc_only != 'true' && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
@@ -376,7 +415,6 @@ jobs:
           retention-days: 14
 
   swift-test-suites:
-    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     strategy:
@@ -389,7 +427,7 @@ jobs:
         # four slowest scenarios each take a shard of their own (ScenarioValidationTests.swift).
         # A TLC supplement runs only the two products holding tests gated on
         # FINITE_GRAPH_TOOL_ROOT with the pinned TLC installed, so every gated test runs, not only the registered probes.
-        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || needs.changes.outputs.tlc_only == 'true' && '["tlc-backed"]' || '["ordinary","ordinary-testing","ordinary-temporal"]') }}
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || needs.changes.outputs.tlc_only == 'true' && '["tlc-backed"]' || needs.changes.outputs.sweeps == 'false' && '["ordinary","ordinary-testing"]' || '["ordinary","ordinary-testing","ordinary-temporal"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || (matrix.suite == 'tlc-backed' || matrix.suite == 'ordinary') && 240 || 120 }}
     env:
@@ -459,14 +497,21 @@ jobs:
       # On Linux SwiftPM can build a selected product without its launcher. Build the aggregate
       # for the products assigned to this job, then reuse it for every filter and serial rerun.
       - name: Build test bundles and launchers
-        if: matrix.suite == 'ordinary' || matrix.suite == 'ordinary-testing' || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
+        if: startsWith(matrix.suite, 'ordinary') || matrix.suite == 'tlc-backed' || matrix.suite == 'upstream-examples'
         timeout-minutes: 115
         run: |
           set -euo pipefail
           mkdir -p .build/test-diagnostics
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
-          swift build --build-tests --configuration debug -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
+          build=(swift build --build-tests --configuration debug)
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
+            build=(swift build --build-tests --configuration release -Xswiftc -enable-testing)
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              build=(bash scripts/run-with-swift-resource-monitor.sh "${build[@]}" -Xswiftc -gline-tables-only)
+            fi
+          fi
+          "${build[@]}" -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
             -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors \
             -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
             2>&1 | tee .build/test-diagnostics/ordinary-build.log
@@ -556,7 +601,7 @@ jobs:
           # its time limit measures the queue. The manual upstream lanes keep running one test at a time.
           order=(--experimental-maximum-parallelization-width 8)
           [[ '${{ matrix.suite }}' == ordinary* || '${{ matrix.suite }}' == tlc-backed ]] || order=(--no-parallel)
-          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then flags+=(-Xswiftc -enable-testing); fi
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then flags+=(--skip-build); fi
           if [[ "$configuration" == debug ]]; then
             read -ra products <<< "${SWIFTTLA_TEST_PRODUCTS:?missing product assignment}"
             : > .build/test-diagnostics/swift-test.log
@@ -689,7 +734,7 @@ jobs:
       - run: scripts/generate-engine-machines.sh --check
 
   canonical-corpus-export:
-    name: ${{ (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · canonical-corpus-export' || 'canonical-corpus-export' }}
+    name: ${{ github.event.pull_request.draft && 'Draft · canonical-corpus-export' || (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · canonical-corpus-export' || 'canonical-corpus-export' }}
     needs: changes
     if: needs.changes.outputs.tlc_only != 'true'
     # The corpus export is gone with the PlusCal writer. This name is still a required check on
@@ -700,17 +745,18 @@ jobs:
       - run: echo "Nothing is exported any more. Remove this check from branch protection, then this job."
 
   swift-tests:
-    name: ${{ inputs.tlc_backed_tests && 'TLC supplement' || inputs.upstream_examples && 'Upstream examples' || 'swift-tests' }}
+    name: ${{ github.event.pull_request.draft && 'Draft checks' || inputs.tlc_backed_tests && 'TLC supplement' || inputs.upstream_examples && 'Upstream examples' || 'swift-tests' }}
     needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every Swift test suite to pass
+      - name: Require every scheduled check to pass
         env:
           CHANGES: ${{ needs.changes.result }}
           DOCUMENTATION: ${{ needs.documentation.result }}
           LINT: ${{ needs.swiftlint.result }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
           PROSE_ONLY: ${{ needs.changes.outputs.prose_only }}
           TLC_ONLY: ${{ needs.changes.outputs.tlc_only }}
           RESULTS: ${{ toJSON(needs.*.result) }}
@@ -731,33 +777,24 @@ jobs:
           fi
           test "$DOCUMENTATION" = success
           test "$LINT" = success
-          # A prose-only pull request skips these jobs; any other run must pass all of them.
-          if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
-          # A draft skips these jobs, and a skipped one never passes here: the run that starts when the pull request
-          # is marked ready must pass them.
-          if [ "$PROSE_ONLY" != true ]; then
-            for result in "$SUITES" "$CLIENTS" "$APPLE"; do
-              if [ "$result" = skipped ]; then
-                echo "A draft runs only the cheap checks. Mark the pull request ready for review to run the test suites."
-                exit 1
-              fi
-            done
-          fi
-          test "$SUITES" = "$expected"
+          expected=success
+          if [ "$PROSE_ONLY" = true ]; then expected=skipped; fi
           test "$PORTABLE" = "$expected"
+          test "$ENGINE" = "$expected"
           # The upstream supplement runs ports and scenarios. Ordinary CI owns the Deli.
           if [ "$UPSTREAM" = true ]; then
             test "$DELI" = skipped
           else
             test "$DELI" = "$expected"
           fi
+          # Only drafts and prose-only changes may skip the full suites.
+          if [ "$DRAFT" = true ]; then expected=skipped; fi
+          test "$SUITES" = "$expected"
           test "$CLIENTS" = "$expected"
           test "$APPLE" = "$expected"
-          test "$ENGINE" = "$expected"
 
-  # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
-    name: ${{ (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · apple-platform-examples' || 'apple-platform-examples' }}
+    name: ${{ github.event.pull_request.draft && 'Draft · apple-platform-examples' || (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · apple-platform-examples' || 'apple-platform-examples' }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: changes
