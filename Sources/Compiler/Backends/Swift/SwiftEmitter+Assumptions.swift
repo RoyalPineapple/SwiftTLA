@@ -18,7 +18,6 @@ extension SwiftEmitter {
             throw unsupported("the checked assumptions do not match the model's declarations")
         }
         var declarations = try configurationDeclarations(includeStoredConfiguration: false)
-        declarations += try valueTypeDeclarations()
         let configured = !program.layout.parameters.isEmpty
         let parameterArgument = configured ? "configuration: Configuration" : ""
         // The loading initializer the macro declares in an extension takes each setting as the author's struct

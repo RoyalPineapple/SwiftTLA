@@ -30,12 +30,6 @@ struct SwiftEmitter {
     private let variableNames: [VariableID: String]
     /// The fields the machine keeps for each process, paired with the gate's process plan.
     let processFields: [VariableID: ProcessField]
-    /// The process whose field's start is being written: a location in it is a case of that process's `Position`.
-    private struct ComparedTypes: Hashable {
-        let left: CompiledValueType
-        let right: CompiledValueType
-    }
-
     // Emitter copies that contribute to one model share its private functions.
     private final class SharedFunctions {
         var names: [String: String] = [:]
@@ -44,14 +38,8 @@ struct SwiftEmitter {
         var declarationCount: Int { declarations.count + ownerWriters.count }
         var projections: [CompiledValueType: String] = [:]
         var formalVisits: [CompiledValueType: String] = [:]
-        var comparators: [ComparedTypes: String] = [:]
     }
     private let shared = SharedFunctions()
-
-    func rankFunction(type: String, cases: String) -> String {
-        let signature = "(_ value: \(type)) -> \(nativeIntType) { switch value { \(cases) } }"
-        return sharedFunction("_nativeValueRank", signature: signature)
-    }
 
     /// Union conversions depend only on their typed operand and case mapping.
     func projectionSwitch(_ value: String, from source: CompiledValueType, to target: CompiledValueType,
@@ -63,11 +51,6 @@ struct SwiftEmitter {
         let signature = "(_ value: \(input))\(throwing) -> \(output) { switch value { \(cases) } }"
         let convert = sharedFunction("_nativeConvert", signature: signature)
         return "(\(prefix)\(convert)(\(value)))"
-    }
-
-    func enumRankName(_ name: String) throws -> String {
-        let cases = try enumRankCases(name)
-        return sharedFunctionName("_nativeValueRank", signature: "(_ value: \(name)) -> \(nativeIntType) { switch value { \(cases) } }")
     }
 
     private func sharedFunction(_ prefix: String, signature: String) -> String {
@@ -168,29 +151,6 @@ struct SwiftEmitter {
         return "\(writerHome).\(name)"
     }
 
-    func sharedComparator(_ left: CompiledValueType, _ right: CompiledValueType) -> String? {
-        shared.comparators[ComparedTypes(left: left, right: right)].map { "\(model.typeName).\($0)" }
-    }
-
-    func crossOrdering(_ left: CompiledValueType, _ right: CompiledValueType) throws -> String {
-        if left.recordFields == nil, right.recordFields == nil,
-           left.unionAlternatives == nil, right.unionAlternatives == nil,
-           left.components.isEmpty, right.components.isEmpty {
-            return try crossOrderingBody(left, right)
-        }
-        let pair = ComparedTypes(left: left, right: right)
-        if let reference = sharedComparator(left, right) { return reference }
-        let order = try crossOrderingBody(left, right)
-        let name = "_nativePrecedes\(shared.comparators.count)"
-        shared.comparators[pair] = name
-        shared.declarations.append("""
-        private static func \(name)(_ lhs: \(try swiftType(left)), _ rhs: \(try swiftType(right))) -> \(nativeBoolType) {
-            (\(order))(lhs, rhs)
-        }
-        """)
-        return "\(model.typeName).\(name)"
-    }
-
     var sourceNominalPrefix: String?
 
     init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil, ownerQueries: Bool = false) {
@@ -229,12 +189,6 @@ struct SwiftEmitter {
     func propertyCase(_ id: PropertyID) throws -> String {
         guard let name = propertyCases[id] else { throw unsupported("a property the layout does not hold") }
         return name
-    }
-
-    /// The type the checker gave `binder`.
-    func bindingType(_ binder: BinderID) throws -> CompiledValueType {
-        guard let type = program.bindingTypes[binder] else { throw unsupported("a binding without a checked type") }
-        return type
     }
 
     func unsupported(_ operation: String) -> CompilationDiagnostic {
@@ -678,80 +632,5 @@ struct SwiftEmitter {
 
     func containsSourceNominal(_ type: CompiledValueType) -> Bool {
         model.containsSourceNominal(type)
-    }
-
-    func enumRankCases(_ name: String) throws -> String {
-        guard let members = program.enums.cases[name] else { throw unsupported("ordering opaque type \(name)") }
-        let values = Set(members.map(\.value)).sorted()
-        let ranks = Dictionary(uniqueKeysWithValues: values.enumerated().map { ($0.element, $0.offset) })
-        return members.map { "case .\(enumMember($0.name, of: name)): return \(ranks[$0.value]!)" }.joined(separator: "\n")
-    }
-
-    /// Emits a native comparator matching CompiledValue's structural order.
-    func ordering(_ type: CompiledValueType) throws -> String {
-        let name = try swiftType(type)
-        let body: String
-        switch type {
-        case .int, .string: body = "return SwiftTLA._nativeLess(lhs, rhs)"
-        case .bool: body = "return !lhs && rhs"
-        case .controlLocation, .modelValue: body = "return SwiftTLA._nativeLess(lhs.rawValue, rhs.rawValue)"
-        // Only iteration order: the compiler rejects every result that depends on the order of keys.
-        case .parameter: body = "return SwiftTLA._nativeLess(lhs.tlaValue, rhs.tlaValue)"
-        case .finite(let members):
-            let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \($0)" }.joined(separator: "\n")
-            let rank = rankFunction(type: name, cases: cases)
-            body = "return \(rank)(lhs) < \(rank)(rhs)"
-        // An enum with payloads is ordered as the tagged records its own conformance writes.
-        case .named(let name) where program.enums.variants[name] != nil:
-            body = "return SwiftTLA._nativeLess(lhs.tlaValue, rhs.tlaValue)"
-        case .named(let name):
-            let rank = "\(model.typeName).\(try enumRankName(name))"
-            body = "return \(rank)(lhs) < \(rank)(rhs)"
-        case .array(let element):
-            body = "return SwiftTLA._nativeLexicographicallyPrecedes(lhs, rhs, by: \(try ordering(element)))"
-        case .set(let element):
-            let order = try ordering(element)
-            body = "let order = \(order); return SwiftTLA._nativeLexicographicallyPrecedes("
-                + "SwiftTLA._nativeSorted(lhs, by: order), SwiftTLA._nativeSorted(rhs, by: order), by: order)"
-        case .dictionary(let key, let value):
-            let keyOrder = try ordering(key)
-            let valueOrder = try ordering(value)
-            let equalKeys = nativeDictionaryIdentities(for: type).map { "_SetIdentity\($0.key).equal(a.key, b.key)" } ?? "a.key == b.key"
-            body = """
-            let keyOrder = \(keyOrder)
-            let valueOrder = \(valueOrder)
-            let left = lhs.sorted { keyOrder($0.key, $1.key) }
-            let right = rhs.sorted { keyOrder($0.key, $1.key) }
-            return left.lexicographicallyPrecedes(right) { a, b in
-                \(equalKeys) ? valueOrder(a.value, b.value) : keyOrder(a.key, b.key)
-            }
-            """
-        case .record(let fields), .nominalRecord(_, let fields):
-            body = try fields.indices.sorted { fields[$0].name < fields[$1].name }.map { index in
-                if checksDictionaryFieldProjection(type, index: index) {
-                    return """
-                    let left\(index) = \(storedFormalFieldValue("lhs", type: type, index: index))
-                    let right\(index) = \(storedFormalFieldValue("rhs", type: type, index: index))
-                    if left\(index) != right\(index) { return left\(index) < right\(index) }
-                    """
-                }
-                let left = fieldRead("lhs", type: type, index: index)
-                let right = fieldRead("rhs", type: type, index: index)
-                return "if \(left) != \(right) { return (\(try ordering(fields[index].type)))(\(left), \(right)) }"
-            }.joined(separator: "\n") + "\nreturn false"
-        case .tuple(let elements):
-            body = try elements.enumerated().map { index, element in
-                "if \(fieldRead("lhs", type: type, index: index)) != \(fieldRead("rhs", type: type, index: index)) { return (\(try ordering(element)))(\(fieldRead("lhs", type: type, index: index)), \(fieldRead("rhs", type: type, index: index))) }"
-            }.joined(separator: "\n") + "\nreturn false"
-        case .union, .oneOf: body = try unionOrdering(type)
-        case .unknown: throw unsupported("unresolved structural order")
-        }
-        switch type {
-        case .array, .set, .dictionary, .record, .nominalRecord, .tuple, .union, .oneOf:
-            return sharedFunction("_nativeOrder",
-                signature: "(_ lhs: \(name), _ rhs: \(name)) -> \(nativeBoolType) {\n\(body)\n}")
-        default:
-            return "{ (lhs: \(name), rhs: \(name)) -> \(nativeBoolType) in\n\(body)\n}"
-        }
     }
 }
