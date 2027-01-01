@@ -678,7 +678,8 @@ struct ModelReader {
             }
             let ordered = values.keys.sorted().compactMap { values[$0] }
             return .init(name: projection.name, target: target, settings: Array(ordered.prefix(target.settings.count)),
-                fields: Array(ordered.dropFirst(target.settings.count)), behavior: projection.behavior, span: expressions.span(variable))
+                fields: Array(ordered.dropFirst(target.settings.count)), behavior: projection.behavior,
+                mapsPosition: position != nil, span: expressions.span(variable))
         }
         // Helpers: what each one takes and gives first, so their bodies can call each other.
         var pending: [(index: Int, body: CodeBlockItemListSyntax, node: Syntax, tla: String?)] = []
