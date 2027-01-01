@@ -1,4 +1,3 @@
-import Foundation
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftBasicFormat
@@ -26,7 +25,8 @@ struct SwiftEmitter {
 
     let ownerQueries: Bool
     let enabledActionIDs: Set<ActionID>
-    let propertyCases: [PropertyID: String]
+    /// The claims the machine reports, in the order of its `Property` enum.
+    let properties: [ModelProperty]
     private let variableNames: [VariableID: String]
     /// The fields the machine keeps for each process, paired with the gate's process plan.
     let processFields: [VariableID: ProcessField]
@@ -197,10 +197,7 @@ struct SwiftEmitter {
         self.ownerQueries = ownerQueries
         self.model = model
         let program = model.program
-        let properties = program.layout.properties
-        let identifiers = GeneratedMachineAPI.generatedIdentifiers(
-            properties.map { $0.declaration.name }, fallback: "property")
-        propertyCases = Dictionary(uniqueKeysWithValues: zip(properties.map(\.id), identifiers))
+        properties = model.properties()
         enabledActionIDs = model.nativeEnabledActionIDs
         let types = sharedTypes ?? NativeTypeDeclarations(model: model)
         typeDeclarations = types
@@ -225,10 +222,12 @@ struct SwiftEmitter {
         try shared.declarations.flatMap(nativeDeclarations)
     }
 
-    /// The case of `Property` that names `id`.
-    func propertyCase(_ id: PropertyID) throws -> String {
-        guard let name = propertyCases[id] else { throw unsupported("a property the layout does not hold") }
-        return name
+    /// The case of `Property` for the claim the author declared as `name`.
+    func propertyCase(named name: String) throws -> String {
+        guard let property = properties.first(where: { $0.name == name }) else {
+            throw unsupported("a property the gate did not check: \(name)")
+        }
+        return property.identifier
     }
 
     /// The type the checker gave `binder`.

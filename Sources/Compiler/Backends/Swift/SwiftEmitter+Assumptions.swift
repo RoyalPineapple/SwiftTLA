@@ -5,21 +5,14 @@ extension SwiftEmitter {
     /// A model with only settings and assumptions. Its check runs the author's own `@Assumption` getters on the
     /// author's struct, loaded from the configuration, so a Swift trap in them stops the check as it stops the app.
     mutating func assumptionMembers() throws -> [DeclSyntax] {
-        guard program.layout.variables.isEmpty, program.behavior.actions.isEmpty,
-              program.behavior.invariants.isEmpty, program.behavior.reachabilityProperties.isEmpty,
-              program.behavior.temporalProperties.isEmpty,
-              program.generatedRefinements.isEmpty,
-              program.behavior.constraints.isEmpty, program.behavior.fairness.isEmpty,
-              !program.behavior.assumptions.isEmpty else {
-            throw unsupported("assumption-only module with no state, actions, or selected state checks")
-        }
         let assumptions = model.surface.authoredStruct?.assumptions ?? []
-        guard program.behavior.assumptions.elementsEqual(assumptions, by: { $0.body.matches(swift: $1) }) else {
-            throw unsupported("the checked assumptions do not match the model's declarations")
+        guard checked.claims.allSatisfy({ $0.role == .assumption }), checked.temporals.isEmpty, checked.refinements.isEmpty,
+              !assumptions.isEmpty else {
+            throw unsupported("assumption-only module with no state, actions, or selected state checks")
         }
         var declarations = try configurationDeclarations(includeStoredConfiguration: false)
         declarations += try valueTypeDeclarations()
-        let configured = !program.layout.parameters.isEmpty
+        let configured = hasSettings
         let parameterArgument = configured ? "configuration: Configuration" : ""
         // The loading initializer the macro declares in an extension takes each setting as the author's struct
         // stores it, by the overload of `_assumedSetting` that the stored type selects.

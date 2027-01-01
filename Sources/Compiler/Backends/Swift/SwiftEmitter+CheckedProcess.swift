@@ -142,10 +142,9 @@ extension SwiftEmitter {
             let prefix = String(CompilerAssertionName.step(label: action.declaration.name, ordinal: 0).dropLast())
             guard name.hasPrefix(prefix), let ordinal = Int(name.dropFirst(prefix.count)),
                   let method = authoredMethod(of: api.compiledAction), method.turn == nil else { continue }
-            // Each assertion the body reaches has its own claim, in the same order. A count that differs places none.
+            // Each assertion the body reaches is its own property, numbered in the order the body reaches them.
             let sites = model.surface.actionAssertions[method.name] ?? []
-            let claims = program.behavior.invariants.filter { $0.name.hasPrefix(prefix) && Int($0.name.dropFirst(prefix.count)) != nil }
-            let site = sites.count == claims.count && sites.indices.contains(ordinal) ? sites[ordinal] : nil
+            let site = sites.indices.contains(ordinal) ? sites[ordinal] : nil
             let at = site.flatMap { model.surface.assertionLocations[$0] }.map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
             return try assertionCheck(function, at: at, of: api, waits: [], configurationParameters: configurationParameters)
         }
