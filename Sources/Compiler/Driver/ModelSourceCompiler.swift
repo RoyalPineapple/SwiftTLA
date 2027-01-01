@@ -300,9 +300,11 @@ package enum ModelSourceCompiler {
     ) -> [SourceSpan: String] {
         guard let locate else { return [:] }
         var locations: [SourceSpan: String] = [:]
-        let sites = checked.processes.flatMap { $0.plan?.assertionSites ?? [] } + actionAssertions(checked).values.flatMap(\.self)
-        for site in sites where locations[site] == nil {
-            let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + site.utf8.lowerBound)
+        // A process turn's spans are relative to the model the gate read. An action's are in `model`'s own tree.
+        let turns = checked.processes.flatMap { $0.plan?.assertionSites ?? [] }.map { ($0, model.position.utf8Offset) }
+        let sites = turns + actionAssertions(checked).values.flatMap(\.self).map { ($0, 0) }
+        for (site, base) in sites where locations[site] == nil {
+            let start = AbsolutePosition(utf8Offset: base + site.utf8.lowerBound)
             guard let token = model.token(at: start) else { continue }
             var node: Syntax? = Syntax(token)
             while let current = node, !current.is(FunctionCallExprSyntax.self) { node = current.parent }
