@@ -616,12 +616,10 @@ package final class MacroCompilation: Sendable {
         return false
     }
 
-    // The State and Configuration macros apply formal equality only where Swift enum tags can alias.
+    /// The stored properties the State macro compares by formal value: those of an enum with aliased cases
+    /// (`ModelType.hasAliasedCases`). Everything else compares by Swift equality.
     package var authoredStateIdentityFields: [String] {
-        api.variables.compactMap { field in
-            guard let type = program.variableTypes[field.id], program.enums.hasAliasedCases(type) else { return nil }
-            return field.argumentLabel
-        }
+        checked.fields.filter { $0.storage == .state && $0.type.hasAliasedCases }.map(\.name.unescapedSwift)
     }
 
     /// The TLA+ name the export gives each State field whose name differs from its Swift name, such as `Init__2` for
@@ -633,21 +631,17 @@ package final class MacroCompilation: Sendable {
         }
     }
 
+    /// The settings the Configuration macro compares by formal value: those of an enum with aliased cases.
     package var authoredConfigurationIdentityFields: [String] {
-        program.layout.parameters.compactMap { parameter in
-            guard let type = program.bindingTypes[parameter.binder], program.enums.hasAliasedCases(type) else { return nil }
-            return parameter.reference.name
-        }
+        checked.settings.filter(\.type.hasAliasedCases).map(\.name.unescapedSwift)
     }
 
+    /// For each `@Action` with a parameter of an enum with aliased cases, the positions of those parameters in its
+    /// `Action` case: the generated `Action` compares them by formal value.
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
-        api.actions.compactMap { action in
-            let positions: [Int] = action.bindings.filter(\.isPublic).enumerated().compactMap { position, binding in
-                guard let type = program.bindingTypes[binding.binder], program.enums.hasAliasedCases(type) else { return nil }
-                return position
-            }
-            guard !positions.isEmpty else { return nil }
-            return (action.swiftIdentifier.filter { $0 != "`" }, positions)
+        (surface.authoredStruct?.actions ?? [:]).sorted { $0.key < $1.key }.compactMap { name, method in
+            let positions = method.parameterModelTypes.indices.filter { method.parameterModelTypes[$0].hasAliasedCases }
+            return positions.isEmpty ? nil : (name, positions)
         }
     }
 }

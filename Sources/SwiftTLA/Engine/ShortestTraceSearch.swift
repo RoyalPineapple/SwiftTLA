@@ -625,7 +625,7 @@ package struct ShortestTraceSearch {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "410f35c7fc9870c7d3cfbb8f4972510e283c3d2b0db91031b5b32ac4ddb4b1c9"
+        "6fbc12200c289f161be828dd11887792e46a04b575f8c8193d8769ef57142d50"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -781,7 +781,7 @@ package struct ShortestTraceSearch {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "410f35c7fc9870c7d3cfbb8f4972510e283c3d2b0db91031b5b32ac4ddb4b1c9"
+        "6fbc12200c289f161be828dd11887792e46a04b575f8c8193d8769ef57142d50"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2588,7 +2588,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("fd299aba4e78ee2054bd0d43347137df1d42c4794ec6f3647240348acae1255f", _build, [])
+        return ("15c22ec552685a4091d05958601fba3d792a9adf4ee274179bbe66c235f2b028", _build, [])
     }
 
     @_documentation(visibility: internal)

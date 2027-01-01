@@ -190,7 +190,7 @@ package struct OrderedSelection {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "84317b5c9d2f47ecc467668232d689647cf20c4f2dd8a8d693e8d61cfac37d05"
+        "cd0c0e8f38198871c502338597ba991f72649a0dbf0a46e9a2afb857e37a9a7d"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -261,7 +261,7 @@ package struct OrderedSelection {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "84317b5c9d2f47ecc467668232d689647cf20c4f2dd8a8d693e8d61cfac37d05"
+        "cd0c0e8f38198871c502338597ba991f72649a0dbf0a46e9a2afb857e37a9a7d"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1095,7 +1095,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("b195c888746fe5f47663b8fcbb92cc10a94b8a5ea528ff694bb79257667ca25e", _build, [])
+        return ("2c41b8b23c70af0c32da9f892540efa57cec31d273918911db2d1e68c624de0a", _build, [])
     }
 
     @_documentation(visibility: internal)

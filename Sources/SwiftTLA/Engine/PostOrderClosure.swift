@@ -511,7 +511,7 @@ package struct PostOrderClosure {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "d1482b2421d6b9bda5acda36ea384323cd86cf1b2078a58c7a5cc3499f8e7f81"
+        "7c94a5965a6e61b315c9dd521f759022be4045d506ab6301a3299fdb4eb2517d"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -628,7 +628,7 @@ package struct PostOrderClosure {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "d1482b2421d6b9bda5acda36ea384323cd86cf1b2078a58c7a5cc3499f8e7f81"
+        "7c94a5965a6e61b315c9dd521f759022be4045d506ab6301a3299fdb4eb2517d"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2196,7 +2196,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("d4cf9cfa2fbca507916f3969fcb93cdd3f7d02d7cc59d9778a107eb4c6a8d1b8", _build, [])
+        return ("d94a4229849df922bca527382a10dea854d142958fc2052bd0cd643378f2a2bf", _build, [])
     }
 
     @_documentation(visibility: internal)

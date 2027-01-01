@@ -295,7 +295,7 @@ struct Replay {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "08dc86eff5afbfc1f0a722a94b0a8d4562f206da5aa2f63eccc453b2ef92d867"
+        "76b9d80600c3bfe59b72b7f116e2d9637073ca9abe09a3d23920488ceb18358c"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1404,7 +1404,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("4f8ce2c1ee9c88f72ddec59322482312f015480c11522ee5ab9efa6638e34dd6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8c443388fd189572f7c896cb563cc587f9e02527220505f14c5b805cf2a275bb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

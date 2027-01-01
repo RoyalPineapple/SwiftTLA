@@ -262,5 +262,8 @@ extension EnumEncodingTests {
         #expect(mode.cases.map(\.text) == ["0", "1"])
         #expect(status.cases.map(\.name) == ["on", "off"])
         #expect(status.cases[0].text.utf8.elementsEqual("é".utf8))
+        // `alias` spells `on` a second way: Swift tells them apart, TLA+ does not, so the type says it aliases.
+        #expect(status.hasAliasedCases)
+        #expect(!mode.hasAliasedCases)
     }
 }

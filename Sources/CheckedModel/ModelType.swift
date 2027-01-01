@@ -91,6 +91,10 @@ public indirect enum ModelType: Hashable, Sendable, Codable {
         public let isUnion: Bool
         /// `NoneEncodedOptionalElement` reserves the formal string "none" for nil.
         package let usesStringNil: Bool
+        /// Swift has more cases than `cases`: a String case whose raw spelling is canonically equal to an earlier
+        /// case's, such as `"e\u{301}"` and `"é"`, is left out, because TLA+ sees one value. Swift equality tells the
+        /// two apart, so a value of this type compares by its formal value.
+        public let hasAliasedCases: Bool
 
         public var recursive: Bool {
             cases.contains { $0.fields.contains { $0.type == .recursiveEnum(name) } }
@@ -103,8 +107,10 @@ public indirect enum ModelType: Hashable, Sendable, Codable {
             }
         }
 
-        public init(name: String, cases: [Case], effects: Bool = false, tagField: String = "tag", usesStringNil: Bool = false) {
+        public init(name: String, cases: [Case], effects: Bool = false, tagField: String = "tag", usesStringNil: Bool = false,
+                    hasAliasedCases: Bool = false) {
             self.usesStringNil = usesStringNil
+            self.hasAliasedCases = hasAliasedCases
             self.name = name
             self.cases = cases
             tagged = effects || cases.contains { !$0.fields.isEmpty }
@@ -122,6 +128,7 @@ public indirect enum ModelType: Hashable, Sendable, Codable {
             tagField = nil
             isUnion = true
             usesStringNil = false
+            hasAliasedCases = false
         }
     }
 
@@ -150,6 +157,11 @@ public indirect enum ModelType: Hashable, Sendable, Codable {
     }
 
     public var isOptional: Bool { if case .optional = self { true } else { false } }
+
+    /// An enum with aliased cases (`Enumeration.hasAliasedCases`): Swift equality is not formal equality.
+    public var hasAliasedCases: Bool {
+        if case .enumeration(let declared) = self { declared.hasAliasedCases } else { false }
+    }
 
     /// An enum whose cases carry no payloads, such as `enum Light { case red, green }`: its values are its cases.
     public var isPlainEnumeration: Bool {

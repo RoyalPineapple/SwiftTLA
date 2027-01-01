@@ -496,7 +496,7 @@ struct ExplorationControl {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "10c61348ee9517032fc262adaf16bf10dc3cac4a9bfb11364b4cfacd980c883e"
+        "8387fe2e7cc8316ded467f9638f69d4ce16b6e3f2ba13caeb1801a07354fe869"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -615,7 +615,7 @@ struct ExplorationControl {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "10c61348ee9517032fc262adaf16bf10dc3cac4a9bfb11364b4cfacd980c883e"
+        "8387fe2e7cc8316ded467f9638f69d4ce16b6e3f2ba13caeb1801a07354fe869"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2328,7 +2328,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5fdbdbd3cf86306ff4f7006dadf6e0a338ee5be93ebf6e969f8f4e99ce0897b0", _build, [])
+        return ("7e74515542fca85411ae0fe3304933eccc386c8318c64394f5ed7b6842ffe99d", _build, [])
     }
 
     @_documentation(visibility: internal)
