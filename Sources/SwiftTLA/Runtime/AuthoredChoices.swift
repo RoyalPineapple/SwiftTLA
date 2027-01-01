@@ -166,14 +166,6 @@ public struct _InitialChoices {
         return try script.choose(from: values)
     }
 
-    public func binding<Value: Sendable, State>(_ value: Value, for _: KeyPath<State, Value>) -> Value {
-        if checking, let recorder = CheckBreadcrumbs.current {
-            let choice = script.lastChoice
-            recorder.startingChoice(choice.index, of: choice.count)
-        }
-        return value
-    }
-
     public func advance() -> Bool { script.advance() }
 }
 

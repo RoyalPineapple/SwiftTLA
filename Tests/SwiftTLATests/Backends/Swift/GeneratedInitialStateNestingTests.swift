@@ -18,8 +18,8 @@ struct GeneratedInitialStateNestingTests {
         let initialStates = try #require(members.lazy.compactMap {
             InitialStatesFinder.find(in: $0)
         }.first)
-        // The generated loop binds checked choices in sequence. More fields may widen the
-        // initializer and the prefix projection, but must not deepen the syntax tree.
+        // The generated loop calls the model's own init once for each start. More fields may widen that
+        // call, but must not deepen the syntax tree.
         let depth = Self.maximumNesting(initialStates)
         #expect(depth <= 9, "Initial syntax nests \(depth) levels")
         // What the tool parses again: each member as its own text, with the default limit.
@@ -60,32 +60,6 @@ struct GeneratedInitialStateNestingTests {
         let starts = try ComputedChoiceStart.initialMachines(configuration: .init(unit: 3))
         let rows = starts.map { [$0.seed, $0.adjusted, $0.bound, $0.chosen, $0.cost, $0.visits] }
         #expect(rows == [[5, 6, 2, 0, 6, 0], [5, 6, 2, 1, 6, 0], [3, 4, 1, 0, 12, 0]])
-    }
-
-    @Test("The initializer reuses exactly the local values prepared for the dependent offer")
-    func computedChoiceBindings() throws {
-        let members = try compiledFixture(ComputedChoiceStart.self, in: "GeneratedInitialStateNestingFixtures.swift").nativeMembers()
-        let initial = try #require(members.lazy.compactMap { InitialStatesFinder.find(in: $0) }.first)
-        let loop = try #require(initial.body?.statements.compactMap { $0.item.as(RepeatStmtSyntax.self) }.first)
-        let bindings = loop.body.statements.compactMap { $0.item.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
-        let prepared = bindings.compactMap { binding -> String? in
-            guard let call = binding.initializer?.value.as(TryExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self),
-                  call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "_checkedInitialValue"
-            else { return nil }
-            return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
-        }
-        try #require(prepared.count == 2)
-        let construction = try #require(bindings.compactMap { $0.initializer?.value.as(FunctionCallExprSyntax.self) }.first {
-            $0.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "ComputedChoiceStart"
-        })
-        let arguments = construction.arguments.filter { $0.label?.text.hasPrefix("_swiftTLAValue_") == true }
-        #expect(arguments.compactMap { $0.label?.text } == ["_swiftTLAValue_bound", "_swiftTLAValue_adjusted"])
-        let supplied = try arguments.map { argument in
-            let wrap = try #require(argument.expression.as(FunctionCallExprSyntax.self))
-            return try #require(wrap.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.text)
-        }
-        // Swift assigns adjusted then bound. The parameters follow declaration order.
-        #expect(supplied == Array(prepared.reversed()))
     }
 
     /// A start with every variable the test does not name at 0. The generated `State` initializer takes each field.

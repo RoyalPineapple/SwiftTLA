@@ -151,23 +151,11 @@ public func _nativeIntAdd(_ lhs: Int, _ rhs: Int) throws -> Int {
 @_documentation(visibility: internal)
 public func _nativeIntMinimum() -> Int { Int.min }
 
-/// Keep the maximum integer opaque, so Swift does not decide a generated comparison with it at compile time.
-@_documentation(visibility: internal)
-public func _nativeIntMaximum() -> Int { Int.max }
-
 /// Keep generated collection mutation in library scope, away from caller overloads.
 @_documentation(visibility: internal)
 @inlinable
 public func _appendNativeOutcome<Outcome: Sendable>(_ outcomes: inout [Outcome], _ outcome: Outcome) {
     outcomes.append(outcome)
-}
-
-/// Keep generated state conversion in library scope, away from caller overloads.
-@_documentation(visibility: internal)
-public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
-    _ outcomes: [Source], _ transform: (Source) -> Result
-) -> [Result] {
-    outcomes.map(transform)
 }
 
 @_documentation(visibility: internal)
@@ -248,14 +236,6 @@ public func _nativeFormalProjectionToken(
     _ tokens: [TLAStateProjection.Token], at index: Int
 ) -> TLAStateProjection.Token {
     tokens[index]
-}
-
-/// Keep projection entry construction in library scope, preserving its token and value.
-@_documentation(visibility: internal)
-public func _nativeFormalProjectionEntry(
-    _ tokens: [TLAStateProjection.Token], at index: Int, value: TLAValue
-) -> TLAStateProjection.Entry {
-    TLAStateProjection.Entry(token: _nativeFormalProjectionToken(tokens, at: index), value: value)
 }
 
 /// Bind a checked domain failure to the immutable prefix in scope at its first evaluation.
@@ -619,13 +599,6 @@ public enum _NativeMachineOperations: Sendable {
         return Values(values.shuffled().prefix(FiniteDomainOperations.subsetCount(requested: count, available: values.count)))
     }
 
-    public static func randomSubsetInitialSupport<Values: Collection & SetAlgebra & Sendable>(
-        upTo count: Int, from values: Values
-    ) throws -> Values {
-        try validateRandomSubsetCount(count)
-        return FiniteDomainOperations.sampling(requested: count, cardinality: values.count) == .empty ? Values() : values
-    }
-
     public static func randomFunctionInitialSupport<Key: Hashable & Sendable, Value: Hashable & Sendable>(
         upTo count: Int, from domain: Set<Key>, to range: Set<Value>
     ) throws -> Set<[Key: Value]> {
@@ -912,16 +885,6 @@ public enum _NativeMachineOperations: Sendable {
         guard function[key] != nil else { return function }
         var updated = function
         updated[key] = nil
-        return updated
-    }
-
-    @inlinable
-    public static func functionUpdatedIfChanged<Key: Hashable & Sendable, Value: Equatable & Sendable>(
-        _ function: [Key: Value], at key: Key, to value: Value
-    ) -> [Key: Value] {
-        var updated = function
-        guard let index = updated.index(forKey: key), updated.values[index] != value else { return function }
-        updated.values[index] = value
         return updated
     }
 
