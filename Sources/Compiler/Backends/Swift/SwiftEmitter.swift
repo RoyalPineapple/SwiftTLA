@@ -41,6 +41,18 @@ struct SwiftEmitter {
     }
     private let shared = SharedFunctions()
 
+    func enumRankName(_ name: String) throws -> String {
+        let cases = try enumRankCases(name)
+        return sharedFunctionName("_nativeValueRank", signature: "(_ value: \(name)) -> \(nativeIntType) { switch value { \(cases) } }")
+    }
+
+    func enumRankCases(_ name: String) throws -> String {
+        guard let members = program.enums.cases[name] else { throw unsupported("ordering opaque type \(name)") }
+        let values = Set(members.map(\.value)).sorted()
+        let ranks = Dictionary(uniqueKeysWithValues: values.enumerated().map { ($0.element, $0.offset) })
+        return members.map { "case .\(enumMember($0.name, of: name)): return \(ranks[$0.value]!)" }.joined(separator: "\n")
+    }
+
     /// Union conversions depend only on their typed operand and case mapping.
     func projectionSwitch(_ value: String, from source: CompiledValueType, to target: CompiledValueType,
                           cases: String, checked: Bool) throws -> String {
