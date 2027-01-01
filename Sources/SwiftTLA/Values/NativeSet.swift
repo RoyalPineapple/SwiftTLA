@@ -252,7 +252,7 @@ extension _NativeSet: _NativeSetIdentity, FormalCollectionElement where Identity
 
 extension _NativeSet: FormalSetValue where Identity.IdentifiedValue: TLAValueType {}
 
-extension _NativeSet: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Identity.IdentifiedValue: TLAValueType {
+extension _NativeSet: TLAValueType, TLAValueConvertible where Identity.IdentifiedValue: TLAValueType {
     public static var defaultValue: Self { [] }
     public static var formalValueShape: FormalValueShape { .set(Element.formalValueShape) }
     @inlinable public static var _formalKind: _FormalKind { .set }

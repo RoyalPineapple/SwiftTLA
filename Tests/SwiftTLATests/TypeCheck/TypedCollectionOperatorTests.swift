@@ -75,24 +75,6 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
         return try checkedModel(source: source, declaration: declaration).exported().tla
     }
 
-    @Test("Collection values retain typed elements without decoding them again")
-    func collectionElementsDecodeOnce() throws {
-        let tuple = try #require(TupleExpr<DecodedLiteral>(formalValue: .tuple([.int(1), .int(2)])))
-        let tupleIDs = tuple.elements.map(\.decodingID)
-        #expect(tuple.elements.map(\.decodingID) == tupleIDs)
-        #expect(tuple.tlaValue == .tuple([.int(1), .int(2)]))
-
-        let first = DecodedLiteral(1)
-        let set = SetExpr(first, DecodedLiteral(1), DecodedLiteral(2))
-        #expect(set.elements.count == 2)
-        #expect(set.elements.contains { $0.decodingID == first.decodingID })
-        let decoded = try #require(SetExpr<DecodedLiteral>(formalValue: .set([.int(1), .int(2)])))
-        let setIDs = Set(decoded.elements.map(\.decodingID))
-        #expect(Set(decoded.elements.map(\.decodingID)) == setIDs)
-        #expect(Set([set, decoded]).count == 1)
-        #expect(set.tlaValue == .set([.int(1), .int(2)]))
-    }
-
     @Test("Function and zero-based sequence reads retain decoded values")
     func indexedValuesDecodeOnce() throws {
         let raw: TLAValue = .function([.string("first"): .int(1)])

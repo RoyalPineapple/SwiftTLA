@@ -42,5 +42,5 @@ public macro TLAShared() = #externalMacro(module: "SwiftTLADeclarationPlugin", t
 
 /// Makes authored Swift helper functions available to models that import the library.
 @attached(member, names: arbitrary)
-@attached(extension, conformances: TLALinked, names: named(tlaSwiftName), named(tlaLinkage))
+@attached(extension, conformances: TLALinked, names: named(tlaSwiftName), named(tlaSource))
 public macro TLALibrary() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "LibraryMacro")

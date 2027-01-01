@@ -128,7 +128,7 @@ where KeyIdentity: FormalCollectionElement, ValueIdentity: FormalCollectionEleme
     @inlinable public static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value) }
 }
 
-extension _NativeDictionary: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
+extension _NativeDictionary: TLAValueType, TLAValueConvertible
 where KeyIdentity.IdentifiedValue: TLAValueType, ValueIdentity.IdentifiedValue: TLAValueType {
     public static var defaultValue: Self { [:] }
     public static var formalValueShape: FormalValueShape {

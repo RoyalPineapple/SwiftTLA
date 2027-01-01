@@ -34,16 +34,6 @@ public enum ValidationCheckingMode: Equatable, Sendable, Codable {
     }
 }
 
-package struct FairnessProfileDecl: SpecComponent, Sendable {
-    package let name: String
-    package let excludedLabels: [AlgorithmLabelModel]
-
-    package init(name: String, excludedLabels: [AlgorithmLabelModel]) {
-        self.name = name
-        self.excludedLabels = excludedLabels
-    }
-}
-
 public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     public let properties: Set<Property>
     public let checkDeadlock: Bool

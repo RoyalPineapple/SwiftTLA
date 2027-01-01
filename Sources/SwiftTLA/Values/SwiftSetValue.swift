@@ -1,4 +1,4 @@
-extension Set: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible where Element: TLAValueType {
+extension Set: TLAValueType, TLAValueConvertible where Element: TLAValueType {
     public static var defaultValue: Self { [] }
     public static var formalValueShape: FormalValueShape { .set(Element.formalValueShape) }
 

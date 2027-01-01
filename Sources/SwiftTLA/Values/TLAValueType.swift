@@ -1,5 +1,5 @@
-/// A modeled value is also a constant typed expression of itself.
-public protocol TLAValueType: TLAValueConvertible, TypedExpression, Sendable where ExpressionValue == Self {
+/// A value a model can hold, with its formal (TLA+) value.
+public protocol TLAValueType: TLAValueConvertible, Sendable {
   static var defaultValue: Self { get }
   static var formalValueShape: FormalValueShape { get }
   init?(formalValue: TLAValue)

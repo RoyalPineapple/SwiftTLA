@@ -76,10 +76,7 @@ struct LibraryDeclarationTests {
             var files: [(file: String, source: String)] = []
             var seen: Set<ObjectIdentifier> = []
             for library in linked where seen.insert(ObjectIdentifier(library)).inserted {
-                guard case .librarySource(let body) = library.tlaLinkage else {
-                    throw TestProbeError.missingLibrarySource
-                }
-                files.append(("Library\(files.count).swift", "@TLALibrary " + body))
+                files.append(("Library\(files.count).swift", "@TLALibrary " + library.tlaSource))
             }
             return Gate.check(sources: [("Model.swift", source)], libraries: ["SharedTypeFixtures": files])
         }
@@ -172,7 +169,7 @@ struct LibraryDeclarationTests {
     }
 
     private enum TestProbeError: Error {
-        case missingCompilerDependencies, missingLibrarySource
+        case missingCompilerDependencies
     }
 
     @Test("The nested library definitions precede their direct and transitive consumers")
@@ -254,7 +251,7 @@ struct LibraryDeclarationTests {
                 }
             }
             """
-        static var tlaLinkage: TLALinkage { .librarySource(body) }
+        static var tlaSource: String { body }
     }
 
     private static func rowClient(nested: String = "") -> String {
@@ -300,28 +297,28 @@ struct LibraryDeclarationTests {
 
     private enum DeepLinkedLibrary: TLALinked {
         static var tlaSwiftName: String { "CounterLibrary" }
-        static var tlaLinkage: TLALinkage {
+        static var tlaSource: String {
             let expression = String(repeating: "(", count: 24) + "0" + String(repeating: ")", count: 24)
-            return .librarySource("""
+            return """
                 enum CounterLibrary {
                     private static func padding() -> Int { \(expression) }
                     static func advance(_ value: Int) -> Int { value + 1 }
                 }
-                """)
+                """
         }
     }
 
     private enum RecoveredLinkedLibrary: TLALinked {
         static var tlaSwiftName: String { "CounterLibrary" }
-        static var tlaLinkage: TLALinkage {
-            .librarySource("enum CounterLibrary { static func advance(_ value: Int) -> Int { value + 1 } } let truncated =")
+        static var tlaSource: String {
+            "enum CounterLibrary { static func advance(_ value: Int) -> Int { value + 1 } } let truncated ="
         }
     }
 
     private enum ReadingLibrary: TLALinked {
         static var tlaSwiftName: String { "ReadingLibrary" }
-        static var tlaLinkage: TLALinkage {
-            .librarySource("""
+        static var tlaSource: String {
+            """
                 enum ReadingLibrary {
                     enum Reading: Hashable, Sendable { case level(Int); case none }
                     static func advance(_ value: Int) -> Int {
@@ -331,7 +328,7 @@ struct LibraryDeclarationTests {
                         }
                     }
                 }
-                """)
+                """
         }
     }
 

@@ -28,12 +28,8 @@ extension ModelExpansion {
             }
             for item in TLAStandardLibrary.linked where current[item.tlaSwiftName] == nil {
                 let key = "plugin:" + item.tlaSwiftName
-                switch item.tlaLinkage {
-                case .librarySource(let source):
-                    if let previous = inputs[key], previous != source { return members }
-                    inputs[key] = source
-                case .formalModule: continue
-                }
+                if let previous = inputs[key], previous != item.tlaSource { return members }
+                inputs[key] = item.tlaSource
             }
         }
         let local = GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: declarations + members, dependencies: inputs)
