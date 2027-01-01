@@ -269,9 +269,11 @@ package final class MacroCompilation: Sendable {
                 path: "model.\(surface.typeName)", expected: "a model the TLA+ export can name",
                 actual: String(describing: error), nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
         }
+        // The identity follows what the model says, not where it was written: spans are left out.
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let digest = SHA256.hash(data: (try? encoder.encode(checked)) ?? Data())
+        encoder.userInfo[.omitsSourceSpans] = true
+        let digest = SHA256.hash(data: try encoder.encode(checked))
         identity = CompilationIdentity(value: digest.map { String(format: "%02x", $0) }.joined())
         self.surface = surface
         let authored = surface.authoredStruct
