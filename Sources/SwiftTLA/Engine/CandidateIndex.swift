@@ -526,10 +526,9 @@ package struct CandidateIndex {
         "269a886ed79e728d48e34910a3df67269d870b791f08e86287c37a5dc935a6d5"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1715,17 +1714,6 @@ package struct CandidateIndex {
         self.linearLimit = configuration.linearLimit
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, hashes _field0: (()) throws -> [Int], identities _field1: (()) throws -> [Int], linearLimit _field2: (()) throws -> Int, phase _field3: @escaping (_Source) throws -> Phase, consumed _field4: @escaping (_Source) throws -> Int, kept _field5: @escaping (_Source) throws -> [Int], slots _field6: @escaping (_Source) throws -> [Int], position _field7: @escaping (_Source) throws -> Int, rebuilding _field8: @escaping (_Source) throws -> Int,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(hashes: _field0(()), identities: _field1(()), linearLimit: _field2(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), phase: _field3(_snapshot), consumed: _field4(_snapshot), kept: _field5(_snapshot), slots: _field6(_snapshot), position: _field7(_snapshot), rebuilding: _field8(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1749,7 +1737,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("8d3431959564b9f216c66e92f7f29a7436029c2bfce2ebe1bec62fde7af43806", _build, [])
+        return ("19e365fa57b0d812fc8913ee626a7c52f192ee9ad820ff3fa071bc2ba70e5413", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -641,10 +641,9 @@ package struct StronglyConnectedComponents {
         "ee4e98a1e7ae210530ff0595065d6e7029247b2a2867248e7412f5a3623ee2c6"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1020,11 +1019,7 @@ package struct StronglyConnectedComponents {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: StronglyConnectedComponents.Position = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                StronglyConnectedComponents.Position.`nextRoot`
-            }
+            let _position: StronglyConnectedComponents.Position = StronglyConnectedComponents.Position.`nextRoot`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -2084,17 +2079,6 @@ package struct StronglyConnectedComponents {
         self.targets = configuration.targets
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], component _field5: @escaping (_Source) throws -> [Int], parent _field6: @escaping (_Source) throws -> [Int], cursor _field7: @escaping (_Source) throws -> [Int], stack _field8: @escaping (_Source) throws -> [Int], top _field9: @escaping (_Source) throws -> Int, discovered _field10: @escaping (_Source) throws -> Int, components _field11: @escaping (_Source) throws -> Int, root _field12: @escaping (_Source) throws -> Int, current _field13: @escaping (_Source) throws -> Int, candidate _field14: @escaping (_Source) throws -> Int,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), index: _field3(_snapshot), lowlink: _field4(_snapshot), component: _field5(_snapshot), parent: _field6(_snapshot), cursor: _field7(_snapshot), stack: _field8(_snapshot), top: _field9(_snapshot), discovered: _field10(_snapshot), components: _field11(_snapshot), root: _field12(_snapshot), current: _field13(_snapshot), candidate: _field14(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2118,7 +2102,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("39482da04278500e83e0bc85bb3a27b8e50f4022c9c537b72bf0967ec97972e4", _build, [])
+        return ("f1eef673cbc3853f5ab995535006c56e2f4958cb834fd4a315a240e8f53239c5", _build, [])
     }
 
     @_documentation(visibility: internal)

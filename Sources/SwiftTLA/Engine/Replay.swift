@@ -296,10 +296,9 @@ struct Replay {
         "c69b8812988ac6f0f8ce161c8b611e0b50fa1cdf9259e1dd57eb43de31937790"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1391,17 +1390,6 @@ struct Replay {
         self._swiftTLAState_replaying = replaying
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, trace _field0: @escaping (_Source) throws -> Trace, count _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, step _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, replaying _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), trace: _field0(_snapshot), count: _field1(_snapshot), step: _field2(_snapshot), replaying: _field3(_snapshot))
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1456,7 +1444,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("e47165de3414c583dccc2234a20c7fbf3466665fad5ea0bec23ef1725d60a2b4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f624e744eda948a5b42d00b5b97f81f7a9c796ac6b2b3b8fb03471a0c945afe8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

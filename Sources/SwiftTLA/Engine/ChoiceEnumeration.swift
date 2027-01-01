@@ -456,10 +456,9 @@ package struct ChoiceEnumeration {
         "3e9fb0ee214fc398f8eba10c167908236727cbd304ba738ee13e111fba625513"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1507,17 +1506,6 @@ package struct ChoiceEnumeration {
         self.first = configuration.first
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, offered _field0: (()) throws -> [Int], first _field1: (()) throws -> [Int], script _field2: @escaping (_Source) throws -> [Int], taken _field3: @escaping (_Source) throws -> [Int], sizes _field4: @escaping (_Source) throws -> [Int], orderCount _field5: @escaping (_Source) throws -> Int, orderNodes _field6: @escaping (_Source) throws -> [Int], node _field7: @escaping (_Source) throws -> Int, ended _field8: @escaping (_Source) throws -> [Int], phase _field9: @escaping (_Source) throws -> Phase,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(offered: _field0(()), first: _field1(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), script: _field2(_snapshot), taken: _field3(_snapshot), sizes: _field4(_snapshot), orderCount: _field5(_snapshot), orderNodes: _field6(_snapshot), node: _field7(_snapshot), ended: _field8(_snapshot), phase: _field9(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1541,7 +1529,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f5a8cd626f01ab0e3fd415de05ddff68549612f6a7fcea2e423186e0064f1f0c", _build, [])
+        return ("a757077d6e35fc8adbdc0d481f1dac5dd44c0f06db104c94f6630d884a0b9041", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -90,10 +90,9 @@ package struct Scheduler {
         "7104453e57959672b8c58a28b9bf115e7cd0fdb29505c4b4017e50bc34af2eae"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -804,17 +803,6 @@ package struct Scheduler {
         self._swiftTLAState_order = order
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, order _field0: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), order: _field0(_snapshot))
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -859,7 +847,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("79e0376c31fe5488871cf2dfb5357fa804fa6a6a4e0ee2d8df5129dd24c5c982", _build, [])
+        return ("30bd79bcfb865fd4caa2c6632c5bc2e3c82d0583b0c0f98b31c91656a1da6090", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -392,10 +392,9 @@ package struct ExactExplorationVerdict {
         "f21a0528291174a8a58519ba42182743340c9fb47699d9b57775f9b441dd9fa5"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1352,17 +1351,6 @@ package struct ExactExplorationVerdict {
         self.deadlockDefinite = configuration.deadlockDefinite
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, projected _field0: (()) throws -> Bool, fingerprints _field1: (()) throws -> Bool, exhaustiveStarts _field2: (()) throws -> Bool, configuredStarts _field3: (()) throws -> Bool, startsMatch _field4: (()) throws -> Bool, exhausted _field5: (()) throws -> Bool, excluded _field6: (()) throws -> Bool, traversalDependent _field7: (()) throws -> Bool, traversalAvailable _field8: (()) throws -> Bool, missingProperties _field9: (()) throws -> Bool, unknownProperties _field10: (()) throws -> Bool, needsDeadlock _field11: (()) throws -> Bool, deadlockSelected _field12: (()) throws -> Bool, deadlockDefinite _field13: (()) throws -> Bool, limit _field14: @escaping (_Source) throws -> Limit, applies _field15: @escaping (_Source) throws -> Bool, finished _field16: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(projected: _field0(()), fingerprints: _field1(()), exhaustiveStarts: _field2(()), configuredStarts: _field3(()), startsMatch: _field4(()), exhausted: _field5(()), excluded: _field6(()), traversalDependent: _field7(()), traversalAvailable: _field8(()), missingProperties: _field9(()), unknownProperties: _field10(()), needsDeadlock: _field11(()), deadlockSelected: _field12(()), deadlockDefinite: _field13(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), limit: _field14(_snapshot), applies: _field15(_snapshot), finished: _field16(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1386,7 +1374,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("670ad81623c7e90171d07eab8cd2b8e2363e2ccf19fe93782522ca492aac0e7e", _build, [])
+        return ("3cc8bb9357214ee9e763a20841bb74e2fe8def0b4ddfab49906b5b52163ccb7d", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -735,10 +735,9 @@ package struct VisibleSymbols {
         "094e0397baf8b6cca0e481cf622ef2381bdbd60ca99df2d61d913aa2ce2dba87"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1166,11 +1165,7 @@ package struct VisibleSymbols {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: VisibleSymbols.Position = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                VisibleSymbols.Position.`nextModule`
-            }
+            let _position: VisibleSymbols.Position = VisibleSymbols.Position.`nextModule`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -2343,17 +2338,6 @@ package struct VisibleSymbols {
         self.edgeChains = configuration.edgeChains
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, atomCount _field0: (()) throws -> Int, chainOffsets _field1: (()) throws -> [Int], chainAtoms _field2: (()) throws -> [Int], moduleCount _field3: (()) throws -> Int, localOffsets _field4: (()) throws -> [Int], locals _field5: (()) throws -> [Int], edgeOffsets _field6: (()) throws -> [Int], edgeTargets _field7: (()) throws -> [Int], edgeChains _field8: (()) throws -> [Int], start _field9: @escaping (_Source) throws -> [Int], members _field10: @escaping (_Source) throws -> [Int], pairAtoms _field11: @escaping (_Source) throws -> [Int], pairSymbols _field12: @escaping (_Source) throws -> [Int], module _field13: @escaping (_Source) throws -> Int, local _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, member _field16: @escaping (_Source) throws -> Int, fromEdge _field17: @escaping (_Source) throws -> Bool, value _field18: @escaping (_Source) throws -> Int, high _field19: @escaping (_Source) throws -> Int, low _field20: @escaping (_Source) throws -> Int, clash _field21: @escaping (_Source) throws -> Int,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(atomCount: _field0(()), chainOffsets: _field1(()), chainAtoms: _field2(()), moduleCount: _field3(()), localOffsets: _field4(()), locals: _field5(()), edgeOffsets: _field6(()), edgeTargets: _field7(()), edgeChains: _field8(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), start: _field9(_snapshot), members: _field10(_snapshot), pairAtoms: _field11(_snapshot), pairSymbols: _field12(_snapshot), module: _field13(_snapshot), local: _field14(_snapshot), edge: _field15(_snapshot), member: _field16(_snapshot), fromEdge: _field17(_snapshot), value: _field18(_snapshot), high: _field19(_snapshot), low: _field20(_snapshot), clash: _field21(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2377,7 +2361,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("4565adfa12427f64cc54a044f43ef137b7fa0a704710f4bf5f1c67c5f9d14168", _build, [])
+        return ("7e60f2395e707e3a14b22afbaafe040fca906f3b725ddeafb3704f211b0c0ffc", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -1022,10 +1022,9 @@ struct SystemScheduling {
         "66d861845af8e97c85b1664f883dd1a1ce2a07162d5a950a805317677c555a00"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -2106,7 +2105,7 @@ struct SystemScheduling {
             var _temporalMembers16: [TemporalCondition<SwiftTLA._TemporalPredicate<Self>>] = []
             var _temporalLabels16: [SwiftTLA.TLAValue.StringLiteralType] = []
             for ___binder_4_1_78_0_4_0_1_0_s0_109 in SwiftTLA._claimIds(self._swiftTLADomain_enabledStepRuns_0()) {
-                for ___binder_4_1_78_0_4_0_1_1_s0_110 in SwiftTLA._claimIds([false, true]) {
+                for ___binder_4_1_78_0_4_0_1_1_s0_110 in SwiftTLA._claimIds(SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])) {
                     _temporalMembers16.append(SwiftTLA._TemporalPredicate<Self>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110] state, nextState, query in
                             try Self._temporal16(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_78_0_4_0_1_0_s0_109: ___binder_4_1_78_0_4_0_1_0_s0_109, ___binder_4_1_78_0_4_0_1_1_s0_110: ___binder_4_1_78_0_4_0_1_1_s0_110, reading: query)
                         })
@@ -2789,17 +2788,6 @@ struct SystemScheduling {
         self.oldestFirst = configuration.oldestFirst
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, boxes _field0: (()) throws -> Int, senders _field1: (()) throws -> [Int], receivers _field2: (()) throws -> [Int], processes _field3: (()) throws -> Int, capacities _field4: (()) throws -> [Int], oldestFirst _field5: (()) throws -> Bool, length _field6: @escaping (_Source) throws -> [Int], sent _field7: @escaping (_Source) throws -> [Int], removed _field8: @escaping (_Source) throws -> [Int], queueIDs _field9: @escaping (_Source) throws -> [[Int]], lastRemoved _field10: @escaping (_Source) throws -> Int, accepting _field11: @escaping (_Source) throws -> Set<Int>, replies _field12: @escaping (_Source) throws -> [Int], ready _field13: @escaping (_Source) throws -> Set<Int>, order _field14: @escaping (_Source) throws -> [Int], ran _field15: @escaping (_Source) throws -> Int, outcome _field16: @escaping (_Source) throws -> Outcome, ranAccepted _field17: @escaping (_Source) throws -> Bool, ranSent _field18: @escaping (_Source) throws -> Int, ranAdmitted _field19: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, progress _field20: @escaping (_Source) throws -> [Bool], overtaken _field21: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(boxes: _field0(()), senders: _field1(()), receivers: _field2(()), processes: _field3(()), capacities: _field4(()), oldestFirst: _field5(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), length: _field6(_snapshot), sent: _field7(_snapshot), removed: _field8(_snapshot), queueIDs: _field9(_snapshot), lastRemoved: _field10(_snapshot), accepting: _field11(_snapshot), replies: _field12(_snapshot), ready: _field13(_snapshot), order: _field14(_snapshot), ran: _field15(_snapshot), outcome: _field16(_snapshot), ranAccepted: _field17(_snapshot), ranSent: _field18(_snapshot), ranAdmitted: _field19(_snapshot), progress: _field20(_snapshot), overtaken: _field21(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2911,7 +2899,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("595dba0662efcfa2acde4afd959da78111d89a71ea79afe2b03d080976dc307a", _build, [])
+        return ("00f9078fba41ffed869dd766f70192bceb9d75792319a1b84dc7a00fafc637d4", _build, [])
     }
 
     @_documentation(visibility: internal)

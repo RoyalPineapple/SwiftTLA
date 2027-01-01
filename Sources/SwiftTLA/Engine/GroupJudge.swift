@@ -248,10 +248,9 @@ struct GroupJudge {
         "4d17eccbc3662bbd1f52d4bad464cdaea833a035e50d1128c16ec456559bafeb"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1164,17 +1163,6 @@ struct GroupJudge {
         self._swiftTLAState_fairness = fairness
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, fairness _field1: @escaping (_Source) throws -> Fairness,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), graph: _field0(_snapshot), fairness: _field1(_snapshot))
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1200,7 +1188,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("4139ba3547fa0ac8560a49e7dda97496ebdd0b9cb64e1baf0ed778d15874ba00", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ddde574ca33cab30ab5c9824f12439340d3ef5352dfcd839495c1d3487d11bdd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

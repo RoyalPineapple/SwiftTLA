@@ -340,10 +340,9 @@ package struct LinkedPartition {
         "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1320,17 +1319,6 @@ package struct LinkedPartition {
         self.targets = configuration.targets
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, observations _field0: (()) throws -> [Int], offsets _field1: (()) throws -> [Int], labels _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], blocks _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], representatives _field6: @escaping (_Source) throws -> [Signature: Int], pc _field7: @escaping (_Source) throws -> Location,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(observations: _field0(()), offsets: _field1(()), labels: _field2(()), targets: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), blocks: _field4(_snapshot), next: _field5(_snapshot), representatives: _field6(_snapshot), pc: _field7(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1354,7 +1342,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("5761c38ece5b74d2681ffb572efa666838b3df9ad25d6355922382a432146bf9", _build, [])
+        return ("56690d02ecf74e444223a16c668300e3a54dad58fcc7352ad3b090ea4a155175", _build, [])
     }
 
     @_documentation(visibility: internal)

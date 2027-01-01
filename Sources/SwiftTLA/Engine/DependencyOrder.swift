@@ -564,10 +564,9 @@ package struct DependencyOrder {
         "9e83d41989b1d81ece5434220c33ee0c957ea39ff314816b14f5ad0ab10b4262"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -889,11 +888,7 @@ package struct DependencyOrder {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: DependencyOrder.Position = try SwiftTLA._checkedInitialValue(at: 9, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                DependencyOrder.Position.`placeFirstReady`
-            }
+            let _position: DependencyOrder.Position = DependencyOrder.Position.`placeFirstReady`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -2036,17 +2031,6 @@ package struct DependencyOrder {
         self.targets = configuration.targets
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], rank _field3: @escaping (_Source) throws -> [Int], onPath _field4: @escaping (_Source) throws -> [Int], order _field5: @escaping (_Source) throws -> [Int], lowest _field6: @escaping (_Source) throws -> Int, candidate _field7: @escaping (_Source) throws -> Int, edge _field8: @escaping (_Source) throws -> Int, path _field9: @escaping (_Source) throws -> [Int], cursor _field10: @escaping (_Source) throws -> Int, cycle _field11: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), rank: _field3(_snapshot), onPath: _field4(_snapshot), order: _field5(_snapshot), lowest: _field6(_snapshot), candidate: _field7(_snapshot), edge: _field8(_snapshot), path: _field9(_snapshot), cursor: _field10(_snapshot), cycle: _field11(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2070,7 +2054,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("8d45f776dd509ea27846442734eddd46f26ba1c08c13c6597dbf523deb5e2677", _build, [])
+        return ("cefc200080b21500776e9ee11f53705ec87a004dbed77ce8281bb0b1484eac17", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -853,10 +853,9 @@ package struct ProjectionReview {
         "67a270d86f7d53df28fedcfade1ed5fb68769d1ac46bd764140da77b5a218e90"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -2462,17 +2461,6 @@ package struct ProjectionReview {
         self.fairnessUnavailable = configuration.fairnessUnavailable
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, initialAllowed _field0: (()) throws -> [Bool], offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], redirects _field3: (()) throws -> Set<Int>, projections _field4: (()) throws -> [Int], fairnessCount _field5: (()) throws -> Int, scope _field6: (()) throws -> ProjectionScope, fairnessUnavailable _field7: (()) throws -> Bool, phase _field8: @escaping (_Source) throws -> Phase, verdict _field9: @escaping (_Source) throws -> Verdict, initial _field10: @escaping (_Source) throws -> Int, source _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, condition _field13: @escaping (_Source) throws -> Int, approvedEdges _field14: @escaping (_Source) throws -> Int, approvedConditions _field15: @escaping (_Source) throws -> Int, approvedProbes _field16: @escaping (_Source) throws -> Int, rejectedEdge _field17: @escaping (_Source) throws -> Int, rejectedCondition _field18: @escaping (_Source) throws -> Int, behaviorAnswer _field19: @escaping (_Source) throws -> Int,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(initialAllowed: _field0(()), offsets: _field1(()), targets: _field2(()), redirects: _field3(()), projections: _field4(()), fairnessCount: _field5(()), scope: _field6(()), fairnessUnavailable: _field7(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), phase: _field8(_snapshot), verdict: _field9(_snapshot), initial: _field10(_snapshot), source: _field11(_snapshot), edge: _field12(_snapshot), condition: _field13(_snapshot), approvedEdges: _field14(_snapshot), approvedConditions: _field15(_snapshot), approvedProbes: _field16(_snapshot), rejectedEdge: _field17(_snapshot), rejectedCondition: _field18(_snapshot), behaviorAnswer: _field19(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2496,7 +2484,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("2793f8c79d0fcaa0d2ca5d2a9b78885b9921f4700689bd47ec97e189e1939348", _build, [])
+        return ("e8728b80adeacf53326772bb4369b04f93857925ca8a35d004cf645f91e966a9", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -557,10 +557,9 @@ struct TarjanSplitter {
         "691eef2ef24752ba4368e4a6d15a1834d8559f93eb8c2f784d9a19dc770325fd"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -1023,13 +1022,7 @@ struct TarjanSplitter {
                 continue
             }
             let _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] = []
-            let _position: TarjanSplitter.Position = try SwiftTLA._checkedInitialValue(at: 16, projectingBefore: { [_value__swiftTLA_effects_15] in
-                    try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_15.map {
-                                        try $0.formalValue
-                                    }))])
-                }) {
-                TarjanSplitter.Position.`takeRequest`
-            }
+            let _position: TarjanSplitter.Position = TarjanSplitter.Position.`takeRequest`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_15: _value__swiftTLA_effects_15, _position: _position))
 
         } while _choices.advance()
@@ -2260,17 +2253,6 @@ struct TarjanSplitter {
         self._swiftTLAState_groups = groups
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, asked _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, nodes _field2: @escaping (_Source) throws -> Set<Int>, index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], slot _field6: @escaping (_Source) throws -> [Int], reached _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, base _field8: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, order _field9: @escaping (_Source) throws -> [Int], tried _field10: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, stack _field11: @escaping (_Source) throws -> [Int], height _field12: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, path _field13: @escaping (_Source) throws -> [Int], groups _field14: @escaping (_Source) throws -> [Set<Int>],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), graph: _field0(_snapshot), asked: _field1(_snapshot), nodes: _field2(_snapshot), index: _field3(_snapshot), lowlink: _field4(_snapshot), next: _field5(_snapshot), slot: _field6(_snapshot), reached: _field7(_snapshot), base: _field8(_snapshot), order: _field9(_snapshot), tried: _field10(_snapshot), stack: _field11(_snapshot), height: _field12(_snapshot), path: _field13(_snapshot), groups: _field14(_snapshot))
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2296,7 +2278,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("53d8b1dfcd2d47d85cea9117b24b36a4255b8ad940a047f85f79d3db80181e33", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5581f9542799f72e7a2e5ef89a061e9e82f76d8ff37ccbd860a8e0ad0fc2f575", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

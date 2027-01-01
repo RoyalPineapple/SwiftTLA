@@ -1367,7 +1367,6 @@ struct LassoSearch {
         repeat {
             _choices.begin()
 
-
             guard let _members = try _select(_choices) else {
                 continue
             }
