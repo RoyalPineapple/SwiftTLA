@@ -419,7 +419,7 @@ package struct CandidateIndex {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "68b47fb547d1f3f143d8e21a54408e1933a049e137c1688c7f1802d669747aae"
+        "bbb4b0251229b7a5193282e641278c7e815f4ea8ed6afd70d29d88d91c5bf8ae"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -525,7 +525,7 @@ package struct CandidateIndex {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "68b47fb547d1f3f143d8e21a54408e1933a049e137c1688c7f1802d669747aae"
+        "bbb4b0251229b7a5193282e641278c7e815f4ea8ed6afd70d29d88d91c5bf8ae"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1728,7 +1728,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("e2b090a071c6cc42fd8e1dbd0ca66600d7571a079e4ee7379794a83d8a8f1bcb", _build, [])
+        return ("f5a553afd18fdeb5322b96eb0bf00cbaea9c14e3a88b8b6bf957f16c9589ed1d", _build, [])
     }
 
     @_documentation(visibility: internal)

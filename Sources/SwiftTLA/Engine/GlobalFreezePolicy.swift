@@ -168,7 +168,7 @@ package struct GlobalFreezePolicy {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "c03b4d9cea11a12620ddd87a8960f732e92acf12fec9ae6ccc5ad91885ebb59a"
+        "6430c06b6c1203402055b6864ae2655c080411caa68ee03b29c0bb15f72ac348"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -270,7 +270,7 @@ package struct GlobalFreezePolicy {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "c03b4d9cea11a12620ddd87a8960f732e92acf12fec9ae6ccc5ad91885ebb59a"
+        "6430c06b6c1203402055b6864ae2655c080411caa68ee03b29c0bb15f72ac348"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1159,7 +1159,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("0679a3991b9e7e2a3f53ab70ad348da0499f1735b9454e0a865a0f45507af877", _build, [])
+        return ("7cc96bf65bd50577d2bcdea4644831c79651f1d9f4280ee71475b3f4a0400fe3", _build, [])
     }
 
     @_documentation(visibility: internal)

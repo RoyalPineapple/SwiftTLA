@@ -1020,7 +1020,7 @@ struct FairCycleSearch {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "4d11961ef8f800d8fe8a5d998377f38664a0158345ede69dbbb21c8822777928"
+        "d28bd67d8820f0d5dea06b4e32299505382806f97f4582acb96abbc4a8835c2c"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -3355,7 +3355,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("8d522e040dd679e64e3e6654e21d60a4b8db1dca405a1bd1d43696fd15e62c61", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f0051c639ab512bb79e0cfab087a099c833514dd6075412a5a1cf767b23a51e7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

@@ -247,7 +247,7 @@ struct GroupJudge {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "342cbf758144a9fc6a987b159fc56cf7f33135735c680db5c84d1532c934ee6b"
+        "688f9ec0956bbd59eddca0dfb13fdc15eac8d3e1cf3f0f94f8921866670f32b2"
     }
 
     public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1199,7 +1199,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("5063eeed86f12f607148cf0233b96dd367559918a03a55400831ce513d18c669", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ea68ebb448ae1378956c4c29d5cabf16c69b99527276e180bb269ad32fa948b5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

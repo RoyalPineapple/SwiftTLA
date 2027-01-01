@@ -368,7 +368,7 @@ package struct ChoiceEnumeration {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "0f1bb7687e7feb6c3ce9122bc62ccabc9096af939909a1d32456a1256a19a3e5"
+        "6dfaf5f2aeb5a3c6493a23b9ad0dba1c82e1b136870b33c3621c5ccfd0f98e48"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -455,7 +455,7 @@ package struct ChoiceEnumeration {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "0f1bb7687e7feb6c3ce9122bc62ccabc9096af939909a1d32456a1256a19a3e5"
+        "6dfaf5f2aeb5a3c6493a23b9ad0dba1c82e1b136870b33c3621c5ccfd0f98e48"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -1540,7 +1540,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("4816ae0bace40075c00683ba16df97aa30382bd6025702919ac4f0c9313abf1d", _build, [])
+        return ("6bfbd368897ee3f3df7162759727303794cc30b9d4fe0a898ba20a1812908b18", _build, [])
     }
 
     @_documentation(visibility: internal)
