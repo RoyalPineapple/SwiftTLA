@@ -28,7 +28,8 @@ struct SwiftEmitter {
     let zeroBasedStateFields: Set<FieldID>
 
     let ownerQueries: Bool
-    let enabledActionIDs: Set<ActionID>
+    /// The steps whose enabledness the generated machine answers.
+    let enabledSteps: Set<GeneratedMachineAPI.Action.Step>
     let propertyCases: [PropertyID: String]
     /// The name the machine gives each field it keeps, by checked field.
     private let variableNames: [FieldID: String]
@@ -215,7 +216,7 @@ struct SwiftEmitter {
         let identifiers = GeneratedMachineAPI.generatedIdentifiers(
             properties.map { $0.declaration.name }, fallback: "property")
         propertyCases = Dictionary(uniqueKeysWithValues: zip(properties.map(\.id), identifiers))
-        enabledActionIDs = model.nativeEnabledActionIDs
+        enabledSteps = model.enabledSteps
         let types = sharedTypes ?? NativeTypeDeclarations(model: model)
         typeDeclarations = types
         let processes = model.surface.authoredStruct?.processes ?? []
@@ -478,6 +479,9 @@ struct SwiftEmitter {
     }
 
     func binder(_ id: BinderID) -> String { "_\(program.binderNames[id]!)_\(id.ordinal)" }
+
+    /// The generated local that holds the argument for `binding`.
+    func argumentName(_ binding: GeneratedMachineAPI.Binding) -> String { "_\(binding.name)_\(binding.parameter)" }
 
     func fieldName(_ type: CompiledValueType, index: Int, escaped: Bool = true) -> String {
         switch type {

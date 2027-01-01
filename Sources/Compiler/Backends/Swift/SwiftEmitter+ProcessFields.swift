@@ -170,11 +170,10 @@ extension SwiftEmitter {
 
     /// The ids of the members of process family `process`: the author's domain read on `loaded`.
     private func familyMembers(of process: Int, loaded: String) throws -> String {
-        guard let (action, _) = model.methods.first(where: { $0.value.turn?.process == process }),
-              let binding = program[action].bindings.first else {
+        guard let action = model.processTurnActions[process].first, let binding = action.bindings.first else {
             throw unsupported("a process family without a turn that names its members")
         }
-        return try authoredDomain(binding, of: program[action], loaded: loaded).values
+        return try authoredDomain(binding, of: action, loaded: loaded).values
     }
 
     /// A process location in an expression of the lowered program, as the case of the author's `Position` it names.

@@ -1195,13 +1195,13 @@ struct TarjanSplitter {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _graph_0: StateGraph, _nodes_1: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`split`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`split`(graph: _graph_0, _nodes_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
@@ -1350,8 +1350,8 @@ struct TarjanSplitter {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-            return FormalActionCall(name: "split", arguments: [try SwiftTLA._nativeFormalArgument(___binder_4_1_16_0_4_0_1_0_s0_0, { value, out in
+            case .split(graph: let _graph_0, nodes: let _nodes_1):
+            return FormalActionCall(name: "split", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
                             try out.record(TarjanSplitter._nativeFormalRecord0) { ordinal0, out1 in
                                 switch ordinal0 {
                                 case 0:
@@ -1372,7 +1372,7 @@ struct TarjanSplitter {
                                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                                 }
                             }
-                        }), try SwiftTLA._nativeFormalArgument(___binder_4_1_16_0_4_0_1_1_s0_1, { value, out in
+                        }), try SwiftTLA._nativeFormalArgument(_nodes_1, { value, out in
                             try out.members(value, { value1, out1 in
                                     try out1.integer(value1)
                                 })
@@ -1396,7 +1396,7 @@ struct TarjanSplitter {
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .split:
-            ["__binder_4_1_16_0_4_0_1_0_s0", "__binder_4_1_16_0_4_0_1_1_s0"]
+            ["graph", "nodes"]
         case .takeRequest:
             []
         case .startWalk:
@@ -1424,8 +1424,8 @@ struct TarjanSplitter {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, resuming: _cursor, visit)
+            case .split(graph: let _graph_0, nodes: let _nodes_1):
+        return try Self._visitSuccessors0(from: self, _graph_0: _graph_0, _nodes_1: _nodes_1, resuming: _cursor, visit)
         case .takeRequest:
             return try Self._visitSuccessors1(from: self, resuming: _cursor, visit)
         case .startWalk:
@@ -1946,9 +1946,9 @@ struct TarjanSplitter {
 
     fileprivate static func _visitActionCandidates(model _model: TarjanSplitter, _ visit: (Action) throws -> Void) throws {
         do {
-            for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<Int>]) {
-                    try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
+            for _graph_0 in ([] as [StateGraph]) {
+                for _nodes_1 in ([] as [Set<Int>]) {
+                    try visit(.split(graph: _graph_0, nodes: _nodes_1))
                 }
             }
         }
@@ -2344,7 +2344,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("1152e9c36e3d045f2346cfcde83fae388d5b2dfbf77766739eb83c5c35c97b4b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2d5c1e9eb18aca0ebe51754abb4985efbbb4270f63204e0235eded6d77b93930", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

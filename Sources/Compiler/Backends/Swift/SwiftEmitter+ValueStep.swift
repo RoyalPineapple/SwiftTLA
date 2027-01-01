@@ -155,7 +155,7 @@ extension SwiftEmitter {
         var lifts: [String] = [], answers: [String] = []
         var operations: [(name: String, pattern: String, action: String)] = []
         for (api, method) in inputs {
-            let bindings = api.bindings.filter(\.isPublic)
+            let bindings = api.bindings
             let name = api.swiftIdentifier
             let authored = model.surface.authoredStruct
             let reaches = model.surface.memberActions.contains(method.name)
