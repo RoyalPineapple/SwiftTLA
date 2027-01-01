@@ -2434,7 +2434,7 @@ struct ModelReader {
         _ attributes: AttributeListSyntax, _ expressions: ExprReader, acceptsLabel: Bool
     ) throws(Refusal) -> (formal: String?, label: String?) {
         do { return try Gate.spellings(attributes, acceptsLabel: acceptsLabel) } catch {
-            throw expressions.refuse(error.source, error.message)
+            throw expressions.refuse(error.source, error.reason)
         }
     }
 }

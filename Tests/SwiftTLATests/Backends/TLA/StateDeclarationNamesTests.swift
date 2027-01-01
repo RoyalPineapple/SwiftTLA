@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.GateRule
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
@@ -99,13 +100,9 @@ struct StateDeclarationNamesTests {
                 @TLAName(label: \(argument)) private(set) var count = 0
             }
             """
-            do {
-                _ = try CompiledModel(source: source, declarationNamed: "InvalidStateLabel")
-                Issue.record("An invalid state display label compiled")
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.sourceSpan.location != .unavailable)
-                #expect(diagnostic.message.contains("display label") || diagnostic.message.contains("attribute"))
-            }
+            // The label is on line 3, where the gate refuses it.
+            #expect(try gateRefusals(in: source) == [GateRefusal(.displayLabelShape, line: 3)], "\(argument)")
+            #expect(throws: SourceParseDiagnostic.self) { try CompiledModel(source: source, declarationNamed: "InvalidStateLabel") }
         }
     }
 

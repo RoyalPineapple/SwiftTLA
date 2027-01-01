@@ -30,6 +30,7 @@ package enum GateRule: String, Sendable, CaseIterable {
     case markerPlacement = "marker-placement"
     case foreignModelWord = "foreign-model-word"
     case formalNameShape = "formal-name-shape"
+    case displayLabelShape = "display-label-shape"
 
     // Processes.
     case processFamilyDomain = "process-family-domain"
@@ -58,6 +59,7 @@ extension Refusal {
         case markerPlacement(mark: String, async: Bool)
         case foreignModelWord(String)
         case formalNameShape
+        case displayLabelShape
         case processFamilyDomain
         case procedureParameter
         case preferredStartShape
@@ -76,6 +78,7 @@ extension Refusal {
             case .markerPlacement: .markerPlacement
             case .foreignModelWord: .foreignModelWord
             case .formalNameShape: .formalNameShape
+            case .displayLabelShape: .displayLabelShape
             case .processFamilyDomain: .processFamilyDomain
             case .procedureParameter: .procedureParameter
             case .preferredStartShape: .preferredStartShape
@@ -97,6 +100,7 @@ extension Refusal {
                 "Put @\(mark) on \(async ? "an async" : "an instance") method of a @TLAModel struct."
             case .foreignModelWord(let name): "Use @\(name) or @SwiftTLAMacros.\(name)."
             case .formalNameShape: "Give one formal name with one nonempty @TLAName(\"Name\")."
+            case .displayLabelShape: "Use a nonempty literal display label: one @TLAName(label: \"Label\") without interpolation."
             case .processFamilyDomain: "A process family needs a fixed population. Give it a domain with `@In(...)`."
             case .procedureParameter: "Use an Int, Bool or String procedure parameter without a domain."
             case .preferredStartShape: "Give the preferred start with a single model initializer."
