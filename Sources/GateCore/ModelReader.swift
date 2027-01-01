@@ -416,7 +416,11 @@ struct ModelReader {
                         throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
                     case .state:
                         // A property wrapper stores something other than the value the model reads and writes.
-                        if let mark = variable.attributes.unknown(besides: [Vocabulary.rename, Vocabulary.domain]).first {
+                        if let mark = variable.attributes.unknown(besides: [Vocabulary.rename]).first {
+                            if attributeName(mark) == Vocabulary.domain {
+                                throw expressions.refuse(mark, "`@In` gives the values of a configuration `let` or a parameter. "
+                                    + "A state `var` starts at its value, or at each of `#anyOf(values)`.")
+                            }
                             throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` is not in the subset on a state property.")
                         }
                     case .constant(let value):

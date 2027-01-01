@@ -362,6 +362,9 @@ import Testing
             "`callback` stores a closure, and the checker cannot compare or copy what the closure captures. "
                 + "Store a value instead, such as an enum case that names the behavior.", "(Int) -> Int"),
         ("@Doubled private(set) var value: Int = 1", "`@Doubled` is not in the subset on a state property.", "@Doubled"),
+        ("@In(0...2) private(set) var extra = 0",
+            "`@In` gives the values of a configuration `let` or a parameter. A state `var` starts at its value, or at each of "
+                + "`#anyOf(values)`.", "@In(0...2)"),
         ("private(set) var count: Int = 0\n    static var initial: Self { .init(count: 1, count: 2) }", "Name each initial State field once.", "count: 2"),
         ("enum Phase: Int, CaseIterable { case waiting = true }\n    private(set) var count = 0",
             "An integer enum is `Int, CaseIterable` with decimal case values.", "Phase"),
