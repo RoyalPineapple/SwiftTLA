@@ -72,7 +72,7 @@ extension ExprReader {
             inputs.append((label, value.type))
             values.append(value)
         }
-        guard scope.specializations.active.insert(name).inserted else { throw refuse(call, "A generic helper cannot call itself.") }
+        guard scope.specializations.active.insert(name).inserted else { throw refuse(call, .genericHelperCycle) }
         defer { scope.specializations.active.remove(name) }
         let ordinal = scope.specializations.counts[name, default: 0] + 1
         scope.specializations.counts[name] = ordinal

@@ -82,6 +82,8 @@ package enum GateRule: String, Sendable, CaseIterable {
     case temporalShape = "temporal-shape"
     case domainField = "domain-field"
     case unknownName = "unknown-name"
+    case helperResult = "helper-result"
+    case genericHelperCycle = "generic-helper-cycle"
     case lastOutputsOutsideInvariant = "last-outputs-outside-invariant"
     case unorderedFirst = "unordered-first"
 }
@@ -126,6 +128,8 @@ extension Refusal {
         case temporalShape
         case domainField(of: String, names: String)
         case unknownName(String)
+        case helperResult
+        case genericHelperCycle
         case lastOutputsOutsideInvariant
         case domainType(String)
         case memberSetting(String)
@@ -172,6 +176,8 @@ extension Refusal {
             case .temporalShape: .temporalShape
             case .domainField: .domainField
             case .unknownName: .unknownName
+            case .helperResult: .helperResult
+            case .genericHelperCycle: .genericHelperCycle
             case .lastOutputsOutsideInvariant: .lastOutputsOutsideInvariant
             case .domainType: .domainType
             case .memberSetting: .memberSetting
@@ -222,6 +228,8 @@ extension Refusal {
             case .caseConditionShape: "After the first condition, give Boolean tests."
             case .setCompactMap(let name): "`.\(name)` on a set gives an array in no fixed order; write `Set(values.\(name) { ... })`."
             case .unknownMember(let type, let member): "Value of type '\(type)' has no member '\(member)'."
+            case .helperResult: "A function that is not an `@Action` returns a value and changes nothing, in the subset."
+            case .genericHelperCycle: "A helper that takes a closure cannot call itself."
             case .unknownName(let name): "`\(name)` is not a property, parameter or `let` of this model."
             case .domainField(let name, let field):
                 "`@In` on `\(name)` names a value declared before it; `\(field)` is not one."

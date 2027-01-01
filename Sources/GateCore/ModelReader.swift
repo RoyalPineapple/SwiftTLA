@@ -1073,8 +1073,7 @@ struct ModelReader {
                 let result = function.signature.returnClause?.type, function.signature.effectSpecifiers == nil,
                 function.genericParameterClause == nil
             else {
-                throw expressions.refuse(function.name,
-                    "A function that is not an `@Action` returns a value and changes nothing, in the subset.")
+                throw expressions.refuse(function.name, .helperResult)
             }
             var parameters: [(name: String, type: ModelType)] = []
             var labels: [String?] = []
