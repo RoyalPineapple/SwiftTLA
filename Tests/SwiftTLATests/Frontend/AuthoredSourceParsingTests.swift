@@ -175,20 +175,6 @@ struct AuthoredSourceParsingTests {
         }
     }
 
-    @Test("Resolved type spelling retains twenty-four levels of nested array shape")
-    func resolvesNestedTypeSpelling() throws {
-        var resolved = try SourceTypeResolver().resolve(String(repeating: "[", count: 24) + "Int"
-            + String(repeating: "]", count: 24))
-        for _ in 0..<24 {
-            guard case .array(let element) = resolved else {
-                Issue.record("Lost an authored array wrapper")
-                return
-            }
-            resolved = element
-        }
-        #expect(resolved == .int)
-    }
-
     @Test("Primitive array spellings preserve syntax, parser fallback and the nesting limit")
     func preservesArraySpelling() throws {
         for spelling in ["[[Bool]]", "[String]", "[[Int]]", "[[Int: Bool]]", "[ Int ]"] {
