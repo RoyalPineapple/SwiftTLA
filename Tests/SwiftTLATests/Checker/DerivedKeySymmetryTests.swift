@@ -219,12 +219,9 @@ struct DerivedKeySymmetryTests {
         let result = Gate.check(source: source, file: "KeyedHandoff.swift")
         #expect(result.models.isEmpty)
         let issue = try #require(result.diagnostics.first)
-        #expect(issue.message == "Use an Int, Bool or String procedure parameter without a domain.")
+        #expect(issue.rule == .procedureParameter)
         #expect(String(decoding: Array(source.utf8)[issue.span.utf8], as: UTF8.self) == "_ key: Key")
-        let native = try #require(throws: SourceParseDiagnostic.self) {
-            _ = try CompiledModel(source: source, declarationNamed: "KeyedHandoff")
-        }
-        #expect(native.message == issue.message)
+        #expect(throws: SourceParseDiagnostic.self) { try CompiledModel(source: source, declarationNamed: "KeyedHandoff") }
     }
 
     @Test("every derived permutation commutes with the generated machine's steps", arguments: [2, 3, 4])

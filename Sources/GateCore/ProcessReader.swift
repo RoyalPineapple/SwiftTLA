@@ -635,7 +635,7 @@ struct ProcessReader {
         case (.wholeType, _), (.sentByHolder, _):
             // A check supplies a pool for action inputs. The running machine needs
             // to create the process positions before any such input can arrive.
-            throw Refusal(message: "A process family needs a fixed population. Give it a domain with `@In(...)`.", span: at)
+            throw Refusal(.processFamilyDomain, span: at)
         }
     }
 
@@ -1079,7 +1079,7 @@ struct ProcessReader {
                 // member taking it. Its arguments must be fixed by those facts.
                 for (argument, value) in zip(arguments, values) {
                     guard [.bool, .int, .string].contains(value.type) else {
-                        throw expressions.refuse(argument.parameter, "Use an Int, Bool or String procedure parameter without a domain.")
+                        throw expressions.refuse(argument.parameter, .procedureParameter)
                     }
                     switch value.kind {
                     case .parameter, .int, .bool, .string: break

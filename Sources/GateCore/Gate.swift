@@ -708,6 +708,8 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
         case error, warning
     }
 
+    /// The rule the refusal names, the same id the macro reports.
+    package let rule: GateRule
     public let message: String
     public let span: SourceSpan
     public let line: Int
@@ -716,6 +718,7 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 
     /// Line and column are 0 when the gate holds no converter for the refusal's file.
     init(_ refusal: Refusal, _ locations: SourceLocationConverter?, severity: Severity = .error) {
+        rule = refusal.rule
         message = refusal.message
         span = refusal.span
         self.severity = severity
@@ -729,11 +732,25 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 
 /// Why a piece of Swift is outside the subset, and where it is.
 struct Refusal: Error {
-    let message: String
+    let reason: Reason
     let span: SourceSpan
     /// Whether a sibling declaration can affect this refusal.
     enum Evidence { case unresolved, missingName, targetName, writeOrder }
     var evidence: Evidence = .unresolved
+
+    init(_ reason: Reason, span: SourceSpan, evidence: Evidence = .unresolved) {
+        self.reason = reason
+        self.span = span
+        self.evidence = evidence
+    }
+
+    /// A refusal whose rule has no case of its own yet.
+    init(message: String, span: SourceSpan, evidence: Evidence = .unresolved) {
+        self.init(.unsorted(message), span: span, evidence: evidence)
+    }
+
+    var rule: GateRule { reason.rule }
+    var message: String { reason.message }
 }
 
 extension Gate {

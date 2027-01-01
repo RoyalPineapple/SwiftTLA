@@ -1,5 +1,6 @@
 import SwiftTLAExport
 import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.GateRule
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -34,16 +35,14 @@ struct CheckingAttributeBindingTests {
             @Action mutating func advance() { value = 1 }
         }
         """
-        let reason = "Use @\(name) or @SwiftTLAMacros.\(name)."
+        // The foreign mark is on line 3.
+        let refused = [GateRefusal(.foreignModelWord, line: 3)]
         let result = Gate.check(source: source, file: "ForeignCheckingAttributeControl.swift")
         #expect(result.models.isEmpty)
-        #expect(result.diagnostics.map(\.message) == [reason])
-        do {
-            _ = try CompiledModel(source: source, declarationNamed: "ForeignCheckingAttributeControl")
-            Issue.record("An unrecognized owner silently dropped the checking declaration")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.source == "@CompilerFixtures.\(name)")
-            #expect(diagnostic.message == reason)
+        #expect(result.diagnostics.map { GateRefusal($0.rule, line: $0.line) } == refused)
+        #expect(try gateRefusals(in: source) == refused)
+        #expect(throws: SourceParseDiagnostic.self) {
+            try CompiledModel(source: source, declarationNamed: "ForeignCheckingAttributeControl")
         }
         let file = Parser.parse(source: source)
         let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
@@ -52,6 +51,6 @@ struct CheckingAttributeBindingTests {
         let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
             conformingTo: [], in: context)
         #expect(members.isEmpty)
-        #expect(context.diagnostics.contains { $0.message.contains(reason) })
+        #expect(context.diagnostics.map(\.diagMessage.diagnosticID.id) == [GateRule.foreignModelWord.rawValue])
     }
 }

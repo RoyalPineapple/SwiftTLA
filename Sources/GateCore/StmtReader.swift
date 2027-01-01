@@ -399,7 +399,7 @@ struct StmtReader {
         if let declaration = item.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let value = binding.initializer?.value
-            else { throw expressions.refuse(item, "A local is `let name = value` in the subset; a model changes only its own properties.") }
+            else { throw expressions.refuse(item, .localShape) }
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
             if let pick = try choice(value, as: name, expecting: expected, &scope) { return pick.statements }
@@ -432,8 +432,14 @@ struct StmtReader {
             return [.when(try expressions.read(condition, &scope, expecting: .bool), at)]
         }
         if item.item.is(ThrowStmtSyntax.self) { throw expressions.refuse(item, Gate.refusalShape) }
+        if item.item.is(ForStmtSyntax.self) || item.item.is(WhileStmtSyntax.self) || item.item.is(RepeatStmtSyntax.self) {
+            throw expressions.refuse(item, .loopInStep)
+        }
         guard var expression else { throw expressions.refuse(item, "This kind of statement is not in the subset.") }
-        if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
+        if let attempt = expression.as(TryExprSyntax.self), let mark = attempt.questionOrExclamationMark {
+            throw expressions.refuse(attempt, .optionalTry("try" + mark.text))
+        }
+        if let attempt = expression.as(TryExprSyntax.self) { expression = attempt.expression }
 
         if let macro = expression.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.when {
             guard let condition = Gate.whenCondition(macro) else {
@@ -514,6 +520,10 @@ struct StmtReader {
         if let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
             let base = access.base, call.trailingClosure == nil {
             let name = access.declName.baseName.text
+            // `self.name(...)` that no earlier reading took is a call to a method the model does not have as a helper.
+            if base.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+                throw expressions.refuse(call, .unknownCall(name))
+            }
             let target = try place(base, &scope)
             do {
                 let labels = call.arguments.map { $0.label?.text }
@@ -576,6 +586,10 @@ struct StmtReader {
             } catch let error as Refusal {
                 throw error
             } catch { throw expressions.refuse(call, "This statement is not in the subset.") }
+        }
+        if let call = expression.as(FunctionCallExprSyntax.self),
+            let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text {
+            throw expressions.refuse(call, .unknownCall(name))
         }
         throw expressions.refuse(item, "This kind of statement is not in the subset.")
     }

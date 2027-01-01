@@ -1157,7 +1157,7 @@ struct ModelReader {
                     } else if case .value(let fixed) = start {
                         value = fixed
                     } else {
-                        refusals.append(expressions.refuse(slot.node, "Choose a preferred start for `\(slot.name.swift)`."))
+                        refusals.append(expressions.refuse(slot.node, .preferredStartMissing(field: slot.name.swift)))
                     }
                 }
                 fields.append(.init(name: slot.name, type: slot.type, start: start, span: slot.at, preferred: value,
@@ -1623,9 +1623,6 @@ struct ModelReader {
             claimIndices[check.member] = claims.count
             claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
         }
-        for variable in others {
-            do { try readClaim(variable) } catch { refusals.append(error) }
-        }
         func readActionConstraint(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
             guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
             var reader = expressions
@@ -1635,8 +1632,14 @@ struct ModelReader {
             claimIndices[check.member] = claims.count
             claims.append(.init(name: check.name, role: .actionConstraint, condition: condition, span: expressions.span(function)))
         }
-        for (function, check) in actionConstraints {
-            do { try readActionConstraint(function, check) } catch { refusals.append(error) }
+        // Claims keep the order the author wrote them in, whether a property or an `@ActionConstraint` method.
+        let claimDeclarations = others.map { (at: $0.position, variable: Optional($0), constraint: Int?.none) }
+            + actionConstraints.indices.map { (at: actionConstraints[$0].0.position, variable: VariableDeclSyntax?.none, constraint: Optional($0)) }
+        for declaration in claimDeclarations.sorted(by: { $0.at < $1.at }) {
+            do throws(Refusal) {
+                if let variable = declaration.variable { try readClaim(variable) }
+                if let index = declaration.constraint { try readActionConstraint(actionConstraints[index].0, actionConstraints[index].1) }
+            } catch { refusals.append(error) }
         }
         func readTemporal(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
             guard let body = function.body else { throw expressions.refuse(function.name, check.role.methodForm) }
@@ -2434,7 +2437,7 @@ struct ModelReader {
         _ attributes: AttributeListSyntax, _ expressions: ExprReader, acceptsLabel: Bool
     ) throws(Refusal) -> (formal: String?, label: String?) {
         do { return try Gate.spellings(attributes, acceptsLabel: acceptsLabel) } catch {
-            throw expressions.refuse(error.source, error.message)
+            throw expressions.refuse(error.source, error.reason)
         }
     }
 }

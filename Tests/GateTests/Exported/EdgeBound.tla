@@ -13,6 +13,8 @@ Next == \E amount \in 1..2 : add(amount)
 
 Spec == Init /\ [][Next]_count
 
+smallStep == count' <= count + 1 /\ count' <= 2
+
 canReachTwo == count = 2
 
 canReachTwo_unreached == ~canReachTwo
@@ -24,8 +26,6 @@ canReachFour_unreached == ~canReachFour
 canReachFive == count = 5
 
 canReachFive_unreached == ~canReachFive
-
-smallStep == count' <= count + 1 /\ count' <= 2
 
 TypeOK == count \in Int
 ====

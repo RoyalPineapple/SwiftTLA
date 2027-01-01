@@ -72,32 +72,8 @@ extension Gate {
     /// counts too.
     fileprivate static let unsafeNames: Set<String> = ["Unmanaged", "withoutActuallyEscaping", "unowned", "unsafe"]
 
-    package enum AuthoringRule: String, CaseIterable, Sendable {
-        case oldWord = "renamed-model-word"
-        case mutatingAccess = "mutating-method-access"
-        case settableState = "settable-state"
-        case staticStoredVar = "static-stored-var"
-        case sharedPropertyName = "shared-property-name"
-        case referenceState = "reference-type-state"
-        case nestedReferenceType = "nested-reference-type"
-        case processAccess = "process-access"
-        case procedure = "process-procedure"
-        case outputBetweenSteps = "output-between-steps"
-        case actionCallsAction = "action-calls-action"
-        case unsafeConstruct = "unsafe-construct"
-        case hiddenInput = "hidden-input"
-        case openDeclaration = "open-declaration"
-        case unorderedIteration = "unordered-iteration"
-        case unmarkedStep = "unmarked-step"
-        case stepPlacement = "step-placement"
-        case unawaitedStep = "unawaited-step"
-        case stepCall = "step-call"
-        case startingValuePlacement = "starting-value-placement"
-        case assertionSite = "assertion-site"
-    }
-
     package struct AuthoringMessage: DiagnosticMessage {
-        package let rule: AuthoringRule
+        package let rule: GateRule
         package let message: String
         package var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: rule.rawValue) }
         package var severity: DiagnosticSeverity { .error }
@@ -162,7 +138,7 @@ private struct Pass {
     }
 
     private mutating func report(
-        _ rule: Gate.AuthoringRule, at node: some SyntaxProtocol, _ message: String, fixIt: FixIt? = nil
+        _ rule: GateRule, at node: some SyntaxProtocol, _ message: String, fixIt: FixIt? = nil
     ) {
         found.append(SwiftDiagnostics.Diagnostic(node: Syntax(node), message: Gate.AuthoringMessage(rule: rule, message: message),
             fixIts: fixIt.map { [$0] } ?? []))
