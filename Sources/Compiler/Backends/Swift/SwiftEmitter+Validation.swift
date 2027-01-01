@@ -69,7 +69,7 @@ extension SwiftEmitter {
             let path = String(reflecting: "state." + field.argumentLabel)
             let sourceCheck = "try SwiftTLA._nativeValidateViewInitialValue(\(value), path: \(path))"
             let id = field.id
-            if case .zeroBasedSequence = program.layout.variables[id.ordinal].authoredSwiftType {
+            if let variable = loweredVariable(of: id), case .zeroBasedSequence = program.layout.variables[variable.ordinal].authoredSwiftType {
                 return ["_ = try \(value)._checkingOffsets()", sourceCheck]
             }
             return [sourceCheck]
@@ -219,7 +219,7 @@ extension SwiftEmitter {
             // Each public field is written from the author's stored value by its checked type.
             let publicFields = try model.api.variables.map { field in
                 let name = model.formalName(of: field.id)
-                let type = try checkedStateField(named: program.layout.variables[field.id.ordinal].declaration.name).type
+                let type = checked.fields[field.id.index].type
                 return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, "
                     + "state.\(stateMemberNames[field.id]!), \(formalWrite(type)))"
             }.joined(separator: "\n")

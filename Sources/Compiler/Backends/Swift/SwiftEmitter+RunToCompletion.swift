@@ -66,7 +66,7 @@ enum RunToCompletionSupport {
 /// of a model that keeps one in State.
 struct RunToCompletionPlan {
     /// The field that says where the algorithm stands.
-    let counter: VariableID
+    let counter: FieldID
     /// The case of the place where the algorithm has ended.
     let end: Int
     /// The action taken at each case.
@@ -104,7 +104,7 @@ extension SwiftEmitter {
 
     /// One process, or a `pc` enum in State whose every action starts by testing it, has one next step at each place.
     func runToCompletionSupport() -> RunToCompletionSupport {
-        let counter: VariableID
+        let counter: FieldID
         let locations: [(index: Int, pattern: String, label: String)]
         var entries: [GeneratedMachineAPI.Action.Step: Int] = [:]
         var end: Int?
@@ -112,7 +112,7 @@ extension SwiftEmitter {
         if let process = authoredProcesses.first {
             guard authoredProcesses.count == 1, process.family == nil else { return .unavailable(.controlLocationPerProcess) }
             guard let position = self.counter(of: 0) else { return .unavailable(.noControlLocation) }
-            counter = position.id
+            counter = position
             let cases = process.positions.cases
             locations = cases.indices.map { ($0, pattern(cases[$0].name), cases[$0].text) }
             // A checked turn names its own case. Never infer one for an independent input from its body.
@@ -247,7 +247,7 @@ extension SwiftEmitter {
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
         return authored.processes.isEmpty == counterInState
-            && program.layout.variables.allSatisfy { stateMemberNames[$0.id] != nil || $0.id == plan.counter }
+            && program.layout.variables.allSatisfy { isAuthoredState($0.id) || model.field(of: $0.id) == plan.counter }
     }
 
     /// How the run takes `step` on the author's struct it holds, or nil when the step runs on a copy through `send`:

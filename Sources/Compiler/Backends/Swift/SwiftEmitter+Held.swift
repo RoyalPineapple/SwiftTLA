@@ -4,7 +4,7 @@ import SwiftTLACheckedModel
 extension SwiftEmitter {
     var holdsControls: Bool {
         program.layout.variables.allSatisfy {
-            stateMemberNames[$0.id] != nil || heldControl($0, on: "_model") != nil
+            isAuthoredState($0.id) || heldControl($0, on: "_model") != nil
         }
     }
 
@@ -16,7 +16,7 @@ extension SwiftEmitter {
             guard model.effectsType != nil else { return "[SwiftTLA.TransitionEffectObservation]()" }
             return arriving ? "\(value)._swiftTLAArriving ?? []" : "SwiftTLA._heldOutputs(\(value)._swiftTLAOutputs)"
         }
-        if case .position(let ordinal)? = processFields[field.id] {
+        if case .position(let ordinal)? = model.field(of: field.id).flatMap({ processFields[$0] }) {
             return storedPositions(of: ordinal, on: value)
         }
         return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\(localPath)\($0.property)" }
@@ -202,7 +202,10 @@ extension SwiftEmitter {
     /// Action bindings select the same member's counter and locals.
     private func checkedHeldTurnCases(fields: [KeptField]) throws -> [(current: String, take: String, refuses: Bool)] {
         var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
-        for (field, name) in stateMemberNames { storage[field] = try nativeStateValue(field, from: "_model." + name) }
+        for (field, name) in stateMemberNames {
+            guard let variable = loweredVariable(of: field) else { continue }
+            storage[variable] = try nativeStateValue(field, from: "_model." + name)
+        }
         return try model.insideTurnActions.enumerated().map { index, action in
             guard let place = authoredMethod(of: action.step)?.turn,
                   let plan = authoredProcesses[place.process].plan else { throw unsupported("a site without a process") }

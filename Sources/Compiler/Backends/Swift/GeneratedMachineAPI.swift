@@ -3,17 +3,19 @@ import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
-import struct SwiftTLACheckedModel.Name
+import typealias SwiftTLACheckedModel.FieldID
 import struct SwiftTLACheckedModel.Model
+import struct SwiftTLACheckedModel.Name
 
 /// Swift names and parameters exposed by the generated machine.
 package struct GeneratedMachineAPI: Sendable, Equatable {
+    /// One of the author's stored properties: its checked field and its Swift name.
     package struct Variable: Sendable, Equatable {
         package let swiftIdentifier: String
         package var argumentLabel: String { swiftIdentifier.replacingOccurrences(of: "`", with: "") }
-        package let id: VariableID
-        init(formalName: String, id: VariableID) throws {
-            self.swiftIdentifier = try nativeSourceIdentifier(formalName)
+        package let id: FieldID
+        init(name: String, id: FieldID) throws {
+            self.swiftIdentifier = try nativeSourceIdentifier(name)
             self.id = id
         }
     }
@@ -63,16 +65,15 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let variables: [Variable]
     package let actions: [Action]
 
-    /// `actionCases` spells each action's case as the author declared it, by action name.
+    /// The author's stored properties are the checked fields with `.state` storage. `actionCases` spells each
+    /// action's case as the author declared it, by action name.
     package init(
-        layout: DeclTable, checked: Model, methods: Set<String>,
+        checked: Model, methods: Set<String>,
         processes: [Model.Process], actionCases: [String: GeneratedSurface.ActionCase] = [:]
     ) throws {
-        let variables = try layout.variables.filter(\.exposesPublicState).map { variable in
-            try Variable(
-                formalName: variable.declaration.name,
-                id: variable.id
-            )
+        let fields = checked.fields
+        let variables = try fields.indices.filter { fields[$0].storage == .state }.map { index in
+            try Variable(name: fields[index].name.unescapedSwift, id: FieldID(index))
         }
         let steps = Self.ownSteps(of: checked, methods: methods, processes: processes)
         let actionIdentifiers = Self.generatedIdentifiers(steps.map(\.name), fallback: "action",

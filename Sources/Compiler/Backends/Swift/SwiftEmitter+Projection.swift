@@ -20,7 +20,7 @@ extension SwiftEmitter {
                 throw unsupported("invalid formal state identifier: \(name)")
             }
             let type = program.variableTypes[variable.id]!
-            return (formalName: name, id: variable.id, type: type)
+            return (formalName: name, id: variable.id, checked: model.field(of: variable.id), type: type)
         }
         let tokens = fields.map { field in
             "SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: field.formalName)))!"
@@ -43,11 +43,11 @@ extension SwiftEmitter {
             // A stored property of the author's struct is written from the author's value by its checked type. The
             // slots the machine adds (where a process stands, its stack and kept values) keep their lowered types until
             // they store the author's `Position` and locals (NOTES-types.md).
-            let authored = try (effects ? nil : stateMemberNames[field.id]).map { property in
+            let authored = try (effects ? nil : field.checked.flatMap { stateMemberNames[$0] }).map { property in
                 (property: property, type: try checkedStateField(named: variable.declaration.name).type)
             }
             var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
-                : try authored.map { formalWrite($0.type) } ?? processFieldWrite(field.id) ?? formalVisit(field.type)
+                : try authored.map { formalWrite($0.type) } ?? field.checked.flatMap(processFieldWrite) ?? formalVisit(field.type)
             if let authored {
                 calls.append(member
                     ? "try visitor.field(\(token), { model in model.\(authored.property) }, \(write))"
@@ -58,24 +58,24 @@ extension SwiftEmitter {
                 let read: String
                 var prepare = ""
                 if effects, !model.directOwner {
-                    arrivals = ", arrivals: " + (try stateValue(field.id, prefix: "snapshot."))
+                    arrivals = ", arrivals: " + (try stateValue(of: field.id, prefix: "snapshot."))
                     guard let pending = heldControl(variable, on: "model") else {
                         throw unsupported("a member without storage for its pending outputs")
                     }
                     prepare = "let arriving = visitor.arrivals\n"
                     read = "arriving ?? " + pending
-                } else if needsStateProjection(field.id), let property = stateMemberNames[field.id] {
+                } else if let checked = field.checked, needsStateProjection(checked), let property = stateMemberNames[checked] {
                     // Identity reads the stored value. Only a sink needs the checked
                     // conversion to the formal writer's representation.
                     read = "model.\(property)"
-                    let projected = try nativeStateValue(field.id, from: "stored")
+                    let projected = try nativeStateValue(checked, from: "stored")
                     write = "{ stored, sink in try \(write)(\(projected), &sink) }"
                 } else {
-                    read = try stateValue(field.id, prefix: "model.")
+                    read = try stateValue(of: field.id, prefix: "model.")
                 }
                 calls.append("\(prepare)try visitor.field(\(token), { model in \(read) }, \(write))")
             } else {
-                let value = try stateValue(field.id, prefix: "snapshot.")
+                let value = try stateValue(of: field.id, prefix: "snapshot.")
                 calls.append("try sink.field(\(token), \(value), \(write))")
             }
         }
