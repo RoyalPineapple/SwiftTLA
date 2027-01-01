@@ -4,16 +4,20 @@ import SwiftTLACheckedModel
 typealias Literal = SwiftTLACheckedModel.Expr
 
 extension CheckedModel {
-    /// Generated configurations project the Swift property name, even for a
-    /// constant renamed by @TLAName. Match names before interpreting values.
+    /// A generated configuration projects each setting by its formal name: the Swift property name, or the
+    /// @TLAName the author gave it. Match names before interpreting values.
     func configured(with parameters: TLAStateProjection) throws -> CheckedModel {
         let values = Dictionary(parameters.entries.map { ($0.token.description, $0.value) }) { first, _ in first }
-        guard values.count == parameters.entries.count, Set(values.keys) == Set(settings.map(\.name.swift)) else {
+        func token(_ setting: CheckedModel.Setting) -> String? {
+            [setting.name.swift, setting.name.tla].compactMap { $0 }.first { values[$0] != nil }
+        }
+        guard values.count == parameters.entries.count, values.count == settings.count,
+              Set(settings.compactMap(token)).count == settings.count else {
             throw EvidenceFormatError.invalidField(record: name.swift, field: "configuration parameters")
         }
         if settings.isEmpty { return self }
         return try bindingSettings { setting in
-            guard let value = values[setting.name.swift] else {
+            guard let value = token(setting).flatMap({ values[$0] }) else {
                 throw EvidenceFormatError.invalidField(record: name.swift, field: setting.name.swift)
             }
             return try value.literal(of: setting.type, at: setting.span)

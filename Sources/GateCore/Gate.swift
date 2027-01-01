@@ -136,11 +136,13 @@ public enum Gate {
     /// declaration is in scope. The result refers to the file's own tree and offsets. A refusal anywhere in
     /// the file comes back instead, so a caller reports the refusal the plugin would.
     package static func checkedDeclaration(
-        named name: String, in tree: SourceFileSyntax, file: String
+        named name: String, in tree: SourceFileSyntax, file: String, linked: [String] = []
     ) -> (diagnostics: [Diagnostic], declaration: DeclarationResult?) {
         CompilerStack.run {
             var found: DeclarationResult?
-            let result = read(trees: [(file, tree)], values: [:], copies: [:], libraries: [:]) { _, checked in
+            // Linked libraries are the target's own declarations to the macro, so the whole read sees them the same way.
+            let libraries = linked.enumerated().map { ("Linked\($0.offset).swift", parse($0.element)) }
+            let result = read(trees: [(file, tree)] + libraries, values: [:], copies: [:], libraries: [:]) { _, checked in
                 if checked.header?.name.swift == name { found = checked }
             }
             return (result.diagnostics, result.diagnostics.isEmpty ? found : nil)

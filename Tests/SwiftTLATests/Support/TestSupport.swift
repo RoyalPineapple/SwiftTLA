@@ -163,7 +163,8 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
         return input
     }
     var refusals = ""
-    if benchmark?.linksSwiftTLA != false {
+    // Only a target with a model runs the gate plugin; plain Swift beside the tests builds as Swift alone.
+    if benchmark?.linksSwiftTLA != false, files.contains(where: { $0.source.contains("@TLAModel") }) {
         let gate = try generatedBindings(for: inputs, module: "GeneratedConsumer", in: directory)
         if let bindings = gate.bindings { inputs.append(bindings) }
         refusals = gate.refusals

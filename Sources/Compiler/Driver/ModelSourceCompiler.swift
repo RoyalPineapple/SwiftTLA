@@ -503,9 +503,9 @@ public struct CompiledModel: Sendable {
         of declaration: some DeclGroupSyntax, named name: String, fileName: String, linked: [any TLALinked.Type]
     ) -> TargetRead? {
         guard let model = declaration.as(StructDeclSyntax.self), let file = declaration.root.as(SourceFileSyntax.self),
-              Gate.check(declaration: model.detached, shared: Gate.declarations(LinkedDeclarations(linked).gateSourceTexts))
-                .needsTargetNames,
-              case let target = Gate.checkedDeclaration(named: name, in: file, file: fileName) else { return nil }
+              case let texts = LinkedDeclarations(linked).gateSourceTexts,
+              Gate.check(declaration: model.detached, shared: Gate.declarations(texts)).needsTargetNames,
+              case let target = Gate.checkedDeclaration(named: name, in: file, file: fileName, linked: texts) else { return nil }
         if let first = target.diagnostics.first,
            let token = file.token(at: AbsolutePosition(utf8Offset: first.span.utf8.lowerBound)) {
             // The refusal names a span; report the widest node that starts there and fits in it.
