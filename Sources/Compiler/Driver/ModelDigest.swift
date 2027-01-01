@@ -1,5 +1,6 @@
 import Crypto
 import Foundation
+import struct SwiftTLACheckedModel.Name
 import struct SwiftTLACheckedModel.SourceSpan
 import enum SwiftTLACheckedModel.ModelType
 
@@ -8,7 +9,8 @@ import enum SwiftTLACheckedModel.ModelType
 /// Each value is reduced to 32 bytes from its kind and its parts' digests. A keyed container's entries and the
 /// elements of a `Set` or `Dictionary` are sorted by digest of their key, so neither hash order nor the order in
 /// which a value writes its keys changes the result. ``SourceSpan`` values are left out, so a model's digest follows
-/// what it says and not where in its file it was written. Each distinct ``ModelType`` is digested once.
+/// what it says and not where in its file it was written. A ``Name``'s report label is presentation and is left
+/// out too, so renaming a label keeps the digest. Each distinct ``ModelType`` is digested once.
 struct ModelDigest {
     typealias Digest = [UInt8]
 
@@ -23,6 +25,9 @@ struct ModelDigest {
 
         func digest(_ value: some Encodable) throws -> Digest {
             if value is SourceSpan { return Self.leaf(0x00, []) }
+            if let name = value as? Name, name.displayLabel != nil {
+                return try encoded(Name(name.swift, tla: name.tla))
+            }
             if let type = value as? ModelType {
                 if let known = types[type] { return known }
                 let made = try encoded(value)
