@@ -247,7 +247,7 @@ extension SwiftEmitter {
         // A process stands at a location the machine keeps outside State; a model without one keeps `pc` in State.
         let counterInState = stateMemberNames[plan.counter] != nil
         return authored.processes.isEmpty == counterInState
-            && model.storedVariables.allSatisfy { isAuthoredState($0.id) || model.field(of: $0.id) == plan.counter }
+            && hiddenFields.allSatisfy { $0 == .process(plan.counter) }
     }
 
     /// How the run takes `step` on the author's struct it holds, or nil when the step runs on a copy through `send`:
@@ -320,7 +320,7 @@ extension SwiftEmitter {
             guard let checked = authoredProcesses[place.process].plan else {
                 throw unsupported("an in-place process turn without a checked plan")
             }
-            var saved: [VariableID: String] = [:]
+            var saved: [HiddenField: String] = [:]
             let turn = try checkedTurn(checked.turns[place.index], process: place.process, binding: nil,
                 here: place.index, on: "_model", storage: [:], services: "nil",
                 choices: choices, assertions: "nil", kept: &saved)

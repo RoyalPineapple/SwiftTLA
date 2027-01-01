@@ -34,23 +34,17 @@ extension SwiftEmitter {
         binding.map(argumentName)
     }
 
-    /// The saved locals and waiting flag of a process, by checked field.
-    private func processSlots(_ plan: SwiftTLACheckedModel.Model.Process.Plan) throws -> [FieldID: VariableID] {
-        var storage = plan.forwarded.merging(plan.locals.map { ($0.field, $0.storageName) }) { name, _ in name }
-        if let waiting = plan.waiting, let name = plan.waitingStorageName { storage[waiting] = name }
-        return try storage.mapValues { name in
-            guard let field = model.storedVariables.first(where: { $0.declaration.name == name }) else {
-                throw unsupported("a missing process local")
-            }
-            return field.id
-        }
+    /// The fields a process keeps between its turns: its saved locals, its waiting flag, and the stored properties that
+    /// also hold a turn's result.
+    private func processSlots(_ plan: SwiftTLACheckedModel.Model.Process.Plan) -> Set<FieldID> {
+        Set(plan.forwarded.keys).union(plan.locals.map(\.field)).union(plan.waiting.map { [$0] } ?? [])
     }
 
     /// One value the process passes to a step or tests after it: a literal, the process identifier, a saved local as
     /// `field` reads it, or a loop counter's test and step. Any other argument runs in the step's entry, the gate's method
     /// that calls the step with the author's argument text.
     private func processValue(
-        _ value: SwiftTLACheckedModel.Expr, bound: [LocalID: String]?, slots: [FieldID: VariableID], binding: GeneratedMachineAPI.Binding?,
+        _ value: SwiftTLACheckedModel.Expr, bound: [LocalID: String]?, slots: Set<FieldID>, binding: GeneratedMachineAPI.Binding?,
         field read: (FieldID) throws -> String
     ) throws -> String {
         switch value.kind {
@@ -69,7 +63,7 @@ extension SwiftEmitter {
             switch operation {
             case .dictValue:
                 let key: String
-                if case .field(let field) = operands[0].kind, slots[field] != nil {
+                if case .field(let field) = operands[0].kind, slots.contains(field) {
                     key = processKey(binding) ?? parts[1]
                 } else {
                     key = parts[1]
@@ -92,13 +86,13 @@ extension SwiftEmitter {
 
     /// The arguments of a turn, read from the state the turn starts in: the step's, or what its entry takes.
     private func turnArguments(
-        _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, slots: [FieldID: VariableID], binding: GeneratedMachineAPI.Binding?,
-        services: String, read: (VariableID) throws -> String
+        _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, slots: Set<FieldID>, binding: GeneratedMachineAPI.Binding?,
+        services: String, read: (FieldID) throws -> String
     ) throws -> [String] {
         let arguments = try call.arguments { value, bound in
             try processValue(value, bound: bound, slots: slots, binding: binding) { field in
-                guard let slot = slots[field] else { throw unsupported("a process argument outside the saved locals") }
-                return try read(slot)
+                guard slots.contains(field) else { throw unsupported("a process argument outside the saved locals") }
+                return try read(field)
             }
         }
         guard let arguments else { throw unsupported("a process turn missing a checked argument") }
@@ -119,16 +113,15 @@ extension SwiftEmitter {
         let turn = plan.turns[index]
         let api = model.processTurnActions[process][index]
         let binding = api.bindings.first
-        func value(_ id: VariableID) throws -> String {
-            let whole = try stateValue(of: id)
+        func value(_ id: FieldID) throws -> String {
+            let whole = try stateValue(id)
             return processKey(binding).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(whole)))" } ?? whole
         }
-        let slots = try processSlots(plan)
         var waits: [String] = []
         if let counter = counter(of: process) {
-            waits.append("SwiftTLA._nativeEqual(\(try value(loweredVariable(of: counter)!)), \(position(index, of: process)))")
+            waits.append("SwiftTLA._nativeEqual(\(try value(counter)), \(position(index, of: process)))")
         }
-        if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
+        if let waiting = turn.call?.waiting { waits.append("!\(try value(waiting))") }
         let at = assertionLocation(plan, turn: index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
         return try assertionCheck(function, at: at, of: api, waits: waits, configurationParameters: configurationParameters)
     }
@@ -230,7 +223,7 @@ extension SwiftEmitter {
     func turnCall(turn place: MacroCompilation.ProcessTurn, binding: GeneratedMachineAPI.Binding?, result: String) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
-        let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue(of: $0) }
+        let arguments = try turnArguments(turn, slots: processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
         let step = turnInvocation(turn, on: "_attempt", Self.attemptArguments(arguments))
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
@@ -241,8 +234,8 @@ extension SwiftEmitter {
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
         binding: GeneratedMachineAPI.Binding?, here location: Int, receiving: Bool = false, on receiver: String = "_attempt",
-        storage: [VariableID: String]? = nil, services: String, choices: String = "_choices", assertions: String = "_assertions",
-        kept: inout [VariableID: String]
+        storage: [FieldID: String]? = nil, services: String, choices: String = "_choices", assertions: String = "_assertions",
+        kept: inout [HiddenField: String]
     ) throws -> CheckedTurn {
         let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
@@ -250,15 +243,15 @@ extension SwiftEmitter {
         var returnsToEntry = false
         var written: Set<FieldID> = []
         let locals = plan.locals
-        let slots = try processSlots(plan)
-        func initial(_ id: VariableID) throws -> String {
-            guard let storage else { return try stateValue(of: id) }
+        let slots = processSlots(plan)
+        func initial(_ id: FieldID) throws -> String {
+            guard let storage else { return try stateValue(id) }
             guard let value = storage[id] else { throw unsupported("a continuation outside the process value") }
             return value
         }
         func slot(_ id: FieldID, before: Bool) throws -> String {
-            guard let value = slots[id] else { throw unsupported("a process argument outside the saved locals") }
-            return before || !written.contains(id) ? try initial(value) : "_kept\(id.index)"
+            guard slots.contains(id) else { throw unsupported("a process argument outside the saved locals") }
+            return before || !written.contains(id) ? try initial(id) : "_kept\(id.index)"
         }
         func read(_ value: SwiftTLACheckedModel.Expr) throws -> String {
             try processValue(value, bound: nil, slots: slots, binding: binding) { try slot($0, before: false) }
@@ -266,7 +259,7 @@ extension SwiftEmitter {
         func write(_ field: FieldID, _ value: String) throws -> String {
             written.insert(field)
             let name = try slot(field, before: false)
-            let key = slots[field].flatMap { _ in processKey(binding) }
+            let key = slots.contains(field) ? processKey(binding) : nil
             return key.map { "\(name) = SwiftTLA._nativeFunctionUpdated(\(name), at: \($0), to: \(value))" }
                 ?? "\(name) = \(value)"
         }
@@ -378,11 +371,11 @@ extension SwiftEmitter {
         for field in locals.map(\.field) + (plan.waiting.map { [$0] } ?? []) where written.contains(field) {
             let name = try slot(field, before: false)
             destination += "var \(name) = \(try slot(field, before: true))\n"
-            if let variable = slots[field] { kept[variable] = name }
+            kept[.process(field)] = name
         }
         var opening = entry
-        if let invocation = call.call, !receiving, let waiting = slots[invocation.waiting] {
-            let value = try initial(waiting)
+        if let invocation = call.call, !receiving {
+            let value = try initial(invocation.waiting)
             let pending = processKey(binding).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(value)))" } ?? value
             opening = """
                 guard !\(pending) else {
@@ -401,19 +394,12 @@ extension SwiftEmitter {
     func processReceivingDeclarations() throws -> [DeclSyntax] {
         // Only a model with one process awaits a linked member.
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1, let process = authored.processes.first,
-              let plan = process.plan, let waitingName = plan.waitingStorageName else { return [] }
-        guard let waiting = model.storedVariables.first(where: {
-                  $0.declaration.name == waitingName
-              }) else { throw unsupported("a linked process without its continuation storage") }
+              let plan = process.plan, let waiting = plan.waiting else { return [] }
         guard let fields = keptFields() else {
             throw unsupported("a linked process without its held continuation")
         }
-        var storage = Dictionary(uniqueKeysWithValues: fields.map { ($0.variable, "_model." + localPath + $0.property) })
-        for (field, name) in stateMemberNames {
-            guard let variable = loweredVariable(of: field) else { continue }
-            storage[variable] = "_model." + name
-        }
-        guard let waitingValue = storage[waiting.id] else { throw unsupported("a missing linked wait field") }
+        let storage = try processStorage(fields, on: "_model")
+        guard let waitingValue = storage[waiting] else { throw unsupported("a missing linked wait field") }
         let suffix = positionSuffix(of: 0)
         var cases: [String] = []
         for (index, turn) in plan.turns.enumerated() {
@@ -435,11 +421,11 @@ extension SwiftEmitter {
             let position = "_model._swiftTLAPosition" + suffix + (binding.map { "[\(argumentName($0))]" } ?? "")
             let waitingKey = processKey(binding)
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
-            var kept: [VariableID: String] = [:]
+            var kept: [HiddenField: String] = [:]
             let decision = try checkedTurn(turn, process: 0, binding: binding, here: index, receiving: true,
                                            storage: storage, services: "nil", kept: &kept)
             let updates = fields.compactMap { field in
-                kept[field.variable].map { ("_model." + localPath + field.property, $0) }
+                kept[field.field].map { ("_model." + localPath + field.property, $0) }
             }
             let targets = ([position] + updates.map { $0.0 }).joined(separator: ", ")
             let values = (["_to"] + updates.map { $0.1 }).joined(separator: ", ")

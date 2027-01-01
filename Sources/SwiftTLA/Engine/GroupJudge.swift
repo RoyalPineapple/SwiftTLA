@@ -314,20 +314,20 @@ struct GroupJudge {
         try Self(validating: state)
     }
 
-    var _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation] {
+    var _outputs: [SwiftTLA.TransitionEffectObservation] {
         self._swiftTLAArriving ?? []
     }
 
     typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_2)
+        (identity: (), stored__swiftTLA_effects: _outputs)
     }
 
-    private static func _binding(_value: Self, _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation]) -> Self {
+    private static func _binding(_value: Self, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
         var _subject = _value
 
-        _subject._swiftTLAArriving = _value__swiftTLA_effects_2
+        _subject._swiftTLAArriving = _outputs
         return _subject
     }
 
@@ -338,7 +338,7 @@ struct GroupJudge {
         guard lhs.fairness == rhs.fairness else {
             return false
         }
-        guard lhs.`_value__swiftTLA_effects_2` == rhs.`_value__swiftTLA_effects_2` else {
+        guard lhs.`_outputs` == rhs.`_outputs` else {
             return false
         }
         return true
@@ -347,11 +347,11 @@ struct GroupJudge {
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(self.graph)
         hasher.combine(self.fairness)
-        hasher.combine(self.`_value__swiftTLA_effects_2`)
+        hasher.combine(self.`_outputs`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _value__swiftTLA_effects_2: carried.stored__swiftTLA_effects)
+        return Self._binding(_value: state, _outputs: carried.stored__swiftTLA_effects)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -406,7 +406,7 @@ struct GroupJudge {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_2)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._outputs)
         return true
     }
 
@@ -490,8 +490,8 @@ struct GroupJudge {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation] = []
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_2: _value__swiftTLA_effects_2))
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _outputs: _outputs))
 
         } while _choices.advance()
         return result
@@ -562,7 +562,7 @@ struct GroupJudge {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_2: _effects)
+            let candidate = Self._binding(_value: _next, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -579,7 +579,7 @@ struct GroupJudge {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_2: _effects)
+            let candidate = Self._binding(_value: _next, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -803,11 +803,11 @@ struct GroupJudge {
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-        try snapshot._value__swiftTLA_effects_2.map(OutputRequests.describe)
+        try snapshot._outputs.map(OutputRequests.describe)
     }
 
     private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-        snapshot._value__swiftTLA_effects_2
+        snapshot._outputs
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -864,7 +864,7 @@ struct GroupJudge {
     }
 
     public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        before != after && (!Self._sameFields(before, after) || !after._value__swiftTLA_effects_2.isEmpty)
+        before != after && (!Self._sameFields(before, after) || !after._outputs.isEmpty)
     }
 
     public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -884,6 +884,49 @@ struct GroupJudge {
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    enum NativeUnion0: Hashable, Sendable {
+        case alternative1(Record_retry)
+        case alternative2(Record_fair)
+        case alternative3(Record_unfair)
+    }
+
+    struct Record_retry: Hashable, Sendable {
+        let `retry`: Record_group_with
+        init(`retry` _field0: Record_group_with) {
+            self.`retry` = _field0
+        }
+    }
+
+    struct Record_group_with: Hashable, Sendable {
+        let `group`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
+        let `with`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
+        init(`group` _field0: Set<SwiftTLA.TLAValue.IntegerLiteralType>, `with` _field1: Set<SwiftTLA.TLAValue.IntegerLiteralType>) {
+            self.`group` = _field0
+            self.`with` = _field1
+        }
+    }
+
+    struct Record_fair: Hashable, Sendable {
+        let `fair`: Record_group
+        init(`fair` _field0: Record_group) {
+            self.`fair` = _field0
+        }
+    }
+
+    struct Record_group: Hashable, Sendable {
+        let `group`: Set<SwiftTLA.TLAValue.IntegerLiteralType>
+        init(`group` _field0: Set<SwiftTLA.TLAValue.IntegerLiteralType>) {
+            self.`group` = _field0
+        }
+    }
+
+    struct Record_unfair: Hashable, Sendable {
+        let `unfair`: Record_group
+        init(`unfair` _field0: Record_group) {
+            self.`unfair` = _field0
+        }
+    }
 
     public typealias SystemModel = GroupJudge
 
@@ -906,12 +949,12 @@ struct GroupJudge {
 
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-        (Self._binding(_value: self, _value__swiftTLA_effects_2: []), Self._effectObservations(in: self))
+        (Self._binding(_value: self, _outputs: []), Self._effectObservations(in: self))
     }
 
     @_documentation(visibility: internal)
     public func _systemStored(_ _model: Self) throws -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_2: [])
+        Self._binding(_value: _model, _outputs: [])
     }
 
     @_documentation(visibility: internal)
@@ -1199,7 +1242,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("97f3a55ae6aeed7f8ff06c414fd78c1bca0226f3c660e04fc56ffeed87b73417", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a99e20c0bbac71d5b23a025af4b5145792d252988dd3508981298ab9f20b6f78", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

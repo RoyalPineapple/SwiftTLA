@@ -1792,9 +1792,9 @@ struct Explore {
                 continue
             }
             let _model = Explore(_swiftTLAMembers: _members, budget: configuration.`budget`, goals: configuration.`goals`, invariants: configuration.`invariants`, usesView: configuration.`usesView`, frozenFields: configuration.`frozenFields`, shorterStops: configuration.`shorterStops`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, retainGraph: configuration.`retainGraph`)
-            let _value__swiftTLA_effects_17: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_17
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -1854,6 +1854,12 @@ struct Explore {
             $0
         }
         return result
+    }
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
     }
 
     @_documentation(visibility: internal)
@@ -2878,7 +2884,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("886dea0cbc2063ce37992830bc19b77b411ed8669a9d0f47921721f7381da8ce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("4bdd04a9649c0163ce76fc1910dc320b6699498a6665c8b5b2e4c485df82d339", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

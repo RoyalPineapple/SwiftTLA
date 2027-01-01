@@ -349,8 +349,13 @@ package final class MacroCompilation: Sendable {
                 : processes.first
             index = process?.position.index
         default:
+            let plans = (surface.authoredStruct?.processes ?? []).compactMap(\.plan)
             if declaration.name == TransitionEffectCall.root {
                 index = fields.firstIndex { $0.storage == .effects }
+            } else if let local = plans.flatMap(\.locals).first(where: { $0.storageName == declaration.name }) {
+                index = local.field.index
+            } else if let plan = plans.first(where: { $0.waitingStorageName == declaration.name }), let waiting = plan.waiting {
+                index = waiting.index
             } else {
                 index = fields.firstIndex { ($0.name.tla ?? $0.name.swift) == declaration.name }
             }

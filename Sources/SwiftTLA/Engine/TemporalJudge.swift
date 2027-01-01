@@ -2033,9 +2033,9 @@ struct TemporalJudge {
                 continue
             }
             let _model = TemporalJudge(_swiftTLAMembers: _members)
-            let _value__swiftTLA_effects_29: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_29
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -2110,6 +2110,12 @@ struct TemporalJudge {
             $0
         }
         return result
+    }
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3464,7 +3470,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("2f831a912c718b928639212b499fc83eb70944b5e1514538227ddd0a92c9ead1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("2ab0405dfb19645777dcca6a833c9446a3efaff032a8e4fc10d4c22b076de423", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     @_documentation(visibility: internal)

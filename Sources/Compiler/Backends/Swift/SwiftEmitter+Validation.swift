@@ -73,7 +73,7 @@ extension SwiftEmitter {
     /// selected by position. The library's one `CheckRequest` calls them; nothing scenario-shaped is generated.
     mutating func validationDeclarations() throws -> [DeclSyntax] {
         guard model.namespace else { return [] }
-        let hasConfiguration = !program.layout.parameters.isEmpty
+        let hasConfiguration = hasSettings
         let projectionSlots = Dictionary(uniqueKeysWithValues: model.storedVariables.map(\.id).sorted {
             model.formalName(of: $0).utf8.lexicographicallyPrecedes(model.formalName(of: $1).utf8)
         }.enumerated().compactMap { entry in model.field(of: entry.element).map { ($0, entry.offset) } })

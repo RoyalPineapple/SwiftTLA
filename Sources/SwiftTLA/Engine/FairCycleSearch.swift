@@ -1171,25 +1171,25 @@ struct FairCycleSearch {
         true
     }
 
-    var _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation] {
-        self._swiftTLAArriving ?? []
-    }
-
     var _position: FairCycleSearch.Position {
         self._swiftTLAPosition
+    }
+
+    var _outputs: [SwiftTLA.TransitionEffectObservation] {
+        self._swiftTLAArriving ?? []
     }
 
     typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_22, stored_pc: _position.rawValue)
+        (identity: (), stored__swiftTLA_effects: _outputs, stored_pc: _position.rawValue)
     }
 
-    private static func _binding(_value: Self, _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation], _position: FairCycleSearch.Position) -> Self {
+    private static func _binding(_value: Self, _position: FairCycleSearch.Position, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
         var _subject = _value
 
         _subject._swiftTLAPosition = _position
-        _subject._swiftTLAArriving = _value__swiftTLA_effects_22
+        _subject._swiftTLAArriving = _outputs
         return _subject
     }
 
@@ -1260,10 +1260,10 @@ struct FairCycleSearch {
         guard lhs.cycleEdges == rhs.cycleEdges else {
             return false
         }
-        guard lhs.`_value__swiftTLA_effects_22` == rhs.`_value__swiftTLA_effects_22` else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
-        guard lhs.`_position` == rhs.`_position` else {
+        guard lhs.`_outputs` == rhs.`_outputs` else {
             return false
         }
         return true
@@ -1292,17 +1292,17 @@ struct FairCycleSearch {
         hasher.combine(self.walker)
         hasher.combine(self.cycle)
         hasher.combine(self.cycleEdges)
-        hasher.combine(self.`_value__swiftTLA_effects_22`)
         hasher.combine(self.`_position`)
+        hasher.combine(self.`_outputs`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _value__swiftTLA_effects_22: carried.stored__swiftTLA_effects, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> FairCycleSearch.Position in
+        return Self._binding(_value: state, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> FairCycleSearch.Position in
         guard let _position = FairCycleSearch.Position(rawValue: _label) else {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_pc), _outputs: carried.stored__swiftTLA_effects)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1457,7 +1457,7 @@ struct FairCycleSearch {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_22)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._outputs)
         return true
     }
 
@@ -1734,9 +1734,9 @@ struct FairCycleSearch {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value__swiftTLA_effects_22: [SwiftTLA.TransitionEffectObservation] = []
             let _position: FairCycleSearch.Position = FairCycleSearch.Position.`start`
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_22: _value__swiftTLA_effects_22, _position: _position))
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position, _outputs: _outputs))
 
         } while _choices.advance()
         return result
@@ -1867,7 +1867,7 @@ struct FairCycleSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1889,7 +1889,7 @@ struct FairCycleSearch {
             }, effects: { _next, _effects, _choices in
             let _to: FairCycleSearch.Position
                 _to = FairCycleSearch.Position.`take`
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1915,7 +1915,7 @@ struct FairCycleSearch {
                 } else {
                     _to = FairCycleSearch.Position.`startCycle`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1941,7 +1941,7 @@ struct FairCycleSearch {
                 } else {
                     _to = FairCycleSearch.Position.`take`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1967,7 +1967,7 @@ struct FairCycleSearch {
                 } else {
                     _to = FairCycleSearch.Position.`answer`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1993,7 +1993,7 @@ struct FairCycleSearch {
                 } else {
                     _to = FairCycleSearch.Position.`answer`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -2015,7 +2015,7 @@ struct FairCycleSearch {
             }, effects: { _next, _effects, _choices in
             let _to: FairCycleSearch.Position
                 _to = FairCycleSearch.Position.`start`
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -2032,7 +2032,7 @@ struct FairCycleSearch {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_22: state._value__swiftTLA_effects_22, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: state._outputs)
             try visit(candidate, nil, _choices)
             })
     }
@@ -2336,11 +2336,11 @@ struct FairCycleSearch {
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-        try snapshot._value__swiftTLA_effects_22.map(OutputRequests.describe)
+        try snapshot._outputs.map(OutputRequests.describe)
     }
 
     private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-        snapshot._value__swiftTLA_effects_22
+        snapshot._outputs
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -2520,7 +2520,7 @@ struct FairCycleSearch {
     }
 
     public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._value__swiftTLA_effects_22.isEmpty)
+        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._outputs.isEmpty)
     }
 
     public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -2540,6 +2540,12 @@ struct FairCycleSearch {
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
+    }
 
     public typealias SystemModel = FairCycleSearch
 
@@ -2565,7 +2571,7 @@ struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-        (Self._binding(_value: self, _value__swiftTLA_effects_22: [], _position: self._position), Self._effectObservations(in: self))
+        (Self._binding(_value: self, _position: self._position, _outputs: []), Self._effectObservations(in: self))
     }
 
     @_documentation(visibility: internal)
@@ -2598,7 +2604,7 @@ struct FairCycleSearch {
 
     @_documentation(visibility: internal)
     public func _systemStored(_ _model: Self) throws -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_22: [], _position: _model._swiftTLAPosition)
+        Self._binding(_value: _model, _position: _model._swiftTLAPosition, _outputs: [])
     }
 
     @_documentation(visibility: internal)
@@ -3355,7 +3361,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("f145949d017d9070b0e67cb73d8edfca9f104f17f448d78b3e3614bf1e96faa8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b5e46ae8a4d40b841881e14841e4f85cef567a3d83e7cd5c1db132142f574b22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

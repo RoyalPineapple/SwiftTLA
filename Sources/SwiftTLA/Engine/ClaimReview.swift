@@ -566,9 +566,9 @@ struct ClaimReview {
                 continue
             }
             let _model = ClaimReview(_swiftTLAMembers: _members)
-            let _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_2
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -613,6 +613,12 @@ struct ClaimReview {
             $0
         }
         return result
+    }
+
+    struct Tuple0: Hashable, Sendable {
+
+        init() {
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1257,7 +1263,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("a8688779903c8231ef6f43382cf1ecd82e451804d23593594b2acd428ce3c76d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("b88b5739caa215a2080946b2f880d34dea33581ea3f30fb83951d0dcb66f836e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

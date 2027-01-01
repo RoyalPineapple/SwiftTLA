@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftParser
 import SwiftTLA
 import SwiftTLACompilerSupport
+import typealias SwiftTLACheckedModel.FieldID
 
 extension SwiftEmitter {
     /// One token table for the checked fields. Both the owner's typed walk and
@@ -10,6 +11,12 @@ extension SwiftEmitter {
         let home = model.surface.isOwnPart ? model.typeName : "Self"
         return "\(home).__swifttlaFormalProjectionTokens"
     }
+
+    /// The place of checked field `id` in the token table (`formalTokens`).
+    func formalTokenIndex(of id: FieldID) -> Int { model.storedVariables.firstIndex { $0.id == loweredVariable(of: id) }! }
+
+    /// How many fields the token table (`formalTokens`) names.
+    var formalTokenCount: Int { model.storedVariables.count }
 
     /// Emit one canonical field walk. Composable models share that walk with
     /// structural identity. A standalone refinement writes directly to the sink.
