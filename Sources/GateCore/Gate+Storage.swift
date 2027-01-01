@@ -117,6 +117,8 @@ extension Gate {
         package var name: String { Name.unescaped(identifier.text) }
 
         package var isMember: Bool { variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked) }
+        /// A setting with an `@In` domain: the generated `Configuration` initializer checks it, so it throws.
+        package var hasDomain: Bool { variable.attributes.has(Vocabulary.domain) }
 
         /// A concrete client supplies the projection label. Only the declaring
         /// module can read a non-public field or name its stored type.
