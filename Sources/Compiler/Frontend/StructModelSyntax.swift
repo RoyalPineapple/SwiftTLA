@@ -390,8 +390,12 @@ package struct StructModelSyntax {
             let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
                 constantNames.contains(reference.baseName.sourceIdentifierName) ? "Self.\(reference.trimmedDescription)" : nil
             }
+            // A setting is a parameter here. A computed property is its own body, which reads only settings and
+            // constants: it runs before any state exists.
             let property = Gate.modelPropertyName(in: domain, model: typeName).map { name in
-                settingNames.contains(Name.unescaped(name.text)) ? "`\(Name.unescaped(name.text))`" : "self." + name.text
+                if settingNames.contains(Name.unescaped(name.text)) { return "`\(Name.unescaped(name.text))`" }
+                guard let body = derived.first(where: { $0.name.text == name.text })?.body else { return "self." + name.text }
+                return "{ \(body.trimmedDescription) }()"
             }
             let values = property ?? constant ?? domain.trimmedDescription
             return ["""
