@@ -14,22 +14,6 @@ extension SwiftEmitter {
         !hasSettings ? [] : ["configuration"]
     }
 
-    /// The configuration field `field` is stored as a Swift type other than the one a lowered expression computes with.
-    /// Only lowered expressions read it: the `@In` check of a setting (`_validateConfiguration`) and a setting read inside
-    /// an action domain (NOTES-types.md). The projection and comparison of the configuration read the author's value.
-    func needsConfigurationProjection(_ field: String) -> Bool {
-        guard let authored = model.authoredConfigurationTypes[field],
-              let parameter = program.layout.parameters.first(where: { $0.reference.name == field }),
-              let type = program.bindingTypes[parameter.binder] else { return false }
-        if case .builder = authored { return false }
-        return authored != computedSwiftType(type)
-    }
-
-    func nativeConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
-        guard needsConfigurationProjection(field) else { return value }
-        return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(try swiftType(type)))"
-    }
-
     /// The members the author's `Configuration` (declared by `@TLAModel` from the model's settings) calls: its identity,
     /// its formal names, its projection and the `@In` check of its fields.
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
@@ -37,35 +21,36 @@ extension SwiftEmitter {
         guard model.authoredHeader?.configuration != nil else {
             throw unsupported("settings without the Configuration that @TLAModel declares from the model's own settings")
         }
-        let parameters = program.layout.parameters
-        let formalNames = try parameters.map { parameter in
-            let formalName = try model.formalName(of: parameter)
-            return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), "
-                + "formalName: \(String(reflecting: formalName)))"
+        // Each setting keeps the author's Swift name and is exported under its checked formal name.
+        let settings = zip(checkedSettings, model.formalNames.settings).map {
+            (name: $0.name.unescapedSwift, setting: $0, formal: $1.text)
+        }
+        let formalNames = settings.map { name, _, formal in
+            "\\Configuration.`\(name)`: .init(swiftName: \(String(reflecting: name)), formalName: \(String(reflecting: formal)))"
         }.joined(separator: ",\n")
         // Each setting is written from the author's stored value by its checked type.
         // Its token is the setting's exported name.
-        let projection = zip(checkedSettings, model.formalNames.settings).map { setting, formal in
-            let name = setting.name.unescapedSwift
-            return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: formal.text)))!, "
+        let projection = settings.map { name, setting, formal in
+            "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: formal)))!, "
                 + "input.`\(name)`, \(formalWrite(setting.type)))"
         }.joined(separator: "\n")
-        let settings = parameters.map { "\($0.reference.name): self.`\($0.reference.name)`" }.joined(separator: ", ")
+        // A setting with an `@In(values)` domain is checked by the author's own expression, in the static test the macro
+        // writes beside it, so the initializer that runs that test throws.
+        let validated = settings.filter { $0.setting.domain != nil }.map(\.name)
+        let arguments = settings.map { "\($0.name): self.`\($0.name)`" }.joined(separator: ", ")
         let storedConfiguration = includeStoredConfiguration ? """
-            public var configuration: Configuration { \(model.constrainedConfigurationFields.isEmpty ? "" : "try! ")Configuration(\(settings)) }
+            public var configuration: Configuration { \(validated.isEmpty ? "" : "try! ")Configuration(\(arguments)) }
             public var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }
             """ : ""
-        var body: [String] = []
-        // A setting's `@In(values)` is the author's own expression, in the static test the macro writes beside it.
-        for setting in parameters.map(\.reference.name) where model.constrainedConfigurationFields.contains(setting) {
-            let value = "input.`\(setting)`"
-            body.append("""
-            guard Self.\(StructModelSyntax.settingDomainFunctionName(setting))(contains: \(value)) else {
+        let body = validated.map { name in
+            let value = "input.`\(name)`"
+            return """
+            guard Self.\(StructModelSyntax.settingDomainFunctionName(name))(contains: \(value)) else {
                 throw GeneratedMachineStateDiagnostic.typeMismatch(
-                    path: \(String(reflecting: "configuration." + setting)),
+                    path: \(String(reflecting: "configuration." + name)),
                     expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(value)))
             }
-            """)
+            """
         }
         let validator = body.isEmpty ? "" : """
         fileprivate static func _validateConfiguration(_ input: Configuration) throws {
