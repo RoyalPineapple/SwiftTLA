@@ -1,4 +1,5 @@
 import SwiftTLACheckedModel
+import SwiftTLAFormalStrings
 
 /// An action body as one step: guards, then the value every changed field takes.
 ///
@@ -19,6 +20,9 @@ indirect enum Transition {
     case once(TLAName, TLA, Transition)
     /// The end of a path: the new value of each field that was assigned, by field position.
     case update([Int: TLA])
+    /// The end of a path that runs Swift the export cannot translate: every field takes a value the check saw the
+    /// action give, looked up by the state and arguments before the action (`UntranslatedResults`).
+    case results(action: String, key: TLA)
 }
 
 struct Sequencer {
@@ -188,6 +192,12 @@ struct Sequencer {
             case .request:
                 // A request without a reply has no visible state change.
                 continue
+            case .untranslated:
+                // The rest of the action is the author's compiled Swift. Its guards above stay translated.
+                // The action's TLA+ name, as the check's formal call names it.
+                let action = translate.names.actions[path.action].text
+                let key = UntranslatedResults.fieldOrder(translate.names.fields).map { translate.current($0) } + initial.parameters
+                return finish(Step(transition: .results(action: action, key: .tuple(key)), defined: nil))
             case .local(let local, let value, _):
                 // The `let` is written as a `LET`, not copied into each use: a copy placed under a
                 // binder that reuses one of its bound names would change meaning.
@@ -257,6 +267,7 @@ extension Sequencer {
                 changed(rhs, into: &fields, refuses: &refuses)
             case .update(let assigned):
                 for (field, value) in assigned where scope.assigned[field]?.text != value.text { fields.insert(field) }
+            case .results: fields.formUnion(translate.names.fields.indices)
             }
         }
         var fields: Set<Int> = []
@@ -284,6 +295,7 @@ extension Sequencer {
             case .bind(let name, let bound, let rest), .once(let name, let bound, let rest): return .letIn(name, bound, try value(rest))
             case .branch(let condition, let lhs, let rhs): return .ifThenElse(condition, try value(lhs), try value(rhs))
             case .update(let assigned): return outcome(true) { assigned[$0] ?? before($0) }
+            case .results: throw ExportDefect("Untranslated Swift reached the join of an if.")
             }
         }
         let joined = try TLA.ifThenElse(test.tla, value(taken.transition), value(other.transition))

@@ -111,6 +111,10 @@ extension Model {
                 var lines = ["\(pad)if \(text(condition, parameters))"] + text(yes, parameters, indent: indent + 1)
                 if !no.isEmpty { lines += ["\(pad)else"] + text(no, parameters, indent: indent + 1) }
                 return lines
+            case .untranslated(let rest):
+                // The Swift's own text is part of the model: changing it changes the model.
+                let writes = rest.writes.sorted().map { fields[$0].name.swift }.joined(separator: ", ")
+                return ["\(pad)untranslated writes [\(writes)]"] + rest.source.split(separator: "\n").map { "\(pad)  | \($0)" }
             }
         }
     }

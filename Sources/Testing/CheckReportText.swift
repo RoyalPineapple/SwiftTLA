@@ -67,6 +67,13 @@ enum CheckReportText {
             sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
         }
         if let reason = report.swapsUnavailable { sections.append(lines("Searched without swaps", [reason])) }
+        if let actions = report.untranslatedActions, !actions.isEmpty {
+            sections.append(lines("Untranslated Swift", [
+                "Ran as compiled Swift, not translated to TLA+: " + list(actions),
+                "The purity scan checked that they reach only Swift whose source it walked or that is on its approved list",
+                "TLC checks the search, the claims and the guards, using this check's results for what these actions write"
+            ] + (report.untranslatedRuns.map { ["\($0) runs, each with a fresh hash seed, gave the same results"] } ?? [])))
+        }
         if case .crashed(let crash) = report.outcome {
             var crashLines = ["While running: " + (crash.during ?? "not known: no complete site from the check")]
             if let message = crash.message { crashLines.append("Swift said: " + message) }

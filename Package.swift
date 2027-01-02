@@ -44,7 +44,9 @@ let package = Package(
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
         ], path: "Sources/Macros", swiftSettings: settings),
         // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
-        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLACompilerStack", "SwiftTLAModelPluginMacro", crypto], path: "Sources/Testing", swiftSettings: settings),
+        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLACompilerStack", "SwiftTLAModelPluginMacro", "SwiftTLAPurity", crypto], path: "Sources/Testing", swiftSettings: settings),
+        // Checks that untranslated Swift reaches only code whose source it read, or approved standard functions. Reads SIL.
+        .target(name: "SwiftTLAPurity", path: "Sources/Purity", swiftSettings: settings),
         // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
         .target(name: "SwiftTLACompilerStack", path: "Sources/CompilerStack", swiftSettings: settings),
         .target(name: "SwiftTLACheckedModel", path: "Sources/CheckedModel", swiftSettings: settings),
@@ -89,7 +91,7 @@ let package = Package(
         .target(name: "GateModelFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"], path: "Tests/GateModelFixtures",
             swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
-        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAModelExpansion", "SwiftTLACompiler", "SwiftTLAGateCore", "SwiftTLACompilerSupport", "SwiftTLAExport", "SwiftTLACheckedModel", crypto], swiftSettings: settings),
+        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAModelExpansion", "SwiftTLACompiler", "SwiftTLAGateCore", "SwiftTLACompilerSupport", "SwiftTLAExport", "SwiftTLACheckedModel", "SwiftTLAFormalStrings", crypto], swiftSettings: settings),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],

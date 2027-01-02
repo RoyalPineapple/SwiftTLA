@@ -291,6 +291,10 @@ extension Model {
                 try require(condition.type == .bool, "if takes bool, not \(condition.type)")
                 try check(yes, parameters: parameters, bound: bound)
                 try check(no, parameters: parameters, bound: bound)
+            case .untranslated(let rest):
+                for read in rest.reads { try check(read, parameters: parameters, bound: bound) }
+                for field in rest.writes { try require(fields.indices.contains(field), "no field \(field)") }
+                try require(statement == body.last, "untranslated Swift ends its action")
             }
         }
     }

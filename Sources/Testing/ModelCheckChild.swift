@@ -93,8 +93,18 @@ package func checkReport<Machine: StateMachine>(
     if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
         report = try settling(report, running, starts: initial, evidence: &runs, maximumStates: maximumStates)
     }
+    if let model = Machine.SystemModel.self as? any CheckableModel.Type, let results = untranslatedResults(model) {
+        CheckBreadcrumbs.current?.site("writing the results of untranslated Swift")
+        try UntranslatedResultsTable.write(whole, initial: initial, maximumStates: maximumStates, to: results.path,
+                                           actions: Set(results.actions))
+        report.untranslatedActions = results.actions
+    }
     CheckBreadcrumbs.current?.site("returning the check report")
     return report
+}
+
+private func untranslatedResults<Model: CheckableModel>(_: Model.Type) -> (path: String, actions: [String])? {
+    Model._untranslatedSwift.map { ($0.results, $0.actions) }
 }
 
 /// The built-in claim's name, as a report gives it when the check could not decide it.

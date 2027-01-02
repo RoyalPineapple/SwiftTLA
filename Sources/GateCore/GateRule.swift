@@ -99,6 +99,7 @@ package enum GateRule: String, Sendable, CaseIterable {
     case unhashableState = "unhashable-state"
     case unionAlternatives = "union-alternatives"
     case finiteValuesList = "finite-values-list"
+    case modelFunctionCall = "model-function-call"
 }
 
 extension Refusal {

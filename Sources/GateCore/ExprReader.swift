@@ -184,7 +184,7 @@ struct ExprReader {
                     throw refuse(node, "This model has several processes. Read the position of one of them: \(read).\(keys)")
                 }
                 if namesModel(node, scope) {
-                    throw refuse(node, "Call the model's own functions through `Self`, as `Self.name(...)`.")
+                    throw refuse(node, .checked(.modelFunctionCall, "Call the model's own functions through `Self`, as `Self.name(...)`."))
                 }
                 if let member = scope.linkedMember(spelled: name) { throw refuse(node, .linkedRead(member)) }
                 if name == "self" { throw refuse(node, .selfAsValue) }
@@ -833,7 +833,9 @@ struct ExprReader {
         var arguments = [value]
         for (argument, type) in zip(call.arguments, helper.types.dropFirst()) {
             let read = try read(argument.expression, &scope, expecting: type)
-            guard read.type == type else { throw refuse(argument, "`\(access.declName.baseName.text)` takes \(type) here, not \(read.type).") }
+            guard read.type == type else {
+                throw refuse(argument, .checked(.argumentType, "`\(access.declName.baseName.text)` takes \(type) here, not \(read.type)."))
+            }
             arguments.append(read)
         }
         return .call(id, arguments, result: helper.result, at: span(call))
@@ -859,7 +861,7 @@ struct ExprReader {
             var arguments: [Expr] = []
             for (argument, type) in zip(call.arguments, helper.types) {
                 let read = try read(argument.expression, &scope, expecting: type)
-                guard read.type == type else { throw refuse(argument, "`\(name)` takes \(type) here, not \(read.type).") }
+                guard read.type == type else { throw refuse(argument, .checked(.argumentType, "`\(name)` takes \(type) here, not \(read.type).")) }
                 arguments.append(read)
             }
             if let local = scope.localFunctions.first(where: { $0.id == id }) {

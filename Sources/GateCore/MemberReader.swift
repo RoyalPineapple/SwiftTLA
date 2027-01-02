@@ -1179,6 +1179,8 @@ extension StmtReader {
                 let check = test.moved(move)
                 result.append(held.readingOffer ? .when(check, at) : .assertion(check, at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
+            case .untranslated(let rest):
+                throw Refusal(message: "A member's action runs Swift the export cannot translate; a holder cannot carry it yet.", span: rest.span)
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
             case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
             case .local(let id, let value, let at):
@@ -1671,6 +1673,7 @@ extension Stmt {
             case .branch(let test, let then, let otherwise, _):
                 expression(test)
                 result += locals(in: then) + locals(in: otherwise)
+            case .untranslated(let rest): rest.reads.forEach(expression)
             }
         }
         return result
@@ -1685,6 +1688,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
+            case .untranslated(let rest): result.formUnion(rest.writes.map(FieldID.init))
             case .when, .assertion, .local, .pick, .request, .send: break
             }
         }

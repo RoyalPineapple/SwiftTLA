@@ -59,6 +59,7 @@ extension Stmt {
         case .assign(_, let value, _), .send(_, let value, _), .local(_, let value, _), .pick(_, let value, _): [value]
         case .request(_, let replies, _): replies.map { [$0] } ?? []
         case .branch(let test, let then, let otherwise, _): [test] + (then + otherwise).flatMap(\.expressions)
+        case .untranslated(let rest): rest.reads
         }
     }
 
@@ -69,6 +70,7 @@ extension Stmt {
         case .assign(let field, _, _): [field.index]
         case .when, .assertion, .local, .pick, .request, .send: []
         case .branch(_, let then, let otherwise, _): Set((then + otherwise).flatMap(\.writtenFields))
+        case .untranslated(let rest): rest.writes
         }
     }
 
@@ -78,7 +80,7 @@ extension Stmt {
         switch self {
         case .when, .pick, .send: true
         // A request's replies are the cases of a type, never empty.
-        case .assign, .assertion, .local, .request: false
+        case .assign, .assertion, .local, .request, .untranslated: false
         case .branch(_, let then, let otherwise, _): (then + otherwise).contains(where: \.refuses)
         }
     }

@@ -24,12 +24,35 @@ public indirect enum Stmt: Hashable, Sendable, Codable {
     case local(LocalID, Expr, SourceSpan)
     /// `if condition { ... } else { ... }`.
     case branch(Expr, then: [Stmt], else: [Stmt], SourceSpan)
+    /// The rest of the action, from a statement the gate cannot translate to TLA+. It always ends the body. The check
+    /// runs it as the author's compiled Swift; the export reads what it does from the check's results, by the state
+    /// and arguments before the action.
+    case untranslated(Untranslated)
 
     public var span: SourceSpan {
         switch self {
         case .when(_, let span), .assertion(_, let span), .assign(_, _, let span), .local(_, _, let span),
             .pick(_, _, let span), .request(_, _, let span), .send(_, _, let span), .branch(_, _, _, let span): span
+        case .untranslated(let rest): rest.span
         }
+    }
+}
+
+/// Swift that runs but is not translated: its text, for the model's identity and the export's comment, and where it
+/// starts.
+public struct Untranslated: Hashable, Sendable, Codable {
+    public let source: String
+    public let span: SourceSpan
+    /// Every field and argument, read as it stands before the action: the Swift may read any of them.
+    public let reads: [Expr]
+    /// The fields the Swift assigns, found from its syntax: an assignment's target, a mutating call's receiver, an
+    /// `&` argument. A value type keeps a write inside the stored property it starts from.
+    public let writes: Set<Int>
+    public init(source: String, span: SourceSpan, reads: [Expr], writes: Set<Int>) {
+        self.source = source
+        self.span = span
+        self.reads = reads
+        self.writes = writes
     }
 }
 
@@ -39,7 +62,7 @@ extension Stmt {
         switch self {
         case .assertion(_, let span): [span]
         case .branch(_, let yes, let no, _): Set((yes + no).flatMap(\.assertionSites))
-        case .assign, .send, .local, .when, .pick, .request: []
+        case .assign, .send, .local, .when, .pick, .request, .untranslated: []
         }
     }
 }
@@ -367,7 +390,7 @@ extension Stmt {
                 let left = try mostMessages(in: yes, throughCopies: throughCopies, outputs: outputs, responses: responses, resolving: resolve)
                 let right = try mostMessages(in: no, throughCopies: throughCopies, outputs: outputs, responses: responses, resolving: resolve)
                 most.merge(left.merging(right, uniquingKeysWith: max), uniquingKeysWith: { reserving($0, rate: $1) })
-            case .when, .assertion, .pick, .request:
+            case .when, .assertion, .pick, .request, .untranslated:
                 break
             }
         }
@@ -388,7 +411,7 @@ extension Stmt {
             case .branch(_, let yes, let no, _):
                 said = said.then(outputCounts(in: yes, on: field, responses: responses)
                     .or(outputCounts(in: no, on: field, responses: responses)))
-            case .assign, .send, .when, .assertion, .pick, .request:
+            case .assign, .send, .when, .assertion, .pick, .request, .untranslated:
                 break
             }
         }

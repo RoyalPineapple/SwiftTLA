@@ -164,7 +164,7 @@ struct LocalFunctionTests {
         #expect(!result.diagnostics.isEmpty)
     }
 
-    @Test func localNamesEndWithTheEnclosingHelper() {
+    @Test func localNamesEndWithTheEnclosingHelper() throws {
         let result = Gate.check(source: """
             @TLAModel struct Counter {
                 private(set) var value = 2
@@ -175,7 +175,12 @@ struct LocalFunctionTests {
                 @Action mutating func add() { value = next() }
             }
             """, file: "Counter.swift")
-        #expect(result.models.isEmpty)
-        #expect(result.diagnostics.contains { $0.message.contains("`next`") })
+        // The gate does not find `next` from the action, so the action runs as untranslated Swift, where the compiler
+        // finds no `next` either.
+        let add = try #require(result.models.first?.actions.first { $0.name.swift == "add" })
+        guard case .untranslated? = add.body.first else {
+            Issue.record("`next` resolved outside its helper: \(add.body)")
+            return
+        }
     }
 }

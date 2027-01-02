@@ -225,7 +225,9 @@ private struct SymmetryReader {
     }
 
     private mutating func statementAllowed(_ statement: Stmt) -> Bool {
-        statement.expressions.allSatisfy { allowed($0, inAttempt: true) }
+        // Untranslated Swift may tell the cases apart in ways the gate cannot read.
+        if case .untranslated = statement { return false }
+        return statement.expressions.allSatisfy { allowed($0, inAttempt: true) }
     }
 
     private mutating func allowed(_ expr: Expr, inAttempt: Bool = false) -> Bool {
