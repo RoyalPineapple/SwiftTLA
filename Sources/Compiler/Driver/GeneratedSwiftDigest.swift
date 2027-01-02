@@ -1,5 +1,5 @@
-import Crypto
 import Foundation
+import struct SwiftTLA.SHA256
 import SwiftSyntax
 
 /// Identity of one authored type and the Swift emitted for it, with its supplied dependencies.

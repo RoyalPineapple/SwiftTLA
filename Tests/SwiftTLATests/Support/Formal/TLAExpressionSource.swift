@@ -1,3 +1,4 @@
+import SwiftTLA
 import SwiftTLAFormalStrings
 import TLAPlusParser
 import TLAPlusSyntax

@@ -1,5 +1,5 @@
-import Crypto
 import Foundation
+import struct SwiftTLA.SHA256
 import SwiftTLACheckedModel
 import enum SwiftTLACompiler.ModelSourceCompiler
 import enum SwiftTLACompiler.SwiftBackend
