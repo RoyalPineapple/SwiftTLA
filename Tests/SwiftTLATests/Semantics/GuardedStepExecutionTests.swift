@@ -29,24 +29,14 @@ struct GuardedStepExecutionTests {
         let sibling: Worker.Node = node == .first ? .second : .first
         let current = TLAValue.string(node.rawValue)
         let other = TLAValue.string(sibling.rawValue)
-        let frame = TLAValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .int(0)])
 
         func check(_ pc: String, _ siblingPC: String, _ value: Int) throws {
             let actual = try _heldFormal(Worker.self, held)
             #expect(try actual == native.formalProjection(of: native.snapshot))
             let fields = Dictionary(uniqueKeysWithValues: actual.entries.map { ($0.token.description, $0.value) })
-            let live = pc == "prepare" || pc == "body"
-            let siblingLive = siblingPC == "prepare" || siblingPC == "body"
-            let positions: TLAValue = .function([current: .string(pc), other: .string(siblingPC)])
-            let stacks: TLAValue = .function([
-                current: .tuple(live ? [frame] : []), other: .tuple(siblingLive ? [frame] : []),
-            ])
-            let arguments: TLAValue = .function([
-                current: .int(live ? 1 : 0), other: .int(siblingLive ? 1 : 0),
-            ])
-            #expect(fields["pc"] == positions)
-            #expect(fields["stack"] == stacks)
-            #expect(fields["parameter0"] == arguments)
+            // A procedure keeps no frame: each member's position alone says where it resumes.
+            #expect(Set(fields.keys) == ["entryReady", "bodyReady", "value", "position"])
+            #expect(fields["position"] == .function([current: .string(pc), other: .string(siblingPC)]))
             #expect(held.value == value)
         }
 
@@ -77,16 +67,12 @@ struct GuardedStepExecutionTests {
     }
 
     // Frames.tla, independently cross-checked against frames.json. Only the two
-    // positions and the shared value are needed to enumerate the control graph.
-    // FramesRight determines both stacks and both argument cells at each vertex.
+    // positions and the shared value are needed to enumerate the control graph;
+    // a procedure keeps no frame, so they are the whole state besides the inputs.
     static func frameReference(position: PositionProjection? = nil) throws -> CanonicalGraph {
         enum Phase: String {
             case enter, prepare, body, finish, done = "Done"
-            var active: Bool { self == .prepare || self == .body }
         }
-        let frame = TLAValue.record(TLARecord([
-            .init("procedure", .string("choose")), .init("pc", .string("finish")), .init("parameter0", .int(0))
-        ]))
         var initial: [CanonicalState] = []
         var states: [CanonicalState] = []
         var edges: [CanonicalEdge] = []
@@ -98,11 +84,8 @@ struct GuardedStepExecutionTests {
                     }
                     var fields: [String: TLAValue] = [
                         "entryReady": .int(entry), "bodyReady": .int(ready), "value": .int(value),
-                        "pc": perNode { .string($0.rawValue) },
-                        "stack": perNode { .tuple($0.active ? [frame] : []) },
-                        "parameter0": perNode { .int($0.active ? 1 : 0) }
+                        "position": perNode { .string($0.rawValue) }
                     ]
-                    // Validate both frames before restoring the emitted control labels.
                     try position?.restore(in: &fields)
                     return try CanonicalState(bindings: fields.mapValues(CanonicalValue.init))
                 }
@@ -191,7 +174,7 @@ struct GuardedStepExecutionTests {
             // The product totalizes a completed process family. Frames.tla
             // counts process turns only, so check that extra row separately.
             let done = TLAValue.function([.string("first"): .string("Done"), .string("second"): .string("Done")])
-            if source.entries.contains(where: { $0.token.description == "pc" && $0.value == done }) {
+            if source.entries.contains(where: { $0.token.description == "position" && $0.value == done }) {
                 terminals += 1
                 try #require(remaining.count == 1)
                 let terminal = remaining.removeFirst()
@@ -264,10 +247,7 @@ struct GuardedStepExecutionTests {
             let fields = Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
             let current = TLAValue.string(node.rawValue)
             let idle = TLAValue.string(node == .first ? "second" : "first")
-            let frame = TLAValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .int(0)])
-            #expect(fields["pc"] == .function([current: .string("prepare"), idle: .string("enter")]))
-            #expect(fields["stack"] == .function([current: .tuple([frame]), idle: .tuple([])]))
-            #expect(fields["parameter0"] == .function([current: .int(1), idle: .int(0)]))
+            #expect(fields["position"] == .function([current: .string("prepare"), idle: .string("enter")]))
             let prepare = GuardedProcesses.Action.procedure_choose_prepare(process: node)
             let body = GuardedProcesses.Action.procedure_choose_body(process: node)
             for other in GuardedProcesses.Node.allCases where other != node {

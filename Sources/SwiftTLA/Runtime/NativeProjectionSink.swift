@@ -85,6 +85,14 @@ public protocol _NativeProjectionSink: Sendable {
     mutating func field<T>(_ token: TLAStateProjection.Token, _ value: T, _ write: (T, inout Self) throws -> Void) throws
 }
 
+/// The formal value of one value of the author's, as `write` walks it: an action's argument in a formal call.
+@_documentation(visibility: internal)
+public func _nativeFormalArgument<T>(
+    _ value: T, _ write: (T, inout _NativeProjectionCollector) throws -> Void
+) throws -> TLAValue {
+    try _NativeProjectionCollector.project(value, write)
+}
+
 @_documentation(visibility: internal)
 public struct _NativeProjectionCollector: _NativeProjectionSink {
     private var entries: [TLAStateProjection.Entry] = []
@@ -95,17 +103,19 @@ public struct _NativeProjectionCollector: _NativeProjectionSink {
     public init() { omittingHolderOutputs = false }
     init(omittingHolderOutputs: Bool) { self.omittingHolderOutputs = omittingHolderOutputs }
 
-    private static func project<T>(_ input: T, _ write: (T, inout Self) throws -> Void) throws -> TLAValue {
+    fileprivate static func project<T>(_ input: T, _ write: (T, inout Self) throws -> Void) throws -> TLAValue {
         var child = Self()
         try write(input, &child)
         guard let value = child.value else { throw TLAStateProjectionDiagnostic.invalidValue(path: "missing projected value") }
         return value
     }
-    public mutating func projected(_ value: TLAValue) { self.value = value }
-    public mutating func integer(_ value: Int) { self.value = .int(value) }
-    public mutating func boolean(_ value: Bool) { self.value = .bool(value) }
-    public mutating func string(_ value: String) { self.value = .string(value) }
-    public mutating func literal(_ value: _NativeFormalLiteral) { self.value = value.value }
+    // The scalar writers never throw here, but they keep the protocol's `throws`: generated code writes every
+    // value with one spelling, whichever sink it is given.
+    public mutating func projected(_ value: TLAValue) throws { self.value = value }
+    public mutating func integer(_ value: Int) throws { self.value = .int(value) }
+    public mutating func boolean(_ value: Bool) throws { self.value = .bool(value) }
+    public mutating func string(_ value: String) throws { self.value = .string(value) }
+    public mutating func literal(_ value: _NativeFormalLiteral) throws { self.value = value.value }
     public mutating func record(_ layout: _NativeProjectionRecord, _ field: (Int, inout Self) throws -> Void) throws {
         value = try .record(TLARecord(layout.names.enumerated().map { index, name in
             .init(name, try Self.project(index, field))

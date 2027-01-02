@@ -511,7 +511,7 @@ package struct PostOrderClosure {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "a82f3720d9ca3cd64e67d69eae3e095defe2fb5a49298fddfefbfbce741fc846"
+        "8cbd8ca8c972aff0aca9295ddd6997d07313167547054d8aacae57c4c5a85c2c"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -628,29 +628,74 @@ package struct PostOrderClosure {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "a82f3720d9ca3cd64e67d69eae3e095defe2fb5a49298fddfefbfbce741fc846"
+        "8cbd8ca8c972aff0aca9295ddd6997d07313167547054d8aacae57c4c5a85c2c"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, value: try PostOrderClosure._nativeFormalValue0(state.discovered)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, value: try PostOrderClosure._nativeFormalValue0(state.onStack)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try PostOrderClosure._nativeFormalValue0(state.cursor)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, value: try PostOrderClosure._nativeFormalValue0(state.foundBy)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try PostOrderClosure._nativeFormalValue0(state.stack)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, value: SwiftTLA._nativeFormalInt(state.depth)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, value: try PostOrderClosure._nativeFormalValue0(state.preorder)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try PostOrderClosure._nativeFormalValue0(state.order)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, value: try PostOrderClosure._nativeFormalValue0(state.edges)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, value: SwiftTLA._nativeFormalInt(state.rootsRead)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, value: SwiftTLA._nativeFormalInt(state.candidate)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, value: SwiftTLA._nativeFormalInt(state.copied)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try PostOrderClosure._nativeFormalValue0(state.cycle))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, state.discovered, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, state.onStack, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, state.cursor, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, state.foundBy, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, state.stack, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, state.depth, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, state.preorder, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "order")!, state.order, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, state.edges, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, state.rootsRead, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, state.candidate, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, state.copied, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, state.cycle, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -673,10 +718,10 @@ package struct PostOrderClosure {
         self._swiftTLAPosition
     }
 
-    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+    typealias _Carried = (identity: (), stored_position: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored_pc: _position.rawValue)
+        (identity: (), stored_position: _position.rawValue)
     }
 
     private static func _binding(_value: Self, _position: PostOrderClosure.Position) -> Self {
@@ -687,7 +732,6 @@ package struct PostOrderClosure {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.discovered == rhs.discovered else {
             return false
         }
@@ -727,14 +771,13 @@ package struct PostOrderClosure {
         guard lhs.cycle == rhs.cycle else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.discovered)
         hasher.combine(self.onStack)
         hasher.combine(self.cursor)
@@ -757,7 +800,7 @@ package struct PostOrderClosure {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_position))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -857,7 +900,7 @@ package struct PostOrderClosure {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "onStack")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "foundBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "depth")!, SwiftTLA._nativeFormalProjectionToken(validating: "preorder")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "edges")!, SwiftTLA._nativeFormalProjectionToken(validating: "rootsRead")!, SwiftTLA._nativeFormalProjectionToken(validating: "candidate")!, SwiftTLA._nativeFormalProjectionToken(validating: "copied")!, SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -971,7 +1014,9 @@ package struct PostOrderClosure {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
                 model._position
-            }, PostOrderClosure._nativeFormalVisit1)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -1041,11 +1086,7 @@ package struct PostOrderClosure {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: PostOrderClosure.Position = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                PostOrderClosure.Position.`walk`
-            }
+            let _position: PostOrderClosure.Position = PostOrderClosure.Position.`walk`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -1085,43 +1126,43 @@ package struct PostOrderClosure {
         guard _saved.entries.count == 14 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [Int].self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [Int].self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [Int].self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [Int].self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: Int.self) else {
             return nil
         }
-        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [Int].self) else {
             return nil
         }
-        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [Int].self) else {
             return nil
         }
-        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [Int].self) else {
             return nil
         }
-        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: Int.self) else {
             return nil
         }
-        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: Int.self) else {
             return nil
         }
-        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: Int.self) else {
             return nil
         }
-        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: [Int].self) else {
             return nil
         }
         let _initial = try Self(validating: Self(_swiftTLAFields: (), discovered: _decoded0, onStack: _decoded1, cursor: _decoded2, foundBy: _decoded3, stack: _decoded4, depth: _decoded5, preorder: _decoded6, order: _decoded7, edges: _decoded8, rootsRead: _decoded9, candidate: _decoded10, copied: _decoded11, cycle: _decoded12, configuration: configuration), configuredWith: configuration)
@@ -1830,18 +1871,6 @@ package struct PostOrderClosure {
         return false
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -2144,17 +2173,6 @@ package struct PostOrderClosure {
         self.roots = configuration.roots
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], roots _field3: (()) throws -> [Int], discovered _field4: @escaping (_Source) throws -> [Int], onStack _field5: @escaping (_Source) throws -> [Int], cursor _field6: @escaping (_Source) throws -> [Int], foundBy _field7: @escaping (_Source) throws -> [Int], stack _field8: @escaping (_Source) throws -> [Int], depth _field9: @escaping (_Source) throws -> Int, preorder _field10: @escaping (_Source) throws -> [Int], order _field11: @escaping (_Source) throws -> [Int], edges _field12: @escaping (_Source) throws -> [Int], rootsRead _field13: @escaping (_Source) throws -> Int, candidate _field14: @escaping (_Source) throws -> Int, copied _field15: @escaping (_Source) throws -> Int, cycle _field16: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()), roots: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), discovered: _field4(_snapshot), onStack: _field5(_snapshot), cursor: _field6(_snapshot), foundBy: _field7(_snapshot), stack: _field8(_snapshot), depth: _field9(_snapshot), preorder: _field10(_snapshot), order: _field11(_snapshot), edges: _field12(_snapshot), rootsRead: _field13(_snapshot), candidate: _field14(_snapshot), copied: _field15(_snapshot), cycle: _field16(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2178,7 +2196,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("83aae2e74a8c28a5fd79b26fa692062af9b336fd183e8b597ab7240ee9950ac2", _build, [])
+        return ("5cde97aa01d749f0d6290660be3f4741d16dd2864ef5500490b6ed39f80445e4", _build, [])
     }
 
     @_documentation(visibility: internal)

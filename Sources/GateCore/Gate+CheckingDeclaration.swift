@@ -204,6 +204,7 @@ extension Gate {
                 name: Name(identifier.text, tla: names.formal, displayLabel: names.label),
                 fairness: role == .fairness ? try FairnessSelection(member.decl, in: model, inputs: inputs) : nil, source: source)
         }
+        try refuseSharedFormalNames(result, refinements, in: model)
         let initializer = try ModelInitializer(model, wiring: members)
         var handled: Set<String> = []
         for (index, method, mark) in pending {
@@ -224,6 +225,22 @@ extension Gate {
             }
         }
         return (result, refinements, members, initializer)
+    }
+
+    /// The export defines every claim, temporal property and refinement as an operator of one module, by its formal name.
+    private static func refuseSharedFormalNames(
+        _ checks: [Int: CheckingDeclaration], _ refinements: [Int: RefinementDeclaration], in model: StructDeclSyntax
+    ) throws(HeaderError) {
+        let named = checks.mapValues(\.name).merging(refinements.mapValues(\.name)) { first, _ in first }
+        var seen: Set<String> = []
+        for index in named.keys.sorted() {
+            guard let name = named[index] else { continue }
+            let formal = name.tla ?? name.unescapedSwift
+            guard seen.insert(formal).inserted else {
+                let member = model.memberBlock.members[model.memberBlock.members.index(model.memberBlock.members.startIndex, offsetBy: index)]
+                throw HeaderError(.sharedFormalName(formal, kind: "claim"), source: member.decl)
+            }
+        }
     }
 
     private static func checkingIdentifier(_ declaration: DeclSyntax, role: CheckingRole) throws(HeaderError) -> TokenSyntax {

@@ -25,11 +25,3 @@ struct UnrecordedCopiesHolder {
 // A self-contained leaf can run, but cannot supply the concrete reduction
 // required by #check without the checked target.
 let _: _ModelReduction<UnrecordedLamp> = ._requireGate(UnrecordedLamp._swiftTLAReduction)
-
-enum Scope {
-    @TLAModel
-    fileprivate struct Overnight {
-        @Owned private(set) var lamp = UnrecordedLamp()
-        @Action mutating func press() { lamp.toggle() }
-    }
-}

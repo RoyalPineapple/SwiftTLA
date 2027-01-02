@@ -368,7 +368,7 @@ package struct ChoiceEnumeration {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "3e9fb0ee214fc398f8eba10c167908236727cbd304ba738ee13e111fba625513"
+        "684a1ab1e247c06c20693fe7a37a4e88745a45e3029cdb569917f09631ee977f"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -455,24 +455,51 @@ package struct ChoiceEnumeration {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "3e9fb0ee214fc398f8eba10c167908236727cbd304ba738ee13e111fba625513"
+        "684a1ab1e247c06c20693fe7a37a4e88745a45e3029cdb569917f09631ee977f"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "script")!, value: try ChoiceEnumeration._nativeFormalValue0(state.script)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "taken")!, value: try ChoiceEnumeration._nativeFormalValue0(state.taken)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "sizes")!, value: try ChoiceEnumeration._nativeFormalValue0(state.sizes)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "orderCount")!, value: SwiftTLA._nativeFormalInt(state.orderCount)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "orderNodes")!, value: try ChoiceEnumeration._nativeFormalValue0(state.orderNodes)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "node")!, value: SwiftTLA._nativeFormalInt(state.node)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "ended")!, value: try ChoiceEnumeration._nativeFormalValue0(state.ended)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ChoiceEnumeration._nativeFormalValue1(state.phase))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "script")!, state.script, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "taken")!, state.taken, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "sizes")!, state.sizes, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "orderCount")!, state.orderCount, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "orderNodes")!, state.orderNodes, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "node")!, state.node, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "ended")!, state.ended, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, state.phase, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -492,7 +519,6 @@ package struct ChoiceEnumeration {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.script == rhs.script else {
             return false
         }
@@ -521,7 +547,6 @@ package struct ChoiceEnumeration {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.script)
         hasher.combine(self.taken)
         hasher.combine(self.sizes)
@@ -761,25 +786,25 @@ package struct ChoiceEnumeration {
         guard _saved.entries.count == 8 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [Int].self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [Int].self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Int.self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [Int].self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: Int.self) else {
             return nil
         }
-        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [Int].self) else {
             return nil
         }
         guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: Phase.self) else {
@@ -1213,23 +1238,6 @@ package struct ChoiceEnumeration {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: Phase) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`done`:
-                return SwiftTLA._nativeFormalString("done")
-            case .`running`:
-                return SwiftTLA._nativeFormalString("running")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1509,17 +1517,6 @@ package struct ChoiceEnumeration {
         self.first = configuration.first
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, offered _field0: (()) throws -> [Int], first _field1: (()) throws -> [Int], script _field2: @escaping (_Source) throws -> [Int], taken _field3: @escaping (_Source) throws -> [Int], sizes _field4: @escaping (_Source) throws -> [Int], orderCount _field5: @escaping (_Source) throws -> Int, orderNodes _field6: @escaping (_Source) throws -> [Int], node _field7: @escaping (_Source) throws -> Int, ended _field8: @escaping (_Source) throws -> [Int], phase _field9: @escaping (_Source) throws -> Phase,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(offered: _field0(()), first: _field1(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), script: _field2(_snapshot), taken: _field3(_snapshot), sizes: _field4(_snapshot), orderCount: _field5(_snapshot), orderNodes: _field6(_snapshot), node: _field7(_snapshot), ended: _field8(_snapshot), phase: _field9(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1543,7 +1540,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f5a8cd626f01ab0e3fd415de05ddff68549612f6a7fcea2e423186e0064f1f0c", _build, [])
+        return ("7a7f65064b9271f5fc105238e410bd41dc50e31c224633f11f6427078a1aa7c2", _build, [])
     }
 
     @_documentation(visibility: internal)

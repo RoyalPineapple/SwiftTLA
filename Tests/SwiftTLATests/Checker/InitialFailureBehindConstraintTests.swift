@@ -54,23 +54,22 @@ struct InitialFailureBehindConstraintTests {
     }
     #endif
 
-    @Test("The checked offer reports the exact failed addition before either stop policy can admit a start",
-          arguments: [false, true])
-    func reportsTheInitialFailure(stopOnViolation: Bool) throws {
-        let request = CheckRequest<CheckedOfferBehindConstraint>("initial", checking: [])
-        do {
-            _ = try request.runValidation(maximumStates: 4, checking: request.checking,
-                stopOnViolation: stopOnViolation, stopOnReachability: false) { _ in
-                Issue.record("An excluded start or failed offer reached the search")
-            }
-            Issue.record("The checker returned a verdict after a failed offer")
-        } catch let event as InitialEvaluationFailure {
-            #expect(event.site == .initializer(1))
-            #expect(event.failure == .integerOverflow(.addition, operands: [1, Int.max]))
-            let bindings = try event.formalBindingsBeforeFailure()
-            let pick = try #require(TLAStateProjection.Token(validating: "pick"))
-            #expect(bindings.value(for: pick) == .int(1))
-            #expect(bindings.entries.count == 1)
+    #if os(macOS) || os(Linux)
+    // The author's start overflows for pick 1. The check traps there, under either stop policy, and returns no verdict.
+    @Test("The faulting start stops the check before either stop policy can admit a start")
+    func stopsOnTheInitialFault() async {
+        await #expect(processExitsWith: .failure) {
+            InitialFailureBehindConstraintTests.validate(stopOnViolation: false)
+        }
+        await #expect(processExitsWith: .failure) {
+            InitialFailureBehindConstraintTests.validate(stopOnViolation: true)
         }
     }
+
+    fileprivate static func validate(stopOnViolation: Bool) {
+        let request = CheckRequest<CheckedOfferBehindConstraint>("initial", checking: [])
+        _ = try? request.runValidation(maximumStates: 4, checking: request.checking,
+            stopOnViolation: stopOnViolation, stopOnReachability: false) { _ in }
+    }
+    #endif
 }

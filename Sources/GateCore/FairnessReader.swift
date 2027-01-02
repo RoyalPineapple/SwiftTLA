@@ -3,7 +3,7 @@ import SwiftTLACheckedModel
 
 extension Gate {
     package static func fixedFairnessDomain(_ parameter: String) -> String {
-        "Fairness for each participant requires a fixed domain for `\(parameter)`. Use constants or settings in `@In`."
+        "A fairness promise is made for a fixed set of values of `\(parameter)`. Use constants or settings in `@In`."
     }
 }
 
@@ -33,6 +33,10 @@ extension ExprReader {
         case .excluding: target = .excluding
         case .group: target = parameter.map { .each($0) } ?? .families
         case .projection(let on, let preserving):
+            // The machine builds, and TLC has checked, a projected promise for each participant of a Bool or plain enum only.
+            if let parameter, parameter.type != .bool, !parameter.type.isPlainEnumeration {
+                throw Refusal(message: "A projection parameter ranges over a plain enum or Bool.", span: parameter.span)
+            }
             let arguments = Array(call.arguments)
             var observed: Expr?, unchanged: Expr?
             if let on { observed = try read(arguments[on].expression, &scope) }

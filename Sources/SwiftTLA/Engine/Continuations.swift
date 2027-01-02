@@ -6,20 +6,12 @@ public struct Continuations<Value: Sendable> {
     public struct Frame: Hashable, Sendable {
         public let upstream: LeasePool.Call
         public let downstream: LeasePool.Call
-
-        public static func expression(`upstream` _field0: some SwiftTLA.TypedExpression<LeasePool.Call>, `downstream` _field1: some SwiftTLA.TypedExpression<LeasePool.Call>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "upstream", value: _field0.stateExpr), .init(name: "downstream", value: _field1.stateExpr)])))
-        }
     }
 
     /// The authored value may itself be a success or a modeled failure.
     public struct Completion: Sendable {
         public let request: LeasePool.Call
         public let value: Value
-
-        public static func expression(`request` _field0: some SwiftTLA.TypedExpression<LeasePool.Call>, `value` _field1: some SwiftTLA.TypedExpression<Value>) -> SwiftTLA.Expr<Self> where Value: Swift.Hashable & SwiftTLA.TLAValueType {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "request", value: _field0.stateExpr), .init(name: "value", value: _field1.stateExpr)])))
-        }
     }
 
     public let capacity: Int
@@ -267,7 +259,7 @@ extension Continuations.Frame: SwiftTLA._GeneratedRecordValue {
     }
 }
 
-extension Continuations.Completion: SwiftTLA._GeneratedRecordValue, SwiftTLA.FormalRecordValue, SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, SwiftTLA.TypedExpression, SwiftTLA.StateExprConvertible, Swift.Hashable, Swift.Equatable where Value: Swift.Hashable & SwiftTLA.TLAValueType {
+extension Continuations.Completion: SwiftTLA._GeneratedRecordValue, SwiftTLA.FormalRecordValue, SwiftTLA.TLAValueType, SwiftTLA.TLAValueConvertible, Swift.Hashable, Swift.Equatable where Value: Swift.Hashable & SwiftTLA.TLAValueType {
     public static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
     SwiftTLA._formalValuesEqual(lhs.`request`, rhs.`request`) && SwiftTLA._formalValuesEqual(lhs.`value`, rhs.`value`)
     }

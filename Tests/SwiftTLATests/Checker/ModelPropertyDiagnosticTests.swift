@@ -1,7 +1,7 @@
 import Testing
 
 struct ModelPropertyDiagnosticTests {
-    @Test("Swift rejects invalid properties, labels and process populations")
+    @Test("Swift rejects invalid properties, labels, process populations and temporal parameter values that read state")
     func invalidDeclarations() throws {
         let setup = """
         import SwiftTLA
@@ -71,6 +71,13 @@ struct ModelPropertyDiagnosticTests {
             lines.append("    @Action mutating func step() { value = count }")
             lines.append("}")
         }
+        // A temporal parameter's `@In` values are fixed before the run, as a process family's are.
+        lines.append("@TLAModel struct StateDomainTemporal {")
+        lines.append("    private(set) var count = 2")
+        lines.append("    @Fair @Action mutating func fall() throws { try #when(count > 0); count -= 1 }")
+        lines.append("    @Temporal func returnsTo(@In(0...count) target: Int) -> TemporalProperty { .alwaysEventually(count == target) }")
+        cases[lines.count] = "A `@Temporal` parameter's values come from constants and settings, not state"
+        lines.append("}")
         lines.append("@TLAModel struct InvalidPopulation {")
         lines.append(#"    private(set) var activeDevices: Set<String> = ["east", "west"]"#)
         lines.append(#"    @TLAName("algorithm") @Process"#)

@@ -168,7 +168,7 @@ package struct GlobalFreezePolicy {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "25c4ee7a5c2bf9f95f4d52ae6a7f79b6deba67163a5a39ea719ea5abbf2dcaf5"
+        "16a1a58a1aee773ec89d4742e4bb48d98579b52e41082758c8bce996c20adaed"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -270,19 +270,28 @@ package struct GlobalFreezePolicy {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "25c4ee7a5c2bf9f95f4d52ae6a7f79b6deba67163a5a39ea719ea5abbf2dcaf5"
+        "16a1a58a1aee773ec89d4742e4bb48d98579b52e41082758c8bce996c20adaed"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, value: SwiftTLA.TLAValue.bool(state.admitted)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "result")!, value: try GlobalFreezePolicy._nativeFormalValue0(state.result)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, state.admitted, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "result")!, state.result, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, state.finished, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -302,7 +311,6 @@ package struct GlobalFreezePolicy {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.admitted == rhs.admitted else {
             return false
         }
@@ -316,7 +324,6 @@ package struct GlobalFreezePolicy {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.admitted)
         hasher.combine(self.result)
         hasher.combine(self.finished)
@@ -488,13 +495,13 @@ package struct GlobalFreezePolicy {
         guard _saved.entries.count == 3 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Bool.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [Int].self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Bool.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), admitted: _decoded0, result: _decoded1, finished: _decoded2, configuration: configuration), configuredWith: configuration)
@@ -882,12 +889,6 @@ package struct GlobalFreezePolicy {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1135,17 +1136,6 @@ package struct GlobalFreezePolicy {
         self.containsGoal = configuration.containsGoal
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, firstHits _field0: (()) throws -> [Int], successorLevel _field1: (()) throws -> Int, changed _field2: (()) throws -> [Bool], containsGoal _field3: (()) throws -> [Bool], admitted _field4: @escaping (_Source) throws -> Bool, result _field5: @escaping (_Source) throws -> [Int], finished _field6: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(firstHits: _field0(()), successorLevel: _field1(()), changed: _field2(()), containsGoal: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), admitted: _field4(_snapshot), result: _field5(_snapshot), finished: _field6(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1169,7 +1159,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("7605628f1267f40ffc4254236a083f61470799e74136e438cd569127a0664e6c", _build, [])
+        return ("d19ad2b2f06bf8faf0f32af4d6f35504c5b872e737a995c6bda5499958945754", _build, [])
     }
 
     @_documentation(visibility: internal)

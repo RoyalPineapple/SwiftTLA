@@ -107,17 +107,6 @@ private enum Algorithm: String, CaseIterable, Sendable {
         }
     }
 
-    func executionReport() throws -> MachineExecutionReport {
-        func report<Model>(_ model: Model.Type) throws -> MachineExecutionReport {
-            try compiledFixture(model, in: fixtures).executionReport
-        }
-        return switch self {
-        case .bubble: try report(BubbleSort.self)
-        case .insertion: try report(InsertionSort.self)
-        case .selection: try report(SelectionSort.self)
-        case .merge: try report(MergeSort.self)
-        }
-    }
 }
 
 struct ArraySortingAlgorithmTests {
@@ -162,14 +151,6 @@ struct ArraySortingAlgorithmTests {
         for input in inputs {
             let defect = try algorithm.defect(for: input, maximumStates: 512)
             #expect(defect == nil, "\(algorithm.rawValue) \(input)")
-        }
-    }
-
-    @Test("every sorting model can run to completion")
-    func reportsExecution() throws {
-        for algorithm in Algorithm.allCases {
-            let report = try algorithm.executionReport()
-            #expect(report.runToCompletion == .available, "\(algorithm.rawValue)")
         }
     }
 

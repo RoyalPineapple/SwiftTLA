@@ -132,13 +132,15 @@ struct GeneratorDriverAgreementTests {
             @Action mutating func explicitSet(@In(Set(Signal.allCases)) _ signal: Signal) { chosen = signal }
         }
         """
-        let expected = "SwiftTLA._authoredDomain([Signal.`alpha`, Signal.`middle`, Signal.`zeta`] as [Signal])"
+        // The cases as declared, once each; `_authoredDomain` puts them in the canonical (TLA+) order when it runs.
+        let expected = "SwiftTLA._authoredDomain([Signal.`zeta`, Signal.`alpha`, Signal.`middle`] as [Signal])"
         var expansions: [String] = []
         for _ in 0..<3 {
+            // The machine is what the macro writes for the model.
             let file = Parser.parse(source: source)
             let context = BasicMacroExpansionContext()
             let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
-            #expect(context.diagnostics.isEmpty)
+            #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
             // Written once, in one generated domain that guarding a sent action, guarding it in place (`_admits`) and
             // enumerating action candidates all read.
             #expect(generated.components(separatedBy: expected).count == 2)
@@ -201,7 +203,7 @@ struct GeneratorDriverAgreementTests {
     func holderProcessProjection() throws {
         var machine = try _CheckedSubject<TallyDesk>(configuredWith: .init())
         var held = try machine._systemModel()
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         for (ticks, label) in ["tick", "tock", "Done"].enumerated() {
             let loaded = try machine._systemModel()
             #expect(loaded.ticks == ticks && held.ticks == ticks)

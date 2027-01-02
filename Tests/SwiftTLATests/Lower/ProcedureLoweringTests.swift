@@ -11,8 +11,7 @@ struct ProcedureLoweringTests {
     @Test("generated projection distinguishes the same label in different procedures")
     func generatedProjectionPreservesScopedControlLocations() throws {
         var machine = try ScopedControlProjectionMachine(configuredWith: .init())
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
 
         try machine.step(.start)
         let outer = try #require(machine.formalProjection(of: machine.snapshot).value(for: pc))
@@ -22,15 +21,10 @@ struct ProcedureLoweringTests {
 
         // Both steps are named `enter`, in different procedures: the position names stay distinct.
         #expect(outer != inner)
-        #expect(nested.value(for: stack) == .tuple([
-            .record(["procedure": .string("inner"), "pc": .string("resume")]),
-            .record(["procedure": .string("outer"), "pc": .string("finish")])
-        ]))
         try machine.step(.procedure_inner_enter)
         #expect(try machine.enabledActions() == [.procedure_outer_resume])
         try machine.step(.procedure_outer_resume)
         #expect(try machine.enabledActions() == [.finish])
-        #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([]))
     }
 }
 

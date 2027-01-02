@@ -2,6 +2,17 @@ import SwiftTLA
 import Testing
 
 struct InitialValueTests {
+    /// Starts are listed in the same order in every run, so the same counterexample is shown first. A `Set` or a
+    /// `Dictionary`'s keys iterate in a per-process hash order; `#anyOf` over them lists TLA+'s order instead.
+    @Test func aStartFromASetOrDictionaryKeysIsInTLAOrder() {
+        let values = Set((0..<64).reversed())
+        #expect(_authoredDomain(values) == Array(0..<64))
+        let keyed = Dictionary(uniqueKeysWithValues: (0..<64).map { ($0, "\($0)") })
+        #expect(_authoredDomain(keyed.keys) == Array(0..<64))
+        let tags: Set<String> = ["pear", "apple", "fig", "kiwi", "plum", "date", "lime"]
+        #expect(_authoredDomain(tags) == _authoredDomain(Array(tags).sorted()))
+    }
+
     @Test func restoringMixedRolesKeepsBothSelectedChoices() throws {
         let roots = try _CheckedSubject<RestoredBox>.initialMachines()
         try #require(roots.count == 6)
@@ -66,8 +77,10 @@ struct InitialValueTests {
         #expect(values.count == 16)
         #expect(Set(values.map(\.structuralIdentity)).count == 16)
         #expect(values.allSatisfy { $0.shelf.end == 7 && $0.shelf.limit.end == 7 && $0.other.end == 5 })
-        let rows = values.map { $0.place * 8 + $0.shelf.pick * 4 + $0.shelf.limit.value * 2 + $0.other.value }
-        #expect(rows == Array(0...15))
+        // The author's init builds the members first, in declaration order, and then the model's own `#anyOf`.
+        // The first choice made varies slowest: the shelf's limit, the shelf's pick, the other limit, the place.
+        let rows = values.map { [$0.shelf.limit.value, $0.shelf.pick, $0.other.value, $0.place] }
+        #expect(rows == rows.sorted { $0.lexicographicallyPrecedes($1) })
         let machines = try _CheckedSubject<ChosenStore>.initialMachines()
         let recorded = try machines.map { try $0._liveState.structuralIdentity }
         #expect(recorded == values.map(\.structuralIdentity))

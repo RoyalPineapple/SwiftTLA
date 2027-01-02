@@ -206,7 +206,7 @@ struct Rendering {
                 var copies: [String: [String]] = [:]
                 for (index, part) in record.fields.enumerated() {
                     let isPosition = model.processes.contains { model.fields[$0.position.index].name.swift == swift && $0.path == [index] }
-                    let field = isPosition ? CompilerControlSymbol.programCounter.rawValue : part.name
+                    let field = isPosition ? "position" : part.name
                     guard case .function(let values) = try take(SystemFormalNames.variableName(role: role, field: field)) else {
                         throw Unmapped(description: "copies of `\(swift).\(part.name)` are not a function")
                     }
@@ -240,11 +240,11 @@ struct Rendering {
     }
 
     /// A field of a member's record. A member that holds members of its own keeps its own fields under `Self`
-    /// (`clerkSelfRung`), its process position as `Pc` and its process's locals as `Process_answer`; the export writes
+    /// (`clerkSelfRung`), its process position as `Position` and its process's locals as `Process_answer`; the export writes
     /// `rung`, `position` and `answer`, and a local not yet set as `None`.
     func memberField(role: String, _ name: String, isPosition: Bool,
                      take: (String) throws -> TLAValue) throws -> String {
-        let field = isPosition ? CompilerControlSymbol.programCounter.rawValue : name
+        let field = isPosition ? "position" : name
         for token in [name, field].flatMap({ [SystemFormalNames.variableName(role: role, field: $0),
                 SystemFormalNames.variableName(role: role, field: SystemFormalNames.variableName(role: "self", field: $0))] }) {
             if let value = try? take(token) { return render(value) }

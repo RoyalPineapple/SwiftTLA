@@ -46,7 +46,7 @@ struct SwiftRecordOperationTests {
         #expect(savedRead.kind == .local(saved) && savedRead.type == recordType)
         #expect(field == 0 && operands[1].kind == .int(1))
         #expect(arguments[1].kind == .bool(true))
-        var emitter = SwiftEmitter(model: model)
+        let emitter = SwiftEmitter(model: model)
         let members = try emitter.machineMembers()
         #expect(!members.flatMap { recordShapes(in: $0) }.contains(["count", "ready"]))
         let swift = members.map(\.description).joined(separator: "\n")
@@ -82,7 +82,7 @@ struct SwiftRecordOperationTests {
                 #expect(selectedChecked.locals[candidate.index].type == recordType)
                 #expect(selectedRead.kind == .local(candidate) && selectedRead.type == recordType)
                 #expect(selectedField == 0 && reads[1].kind == .int(2))
-                var selectedEmitter = SwiftEmitter(model: selected)
+                let selectedEmitter = SwiftEmitter(model: selected)
                 #expect(try !selectedEmitter.machineMembers().isEmpty)
             } catch {
                 Issue.record("\(predicate): \(error)")

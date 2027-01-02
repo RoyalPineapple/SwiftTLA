@@ -12,25 +12,30 @@ struct AuthoredStateLoadingTests {
         #expect(starts.map(\.entry.key) == [3, 3])
     }
 
-    @Test("The first checked domain failure stops the traversal and retains only its own prefix",
-          arguments: [[1, 0], [0, 1], [1, 0, 2]])
-    func firstOfferFault(order: [Int]) throws {
-        typealias Machine = CheckedOfferStart
-        let config = CheckedOfferStart.Configuration(order: order)
-        let selected = try Machine(validating: .init(order: order, prefix: 0, value: Int.max), configuredWith: config)
+    @Test("A selected start loads without running the author's faulting choice")
+    func selectedOfferStart() throws {
+        let config = CheckedOfferStart.Configuration(order: [1, 0])
+        let selected = try CheckedOfferStart(validating: .init(order: [1, 0], prefix: 0, value: Int.max), configuredWith: config)
         #expect(selected.prefix == 0 && selected.value == Int.max)
-        do {
-            _ = try Machine.initialMachines(configuration: config)
-            Issue.record("Startup returned machines after an offer fault")
-        } catch let event as InitialEvaluationFailure {
-            #expect(event.site == .initializer(1))
-            #expect(event.failure == .integerOverflow(.addition, operands: [1, Int.max]))
-            let bindings = try event.formalBindingsBeforeFailure()
-            let token = try #require(TLAStateProjection.Token(validating: "prefix"))
-            #expect(bindings.value(for: token) == .int(1))
-            #expect(bindings.entries.count == 1)
+    }
+
+    #if os(macOS) || os(Linux)
+    // The author's start overflows for prefix 1. The check traps there, as it would in a step, whether the faulting
+    // choice comes first or after a good start, and never returns the starts.
+    @Test("An overflowing first choice stops the start")
+    func firstOfferFault() async {
+        await #expect(processExitsWith: .failure) {
+            _ = try? CheckedOfferStart.initialMachines(configuration: .init(order: [1, 0]))
         }
     }
+
+    @Test("An overflowing later choice stops the start after a good one")
+    func laterOfferFault() async {
+        await #expect(processExitsWith: .failure) {
+            _ = try? CheckedOfferStart.initialMachines(configuration: .init(order: [0, 1]))
+        }
+    }
+    #endif
 
     #if os(macOS) || os(Linux)
     // Running `init` again with every choice at its first value divides by zero and stops the process, so each check runs

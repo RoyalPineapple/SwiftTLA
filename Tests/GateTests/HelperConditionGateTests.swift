@@ -6,7 +6,7 @@ struct HelperConditionGateTests {
     @Test func laterTestsSeeBoundValuesAndShortCircuit() throws {
         let source = """
             @TLAModel struct Responses {
-                enum Reply { case answer(count: Int), idle }
+                enum Reply: Hashable { case answer(count: Int), idle }
                 private(set) var message = Reply.idle
                 private(set) var count = 9
                 var accepted: Int {

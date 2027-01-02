@@ -297,21 +297,32 @@ package struct PublicActionVerdict {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "8a41d2db2682108275371c151c23c9bdd87f7090e8d5fef7647908e1932f035c"
+        "55fa000b98dc953d2ca7ea09694849b51938f2d2f7413ed4fdbe7d93210eb1df"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, value: try PublicActionVerdict._nativeFormalValue0(state.expectedKind)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, value: try PublicActionVerdict._nativeFormalValue0(state.observedKind)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, value: SwiftTLA.TLAValue.bool(state.payloadMatches)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, value: SwiftTLA.TLAValue.bool(state.evaluated)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try PublicActionVerdict._nativeFormalValue1(state.verdict))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, state.expectedKind, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, state.observedKind, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, state.payloadMatches, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, state.evaluated, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, state.verdict, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -331,7 +342,6 @@ package struct PublicActionVerdict {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.expectedKind == rhs.expectedKind else {
             return false
         }
@@ -351,7 +361,6 @@ package struct PublicActionVerdict {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.expectedKind)
         hasher.combine(self.observedKind)
         hasher.combine(self.payloadMatches)
@@ -532,10 +541,10 @@ package struct PublicActionVerdict {
         guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Kind.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Bool.self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Bool.self) else {
             return nil
         }
         guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: Verdict.self) else {
@@ -552,7 +561,7 @@ package struct PublicActionVerdict {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _expected_0: Kind, _observed_1: Kind, _matches_2: SwiftTLA.TLAValue.BooleanLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _expected_0: Kind, _observed_1: Kind, _matches_2: Bool, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
@@ -600,7 +609,13 @@ package struct PublicActionVerdict {
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
             case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2):
-            return FormalActionCall(name: "inspect", arguments: [try PublicActionVerdict._nativeFormalValue0(_expected_0), try PublicActionVerdict._nativeFormalValue0(_observed_1), SwiftTLA.TLAValue.bool(_matches_2)])
+            return FormalActionCall(name: "inspect", arguments: [try SwiftTLA._nativeFormalArgument(_expected_0, { value, out in
+                            try out.projected(value.tlaValue)
+                        }), try SwiftTLA._nativeFormalArgument(_observed_1, { value, out in
+                            try out.projected(value.tlaValue)
+                        }), try SwiftTLA._nativeFormalArgument(_matches_2, { value, out in
+                            try out.boolean(value)
+                        })])
         case .Terminating:
             return FormalActionCall(name: "Terminating", arguments: [])
         }
@@ -935,38 +950,6 @@ package struct PublicActionVerdict {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: Kind) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`evaluationFailure`:
-                return SwiftTLA._nativeFormalString("evaluationFailure")
-            case .`invalidStart`:
-                return SwiftTLA._nativeFormalString("invalidStart")
-            case .`noSuccessor`:
-                return SwiftTLA._nativeFormalString("noSuccessor")
-            case .`state`:
-                return SwiftTLA._nativeFormalString("state")
-            case .`unsupported`:
-                return SwiftTLA._nativeFormalString("unsupported")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue1(_ value: Verdict) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`failed`:
-                return SwiftTLA._nativeFormalString("failed")
-            case .`invalidStart`:
-                return SwiftTLA._nativeFormalString("invalidStart")
-            case .`passed`:
-                return SwiftTLA._nativeFormalString("passed")
-            case .`pending`:
-                return SwiftTLA._nativeFormalString("pending")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1016,11 +999,11 @@ package struct PublicActionVerdict {
 
     }
 
-    static let _domain_inspect_0: [Kind] = SwiftTLA._authoredDomain([Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
+    static let _domain_inspect_0: [Kind] = SwiftTLA._authoredDomain([Kind.`state`, Kind.`noSuccessor`, Kind.`evaluationFailure`, Kind.`unsupported`, Kind.`invalidStart`] as [Kind])
 
-    static let _domain_inspect_1: [Kind] = SwiftTLA._authoredDomain([Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
+    static let _domain_inspect_1: [Kind] = SwiftTLA._authoredDomain([Kind.`state`, Kind.`noSuccessor`, Kind.`evaluationFailure`, Kind.`unsupported`, Kind.`invalidStart`] as [Kind])
 
-    static let _domain_inspect_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_inspect_2: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
     public typealias StepInput = Action
 
@@ -1243,17 +1226,6 @@ package struct PublicActionVerdict {
         self._swiftTLAState_verdict = verdict
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, expectedKind _field0: @escaping (_Source) throws -> Kind, observedKind _field1: @escaping (_Source) throws -> Kind, payloadMatches _field2: @escaping (_Source) throws -> Bool, evaluated _field3: @escaping (_Source) throws -> Bool, verdict _field4: @escaping (_Source) throws -> Verdict,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), expectedKind: _field0(_snapshot), observedKind: _field1(_snapshot), payloadMatches: _field2(_snapshot), evaluated: _field3(_snapshot), verdict: _field4(_snapshot))
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1274,7 +1246,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("f757b554d205c1c067554ee085695ef6883cbd9e8e69b3a8f37e03cadd3f882b", _build, [])
+        return ("5b0f09d34d8492670373920c4c915a2659fb1f6ea1832385077564e18145ab4e", _build, [])
     }
 
     @_documentation(visibility: internal)

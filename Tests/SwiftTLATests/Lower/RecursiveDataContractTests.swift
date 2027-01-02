@@ -27,43 +27,6 @@ struct RecursiveDataContractTests {
         try checkedModel(source: String(contentsOf: fixtureURL, encoding: .utf8), declaration: "SearchTreeProbe").exported().tla
     }
 
-    @Test("an enum with payloads resolves to a named type whose cases the type table holds")
-    func variantTypeTable() throws {
-        let file = Parser.parse(source: try String(contentsOf: Self.fixtureURL, encoding: .utf8))
-        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "SearchTreeProbe" })
-        let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, actionNamespace: "Action")
-        let resolver = SourceTypeResolver(metadata: metadata)
-        #expect(try resolver.resolve("Tree") == .named("Tree"))
-        #expect(try resolver.resolve("[Tree]") == .array(.named("Tree")))
-        let tree = try #require(resolver.enums.variants["Tree"])
-        #expect(tree.cases == [
-            CompiledVariantCase(name: "leaf", labels: nil, payload: []),
-            CompiledVariantCase(name: "node", labels: nil, payload: [.named("Tree"), .int, .named("Tree")]),
-        ])
-        #expect(tree.cases.map(\.recordFieldNames) == [["tag"], ["tag", "values"]])
-        #expect(resolver.enums.isRecursiveVariant("Tree"))
-        #expect(resolver.enums.cases["Tree"] == nil)
-    }
-
-    @Test("an enum with payloads must declare Hashable and label all its payload values or none", arguments: [
-        ("indirect enum Tree { case leaf; case node(Tree, Tree) }", "declares Hashable"),
-        ("indirect enum Tree: Hashable { case leaf; case node(left: Tree, Tree) }", "label all or none"),
-        ("indirect enum Tree: Hashable { case leaf; case node(tag: Int) }", "labels a payload value `tag`"),
-    ])
-    func variantDeclarationRules(declaration: String, rule: String) throws {
-        let file = Parser.parse(source: "enum Model {\n\(declaration)\n}")
-        let model = try #require(file.statements.first?.item.as(EnumDeclSyntax.self))
-        let resolver = SourceTypeResolver(metadata: try SourceDeclarationTypes.metadata(in: model.memberBlock.members))
-        #expect(resolver.enums.variants["Tree"] == nil)
-        do {
-            _ = try resolver.resolve("Tree")
-            Issue.record("Tree resolved")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.actual.contains(rule), "\(diagnostic)")
-        }
-    }
-
     /// Fails without the type table (the fixture does not build: `Tree` is an unregistered type), without `switch`
     /// in a helper (the helper body is rejected), and when a payload binding reads the wrong position (the tree is
     /// not a search tree, so `contains` misses an inserted key).

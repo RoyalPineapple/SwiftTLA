@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAName("IntEnumToggle") @TLAModel
 struct IntEnumToggleModel {
-    enum Mode: Int, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+    enum Mode: Int, CaseIterable, FiniteTLAValueDomain {
         case idle = 0
         case active = 1
 
@@ -26,7 +26,7 @@ struct IntEnumToggleModel {
 
 @TLAName("StringEnumToggle") @TLAModel
 struct StringEnumToggleModel {
-    enum Status: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+    enum Status: String, CaseIterable, FiniteTLAValueDomain {
         case on = "e\u{301}", off, alias = "é"
 
         static var defaultValue: Self { .on }

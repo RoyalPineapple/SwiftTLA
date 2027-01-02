@@ -40,4 +40,15 @@ package enum ModelSpecificationSyntax {
         return expression
     }
 
+    /// The one expression of a body: `a` or `return a`.
+    static func singleExpression(in statements: CodeBlockItemListSyntax) -> ExprSyntax? {
+        guard statements.count == 1, let statement = statements.first else { return nil }
+        switch statement.item {
+        case .expr(let expression): return expression
+        case .stmt(let statement):
+            if let returned = statement.as(ReturnStmtSyntax.self) { return returned.expression }
+            return statement.as(ExpressionStmtSyntax.self)?.expression
+        default: return nil
+        }
+    }
 }

@@ -556,31 +556,101 @@ struct TarjanSplitter {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "691eef2ef24752ba4368e4a6d15a1834d8559f93eb8c2f784d9a19dc770325fd"
+        "87d3224cf30a21a298380952361addc6ba06eb8d95bf3dbedf036e6b920e2019"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, value: try TarjanSplitter._nativeFormalValue1(state.graph)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, value: SwiftTLA.TLAValue.bool(state.asked)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, value: try TarjanSplitter._nativeFormalValue2(state.nodes)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "index")!, value: try TarjanSplitter._nativeFormalValue0(state.index)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, value: try TarjanSplitter._nativeFormalValue0(state.lowlink)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "next")!, value: try TarjanSplitter._nativeFormalValue0(state.next)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, value: try TarjanSplitter._nativeFormalValue0(state.slot)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, value: SwiftTLA._nativeFormalInt(state.reached)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "base")!, value: SwiftTLA._nativeFormalInt(state.base)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try TarjanSplitter._nativeFormalValue0(state.order)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, value: SwiftTLA._nativeFormalInt(state.tried)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, value: try TarjanSplitter._nativeFormalValue0(state.stack)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "height")!, value: SwiftTLA._nativeFormalInt(state.height)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try TarjanSplitter._nativeFormalValue0(state.path)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, value: try TarjanSplitter._nativeFormalValue3(state.groups))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, state.graph, { value, out in
+                try out.record(TarjanSplitter._nativeFormalRecord0) { ordinal0, out1 in
+                    switch ordinal0 {
+                    case 0:
+                        try out1.integer(value.`count`)
+                    case 1:
+                        try out1.sequence(value.`offsets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 2:
+                        try out1.sequence(value.`targets`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    case 3:
+                        try out1.sequence(value.`initial`, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    default:
+                        throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                    }
+                }
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, state.asked, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, state.nodes, { value, out in
+                try out.members(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "index")!, state.index, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, state.lowlink, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "next")!, state.next, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, state.slot, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, state.reached, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "base")!, state.base, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "order")!, state.order, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, state.tried, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, state.stack, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "height")!, state.height, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "path")!, state.path, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, state.groups, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.members(value1, { value2, out2 in
+                                try out2.integer(value2)
+                            })
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -599,30 +669,29 @@ struct TarjanSplitter {
         true
     }
 
-    var _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] {
-        self._swiftTLAArriving ?? []
-    }
-
     var _position: TarjanSplitter.Position {
         self._swiftTLAPosition
     }
 
-    typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
-
-    var _swiftTLACarried: _Carried {
-        (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_15, stored_pc: _position.rawValue)
+    var _outputs: [SwiftTLA.TransitionEffectObservation] {
+        self._swiftTLAArriving ?? []
     }
 
-    private static func _binding(_value: Self, _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation], _position: TarjanSplitter.Position) -> Self {
+    typealias _Carried = (identity: (), stored_position: SwiftTLA.TLAValue.StringLiteralType, stored_outputs: [SwiftTLA.TransitionEffectObservation])
+
+    var _swiftTLACarried: _Carried {
+        (identity: (), stored_position: _position.rawValue, stored_outputs: _outputs)
+    }
+
+    private static func _binding(_value: Self, _position: TarjanSplitter.Position, _outputs: [SwiftTLA.TransitionEffectObservation]) -> Self {
         var _subject = _value
 
         _subject._swiftTLAPosition = _position
-        _subject._swiftTLAArriving = _value__swiftTLA_effects_15
+        _subject._swiftTLAArriving = _outputs
         return _subject
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.graph == rhs.graph else {
             return false
         }
@@ -668,17 +737,16 @@ struct TarjanSplitter {
         guard lhs.groups == rhs.groups else {
             return false
         }
-        guard (lhs.`_value__swiftTLA_effects_15` == rhs.`_value__swiftTLA_effects_15`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_outputs` == rhs.`_outputs` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.graph)
         hasher.combine(self.asked)
         hasher.combine(self.nodes)
@@ -694,17 +762,17 @@ struct TarjanSplitter {
         hasher.combine(self.height)
         hasher.combine(self.path)
         hasher.combine(self.groups)
-        hasher.combine(self.`_value__swiftTLA_effects_15`)
         hasher.combine(self.`_position`)
+        hasher.combine(self.`_outputs`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried) throws -> Self {
-        return Self._binding(_value: state, _value__swiftTLA_effects_15: carried.stored__swiftTLA_effects, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> TarjanSplitter.Position in
+        return Self._binding(_value: state, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> TarjanSplitter.Position in
         guard let _position = TarjanSplitter.Position(rawValue: _label) else {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_position), _outputs: carried.stored_outputs)
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -814,7 +882,7 @@ struct TarjanSplitter {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, SwiftTLA._nativeFormalProjectionToken(validating: "index")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, SwiftTLA._nativeFormalProjectionToken(validating: "next")!, SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, SwiftTLA._nativeFormalProjectionToken(validating: "base")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "height")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "asked")!, SwiftTLA._nativeFormalProjectionToken(validating: "nodes")!, SwiftTLA._nativeFormalProjectionToken(validating: "index")!, SwiftTLA._nativeFormalProjectionToken(validating: "lowlink")!, SwiftTLA._nativeFormalProjectionToken(validating: "next")!, SwiftTLA._nativeFormalProjectionToken(validating: "slot")!, SwiftTLA._nativeFormalProjectionToken(validating: "reached")!, SwiftTLA._nativeFormalProjectionToken(validating: "base")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "tried")!, SwiftTLA._nativeFormalProjectionToken(validating: "stack")!, SwiftTLA._nativeFormalProjectionToken(validating: "height")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -824,7 +892,7 @@ struct TarjanSplitter {
 
     public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
         of snapshot: Self, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._value__swiftTLA_effects_15)
+        try SwiftTLA._visitHeldProjection(snapshot, into: &sink, arrivals: snapshot._outputs)
         return true
     }
 
@@ -851,7 +919,7 @@ struct TarjanSplitter {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.graph
             }, { value, out in
-                try out.record(TarjanSplitter._nativeFormalRecord4) { ordinal0, out1 in
+                try out.record(TarjanSplitter._nativeFormalRecord0) { ordinal0, out1 in
                     switch ordinal0 {
                     case 0:
                         try out1.integer(value.`count`)
@@ -955,9 +1023,11 @@ struct TarjanSplitter {
         if visitor.finished {
             return
         }
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), { model in
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), { model in
                 model._position
-            }, TarjanSplitter._nativeFormalVisit5)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -970,7 +1040,7 @@ struct TarjanSplitter {
             return
         }
         let arriving = visitor.arrivals
-        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), { model in
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), { model in
                 arriving ?? SwiftTLA._heldOutputs(model._swiftTLAOutputs)
             }, {
                 try $1.projected(.tuple(try $0.map {
@@ -1024,15 +1094,9 @@ struct TarjanSplitter {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value__swiftTLA_effects_15: [SwiftTLA.TransitionEffectObservation] = []
-            let _position: TarjanSplitter.Position = try SwiftTLA._checkedInitialValue(at: 16, projectingBefore: { [_value__swiftTLA_effects_15] in
-                    try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_15.map {
-                                        try $0.formalValue
-                                    }))])
-                }) {
-                TarjanSplitter.Position.`takeRequest`
-            }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value__swiftTLA_effects_15: _value__swiftTLA_effects_15, _position: _position))
+            let _position: TarjanSplitter.Position = TarjanSplitter.Position.`takeRequest`
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position, _outputs: _outputs))
 
         } while _choices.advance()
         return result
@@ -1074,46 +1138,46 @@ struct TarjanSplitter {
         guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: StateGraph.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Swift.Bool.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<Int>.self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [Int].self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [Int].self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [Int].self) else {
             return nil
         }
-        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [Int].self) else {
             return nil
         }
-        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: Swift.Int.self) else {
             return nil
         }
-        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: Swift.Int.self) else {
             return nil
         }
-        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: [Int].self) else {
             return nil
         }
-        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: Swift.Int.self) else {
             return nil
         }
-        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: [Int].self) else {
             return nil
         }
-        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: Swift.Int.self) else {
             return nil
         }
-        guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: [Int].self) else {
             return nil
         }
-        guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: [Set<SwiftTLA.TLAValue.IntegerLiteralType>].self) else {
+        guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: [Set<Int>].self) else {
             return nil
         }
         let _initial = try Self(validating: Self(_swiftTLAFields: (), graph: _decoded0, asked: _decoded1, nodes: _decoded2, index: _decoded3, lowlink: _decoded4, next: _decoded5, slot: _decoded6, reached: _decoded7, base: _decoded8, order: _decoded9, tried: _decoded10, stack: _decoded11, height: _decoded12, path: _decoded13, groups: _decoded14))
@@ -1131,18 +1195,18 @@ struct TarjanSplitter {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: Set<SwiftTLA.TLAValue.IntegerLiteralType>, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _graph_0: StateGraph, _nodes_1: Set<Int>, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`split`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`split`(graph: _graph_0, _nodes_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }, said: {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1164,7 +1228,7 @@ struct TarjanSplitter {
             }, effects: { _next, _effects, _choices in
             let _to: TarjanSplitter.Position
                 _to = TarjanSplitter.Position.`startWalk`
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1190,7 +1254,7 @@ struct TarjanSplitter {
                 } else {
                     _to = TarjanSplitter.Position.`answer`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1216,7 +1280,7 @@ struct TarjanSplitter {
                 } else {
                     _to = TarjanSplitter.Position.`startWalk`
                 }
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1238,7 +1302,7 @@ struct TarjanSplitter {
             }, effects: { _next, _effects, _choices in
             let _to: TarjanSplitter.Position
                 _to = TarjanSplitter.Position.`takeRequest`
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: _effects, _position: _to)
+            let candidate = Self._binding(_value: _next, _position: _to, _outputs: _effects)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1255,7 +1319,7 @@ struct TarjanSplitter {
                 SwiftTLA._takeSaid(&$0)
             }, effects: { _next, _effects, _choices in
 
-            let candidate = Self._binding(_value: _next, _value__swiftTLA_effects_15: state._value__swiftTLA_effects_15, _position: state._position)
+            let candidate = Self._binding(_value: _next, _position: state._position, _outputs: state._outputs)
             try visit(candidate, nil, _choices)
             })
     }
@@ -1286,8 +1350,33 @@ struct TarjanSplitter {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-            return FormalActionCall(name: "split", arguments: [try TarjanSplitter._nativeFormalValue1(___binder_4_1_16_0_4_0_1_0_s0_0), try TarjanSplitter._nativeFormalValue2(___binder_4_1_16_0_4_0_1_1_s0_1)])
+            case .split(graph: let _graph_0, nodes: let _nodes_1):
+            return FormalActionCall(name: "split", arguments: [try SwiftTLA._nativeFormalArgument(_graph_0, { value, out in
+                            try out.record(TarjanSplitter._nativeFormalRecord0) { ordinal0, out1 in
+                                switch ordinal0 {
+                                case 0:
+                                    try out1.integer(value.`count`)
+                                case 1:
+                                    try out1.sequence(value.`offsets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 2:
+                                    try out1.sequence(value.`targets`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                case 3:
+                                    try out1.sequence(value.`initial`, { value2, out2 in
+                                            try out2.integer(value2)
+                                        })
+                                default:
+                                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                                }
+                            }
+                        }), try SwiftTLA._nativeFormalArgument(_nodes_1, { value, out in
+                            try out.members(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
         case .takeRequest:
             return FormalActionCall(name: "takeRequest", arguments: [])
         case .startWalk:
@@ -1307,7 +1396,7 @@ struct TarjanSplitter {
     public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
         switch action {
         case .split:
-            ["__binder_4_1_16_0_4_0_1_0_s0", "__binder_4_1_16_0_4_0_1_1_s0"]
+            ["graph", "nodes"]
         case .takeRequest:
             []
         case .startWalk:
@@ -1335,8 +1424,8 @@ struct TarjanSplitter {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .split(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: let ___binder_4_1_16_0_4_0_1_1_s0_1):
-        return try Self._visitSuccessors0(from: self, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, resuming: _cursor, visit)
+            case .split(graph: let _graph_0, nodes: let _nodes_1):
+        return try Self._visitSuccessors0(from: self, _graph_0: _graph_0, _nodes_1: _nodes_1, resuming: _cursor, visit)
         case .takeRequest:
             return try Self._visitSuccessors1(from: self, resuming: _cursor, visit)
         case .startWalk:
@@ -1486,11 +1575,11 @@ struct TarjanSplitter {
     }
 
     public func describeEffects(arrivingAt snapshot: Self) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-        try snapshot._value__swiftTLA_effects_15.map(OutputRequests.describe)
+        try snapshot._outputs.map(OutputRequests.describe)
     }
 
     private static func _effectObservations(in snapshot: Self) -> [SwiftTLA.TransitionEffectObservation] {
-        snapshot._value__swiftTLA_effects_15
+        snapshot._outputs
     }
 
     public typealias Expect = SwiftTLA.PublicActionExpectation<Self, Action>
@@ -1599,7 +1688,7 @@ struct TarjanSplitter {
     }
 
     public static func _moves(from before: Self, to after: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._value__swiftTLA_effects_15.isEmpty)
+        before != after && (!Self._sameFields(before, after) || before._position != after._position || !after._outputs.isEmpty)
     }
 
     public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
@@ -1619,12 +1708,6 @@ struct TarjanSplitter {
     }
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
-
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
-    }
 
     public typealias SystemModel = TarjanSplitter
 
@@ -1650,7 +1733,7 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-        (Self._binding(_value: self, _value__swiftTLA_effects_15: [], _position: self._position), Self._effectObservations(in: self))
+        (Self._binding(_value: self, _position: self._position, _outputs: []), Self._effectObservations(in: self))
     }
 
     @_documentation(visibility: internal)
@@ -1679,7 +1762,7 @@ struct TarjanSplitter {
 
     @_documentation(visibility: internal)
     public func _systemStored(_ _model: Self) throws -> Self {
-        Self._binding(_value: _model, _value__swiftTLA_effects_15: [], _position: _model._swiftTLAPosition)
+        Self._binding(_value: _model, _position: _model._swiftTLAPosition, _outputs: [])
     }
 
     @_documentation(visibility: internal)
@@ -1838,35 +1921,7 @@ struct TarjanSplitter {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try TarjanSplitter._nativeFormalValue0(value.`offsets`)), .init("targets", try TarjanSplitter._nativeFormalValue0(value.`targets`)), .init("initial", try TarjanSplitter._nativeFormalValue0(value.`initial`))]))
-    }
-
-    private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            SwiftTLA._nativeFormalInt(element)
-        }
-    }
-
-    private static func _nativeFormalValue3(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                try TarjanSplitter._nativeFormalValue2(element)
-            })
-    }
-
-    private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-
-    private static func _nativeFormalVisit5<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
+    private static let _nativeFormalRecord0: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
 
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
@@ -1885,9 +1940,9 @@ struct TarjanSplitter {
 
     fileprivate static func _visitActionCandidates(model _model: TarjanSplitter, _ visit: (Action) throws -> Void) throws {
         do {
-            for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
-                    try visit(.split(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, nodes: ___binder_4_1_16_0_4_0_1_1_s0_1))
+            for _graph_0 in ([] as [StateGraph]) {
+                for _nodes_1 in ([] as [Set<Int>]) {
+                    try visit(.split(graph: _graph_0, nodes: _nodes_1))
                 }
             }
         }
@@ -1914,12 +1969,8 @@ struct TarjanSplitter {
 
     }
 
-    static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-
-    static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
-
     public enum StepInput: Sendable {
-        case split(graph: StateGraph, nodes: Set<SwiftTLA.TLAValue.IntegerLiteralType>)
+        case split(graph: StateGraph, nodes: Set<Int>)
 
     }
 
@@ -2262,17 +2313,6 @@ struct TarjanSplitter {
         self._swiftTLAState_groups = groups
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, asked _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, nodes _field2: @escaping (_Source) throws -> Set<Int>, index _field3: @escaping (_Source) throws -> [Int], lowlink _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], slot _field6: @escaping (_Source) throws -> [Int], reached _field7: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, base _field8: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, order _field9: @escaping (_Source) throws -> [Int], tried _field10: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, stack _field11: @escaping (_Source) throws -> [Int], height _field12: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, path _field13: @escaping (_Source) throws -> [Int], groups _field14: @escaping (_Source) throws -> [Set<Int>],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), graph: _field0(_snapshot), asked: _field1(_snapshot), nodes: _field2(_snapshot), index: _field3(_snapshot), lowlink: _field4(_snapshot), next: _field5(_snapshot), slot: _field6(_snapshot), reached: _field7(_snapshot), base: _field8(_snapshot), order: _field9(_snapshot), tried: _field10(_snapshot), stack: _field11(_snapshot), height: _field12(_snapshot), path: _field13(_snapshot), groups: _field14(_snapshot))
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot))
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2298,7 +2338,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("53d8b1dfcd2d47d85cea9117b24b36a4255b8ad940a047f85f79d3db80181e33", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c4fb22e4333ea59a917eb8b07d0d3c3292645fc5c760fdcf220691e9ed39b019", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     @_documentation(visibility: internal)

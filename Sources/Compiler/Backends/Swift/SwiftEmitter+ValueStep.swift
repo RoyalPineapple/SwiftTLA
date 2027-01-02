@@ -155,7 +155,7 @@ extension SwiftEmitter {
         var lifts: [String] = [], answers: [String] = []
         var operations: [(name: String, pattern: String, action: String)] = []
         for (api, method) in inputs {
-            let bindings = api.bindings.filter(\.isPublic)
+            let bindings = api.bindings
             let name = api.swiftIdentifier
             let authored = model.surface.authoredStruct
             let reaches = model.surface.memberActions.contains(method.name)
@@ -173,9 +173,8 @@ extension SwiftEmitter {
             let arguments = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
             let own = ".\(name)\(ValueStep.payload(arguments))"
             if !allInputs {
-                let fields = try bindings.map { binding in
-                    "\(binding.declarationPrefix)\(try swiftType(bindingType(binding.binder)))"
-                }
+                let types = try authoredParameterTypes(method.name, count: bindings.count)
+                let fields = zip(bindings, types).map { $0.declarationPrefix + $1 }
                 steps.requests.append("case \(name)\(ValueStep.payload(fields))")
                 lifts.append("case \(pattern): return \(own)")
             }

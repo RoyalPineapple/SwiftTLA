@@ -770,34 +770,34 @@ package struct LiveExecution {
                                 on _load: @autoclosure () throws -> LiveExecution,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .begin(inDomain: let _inDomain_2):
+        case .begin(inDomain: let _inDomain_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_begin_0(contains: _inDomain_2) else {
+            guard _model._swiftTLADomain_begin_0(contains: _inDomain_0) else {
                 _refusals?.record("inDomain is not one of its @In values")
                 return false
             }
             return true
-        case .prepare(count: let _count_4, previous: let _previous_6):
+        case .prepare(count: let _count_0, previous: let _previous_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_prepare_0(contains: _count_4) else {
+            guard _model._swiftTLADomain_prepare_0(contains: _count_0) else {
                 _refusals?.record("count is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_prepare_1(contains: _previous_6) else {
+            guard _model._swiftTLADomain_prepare_1(contains: _previous_1) else {
                 _refusals?.record("previous is not one of its @In values")
                 return false
             }
             return true
-        case .commit(position: let _position_8):
+        case .commit(position: let _position_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_commit_0(contains: _position_8) else {
+            guard _model._swiftTLADomain_commit_0(contains: _position_0) else {
                 _refusals?.record("position is not one of its @In values")
                 return false
             }
             return true
-        case .fail(cause: let _cause_10):
+        case .fail(cause: let _cause_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_fail_0(contains: _cause_10) else {
+            guard _model._swiftTLADomain_fail_0(contains: _cause_0) else {
                 _refusals?.record("cause is not one of its @In values")
                 return false
             }
@@ -809,8 +809,8 @@ package struct LiveExecution {
 
     fileprivate static func _visitActionCandidates(model _model: LiveExecution, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
-            for _inDomain_2 in _model._swiftTLADomain_begin_0() {
-                try visit(.begin(inDomain: _inDomain_2))
+            for _inDomain_0 in _model._swiftTLADomain_begin_0() {
+                try visit(.begin(inDomain: _inDomain_0))
             }
         }
 
@@ -819,16 +819,16 @@ package struct LiveExecution {
         }
 
         do {
-            for _count_4 in _model._swiftTLADomain_prepare_0() {
-                for _previous_6 in _model._swiftTLADomain_prepare_1() {
-                    try visit(.prepare(count: _count_4, previous: _previous_6))
+            for _count_0 in _model._swiftTLADomain_prepare_0() {
+                for _previous_1 in _model._swiftTLADomain_prepare_1() {
+                    try visit(.prepare(count: _count_0, previous: _previous_1))
                 }
             }
         }
 
         do {
-            for _position_8 in _model._swiftTLADomain_commit_0() {
-                try visit(.commit(position: _position_8))
+            for _position_0 in _model._swiftTLADomain_commit_0() {
+                try visit(.commit(position: _position_0))
             }
         }
 
@@ -837,8 +837,8 @@ package struct LiveExecution {
         }
 
         do {
-            for _cause_10 in _model._swiftTLADomain_fail_0() {
-                try visit(.fail(cause: _cause_10))
+            for _cause_0 in _model._swiftTLADomain_fail_0() {
+                try visit(.fail(cause: _cause_0))
             }
         }
 
@@ -866,18 +866,30 @@ package struct LiveExecution {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .begin(inDomain: let _inDomain_2):
-            return FormalActionCall(name: "begin", arguments: [SwiftTLA.TLAValue.bool(_inDomain_2)])
+        case .begin(inDomain: let _inDomain_0):
+            return FormalActionCall(name: "begin", arguments: [try SwiftTLA._nativeFormalArgument(_inDomain_0, { value, out in
+                            try out.boolean(value)
+                        })])
         case .commitInput:
             return FormalActionCall(name: "commitInput", arguments: [])
-        case .prepare(count: let _count_4, previous: let _previous_6):
-            return FormalActionCall(name: "prepare", arguments: [SwiftTLA._nativeFormalInt(_count_4), try LiveExecution._nativeFormalValue0(_previous_6)])
-        case .commit(position: let _position_8):
-            return FormalActionCall(name: "commit", arguments: [SwiftTLA._nativeFormalInt(_position_8)])
+        case .prepare(count: let _count_0, previous: let _previous_1):
+            return FormalActionCall(name: "prepare", arguments: [try SwiftTLA._nativeFormalArgument(_count_0, { value, out in
+                            try out.integer(value)
+                        }), try SwiftTLA._nativeFormalArgument(_previous_1, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
+        case .commit(position: let _position_0):
+            return FormalActionCall(name: "commit", arguments: [try SwiftTLA._nativeFormalArgument(_position_0, { value, out in
+                            try out.integer(value)
+                        })])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
-        case .fail(cause: let _cause_10):
-            return FormalActionCall(name: "fail", arguments: [try LiveExecution._nativeFormalValue1(_cause_10)])
+        case .fail(cause: let _cause_0):
+            return FormalActionCall(name: "fail", arguments: [try SwiftTLA._nativeFormalArgument(_cause_0, { value, out in
+                            try out.projected(value.tlaValue)
+                        })])
         }
     }
 
@@ -913,7 +925,6 @@ package struct LiveExecution {
         repeat {
             _choices.begin()
             let configuration = _configuration
-
             guard let _members = try _select(_choices) else {
                 continue
             }
@@ -976,29 +987,6 @@ package struct LiveExecution {
         return _fairness.sorted {
             $0.name < $1.name
         }
-    }
-
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: Failure) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`actor`:
-                return SwiftTLA._nativeFormalString("actor")
-            case .`drain`:
-                return SwiftTLA._nativeFormalString("drain")
-            case .`invalidReply`:
-                return SwiftTLA._nativeFormalString("invalidReply")
-            case .`none`:
-                return SwiftTLA._nativeFormalString("none")
-            case .`session`:
-                return SwiftTLA._nativeFormalString("session")
-            }
-        }()
     }
 
     private enum _EnabledStep: Sendable {
@@ -1067,13 +1055,13 @@ package struct LiveExecution {
 
     public struct OwnedState {
         public let `phase`: Phase
-        public let `prepared`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `prepared`: Swift.Bool
         public let `inputCommitted`: Bool
         public let `committed`: Int
         public let `failure`: Failure
         public let `everStopped`: Bool
         public let `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState
-        public init(`phase`: Phase, `prepared`: SwiftTLA.TLAValue.BooleanLiteralType, `inputCommitted`: Bool, `committed`: Int, `failure`: Failure, `everStopped`: Bool, `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState) {
+        public init(`phase`: Phase, `prepared`: Swift.Bool, `inputCommitted`: Bool, `committed`: Int, `failure`: Failure, `everStopped`: Bool, `scheduler`: SwiftTLA._CheckedSubject<Scheduler>._OwnedState) {
             self.`phase` = `phase`
             self.`prepared` = `prepared`
             self.`inputCommitted` = `inputCommitted`
@@ -1790,7 +1778,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("8f38ae766e5bed9df805f0728127be6bc090f2630fcdda8fc33908cdfd90007b", _build, [Scheduler.self])
+        return ("9ce601a5535dd9b3b1c0c424846832c5477866ff61c6742d70bb9dec38a08757", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

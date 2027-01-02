@@ -149,16 +149,15 @@ struct TransitionPlacementTests {
         @main struct Client {
             static func main() throws {
                 precondition(Set(PlacementModel.formalPropertyNames.values) == ["Safe"])
-                let pc = TLAStateProjection.Token(validating: "pc")!
+                let pc = TLAStateProjection.Token(validating: "position")!
                 let stack = TLAStateProjection.Token(validating: "stack")!
-                let callerFrame: TLAValue = .tuple([.record(["procedure": .string("Record"), "pc": .string("Finish")])])
                 var machine = try PlacementModel(configuredWith: .init())
                 let initial = try machine.formalProjection(of: machine.snapshot)
-                precondition(initial.value(for: pc) == .string("Enter") && initial.value(for: stack) == .tuple([]))
+                // Procedure frames are not state: the position alone says where the process is.
+                precondition(initial.value(for: pc) == .string("Enter") && initial.value(for: stack) == nil)
 
-                let expected: [(name: String, position: String, value: Int, stack: TLAValue)] = [
-                    ("Enter", "Bump", 0, callerFrame), ("Bump", "Finish", 1, .tuple([])),
-                    ("Finish", "Done", 1, .tuple([])), ("Terminating", "Done", 1, .tuple([]))
+                let expected: [(name: String, position: String, value: Int)] = [
+                    ("Enter", "Bump", 0), ("Bump", "Finish", 1), ("Finish", "Done", 1), ("Terminating", "Done", 1)
                 ]
                 var names: [String] = []
                 for step in expected {
@@ -173,7 +172,7 @@ struct TransitionPlacementTests {
                     precondition(successors.map(\.snapshot) == [machine.snapshot])
                     let state = try machine.formalProjection(of: machine.snapshot)
                     precondition(machine.value == step.value)
-                    precondition(state.value(for: pc) == .string(step.position) && state.value(for: stack) == step.stack)
+                    precondition(state.value(for: pc) == .string(step.position) && state.value(for: stack) == nil)
                     if step.name == "Terminating" { precondition(machine.snapshot == before) }
                     names.append(call.name)
                 }

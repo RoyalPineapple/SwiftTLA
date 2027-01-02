@@ -1,7 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 
-/// The standard library and declarations from the checked target. These supply the formal modules a model
+/// The standard library and declarations from the checked target. These supply the libraries a model
 /// imports by Swift name, and the shared declarations (`@TLAShared`) its types may name.
 package struct LinkedDeclarations: Sendable {
     private struct SharedSource: Sendable {
@@ -9,21 +9,15 @@ package struct LinkedDeclarations: Sendable {
         let text: String
     }
 
-    package enum FormalModule: Sendable {
-        case declaration(TLASpec)
-        case ambiguous([String])
-    }
-
-    package let modules: [String: FormalModule]
     package enum LibrarySource: Sendable {
-        case declaration(String, formalModule: TLASpec?)
+        case declaration(String)
         case ambiguous([String])
     }
 
     package let librarySources: [String: LibrarySource]
 
-    /// The gate uses folded imports. The formal parser and identity walk use
-    /// the same target's original declarations, even on a bootstrap build.
+    /// The checked target's own declarations. The gate reads `imports`, folded for it. The shared-type
+    /// lookup and the generated identity read `byName`, the original declarations, even on a bootstrap build.
     package struct Target: Sendable {
         package enum Declaration: Sendable {
             case value(DeclSyntax)
@@ -36,44 +30,30 @@ package struct LinkedDeclarations: Sendable {
 
     package let target: Target?
 
-    /// The declaration gate sees the same unambiguous authored libraries as the model parser.
+    /// The unambiguous authored libraries, as the gate reads them.
     /// The linked text omits its marker, just like TLAStandardLibrary.authoredLibraries.
     package var gateSourceTexts: [String] {
         librarySources.keys.sorted().compactMap { name in
-            guard case .declaration(let body, nil)? = librarySources[name] else { return nil }
+            guard case .declaration(let body)? = librarySources[name] else { return nil }
             return "@TLALibrary " + body
         }
     }
 
     package init(_ linked: [any TLALinked.Type], target: Target? = nil) {
-        var modules: [String: [ObjectIdentifier: (type: any TLALinked.Type, module: TLASpec)]] = [:]
         var libraries: [String: [ObjectIdentifier: SharedSource]] = [:]
         self.target = target
         for entry in linked where target?.byName[entry.tlaSwiftName] == nil {
-            let name = entry.tlaSwiftName
-            let identity = ObjectIdentifier(entry)
-            switch entry.tlaLinkage {
-            case .formalModule(let module):
-                modules[name, default: [:]][identity] = (entry, module)
-            case .librarySource(let source):
-                libraries[name, default: [:]][identity] = SharedSource(type: entry, text: source)
-            }
-        }
-        self.modules = modules.mapValues { candidates in
-            if candidates.count == 1, let declaration = candidates.values.first {
-                return .declaration(declaration.module)
-            }
-            return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
+            libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] = SharedSource(type: entry, text: entry.tlaSource)
         }
         var sources: [String: LibrarySource] = libraries.mapValues { candidates in
             if candidates.count == 1, let declaration = candidates.values.first {
-                return .declaration(declaration.text, formalModule: (declaration.type as? any TLAFormalLibrary.Type)?.module)
+                return .declaration(declaration.text)
             }
             return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
         }
         for (name, declaration) in target?.byName ?? [:] {
             if case .library(let library) = declaration {
-                sources[name] = .declaration(library.trimmedDescription, formalModule: nil)
+                sources[name] = .declaration(library.trimmedDescription)
             }
         }
         self.librarySources = sources

@@ -301,9 +301,9 @@ struct RetainedClaims {
     }
 
     public enum StepInput: Swift.Hashable, Sendable {
-        case answerTransition(allowed: SwiftTLA.TLAValue.BooleanLiteralType)
-        case answerCondition(holds: SwiftTLA.TLAValue.BooleanLiteralType)
-        case answerBehavior(exists: SwiftTLA.TLAValue.BooleanLiteralType)
+        case answerTransition(allowed: Bool)
+        case answerCondition(holds: Bool)
+        case answerBehavior(exists: Bool)
         fileprivate var _ownerAction: Action {
         switch self {
         case .answerTransition(let _v0):
@@ -486,20 +486,20 @@ struct RetainedClaims {
                                 on _load: @autoclosure () throws -> RetainedClaims,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .answerTransition(allowed: let _allowed_8):
-            guard RetainedClaims._domain_answerTransition_0.contains(_allowed_8) else {
+        case .answerTransition(allowed: let _allowed_0):
+            guard RetainedClaims._domain_answerTransition_0.contains(_allowed_0) else {
                 _refusals?.record("allowed is not one of its @In values")
                 return false
             }
             return true
-        case .answerCondition(holds: let _holds_9):
-            guard RetainedClaims._domain_answerCondition_0.contains(_holds_9) else {
+        case .answerCondition(holds: let _holds_0):
+            guard RetainedClaims._domain_answerCondition_0.contains(_holds_0) else {
                 _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
-        case .answerBehavior(exists: let _exists_10):
-            guard RetainedClaims._domain_answerBehavior_0.contains(_exists_10) else {
+        case .answerBehavior(exists: let _exists_0):
+            guard RetainedClaims._domain_answerBehavior_0.contains(_exists_0) else {
                 _refusals?.record("exists is not one of its @In values")
                 return false
             }
@@ -509,20 +509,20 @@ struct RetainedClaims {
 
     fileprivate static func _visitActionCandidates(model _model: RetainedClaims, pools _pools: SwiftTLA.MemberIDPools, _ visit: (StepInput) throws -> Void) throws {
         do {
-            for _allowed_8 in RetainedClaims._domain_answerTransition_0 {
-                try visit(.answerTransition(allowed: _allowed_8))
+            for _allowed_0 in RetainedClaims._domain_answerTransition_0 {
+                try visit(.answerTransition(allowed: _allowed_0))
             }
         }
 
         do {
-            for _holds_9 in RetainedClaims._domain_answerCondition_0 {
-                try visit(.answerCondition(holds: _holds_9))
+            for _holds_0 in RetainedClaims._domain_answerCondition_0 {
+                try visit(.answerCondition(holds: _holds_0))
             }
         }
 
         do {
-            for _exists_10 in RetainedClaims._domain_answerBehavior_0 {
-                try visit(.answerBehavior(exists: _exists_10))
+            for _exists_0 in RetainedClaims._domain_answerBehavior_0 {
+                try visit(.answerBehavior(exists: _exists_0))
             }
         }
 
@@ -546,12 +546,18 @@ struct RetainedClaims {
 
     fileprivate static func _formalCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
         switch action {
-        case .answerTransition(allowed: let _allowed_8):
-            return FormalActionCall(name: "answerTransition", arguments: [SwiftTLA.TLAValue.bool(_allowed_8)])
-        case .answerCondition(holds: let _holds_9):
-            return FormalActionCall(name: "answerCondition", arguments: [SwiftTLA.TLAValue.bool(_holds_9)])
-        case .answerBehavior(exists: let _exists_10):
-            return FormalActionCall(name: "answerBehavior", arguments: [SwiftTLA.TLAValue.bool(_exists_10)])
+        case .answerTransition(allowed: let _allowed_0):
+            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_0, { value, out in
+                            try out.boolean(value)
+                        })])
+        case .answerCondition(holds: let _holds_0):
+            return FormalActionCall(name: "answerCondition", arguments: [try SwiftTLA._nativeFormalArgument(_holds_0, { value, out in
+                            try out.boolean(value)
+                        })])
+        case .answerBehavior(exists: let _exists_0):
+            return FormalActionCall(name: "answerBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_0, { value, out in
+                            try out.boolean(value)
+                        })])
         case .advance:
             return FormalActionCall(name: "advance", arguments: [])
         }
@@ -585,14 +591,13 @@ struct RetainedClaims {
         repeat {
             _choices.begin()
             let configuration = _configuration
-
             guard let _members = try _select(_choices) else {
                 continue
             }
             let _model = RetainedClaims(_swiftTLAMembers: _members, initialAllowed: configuration.`initialAllowed`, offsets: configuration.`offsets`, targets: configuration.`targets`, redirects: configuration.`redirects`, projections: configuration.`projections`, fairnessCount: configuration.`fairnessCount`, scope: configuration.`scope`, fairnessUnavailable: configuration.`fairnessUnavailable`)
-            let _value__swiftTLA_effects_1: [SwiftTLA.TransitionEffectObservation] = []
+            let _outputs: [SwiftTLA.TransitionEffectObservation] = []
             var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_1
+            _root._swiftTLAArriving = _outputs
             result.append(_root)
 
         } while _choices.advance()
@@ -637,12 +642,6 @@ struct RetainedClaims {
             $0
         }
         return result
-    }
-
-    struct Tuple0: Hashable, Sendable {
-
-        init() {
-        }
     }
 
     @_documentation(visibility: internal)
@@ -723,11 +722,11 @@ struct RetainedClaims {
         }
     }
 
-    static let _domain_answerBehavior_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerBehavior_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
-    static let _domain_answerCondition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerCondition_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
-    static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerTransition_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
     private enum _EnabledStep: Sendable {
         case action(Action)
@@ -820,9 +819,9 @@ struct RetainedClaims {
     public typealias Actor = SwiftTLA.MachineActor<SwiftTLA.SystemSnapshot<_SwiftTLASystem>>
 
     public struct OwnedState {
-        public let `published`: SwiftTLA.TLAValue.BooleanLiteralType
+        public let `published`: Swift.Bool
         public let `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState
-        public init(`published`: SwiftTLA.TLAValue.BooleanLiteralType, `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState) {
+        public init(`published`: Swift.Bool, `review`: SwiftTLA._CheckedSubject<ProjectionReview>._OwnedState) {
             self.`published` = `published`
             self.`review` = `review`
         }
@@ -1407,7 +1406,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("66ecef58472635cffb51b6b77bc499e85f4ea759cd5715da35e108aa085c94c5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("79fa549d47f2859875166790042d4ed9a74e5bbd4462f2ea8c9c886a8062d4cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

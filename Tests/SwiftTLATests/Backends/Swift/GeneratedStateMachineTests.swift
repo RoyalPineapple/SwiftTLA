@@ -162,7 +162,7 @@ struct GeneratedStateMachineTests {
         #expect(machine.pc == 1)
         let projection = try machine.formalProjection(of: machine.snapshot)
         let user = try #require(TLAStateProjection.Token(validating: "pc"))
-        let control = try #require(TLAStateProjection.Token(validating: "pc_1"))
+        let control = try #require(TLAStateProjection.Token(validating: "position"))
         #expect(projection.entries.count == 2)
         #expect(projection.value(for: user) == .int(1))
         #expect(projection.value(for: control) == .string("tick"))

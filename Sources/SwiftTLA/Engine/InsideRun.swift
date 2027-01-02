@@ -367,7 +367,7 @@ package struct InsideRun {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "dca7be809b0fda58e1544373441df15728fab24ab191aa3b621f1ec9470902f4"
+        "596593327fc8bc752da344a76faca4192e184e3175b64bcc84dc67c6e1bcbd9d"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -467,25 +467,52 @@ package struct InsideRun {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "dca7be809b0fda58e1544373441df15728fab24ab191aa3b621f1ec9470902f4"
+        "596593327fc8bc752da344a76faca4192e184e3175b64bcc84dc67c6e1bcbd9d"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, value: try InsideRun._nativeFormalValue0(state.decision)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "steps")!, value: SwiftTLA._nativeFormalInt(state.steps)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "origin")!, value: SwiftTLA._nativeFormalInt(state.origin)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "root")!, value: SwiftTLA._nativeFormalInt(state.root)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "current")!, value: SwiftTLA._nativeFormalInt(state.current)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, value: try InsideRun._nativeFormalValue1(state.cursor)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try InsideRun._nativeFormalValue1(state.parent)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: try InsideRun._nativeFormalValue2(state.finished)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "length")!, value: try InsideRun._nativeFormalValue1(state.length))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, state.decision, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "steps")!, state.steps, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "origin")!, state.origin, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "root")!, state.root, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "current")!, state.current, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, state.cursor, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, state.parent, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, state.finished, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "length")!, state.length, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -508,10 +535,10 @@ package struct InsideRun {
         self._swiftTLAPosition
     }
 
-    typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
+    typealias _Carried = (identity: (), stored_position: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        (identity: (), stored_pc: _position.rawValue)
+        (identity: (), stored_position: _position.rawValue)
     }
 
     private static func _binding(_value: Self, _position: InsideRun.Position) -> Self {
@@ -522,7 +549,6 @@ package struct InsideRun {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.decision == rhs.decision else {
             return false
         }
@@ -550,14 +576,13 @@ package struct InsideRun {
         guard lhs.length == rhs.length else {
             return false
         }
-        guard (lhs.`_position` == rhs.`_position`) else {
+        guard lhs.`_position` == rhs.`_position` else {
             return false
         }
         return true
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.decision)
         hasher.combine(self.steps)
         hasher.combine(self.origin)
@@ -576,7 +601,7 @@ package struct InsideRun {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
         return _position
-                })(carried.stored_pc))
+                })(carried.stored_position))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -656,7 +681,7 @@ package struct InsideRun {
         return true
     }
 
-    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "steps")!, SwiftTLA._nativeFormalProjectionToken(validating: "origin")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, SwiftTLA._nativeFormalProjectionToken(validating: "length")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+    private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "steps")!, SwiftTLA._nativeFormalProjectionToken(validating: "origin")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, SwiftTLA._nativeFormalProjectionToken(validating: "length")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!]
 
     public func formalProjection(of snapshot: Self) throws -> SwiftTLA.TLAStateProjection {
         var sink = SwiftTLA._NativeProjectionCollector()
@@ -740,7 +765,9 @@ package struct InsideRun {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model._position
-            }, InsideRun._nativeFormalVisit3)
+            }, { position, out in
+                try out.string(position.rawValue)
+            })
         if visitor.finished {
             return
         }
@@ -808,11 +835,7 @@ package struct InsideRun {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _position: InsideRun.Position = try SwiftTLA._checkedInitialValue(at: 9, projectingBefore: {
-                    try SwiftTLA._nativeFormalProjection([])
-                }) {
-                InsideRun.Position.`advance`
-            }
+            let _position: InsideRun.Position = InsideRun.Position.`advance`
             SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
@@ -855,28 +878,28 @@ package struct InsideRun {
         guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Decision.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Int.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Int.self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Int.self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: Int.self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: [Int].self) else {
             return nil
         }
-        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [Int].self) else {
             return nil
         }
-        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [SwiftTLA.TLAValue.BooleanLiteralType].self) else {
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: [Bool].self) else {
             return nil
         }
-        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [Int].self) else {
             return nil
         }
         let _initial = try Self(validating: Self(_swiftTLAFields: (), decision: _decoded0, steps: _decoded1, origin: _decoded2, root: _decoded3, current: _decoded4, cursor: _decoded5, parent: _decoded6, finished: _decoded7, length: _decoded8, configuration: configuration), configuredWith: configuration)
@@ -1407,41 +1430,6 @@ package struct InsideRun {
         return false
     }
 
-    private static func _nativeFormalValue0(_ value: Decision) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`cycle`:
-                return SwiftTLA._nativeFormalString("cycle")
-            case .`longest`:
-                return SwiftTLA._nativeFormalString("longest")
-            case .`noBound`:
-                return SwiftTLA._nativeFormalString("noBound")
-            case .`pastGuard`:
-                return SwiftTLA._nativeFormalString("pastGuard")
-            case .`working`:
-                return SwiftTLA._nativeFormalString("working")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue2(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalVisit3<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
-        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
-        try out.string(value.rawValue)
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1680,17 +1668,6 @@ package struct InsideRun {
         self.leavesScope = configuration.leavesScope
     }
 
-    static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Self._Carried, count _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], keeping _field3: (()) throws -> [Bool], limit _field4: (()) throws -> Int, leavesScope _field5: (()) throws -> Bool, decision _field6: @escaping (_Source) throws -> Decision, steps _field7: @escaping (_Source) throws -> Int, origin _field8: @escaping (_Source) throws -> Int, root _field9: @escaping (_Source) throws -> Int, current _field10: @escaping (_Source) throws -> Int, cursor _field11: @escaping (_Source) throws -> [Int], parent _field12: @escaping (_Source) throws -> [Int], finished _field13: @escaping (_Source) throws -> [Bool], length _field14: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(count: _field0(()), offsets: _field1(()), targets: _field2(()), keeping: _field3(()), limit: _field4(()), leavesScope: _field5(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), decision: _field6(_snapshot), steps: _field7(_snapshot), origin: _field8(_snapshot), root: _field9(_snapshot), current: _field10(_snapshot), cursor: _field11(_snapshot), parent: _field12(_snapshot), finished: _field13(_snapshot), length: _field14(_snapshot), configuration: _configuration)
-            return try Self._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1714,7 +1691,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("e806818e0c1063e91308b1c7d4a47121b12a4fdc81b57ddf2851ec71de1bd56a", _build, [])
+        return ("76c569496bebdb661490c86a72d1f31ca8c42ebec4e18107cce03e132d71520d", _build, [])
     }
 
     @_documentation(visibility: internal)

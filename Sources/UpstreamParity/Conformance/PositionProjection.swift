@@ -19,7 +19,6 @@ package struct PositionProjection: Sendable, Equatable {
         let family: Bool
         /// A family's members: the domain of its counter in the generated machine's first state.
         let members: Set<TLAValue>?
-        let procedure: ProcedureProjection?
         let slots: [String: ProcessSlot]
         fileprivate let positions: [String: String]
     }
@@ -67,11 +66,9 @@ package struct PositionProjection: Sendable, Equatable {
         }
         processes = try roots.indices.map { index in
             let process = roots[index]
-            let procedure = several ? nil : try ProcedureProjection(process: process, controls: controls, start: start)
-            let counters = several ? controls.intersection([exported[index]])
-                : controls.subtracting(procedure.map { Set($0.idle.keys) } ?? [])
+            let counters = several ? controls.intersection([exported[index]]) : controls
             guard counters.count <= 1 else { throw failure }
-            return try Process(process, exported: exported[index], native: counters.first, procedure: procedure,
+            return try Process(process, exported: exported[index], native: counters.first,
                 slots: saved[index], names: names, start: start, failure: failure)
         }
     }
@@ -150,14 +147,13 @@ extension PositionProjection {
 }
 
 extension PositionProjection.Process {
-    fileprivate init(_ process: CheckedModel.Process, exported: String, native: String?, procedure: ProcedureProjection?,
+    fileprivate init(_ process: CheckedModel.Process, exported: String, native: String?,
                      slots: [String: ProcessSlot], names: ExportedNames, start: TLAStateProjection,
                      failure: EvidenceFormatError) throws {
         guard let end = process.positions.cases.last else { throw failure }
         name = process.name.tla ?? process.name.swift
         self.exported = exported
         self.native = native
-        self.procedure = procedure
         self.slots = slots
         family = process.family != nil
         let steps = process.positions.cases.dropLast().map(\.text)
@@ -210,15 +206,6 @@ extension PositionProjection.Process {
                 guard case .function(let entries) = value else { throw failure }
                 return .function(try entries.mapValues(one))
             }
-            if let procedure {
-                for field in procedure.idle.keys {
-                    let expected = try map { label in
-                        guard let saved = procedure.values(at: label)[field] else { throw failure }
-                        return saved
-                    }
-                    guard state.removeValue(forKey: field) == expected else { throw failure }
-                }
-            }
             state[exported] = try map { label in
                 guard let match = positions.first(where: { $0.value == label }) else { throw failure }
                 return .string(match.key)
@@ -245,15 +232,6 @@ extension PositionProjection.Process {
             if let sequence = raw as? [Any] { return try sequence.map { try transform(map($0)) } }
             if let keyed = raw as? [String: Any] { return try keyed.mapValues { try transform(map($0)) } }
             throw TLCTraceError.invalidState(index)
-        }
-        if let procedure {
-            for field in procedure.idle.keys {
-                guard result[field] == nil else { throw TLCTraceError.invalidState(index) }
-                result[field] = try project { label in
-                    guard let value = try procedure.trace(at: label)[field] else { throw TLCTraceError.invalidState(index) }
-                    return value
-                }
-            }
         }
         let mapped = try project { $0 }
         if let native {

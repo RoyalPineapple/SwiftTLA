@@ -572,7 +572,7 @@ package struct AdmissionPolicy {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
+        "06e2320a56193e7f7338350d4048815761b4dda70a9fa31e3df0be829515e862"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -715,25 +715,46 @@ package struct AdmissionPolicy {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "4a588ff3e0009eab351037b297c95939621ea0e3f56dd984b24e373cfcb87f92"
+        "06e2320a56193e7f7338350d4048815761b4dda70a9fa31e3df0be829515e862"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "viewFirst")!, value: SwiftTLA.TLAValue.bool(state.viewFirst)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "checkInitial")!, value: SwiftTLA.TLAValue.bool(state.checkInitial)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "beforeIdentity")!, value: try AdmissionPolicy._nativeFormalValue0(state.beforeIdentity)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "afterIdentity")!, value: try AdmissionPolicy._nativeFormalValue1(state.afterIdentity)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "claims")!, value: try AdmissionPolicy._nativeFormalValue3(state.claims)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finding")!, value: try AdmissionPolicy._nativeFormalValue4(state.finding)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "sampled")!, value: try AdmissionPolicy._nativeFormalValue5(state.sampled)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fingerprint")!, value: SwiftTLA.TLAValue.bool(state.fingerprint)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "viewFirst")!, state.viewFirst, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "checkInitial")!, state.checkInitial, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "beforeIdentity")!, state.beforeIdentity, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "afterIdentity")!, state.afterIdentity, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "claims")!, state.claims, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.projected(value1.tlaValue)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "finding")!, state.finding, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "sampled")!, state.sampled, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "fingerprint")!, state.fingerprint, { value, out in
+                try out.boolean(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, state.finished, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -753,7 +774,6 @@ package struct AdmissionPolicy {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.viewFirst == rhs.viewFirst else {
             return false
         }
@@ -785,7 +805,6 @@ package struct AdmissionPolicy {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.viewFirst)
         hasher.combine(self.checkInitial)
         hasher.combine(self.beforeIdentity)
@@ -1089,10 +1108,10 @@ package struct AdmissionPolicy {
         guard _saved.entries.count == 9 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Bool.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Bool.self) else {
             return nil
         }
         guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: BeforeIdentity.self) else {
@@ -1110,10 +1129,10 @@ package struct AdmissionPolicy {
         guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: Sampled.self) else {
             return nil
         }
-        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: Bool.self) else {
             return nil
         }
-        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: Bool.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), viewFirst: _decoded0, checkInitial: _decoded1, beforeIdentity: _decoded2, afterIdentity: _decoded3, claims: _decoded4, finding: _decoded5, sampled: _decoded6, fingerprint: _decoded7, finished: _decoded8, configuration: configuration), configuredWith: configuration)
@@ -1517,77 +1536,6 @@ package struct AdmissionPolicy {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: BeforeIdentity) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`actionBoundary`:
-                return SwiftTLA._nativeFormalString("actionBoundary")
-            case .`lookup`:
-                return SwiftTLA._nativeFormalString("lookup")
-            case .`stateConstraint`:
-                return SwiftTLA._nativeFormalString("stateConstraint")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue1(_ value: AfterIdentity) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`inspect`:
-                return SwiftTLA._nativeFormalString("inspect")
-            case .`probeAndRetain`:
-                return SwiftTLA._nativeFormalString("probeAndRetain")
-            case .`retain`:
-                return SwiftTLA._nativeFormalString("retain")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue2(_ value: Claim) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`invariant`:
-                return SwiftTLA._nativeFormalString("invariant")
-            case .`reachability`:
-                return SwiftTLA._nativeFormalString("reachability")
-            case .`temporal`:
-                return SwiftTLA._nativeFormalString("temporal")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue3(_ value: [Claim]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                try AdmissionPolicy._nativeFormalValue2(element)
-            })
-    }
-
-    private static func _nativeFormalValue4(_ value: Finding) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`keepGoing`:
-                return SwiftTLA._nativeFormalString("keepGoing")
-            case .`reachability`:
-                return SwiftTLA._nativeFormalString("reachability")
-            case .`violation`:
-                return SwiftTLA._nativeFormalString("violation")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue5(_ value: Sampled) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`actionBoundary`:
-                return SwiftTLA._nativeFormalString("actionBoundary")
-            case .`stateConstraint`:
-                return SwiftTLA._nativeFormalString("stateConstraint")
-            case .`violation`:
-                return SwiftTLA._nativeFormalString("violation")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1937,17 +1885,6 @@ package struct AdmissionPolicy {
         self.requestedExact = configuration.requestedExact
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, usesView _field0: (()) throws -> Bool, actionPermitted _field1: (()) throws -> Bool, stateAdmitted _field2: (()) throws -> Bool, knownIdentity _field3: (()) throws -> Bool, redirected _field4: (()) throws -> Bool, failed _field5: (()) throws -> Bool, reached _field6: (()) throws -> Bool, stopOnViolation _field7: (()) throws -> Bool, stopOnReachability _field8: (()) throws -> Bool, generated _field9: (()) throws -> Bool, word64 _field10: (()) throws -> Bool, requestedExact _field11: (()) throws -> Bool, viewFirst _field12: @escaping (_Source) throws -> Bool, checkInitial _field13: @escaping (_Source) throws -> Bool, beforeIdentity _field14: @escaping (_Source) throws -> BeforeIdentity, afterIdentity _field15: @escaping (_Source) throws -> AfterIdentity, claims _field16: @escaping (_Source) throws -> [Claim], finding _field17: @escaping (_Source) throws -> Finding, sampled _field18: @escaping (_Source) throws -> Sampled, fingerprint _field19: @escaping (_Source) throws -> Bool, finished _field20: @escaping (_Source) throws -> Bool,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(usesView: _field0(()), actionPermitted: _field1(()), stateAdmitted: _field2(()), knownIdentity: _field3(()), redirected: _field4(()), failed: _field5(()), reached: _field6(()), stopOnViolation: _field7(()), stopOnReachability: _field8(()), generated: _field9(()), word64: _field10(()), requestedExact: _field11(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), viewFirst: _field12(_snapshot), checkInitial: _field13(_snapshot), beforeIdentity: _field14(_snapshot), afterIdentity: _field15(_snapshot), claims: _field16(_snapshot), finding: _field17(_snapshot), sampled: _field18(_snapshot), fingerprint: _field19(_snapshot), finished: _field20(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1971,7 +1908,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("e0c96016590fd657b77d68a8597dedfe297e35071f472e2fc97d44e7a5998dcc", _build, [])
+        return ("7a058312951014a738b3cfe03a13595c17773123472248dec748599d2046483e", _build, [])
     }
 
     @_documentation(visibility: internal)

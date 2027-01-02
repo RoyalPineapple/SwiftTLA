@@ -134,7 +134,7 @@ import UpstreamParity
         let machine = try CheckedExecutionOverflow(configuredWith: .init())
         #expect(try machine.formalCall(for: .advance) == FormalActionCall(name: "advance", arguments: []))
         let initial = try machine.formalProjection(of: machine.snapshot)
-        let control = try #require(TLAStateProjection.Token(validating: "pc"))
+        let control = try #require(TLAStateProjection.Token(validating: "position"))
         let countToken = try #require(TLAStateProjection.Token(validating: "count"))
         #expect(initial.entries.count == 2)
         #expect(initial.value(for: control) == .string("advance"))
@@ -154,7 +154,7 @@ import UpstreamParity
         let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == 4)
-        let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
+        let controlToken = try #require(TLAStateProjection.Token(validating: "position"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
         let overflow = try CheckedTurn(machine: CheckedSubtractionOverflow.self, in: fixture)
@@ -171,7 +171,7 @@ import UpstreamParity
         let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == 6)
-        let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
+        let controlToken = try #require(TLAStateProjection.Token(validating: "position"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
         let turn = try CheckedTurn(machine: CheckedMultiplicationOverflow.self, in: "CheckedMultiplicationFixtures.swift")
@@ -185,7 +185,7 @@ import UpstreamParity
         let transitionBefore = successful
         try successful.step(.advance)
         #expect(transitionBefore.count == 3 && successful.count == -2)
-        let controlToken = try #require(TLAStateProjection.Token(validating: "pc"))
+        let controlToken = try #require(TLAStateProjection.Token(validating: "position"))
         #expect(try successful.formalProjection(of: successful.snapshot).value(for: controlToken) == .string("Done"))
 
         let turn = try CheckedTurn(machine: CheckedNestedNegation.self, in: fixture)

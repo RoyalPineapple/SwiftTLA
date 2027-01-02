@@ -665,7 +665,7 @@ package struct ProjectionReview {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "67a270d86f7d53df28fedcfade1ed5fb68769d1ac46bd764140da77b5a218e90"
+        "0da09b84632e2fdec087db9c22d7a23aaa8cd77a63707100a31d416e1045d3fb"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -852,28 +852,53 @@ package struct ProjectionReview {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "67a270d86f7d53df28fedcfade1ed5fb68769d1ac46bd764140da77b5a218e90"
+        "0da09b84632e2fdec087db9c22d7a23aaa8cd77a63707100a31d416e1045d3fb"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ProjectionReview._nativeFormalValue0(state.phase)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, value: try ProjectionReview._nativeFormalValue1(state.verdict)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, value: SwiftTLA._nativeFormalInt(state.initial)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "source")!, value: SwiftTLA._nativeFormalInt(state.source)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, value: SwiftTLA._nativeFormalInt(state.edge)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "condition")!, value: SwiftTLA._nativeFormalInt(state.condition)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "approvedEdges")!, value: SwiftTLA._nativeFormalInt(state.approvedEdges)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "approvedConditions")!, value: SwiftTLA._nativeFormalInt(state.approvedConditions)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "approvedProbes")!, value: SwiftTLA._nativeFormalInt(state.approvedProbes)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejectedEdge")!, value: SwiftTLA._nativeFormalInt(state.rejectedEdge)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rejectedCondition")!, value: SwiftTLA._nativeFormalInt(state.rejectedCondition)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "behaviorAnswer")!, value: SwiftTLA._nativeFormalInt(state.behaviorAnswer))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, state.phase, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, state.verdict, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, state.initial, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "source")!, state.source, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, state.edge, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "condition")!, state.condition, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "approvedEdges")!, state.approvedEdges, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "approvedConditions")!, state.approvedConditions, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "approvedProbes")!, state.approvedProbes, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "rejectedEdge")!, state.rejectedEdge, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "rejectedCondition")!, state.rejectedCondition, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "behaviorAnswer")!, state.behaviorAnswer, { value, out in
+                try out.integer(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -893,7 +918,6 @@ package struct ProjectionReview {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.phase == rhs.phase else {
             return false
         }
@@ -934,7 +958,6 @@ package struct ProjectionReview {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.phase)
         hasher.combine(self.verdict)
         hasher.combine(self.initial)
@@ -1265,34 +1288,34 @@ package struct ProjectionReview {
         guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Verdict.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Int.self) else {
             return nil
         }
-        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Int.self) else {
             return nil
         }
-        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: Int.self) else {
             return nil
         }
-        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: Int.self) else {
             return nil
         }
-        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: Int.self) else {
             return nil
         }
-        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: Int.self) else {
             return nil
         }
-        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: Int.self) else {
             return nil
         }
-        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: Int.self) else {
             return nil
         }
-        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: Int.self) else {
             return nil
         }
-        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: Int.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), phase: _decoded0, verdict: _decoded1, initial: _decoded2, source: _decoded3, edge: _decoded4, condition: _decoded5, approvedEdges: _decoded6, approvedConditions: _decoded7, approvedProbes: _decoded8, rejectedEdge: _decoded9, rejectedCondition: _decoded10, behaviorAnswer: _decoded11, configuration: configuration), configuredWith: configuration)
@@ -1336,13 +1359,13 @@ package struct ProjectionReview {
     }
 
     private static func _visitSuccessors2(
-        from state: Self, _allowed_23: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _allowed_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`answerTransition`(allowed: _allowed_23, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`answerTransition`(allowed: _allowed_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1351,13 +1374,13 @@ package struct ProjectionReview {
     }
 
     private static func _visitSuccessors3(
-        from state: Self, _holds_31: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _holds_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`answerFairness`(holds: _holds_31, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`answerFairness`(holds: _holds_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1366,13 +1389,13 @@ package struct ProjectionReview {
     }
 
     private static func _visitSuccessors4(
-        from state: Self, _exists_40: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _exists_0: Bool, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`answerFairBehavior`(exists: _exists_40, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`answerFairBehavior`(exists: _exists_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -1425,12 +1448,18 @@ package struct ProjectionReview {
             return FormalActionCall(name: "scanInitial", arguments: [])
         case .scanEdge:
             return FormalActionCall(name: "scanEdge", arguments: [])
-        case .answerTransition(allowed: let _allowed_23):
-            return FormalActionCall(name: "answerTransition", arguments: [SwiftTLA.TLAValue.bool(_allowed_23)])
-        case .answerFairness(holds: let _holds_31):
-            return FormalActionCall(name: "answerFairness", arguments: [SwiftTLA.TLAValue.bool(_holds_31)])
-        case .answerFairBehavior(exists: let _exists_40):
-            return FormalActionCall(name: "answerFairBehavior", arguments: [SwiftTLA.TLAValue.bool(_exists_40)])
+        case .answerTransition(allowed: let _allowed_0):
+            return FormalActionCall(name: "answerTransition", arguments: [try SwiftTLA._nativeFormalArgument(_allowed_0, { value, out in
+                            try out.boolean(value)
+                        })])
+        case .answerFairness(holds: let _holds_0):
+            return FormalActionCall(name: "answerFairness", arguments: [try SwiftTLA._nativeFormalArgument(_holds_0, { value, out in
+                            try out.boolean(value)
+                        })])
+        case .answerFairBehavior(exists: let _exists_0):
+            return FormalActionCall(name: "answerFairBehavior", arguments: [try SwiftTLA._nativeFormalArgument(_exists_0, { value, out in
+                            try out.boolean(value)
+                        })])
         case .Terminating:
             return FormalActionCall(name: "Terminating", arguments: [])
         }
@@ -1463,12 +1492,12 @@ package struct ProjectionReview {
         return try Self._visitSuccessors0(from: self, configuration: configuration, resuming: _cursor, visit)
         case .scanEdge:
             return try Self._visitSuccessors1(from: self, configuration: configuration, resuming: _cursor, visit)
-        case .answerTransition(allowed: let _allowed_23):
-            return try Self._visitSuccessors2(from: self, _allowed_23: _allowed_23, configuration: configuration, resuming: _cursor, visit)
-        case .answerFairness(holds: let _holds_31):
-            return try Self._visitSuccessors3(from: self, _holds_31: _holds_31, configuration: configuration, resuming: _cursor, visit)
-        case .answerFairBehavior(exists: let _exists_40):
-            return try Self._visitSuccessors4(from: self, _exists_40: _exists_40, configuration: configuration, resuming: _cursor, visit)
+        case .answerTransition(allowed: let _allowed_0):
+            return try Self._visitSuccessors2(from: self, _allowed_0: _allowed_0, configuration: configuration, resuming: _cursor, visit)
+        case .answerFairness(holds: let _holds_0):
+            return try Self._visitSuccessors3(from: self, _holds_0: _holds_0, configuration: configuration, resuming: _cursor, visit)
+        case .answerFairBehavior(exists: let _exists_0):
+            return try Self._visitSuccessors4(from: self, _exists_0: _exists_0, configuration: configuration, resuming: _cursor, visit)
         case .Terminating:
             return try Self._visitSuccessors5(from: self, configuration: configuration, resuming: _cursor, visit)
         }
@@ -1891,52 +1920,6 @@ package struct ProjectionReview {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`done`:
-                return SwiftTLA._nativeFormalString("done")
-            case .`edges`:
-                return SwiftTLA._nativeFormalString("edges")
-            case .`fairBehavior`:
-                return SwiftTLA._nativeFormalString("fairBehavior")
-            case .`fairness`:
-                return SwiftTLA._nativeFormalString("fairness")
-            case .`initials`:
-                return SwiftTLA._nativeFormalString("initials")
-            case .`probing`:
-                return SwiftTLA._nativeFormalString("probing")
-            }
-        }()
-    }
-
-    private static func _nativeFormalValue1(_ value: Verdict) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`fairnessFailure`:
-                return SwiftTLA._nativeFormalString("fairnessFailure")
-            case .`fairnessUnavailable`:
-                return SwiftTLA._nativeFormalString("fairnessUnavailable")
-            case .`fingerprintOmitted`:
-                return SwiftTLA._nativeFormalString("fingerprintOmitted")
-            case .`initialFailure`:
-                return SwiftTLA._nativeFormalString("initialFailure")
-            case .`noFairBehavior`:
-                return SwiftTLA._nativeFormalString("noFairBehavior")
-            case .`pending`:
-                return SwiftTLA._nativeFormalString("pending")
-            case .`satisfied`:
-                return SwiftTLA._nativeFormalString("satisfied")
-            case .`transitionFailure`:
-                return SwiftTLA._nativeFormalString("transitionFailure")
-            case .`traversalContext`:
-                return SwiftTLA._nativeFormalString("traversalContext")
-            case .`viewOmitted`:
-                return SwiftTLA._nativeFormalString("viewOmitted")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1950,20 +1933,20 @@ package struct ProjectionReview {
                                 on _load: @autoclosure () throws -> ProjectionReview,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .answerTransition(allowed: let _allowed_23):
-            guard Self._domain_answerTransition_0.contains(_allowed_23) else {
+        case .answerTransition(allowed: let _allowed_0):
+            guard Self._domain_answerTransition_0.contains(_allowed_0) else {
                 _refusals?.record("allowed is not one of its @In values")
                 return false
             }
             return true
-        case .answerFairness(holds: let _holds_31):
-            guard Self._domain_answerFairness_0.contains(_holds_31) else {
+        case .answerFairness(holds: let _holds_0):
+            guard Self._domain_answerFairness_0.contains(_holds_0) else {
                 _refusals?.record("holds is not one of its @In values")
                 return false
             }
             return true
-        case .answerFairBehavior(exists: let _exists_40):
-            guard Self._domain_answerFairBehavior_0.contains(_exists_40) else {
+        case .answerFairBehavior(exists: let _exists_0):
+            guard Self._domain_answerFairBehavior_0.contains(_exists_0) else {
                 _refusals?.record("exists is not one of its @In values")
                 return false
             }
@@ -1983,20 +1966,20 @@ package struct ProjectionReview {
         }
 
         do {
-            for _allowed_23 in Self._domain_answerTransition_0 {
-                try visit(.answerTransition(allowed: _allowed_23))
+            for _allowed_0 in Self._domain_answerTransition_0 {
+                try visit(.answerTransition(allowed: _allowed_0))
             }
         }
 
         do {
-            for _holds_31 in Self._domain_answerFairness_0 {
-                try visit(.answerFairness(holds: _holds_31))
+            for _holds_0 in Self._domain_answerFairness_0 {
+                try visit(.answerFairness(holds: _holds_0))
             }
         }
 
         do {
-            for _exists_40 in Self._domain_answerFairBehavior_0 {
-                try visit(.answerFairBehavior(exists: _exists_40))
+            for _exists_0 in Self._domain_answerFairBehavior_0 {
+                try visit(.answerFairBehavior(exists: _exists_0))
             }
         }
 
@@ -2006,11 +1989,11 @@ package struct ProjectionReview {
 
     }
 
-    static let _domain_answerFairBehavior_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerFairBehavior_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
-    static let _domain_answerFairness_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerFairness_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
-    static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+    static let _domain_answerTransition_0: [Bool] = SwiftTLA._authoredDomain([false, true] as [Bool])
 
     public typealias StepInput = Action
 
@@ -2464,17 +2447,6 @@ package struct ProjectionReview {
         self.fairnessUnavailable = configuration.fairnessUnavailable
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, initialAllowed _field0: (()) throws -> [Bool], offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], redirects _field3: (()) throws -> Set<Int>, projections _field4: (()) throws -> [Int], fairnessCount _field5: (()) throws -> Int, scope _field6: (()) throws -> ProjectionScope, fairnessUnavailable _field7: (()) throws -> Bool, phase _field8: @escaping (_Source) throws -> Phase, verdict _field9: @escaping (_Source) throws -> Verdict, initial _field10: @escaping (_Source) throws -> Int, source _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, condition _field13: @escaping (_Source) throws -> Int, approvedEdges _field14: @escaping (_Source) throws -> Int, approvedConditions _field15: @escaping (_Source) throws -> Int, approvedProbes _field16: @escaping (_Source) throws -> Int, rejectedEdge _field17: @escaping (_Source) throws -> Int, rejectedCondition _field18: @escaping (_Source) throws -> Int, behaviorAnswer _field19: @escaping (_Source) throws -> Int,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(initialAllowed: _field0(()), offsets: _field1(()), targets: _field2(()), redirects: _field3(()), projections: _field4(()), fairnessCount: _field5(()), scope: _field6(()), fairnessUnavailable: _field7(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), phase: _field8(_snapshot), verdict: _field9(_snapshot), initial: _field10(_snapshot), source: _field11(_snapshot), edge: _field12(_snapshot), condition: _field13(_snapshot), approvedEdges: _field14(_snapshot), approvedConditions: _field15(_snapshot), approvedProbes: _field16(_snapshot), rejectedEdge: _field17(_snapshot), rejectedCondition: _field18(_snapshot), behaviorAnswer: _field19(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -2498,7 +2470,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("2793f8c79d0fcaa0d2ca5d2a9b78885b9921f4700689bd47ec97e189e1939348", _build, [])
+        return ("c84f303d615158d348c2765f3f85bcbad13b7ad22f6a050a2f352f590d078acc", _build, [])
     }
 
     @_documentation(visibility: internal)

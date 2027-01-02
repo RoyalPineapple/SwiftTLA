@@ -100,7 +100,6 @@ extension CompiledValue {
         case .integer: "integer"
         case .boolean: "boolean"
         case .string: "string"
-        case .controlLocation: "control location"
         case .set: "set"
         case .tuple: "tuple"
         case .record: "record"

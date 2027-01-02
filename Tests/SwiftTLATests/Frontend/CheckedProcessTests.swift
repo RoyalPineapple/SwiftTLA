@@ -38,14 +38,13 @@ import Testing
 
     @Test func aProcedureAtTheEndOfALoopReturnsToItsCondition() throws {
         var machine = try CheckedLoopCall(configuredWith: .init())
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
         try machine.step(.ready)
-        let frame = TLAValue.record(["procedure": .string("Work"), "pc": .string("ready"), "parameter0": .int(0)])
-        #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([frame]))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("add"))
         let write = try #require(try machine.enabledActions().first)
         try machine.step(write)
         #expect(machine.value == 7)
-        #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([]))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("ready"))
         #expect(try machine.enabledActions() == [.ready])
         try machine.step(.ready)
         #expect(try machine.enabledActions() == [.finish])
@@ -153,7 +152,7 @@ import Testing
         try machine.step(.reserve(process: 1))
         try machine.step(.reserve(process: 2))
         let projected = try machine.formalProjection(of: machine.snapshot)
-        #expect(Set(projected.entries.map(\.token.description)) == ["pc", "reserved", "observed"])
+        #expect(Set(projected.entries.map(\.token.description)) == ["position", "reserved", "observed"])
         try machine.step(.record(process: 2))
         try machine.step(.record(process: 1))
         #expect(machine.observed == [5, 4])
@@ -171,44 +170,33 @@ import Testing
         #expect(machine.totals == [1: 11, 2: 11])
     }
 
-    @Test func aProcedureFrameCannotOverwriteASavedResult() throws {
+    @Test func aProcedureCannotOverwriteASavedResult() throws {
         var machine = try CheckedFramedRead(configuredWith: .init())
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
-        let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
+        let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         try machine.step(.sample)
         let entered = try machine.formalProjection(of: machine.snapshot)
-        #expect(entered.value(for: stack) == .tuple([.record([
-            "procedure": .string("replace"), "pc": .string("record"), "parameter0": .int(0)
-        ])]))
-        #expect(entered.value(for: slot) == .int(9))
+        #expect(entered.value(for: position) == .string("write"))
+        #expect(entered.value(for: saved) == .int(2))
         let write = try #require(try machine.enabledActions().first)
         try machine.step(write)
         let returned = try machine.formalProjection(of: machine.snapshot)
-        #expect(returned.value(for: stack) == .tuple([]))
-        #expect(returned.value(for: slot) == .int(0))
+        #expect(returned.value(for: position) == .string("record"))
+        #expect(returned.value(for: saved) == .int(2))
+        #expect(machine.value == 9)
         try machine.step(.record)
         #expect(machine.value == 9)
         #expect(machine.observed == 2)
     }
 
-    @Test func aProcedureRestoresEveryCallerSlot() throws {
+    @Test func aProcedurePassesEveryArgumentToItsStep() throws {
         var machine = try CheckedFrameArguments(configuredWith: .init())
-        let text = try #require(TLAStateProjection.Token(validating: "parameter0"))
-        let flag = try #require(TLAStateProjection.Token(validating: "parameter1"))
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
         try machine.step(.begin)
-        let entered = try machine.formalProjection(of: machine.snapshot)
-        #expect(entered.value(for: stack) == .tuple([.record([
-            "procedure": .string("receive"), "pc": .string("finish"), "parameter0": .string(""), "parameter1": .bool(false)
-        ])]))
-        #expect(entered.value(for: text) == .string("ready"))
-        #expect(entered.value(for: flag) == .bool(true))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("write"))
         let write = try #require(try machine.enabledActions().first)
         try machine.step(write)
-        let returned = try machine.formalProjection(of: machine.snapshot)
-        #expect(returned.value(for: text) == .string(""))
-        #expect(returned.value(for: flag) == .bool(false))
-        #expect(returned.value(for: stack) == .tuple([]))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("finish"))
         #expect(machine.received == "ready")
     }
 

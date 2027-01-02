@@ -2,49 +2,44 @@ import SwiftTLACompilerSupport
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
+import struct SwiftTLACheckedModel.Expr
+import typealias SwiftTLACheckedModel.FieldID
 
 extension SwiftEmitter {
+    /// The `Property` enum and what the checker and reports read about each case: its name in TLC's output, the name a
+    /// report shows, the author's Swift getter and where an invariant is written.
     func propertyIdentityDeclarations() throws -> [DeclSyntax] {
-        let properties = program.layout.properties
-        let names = properties.map(model.formalName(of:))
-        let identifiers = properties.map { propertyCases[$0.id]! }
-        let cases = identifiers.map { "case \($0)" }.joined(separator: "\n")
-        let projections = zip(identifiers, names).map {
-            ".\($0.0): \(String(reflecting: $0.1))"
-        }.joined(separator: ",\n")
-        let displayNames = properties.map { program.layout.propertyDisplayName($0.id) ?? $0.declaration.name }
-        let displayProjections = zip(identifiers, displayNames).map {
-            ".\($0.0): \(String(reflecting: $0.1))"
-        }.joined(separator: ",\n")
-        let swiftNames = model.surface.authoredStruct?.claimSwiftNames ?? [:]
-        let swiftNameProjections = properties.compactMap { property -> String? in
-            guard let swiftName = swiftNames[property.declaration.name] else { return nil }
-            return ".\(propertyCases[property.id]!): \(String(reflecting: swiftName))"
+        /// The entries of a dictionary literal from each property to `value`, leaving out the properties without one.
+        func entries(_ value: (ModelProperty) -> String?) -> [String] {
+            properties.compactMap { property in value(property).map { ".\(property.identifier): \($0)" } }
         }
-        let locations = properties.compactMap { property -> String? in
-            guard property.declaration.kind == .invariant,
-                  let location = model.surface.invariantLocations[property.declaration.name] else { return nil }
-            return ".\(propertyCases[property.id]!): \(location)"
+        func dictionary(_ entries: [String]) -> String {
+            entries.isEmpty ? "[:]" : "[" + entries.joined(separator: ",\n") + "]"
+        }
+        let swiftNames = model.surface.authoredStruct?.claimSwiftNames ?? [:]
+        let cases = properties.map { "case \($0.identifier)" }.joined(separator: "\n")
+        let locations = entries { property in
+            property.kind == .invariant ? model.surface.invariantLocations[property.name] : nil
         }
         var declarations = try nativeDeclarations("""
         public enum Property: Hashable, CaseIterable, Sendable {
             \(cases)
         }
         public static var formalPropertyNames: [Property: \(nativeStringType)] {
-            [\(identifiers.isEmpty ? ":" : projections)]
+            \(dictionary(entries { String(reflecting: $0.formalName) }))
         }
         public static var propertyDisplayNames: [Property: \(nativeStringType)] {
-            [\(identifiers.isEmpty ? ":" : displayProjections)]
+            \(dictionary(entries { String(reflecting: $0.displayName) }))
         }
         public static var claimSwiftNames: [Property: \(nativeStringType)] {
-            [\(swiftNameProjections.isEmpty ? ":" : swiftNameProjections.joined(separator: ",\n"))]
+            \(dictionary(entries { swiftNames[$0.name].map { String(reflecting: $0) } }))
         }
         """)
         declarations += try valueSymmetryDeclarations()
         if !locations.isEmpty {
             declarations += try nativeDeclarations("""
             public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-                [\(locations.joined(separator: ",\n"))]
+                \(dictionary(locations))
             }
             """)
         }
@@ -54,7 +49,7 @@ extension SwiftEmitter {
     /// Swaps are justified by the bound declaration, including types and extensions in other files.
     private func valueSymmetryDeclarations() throws -> [DeclSyntax] {
         guard model.surface.authoredStruct != nil else { return [] }
-        let settings = program.layout.parameters.isEmpty ? "nil" : "try configuration.formalParameters()"
+        let settings = hasSettings ? "try configuration.formalParameters()" : "nil"
         return try nativeDeclarations("""
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
             guard let proof = Self._swiftTLAValueSymmetry else { return .unknown }
@@ -63,101 +58,63 @@ extension SwiftEmitter {
         """)
     }
 
-    private func viewAdmissionSource() -> String {
-        let checks = model.api.variables.flatMap { field -> [String] in
-            let value = "machine." + field.swiftIdentifier
-            let path = String(reflecting: "state." + field.argumentLabel)
-            let sourceCheck = "try SwiftTLA._nativeValidateViewInitialValue(\(value), path: \(path))"
-            let id = field.id
-            if case .zeroBasedSequence = program.layout.variables[id.ordinal].authoredSwiftType {
-                return ["_ = try \(value)._checkingOffsets()", sourceCheck]
-            }
-            return [sourceCheck]
+    /// The positions in the formal state of the fields a view lists as a tuple, `(a, b)`, when it reads nothing else:
+    /// the check then keys a state by those fields of its formal projection, without evaluating the view.
+    private func viewSlots(_ value: SwiftTLACheckedModel.Expr, positions: [FieldID: Int]) -> [Int]? {
+        guard case .record(let parts) = value.kind, case .record(let declared) = value.type, declared.isTuple else { return nil }
+        let slots = parts.compactMap { part -> Int? in
+            guard case .field(let id) = part.kind else { return nil }
+            return positions[id]
         }
-        return """
-        private static func __swifttlaValidateViewStart(_ machine: Self) throws {
-            \(checks.joined(separator: "\n"))
-        }
-        """
+        return slots.count == parts.count ? slots : nil
     }
 
     /// The machine's check hooks: its views, its fairness groups, its starts and its public-action expectations, each
     /// selected by position. The library's one `CheckRequest` calls them; nothing scenario-shaped is generated.
-    mutating func validationDeclarations() throws -> [DeclSyntax] {
-        guard model.namespace else { return [] }
-        let fragments = NativeExpressionFragments()
-        expressionFragments = fragments
-        defer { expressionFragments = nil }
-        let hasConfiguration = !program.layout.parameters.isEmpty
-        let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.map(\.id).sorted {
-            model.formalName(of: $0).utf8.lexicographicallyPrecedes(model.formalName(of: $1).utf8)
-        }.enumerated().map { ($0.element, $0.offset) })
+    func validationDeclarations() throws -> [DeclSyntax] {
+        let hasConfiguration = hasSettings
+        // A projection lists its entries by formal name, so a view reads a field at its place in that order.
+        let projectionSlots = Dictionary(uniqueKeysWithValues: projectedFields.sorted {
+            formalName(of: $0).utf8.lexicographicallyPrecedes(formalName(of: $1).utf8)
+        }.enumerated().compactMap { slot, field in field.checkedField.map { ($0, slot) } })
         var viewVisits: [String] = []
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
-        var needsViewAdmission = false
         var viewNames: [String] = []
-        for (index, named) in program.behavior.namedViews.enumerated() {
-            guard let property = model.surface.authoredStruct?.views[named.name] else {
-                throw unsupported("the checked state view \(named.name) has no Swift property")
+        // A view is the author's property: the check keys a state by its value, and writes its formal value.
+        for (index, view) in checked.helpers.filter(\.isStateView).enumerated() {
+            let property = view.name.unescapedSwift
+            guard let type = model.surface.authoredStruct?.viewTypes[property] else {
+                throw unsupported("the checked state view \(property) has no Swift type")
             }
             viewNames.append(property)
-            let view = named.expression
-            let usesFormalTupleKey = NativeTypeDeclarations.usesPublicTuple(view.resultType, authoredRecords: model.authoredStorageRecords)
-            let viewKey = "__SwiftTLAViewKey\(index)"
-            if usesFormalTupleKey {
-                // A concrete Hashable witness lets Swift specialize nested collection probes in the model's module.
-                viewDeclarations.append("""
-                private struct \(viewKey): Hashable, Sendable {
-                    let formal: SwiftTLA._NativeViewKey<\(try swiftType(view.resultType))>
-                }
-                """)
-            }
-            let checksAdmission = usesFormalTupleKey && model.authoredHeader?.state != nil
-            needsViewAdmission = needsViewAdmission || checksAdmission
-            // The validator supplies level one to admitted starts. Successor probes start at level two.
-            let admission = checksAdmission ? ["if level == 1 { try Self.__swifttlaValidateViewStart(machine) }"] : []
             // Search and replay ask the same getter about the supplied snapshot.
             let parameters = hasConfiguration ? ", " + machineParameters : ""
             let arguments = hasConfiguration ? ", " + machineArguments : ""
-            let read = "try SwiftTLA._nativeCheckedProjection(_model.`\(property)`)"
-            let body = authoredModelRead(read)
             viewDeclarations.append("""
-            private static func _readView\(index)(_ state: Self\(parameters)) throws -> \(try swiftType(view.resultType)) {
-                \(body)
+            private static func _readView\(index)(_ state: Self\(parameters)) throws -> \(type) {
+                \(authoredModelRead("_model.`\(property)`"))
             }
             """)
             let settings = hasConfiguration ? ", configuration: machine.configuration" : ""
-            let identityValue = usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(_view))" : "_view"
-            let identity = (admission + [
-                "let _view = try Self._readView\(index)(machine.snapshot\(settings))",
-                "return \(identityValue)"
-            ]).joined(separator: "\n")
-            let slots = view.children.compactMap { child -> Int? in
-                guard case .stateVariable(let id) = child.operation,
-                      program.variableTypes[id] == child.resultType else { return nil }
-                return projectionSlots[id]
-            }
+            let identity = "try Self._readView\(index)(machine.snapshot\(settings))"
             let project: String
-            if view.operation == .tupleLiteral, case .tuple(let types) = view.resultType,
-               types == view.children.map(\.resultType), slots.count == types.count {
+            if let slots = viewSlots(view.value, positions: projectionSlots) {
                 viewDeclarations.append("private static let __swifttlaViewSlots\(index): [\(nativeIntType)] = \(slots)")
                 project = "{ _ in .tupleFields(Self.__swifttlaViewSlots\(index)) }"
             } else {
                 // The evaluated VIEW writes its formal value through the same typed walk as a state.
-                let valueType = try swiftType(view.resultType)
                 var sink = "__SwiftTLAProjectionSink"
-                while valueType.contains(sink) { sink += "_" }
+                while type.contains(sink) { sink += "_" }
                 viewDeclarations.append("""
                 private struct __SwiftTLAViewValue\(index): SwiftTLA._NativeFormalValue {
-                    let value: \(valueType)
+                    let value: \(type)
                     func _visitFormalValue<\(sink): SwiftTLA._NativeProjectionSink>(into sink: inout \(sink)) throws {
-                        try \(try formalVisit(view.resultType))(value, &sink)
+                        try (\(formalWrite(view.value.type)))(value, &sink)
                     }
                 }
                 """)
-                let value = usesFormalTupleKey ? "identity.formal.value" : "identity"
-                project = "{ identity in .evaluated(__SwiftTLAViewValue\(index)(value: \(value))) }"
+                project = "{ identity in .evaluated(__SwiftTLAViewValue\(index)(value: identity)) }"
             }
             viewVisits.append("""
             case \(index):
@@ -168,29 +125,26 @@ extension SwiftEmitter {
                 let _view = try Self._readView\(index)(snapshot\(arguments))
                 return try SwiftTLA._nativeFormalProjection([
                     .init(token: SwiftTLA.TLAStateProjection.Token(validating: "View")!,
-                          value: \(try formalValue("_view", type: view.resultType)))])
+                          value: try SwiftTLA._nativeFormalArgument(_view, \(formalWrite(view.value.type))))])
             """)
         }
-        if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
         let configurationType = hasConfiguration ? "Configuration" : "SwiftTLA.EmptyModelConfiguration"
         let configurationArgument = hasConfiguration ? "configuration: configuration" : ""
-        let profiles = program.behavior.fairnessProfiles
-        let fairnessNames = profiles.map { model.surface.authoredStruct?.fairnessGroups[$0.name] ?? $0.name }
+        let profiles = checked.fairnessProfiles
+        let fairnessNames = profiles.map(\.name.unescapedSwift)
+        let formalFairnessNames = profiles.map { $0.name.tla ?? $0.name.unescapedSwift }
         var hooks: [String] = ["""
         public static var _modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
-        public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
-        public static func _starts(configuration: \(configurationType), sampled: \(nativeBoolType))
+        public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: model.identity.value)) }
+        public static func _starts(configuration: \(configurationType), sampled _: \(nativeBoolType))
             throws -> [Self] {
-            \(hasRandomSubsetInitializer
-                ? "if sampled { return try Self.sampledInitialMachines(\(configurationArgument)) }" : "")
-            return try Self.initialMachines(\(configurationArgument))
+            try Self.initialMachines(\(configurationArgument))
         }
         """]
-        if hasRandomSubsetInitializer { hooks.append("public static var _samplesStarts: \(nativeBoolType) { true }") }
         if !profiles.isEmpty {
             hooks.append("""
             public static var _fairnessGroupNames: [\(nativeStringType)] { \(fairnessNames) }
-            public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(profiles.map(\.name)) }
+            public static var _formalFairnessGroupNames: [\(nativeStringType)] { \(formalFairnessNames) }
             public func _fairnessGroupConditions(_ group: \(nativeIntType)) throws -> [SwiftTLA.MachineFairnessCondition<Self, Action>] {
                 switch group {
                 \(profiles.indices.map { "case \($0): return try _fairnessProfile\($0)Conditions()" }.joined(separator: "\n"))
@@ -200,7 +154,7 @@ extension SwiftEmitter {
             """)
         }
         if !viewVisits.isEmpty {
-            let operators = program.behavior.namedViews.map(\.name)
+            let operators = model.formalNames.views.map(\.text)
             if operators != viewNames {
                 hooks.append("public static var _formalViewNames: [\(nativeStringType)] { \(operators) }")
             }
@@ -222,15 +176,18 @@ extension SwiftEmitter {
             """)
         }
         if model.supportsPublicActions {
-            let publicFields = try model.api.variables.map { field in
+            // Each public field is written from the author's stored value by its checked type.
+            let publicFields = model.api.variables.map { field in
                 let name = model.formalName(of: field.id)
-                let value = try formalValue(nativeStateValue(field.id, from: "state." + stateMemberNames[field.id]!),
-                                            type: program.variableTypes[field.id]!)
-                return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
-            }.joined(separator: ",\n")
+                let type = checked.fields[field.id.index].type
+                return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, "
+                    + "state.\(stateMemberNames[field.id]!), \(formalWrite(type)))"
+            }.joined(separator: "\n")
             hooks.append("""
             private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([\(publicFields)])
+                \(publicFields.isEmpty ? "let" : "var") sink = SwiftTLA._NativeProjectionCollector()
+                \(publicFields)
+                return try sink.projection()
             }
             public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
                 try Self.__swifttlaInteractionProjection(state)
@@ -243,6 +200,6 @@ extension SwiftEmitter {
             }
             """)
         }
-        return try fragments.declarations((viewDeclarations + hooks).joined(separator: "\n"))
+        return try nativeDeclarations((viewDeclarations + hooks).joined(separator: "\n"))
     }
 }

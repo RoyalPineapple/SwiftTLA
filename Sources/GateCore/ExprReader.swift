@@ -42,6 +42,19 @@ struct ExprReader {
     }
 
     func refuse(_ node: some SyntaxProtocol, _ message: String) -> Refusal { Refusal(message: message, span: span(node)) }
+
+    /// What a `@TLALibrary` function reads with: every type but `names`, the model's own nested types, which Swift
+    /// does not let another declaration see.
+    func hidingTypes(_ names: Set<String>) -> ExprReader {
+        var view = self
+        for name in names {
+            view.enums[name] = nil
+            view.records[name] = nil
+            view.aliases[name] = nil
+        }
+        view.nestedRecords.subtract(names)
+        return view
+    }
     func refuse(_ node: some SyntaxProtocol, _ reason: Refusal.Reason) -> Refusal { Refusal(reason, span: span(node)) }
 
     /// The surrounding type gives context to nil, empty collections and enum cases.
@@ -619,7 +632,7 @@ struct ExprReader {
         if let owner = base.as(DeclReferenceExprSyntax.self), let found = enums[owner.baseName.text],
             scope.reference(owner.baseName.text, at: span(owner)) == nil {
             recordType?(owner.baseName.text)
-            if name == "all", found.isFiniteDomain { return .allCases(found.type, at: span(access)) }
+            if name == "all", found.isFiniteDomain { throw refuse(access, "Write `\(owner.baseName.text).allCases`.") }
             if name == "allCases" {
                 guard found.isCaseIterable else { throw refuse(access, "`\(found.type.name)` is not `CaseIterable`.") }
                 return .allCases(found.type, at: span(access))
@@ -1036,6 +1049,13 @@ struct ExprReader {
         if let name = LibraryReader.name(call, owner: scope.library),
             !scope.functions(name).isEmpty || scope.specializations.templates[name] != nil { own = name }
         if let own { return try helperCall(own, call, &scope) }
+        // `Library.name(...)` where the target's library has functions but none by that name.
+        if let name = LibraryReader.name(call, owner: scope.library), let dot = name.lastIndex(of: "."),
+           case let library = String(name[..<dot]),
+           scope.libraryTypes.contains(library) || scope.helpers.contains(where: { $0.name.hasPrefix(library + ".") }),
+           let access = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            throw refuse(access.declName, "`\(library)` has no function `\(access.declName.baseName.text)`.")
+        }
         guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base else {
             throw refuse(call.calledExpression, "Only methods of a value and the model's own functions are called in the subset.")
         }

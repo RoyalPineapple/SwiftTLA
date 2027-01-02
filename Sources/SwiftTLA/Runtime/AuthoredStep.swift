@@ -365,46 +365,6 @@ func _firstFailedAssert(resuming cursor: _AuthoredCursor?,
     return (result, evidence.failure, evidence.handlers)
 }
 
-/// Where each member of a process family stands, from the machine's stored program counter.
-/// The machine stores the counter as a function from member to location; `position` names one location.
-@_documentation(visibility: internal)
-@inlinable
-public func _authoredPositions<Locations: Sequence, Member: Hashable, Location, Position>(
-    _ locations: Locations, _ position: (Location) -> Position
-) -> [Member: Position] where Locations.Element == (key: Member, value: Location) {
-    var positions: [Member: Position] = [:]
-    for (member, location) in locations { positions[member] = position(location) }
-    return positions
-}
-
-/// `_authoredPositions` for a family whose members the machine stores in a type of its own, such as an enum with no raw
-/// type. `key` gives the stored key of a member, as a step computes it.
-@_documentation(visibility: internal)
-@inlinable
-public func _authoredPositions<Stored: Hashable, Member: FiniteTLAValueDomain, Location, Position>(
-    _ locations: [Stored: Location], _ position: (Location) -> Position, key: (Member) -> Stored
-) -> [Member: Position] {
-    var positions: [Member: Position] = [:]
-    for member in Member.finiteValues {
-        if let location = locations[key(member)] { positions[member] = position(location) }
-    }
-    return positions
-}
-
-/// `_authoredPositions` for a family whose members are an enum that the machine stores by raw value.
-@_documentation(visibility: internal)
-@inlinable
-public func _authoredPositions<Locations: Sequence, Member: Hashable & RawRepresentable, Location, Position>(
-    _ locations: Locations, _ position: (Location) -> Position
-) -> [Member: Position] where Locations.Element == (key: Member.RawValue, value: Location) {
-    var positions: [Member: Position] = [:]
-    for (raw, location) in locations {
-        guard let member = Member(rawValue: raw) else { preconditionFailure("The process family has no member \(raw).") }
-        positions[member] = position(location)
-    }
-    return positions
-}
-
 /// The result of one call of an author's turn method. Like `_authoredStep`, it gives the `try` a throwing call.
 @_documentation(visibility: internal)
 @inlinable

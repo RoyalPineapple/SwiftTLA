@@ -32,6 +32,7 @@ package enum GateRule: String, Sendable, CaseIterable {
     case markerPlacement = "marker-placement"
     case foreignModelWord = "foreign-model-word"
     case formalNameShape = "formal-name-shape"
+    case sharedFormalName = "shared-formal-name"
     case displayLabelShape = "display-label-shape"
 
     // Processes.
@@ -94,6 +95,8 @@ package enum GateRule: String, Sendable, CaseIterable {
     case genericHelperCycle = "generic-helper-cycle"
     case lastOutputsOutsideInvariant = "last-outputs-outside-invariant"
     case unorderedFirst = "unordered-first"
+    case caseSpelling = "case-spelling"
+    case unhashableState = "unhashable-state"
     case unionAlternatives = "union-alternatives"
     case finiteValuesList = "finite-values-list"
 }
@@ -107,6 +110,7 @@ extension Refusal {
         case markerPlacement(mark: String, async: Bool)
         case foreignModelWord(String)
         case formalNameShape
+        case sharedFormalName(String, kind: String)
         case displayLabelShape
         case processFamilyDomain
         case procedureParameter
@@ -159,6 +163,8 @@ extension Refusal {
         case handWrittenIdentity(owner: String, member: String, throughImplements: Bool)
         case valueStructMember
         case unorderedFirst(kind: String)
+        case caseSpelling(type: String, text: String)
+        case unhashableState(String)
 
         var rule: GateRule {
             switch self {
@@ -167,6 +173,7 @@ extension Refusal {
             case .markerPlacement: .markerPlacement
             case .foreignModelWord: .foreignModelWord
             case .formalNameShape: .formalNameShape
+            case .sharedFormalName: .sharedFormalName
             case .displayLabelShape: .displayLabelShape
             case .processFamilyDomain: .processFamilyDomain
             case .procedureParameter: .procedureParameter
@@ -216,6 +223,8 @@ extension Refusal {
             case .handWrittenIdentity: .handWrittenIdentity
             case .valueStructMember: .valueStructMember
             case .unorderedFirst: .unorderedFirst
+            case .caseSpelling: .caseSpelling
+            case .unhashableState: .unhashableState
             }
         }
 
@@ -226,6 +235,9 @@ extension Refusal {
                 "Put @\(mark) on \(async ? "an async" : "an instance") method of a @TLAModel struct."
             case .foreignModelWord(let name): "Use @\(name) or @SwiftTLAMacros.\(name)."
             case .formalNameShape: "Give one formal name with one nonempty @TLAName(\"Name\")."
+            case .sharedFormalName(let name, let kind):
+                "Two \(kind)s are named `\(name)` in TLA+, where one module has one definition for each name. "
+                    + "Give each \(kind) its own name."
             case .displayLabelShape: "Use a nonempty literal display label: one @TLAName(label: \"Label\") without interpolation."
             case .processFamilyDomain: "A process family needs a fixed population. Give it a domain with `@In(...)`."
             case .procedureParameter: "Use an Int, Bool or String procedure parameter without a domain."
@@ -301,6 +313,9 @@ extension Refusal {
                 "A \(kind) has no first member: its order can change between runs. Use `#choose(from:) { test }` to pick one fixed member."
             case .unknownCall(let name):
                 "`\(name)` is not a helper of the model, and a step calls only its own helpers and the subset's operations."
+            case .caseSpelling(let type, let text): "Two cases of `\(type)` are written `\(text)` outside Swift."
+            case .unhashableState(let name):
+                "State holds `\(name)`, an enum with payloads, so it must be `Hashable`: write `enum \(name): Hashable`."
             }
         }
     }

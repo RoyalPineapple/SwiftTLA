@@ -8,19 +8,11 @@ package struct LinkedPartition {
     package struct Continuation: Hashable, Sendable, FormalCollectionElement {
         package let label: Int
         package let block: Int
-
-        package static func expression(`label` _field0: some SwiftTLA.TypedExpression<Int>, `block` _field1: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "label", value: _field0.stateExpr), .init(name: "block", value: _field1.stateExpr)])))
-        }
     }
 
     package struct Signature: Hashable, Sendable, FormalCollectionElement {
         package let block: Int
         package let successors: Set<Continuation>
-
-        package static func expression(`block` _field0: some SwiftTLA.TypedExpression<Int>, `successors` _field1: some SwiftTLA.TypedExpression<Set<Continuation>>) -> SwiftTLA.Expr<Self> {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "block", value: _field0.stateExpr), .init(name: "successors", value: _field1.stateExpr)])))
-        }
     }
 
     package let observations: [Int]
@@ -250,7 +242,7 @@ package struct LinkedPartition {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
+        "d35b4bbd0eebdd3c70eaf1e9aaa81f9c7b08cf2cd27f9a3d0c16c09d0e3c591b"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -339,20 +331,33 @@ package struct LinkedPartition {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "a0513dbb141f6d82e5a6a99ba496cde3bb1c26290c1d73928afdc4346e02420e"
+        "d35b4bbd0eebdd3c70eaf1e9aaa81f9c7b08cf2cd27f9a3d0c16c09d0e3c591b"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "blocks")!, value: try LinkedPartition._nativeFormalValue0(state.blocks)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "next")!, value: try LinkedPartition._nativeFormalValue0(state.next)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "representatives")!, value: try LinkedPartition._nativeFormalValue4(state.representatives)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, value: try LinkedPartition._nativeFormalValue5(state.pc))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "blocks")!, state.blocks, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "next")!, state.next, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "representatives")!, state.representatives, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "pc")!, state.pc, { value, out in
+                try out.projected(value.tlaValue)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -372,7 +377,6 @@ package struct LinkedPartition {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.blocks == rhs.blocks else {
             return false
         }
@@ -389,7 +393,6 @@ package struct LinkedPartition {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.blocks)
         hasher.combine(self.next)
         hasher.combine(self.representatives)
@@ -579,13 +582,13 @@ package struct LinkedPartition {
         guard _saved.entries.count == 4 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [Int].self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [LinkedPartition.Signature: SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [Signature: Int].self) else {
             return nil
         }
         guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Location.self) else {
@@ -1044,49 +1047,6 @@ package struct LinkedPartition {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: LinkedPartition.Continuation) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("label", SwiftTLA._nativeFormalInt(value.`label`)), .init("block", SwiftTLA._nativeFormalInt(value.`block`))]))
-    }
-
-    private static func _nativeFormalValue2(_ value: Set<LinkedPartition.Continuation>) throws -> SwiftTLA.TLAValue {
-        return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
-            try LinkedPartition._nativeFormalValue1(element)
-        }
-    }
-
-    private static func _nativeFormalValue3(_ value: LinkedPartition.Signature) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.record(TLARecord([.init("block", SwiftTLA._nativeFormalInt(value.`block`)), .init("successors", try LinkedPartition._nativeFormalValue2(value.`successors`))]))
-    }
-
-    private static func _nativeFormalValue4(_ value: [LinkedPartition.Signature: SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.function(try value.reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
-            let key = try LinkedPartition._nativeFormalValue3(entry.key)
-            let value = SwiftTLA._nativeFormalInt(entry.value)
-            guard result.updateValue(value, forKey: key) == nil else {
-                throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
-            }
-            })
-    }
-
-    private static func _nativeFormalValue5(_ value: Location) throws -> SwiftTLA.TLAValue {
-        return try { () throws -> SwiftTLA.TLAValue in
-            switch value {
-            case .`classify`:
-                return SwiftTLA._nativeFormalString("classify")
-            case .`done`:
-                return SwiftTLA._nativeFormalString("done")
-            case .`finishRound`:
-                return SwiftTLA._nativeFormalString("finishRound")
-            }
-        }()
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -1322,17 +1282,6 @@ package struct LinkedPartition {
         self.targets = configuration.targets
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, observations _field0: (()) throws -> [Int], offsets _field1: (()) throws -> [Int], labels _field2: (()) throws -> [Int], targets _field3: (()) throws -> [Int], blocks _field4: @escaping (_Source) throws -> [Int], next _field5: @escaping (_Source) throws -> [Int], representatives _field6: @escaping (_Source) throws -> [Signature: Int], pc _field7: @escaping (_Source) throws -> Location,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(observations: _field0(()), offsets: _field1(()), labels: _field2(()), targets: _field3(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), blocks: _field4(_snapshot), next: _field5(_snapshot), representatives: _field6(_snapshot), pc: _field7(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1356,7 +1305,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("5761c38ece5b74d2681ffb572efa666838b3df9ad25d6355922382a432146bf9", _build, [])
+        return ("6eed6dc643774422e560498d5b5b634cb8f8e78685b03b3d6d31045ff04f946a", _build, [])
     }
 
     @_documentation(visibility: internal)

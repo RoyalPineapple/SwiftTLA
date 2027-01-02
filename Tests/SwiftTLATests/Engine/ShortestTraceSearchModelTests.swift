@@ -162,15 +162,6 @@ struct ShortestTraceSearchModelTests {
         #expect(throws: ExplorationError.assumptionViolated) { try malformed.checkReport(maximumStates: 64) }
     }
 
-    @Test("the search can run to completion")
-    func reportsExecution() throws {
-        let source = packageRoot().appendingPathComponent("Sources/EngineModels/ShortestTraceSearch.swift")
-        let model = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
-        let report = model.executionReport
-        #expect(report.runToCompletion == .available)
-        #expect(Set(report.actions.map(\.name)) == Set(SwiftTLAEngineModels.ShortestTraceSearch.Action.allCases.map(\.rawValue)))
-    }
-
     @Test("the exported TLA+ writes the level and the found-from state of a discovered state with EXCEPT")
     func exportsElementWrites() throws {
         let rendered = try checkedScenario(scenario(fixedGraphs[7], goal: 4), in: "../../Sources/EngineModels/ShortestTraceSearch.swift")

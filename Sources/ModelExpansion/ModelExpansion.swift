@@ -745,15 +745,6 @@ extension ModelExpansion {
             endLine: endLine, endColumn: endColumn, fileID: fileID)
     }
 
-    /// The gate's reading of a declaration alone, as the attached macro reads it.
-    private static func attachedCheck(of model: StructDeclSyntax) throws -> Gate.DeclarationResult {
-        let nested = sequence(first: Syntax(model), next: \.parent).dropFirst().contains { node in
-            node.as(StructDeclSyntax.self).map { Gate.modelAttribute(in: $0) != nil } ?? false
-        }
-        return Gate.check(declaration: try AuthoredSwiftSource.complete(model), nestedInModel: nested,
-            shared: ModelSourceCompiler.standardImports)
-    }
-
     private static func compiledMembers(
         declaration: some DeclGroupSyntax, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
         system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
@@ -769,10 +760,8 @@ extension ModelExpansion {
             var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart,
                 in: declaration, owner: surfaceOwner, context: context)
             if targetBinding {
-                // The model's own file declares the continuation turns when the gate's reading of it alone has their plan.
-                let lexical = try declaration.as(StructDeclSyntax.self).map { model in
-                    try StructModelSyntax.continuationMethods(in: model, checked: attachedCheck(of: model)) != nil
-                } ?? false
+                // The model's own file declares the continuation turns (`StructModelSyntax.continuationMethods`): the gate
+                // plans a process read alone even when its types come from other files. This extension only calls them.
                 surface.removeAll { item in
                     if let variable = item.as(VariableDeclSyntax.self) {
                         return variable.bindings.first?.accessorBlock == nil
@@ -780,7 +769,7 @@ extension ModelExpansion {
                     }
                     guard let function = item.as(FunctionDeclSyntax.self) else { return false }
                     return function.signature.effectSpecifiers?.asyncSpecifier != nil
-                        || lexical && surfaceOwner?.implicitSteps[function.name.text] != nil
+                        || surfaceOwner?.implicitSteps[function.name.text] != nil
                 }
                 guard let checked, let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
                 let positions = Gate.NativeStorage(model, checked: checked).positions
@@ -1191,8 +1180,7 @@ extension ModelExpansion {
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult, compiled: MacroCompilation) throws -> [String]? {
         // Assumption-only declarations have settings to check, but no stored member to project.
-        guard compiled.hasMachine, compiled.surface.emitsValueStep || compiled.isSystemMember,
-              let formal = checked.model else { return nil }
+        guard compiled.hasMachine, let formal = checked.model else { return nil }
         let says = declaresOutputs(model)
         let capacity = SwiftBackend.Capacity(effects: checked.effects, receipt: nil, links: [], outputs: says, source: model)
         // The machine keeps its process's position as `pc`; the export names it as the gate does.

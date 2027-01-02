@@ -26,9 +26,7 @@ extension ProcessPositionDomainTests {
     func scopedPositionLabels() throws {
         typealias Machine = ScopedProcessPositionFixture
         var machine = try Machine(configuredWith: .init())
-        let position = try #require(TLAStateProjection.Token(validating: "pc"))
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
-        let slot = try #require(TLAStateProjection.Token(validating: "parameter0"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
         let rows: [(action: Machine.Action, location: String, value: Int, goals: [Machine.Property])] = [
             (.prepare, "__pcal_location_0", 0, [.AtStart]),
             (.procedure_Work_Shared, "__pcal_location_2", 2, [.InProcedure]),
@@ -42,14 +40,6 @@ extension ProcessPositionDomainTests {
             #expect(try machine.matchedReachabilityProperties() == row.goals)
             let projection = try machine.formalProjection(of: machine.snapshot)
             #expect(projection.value(for: position) == .string(row.location))
-            #expect(projection.value(for: slot) == .int(index == 1 ? 3 : 0))
-            if index == 1 {
-                // Preserve both the caller's continuation and the parameter slot it restores.
-                let frame = TLAValue.record(["procedure": .string("Work"), "pc": .string("finish"), "parameter0": .int(0)])
-                #expect(projection.value(for: stack) == .tuple([frame]))
-            } else {
-                #expect(projection.value(for: stack) == .tuple([]))
-            }
             try machine.step(row.action)
         }
         #expect(machine.value == 10)

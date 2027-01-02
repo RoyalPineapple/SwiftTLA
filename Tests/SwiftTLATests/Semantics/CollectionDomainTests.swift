@@ -105,21 +105,21 @@ struct CollectionDomainTests {
         }
     }
 
-    @Test("Empty and invalid length domains retain their distinct meanings")
+    @Test("Empty length domains start nowhere or at the empty row")
     func lengthDomains() throws {
         let empty = try Model.initialMachines(configuration: .init(alphabet: [], lengths: [0, 1]))
         #expect(empty.map { $0.row } == [[]])
         #expect(try Model.initialMachines(configuration: .init(alphabet: [1], lengths: [])).isEmpty)
-        do {
-            _ = try Model.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))
-            Issue.record("Startup accepted a negative sequence length")
-        } catch let event as InitialEvaluationFailure {
-            #expect(event.site == .initializer(0))
-            #expect(event.failure == .noMatchingCase)
-            let prefix = try event.formalBindingsBeforeFailure()
-            #expect(prefix.entries.isEmpty)
+    }
+
+    #if os(macOS) || os(Linux)
+    @Test("A negative length stops the start in the author's domain, as it would in a step")
+    func negativeLength() async {
+        await #expect(processExitsWith: .failure) {
+            _ = try? CollectionDomainModel.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))
         }
     }
+    #endif
 
     @Test("Unbounded sequence membership checks each reached row without trying to enumerate Seq")
     func membership() throws {

@@ -69,7 +69,7 @@ struct EchoCorpusStateGraphTests {
         let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
             edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
         var machine = try #require(EchoModel.initialMachines(configuration: configuration).first)
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         try machine.step(.startBroadcast(process: .b))
         #expect(try machine.enabledActions() == [.startBroadcast(process: .a)])
 
@@ -128,7 +128,7 @@ struct EchoCorpusStateGraphTests {
             edges: [EchoModel.Edge(from: .a, to: .b), EchoModel.Edge(from: .b, to: .a)])
         let machine = try #require(EchoModel.initialMachines(configuration: configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         let inbox = try #require(TLAStateProjection.Token(validating: "inbox"))
         let nbrs = try #require(TLAStateProjection.Token(validating: "nbrs"))
         #expect(state.value(for: pc) == .function([.string("a"): .string("n0"), .string("b"): .string("n0")]))

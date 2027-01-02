@@ -190,7 +190,7 @@ package struct OrderedSelection {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "bc2e1446802ac9b156934b38b40f343ab461e4c9c59160ba44e0a43bdce216e0"
+        "84316d2a9722e3843585da3ec5b15b6600b1a872332de112095046046ad0bb64"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -261,19 +261,26 @@ package struct OrderedSelection {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "bc2e1446802ac9b156934b38b40f343ab461e4c9c59160ba44e0a43bdce216e0"
+        "84316d2a9722e3843585da3ec5b15b6600b1a872332de112095046046ad0bb64"
     }
 
-    public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines(configuration: configuration)
+        try Self.initialMachines(configuration: configuration)
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: SwiftTLA._nativeFormalInt(state.position)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "selected")!, value: SwiftTLA._nativeFormalInt(state.selected)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "position")!, state.position, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "selected")!, state.selected, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, state.finished, { value, out in
+                try out.boolean(value)
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -293,7 +300,6 @@ package struct OrderedSelection {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.position == rhs.position else {
             return false
         }
@@ -307,7 +313,6 @@ package struct OrderedSelection {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.position)
         hasher.combine(self.selected)
         hasher.combine(self.finished)
@@ -460,13 +465,13 @@ package struct OrderedSelection {
         guard _saved.entries.count == 3 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Swift.Int.self) else {
             return nil
         }
-        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+        guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Swift.Int.self) else {
             return nil
         }
-        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+        guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Swift.Bool.self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), position: _decoded0, selected: _decoded1, finished: _decoded2, configuration: configuration), configuredWith: configuration)
@@ -1067,17 +1072,6 @@ package struct OrderedSelection {
         self.matches = configuration.matches
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, matches _field0: (()) throws -> [Bool], position _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, selected _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.IntegerLiteralType, finished _field3: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-        let _configuration = try Configuration(matches: _field0(()))
-        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), position: _field1(_snapshot), selected: _field2(_snapshot), finished: _field3(_snapshot), configuration: _configuration)
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -1101,7 +1095,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("0d87628479cce4b732a98a51efa385ec4137ec718b3af02b41c1fcb91657290d", _build, [])
+        return ("7a3edc401eb3664a224c9d757b68297a90011ac1de3bd46c3467abe53c8d398c", _build, [])
     }
 
     @_documentation(visibility: internal)

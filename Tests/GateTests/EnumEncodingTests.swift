@@ -65,7 +65,7 @@ struct EnumEncodingTests {
                         self.init(rawValue: name)
                     }
                 }
-                private(set) var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+                private(set) var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.allCases.map { member in (member, 0) })
                 @Action mutating func choose(member: Member) { chosen[member] = 1 }
             }
             """, file: "Population.swift")
@@ -215,7 +215,7 @@ extension EnumEncodingTests {
     func rawStringAliasesNeedOneCanonicalRepresentative(_ members: String) {
         let result = Gate.check(source: #"""
             @TLAModel struct Light {
-                enum Mode: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+                enum Mode: String, CaseIterable, FiniteTLAValueDomain {
                     case on = "e\u{301}", off, alias = "é"
                     static var defaultValue: Self { .on }
                     \#(members)
@@ -233,7 +233,7 @@ extension EnumEncodingTests {
     func integerEnumMetadataCannotChangeItsValues(_ members: String) {
         let result = Gate.check(source: """
             @TLAModel struct Numbers {
-                enum Number: Int, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+                enum Number: Int, CaseIterable, FiniteTLAValueDomain {
                     case a, b
                     \(members)
                 }
@@ -262,5 +262,25 @@ extension EnumEncodingTests {
         #expect(mode.cases.map(\.text) == ["0", "1"])
         #expect(status.cases.map(\.name) == ["on", "off"])
         #expect(status.cases[0].text.utf8.elementsEqual("é".utf8))
+        // `alias` spells `on` a second way: Swift tells them apart, TLA+ does not, so the type says it aliases.
+        #expect(status.hasAliasedCases)
+        #expect(!mode.hasAliasedCases)
+    }
+}
+
+extension EnumEncodingTests {
+    /// Swift tells `on` and `alias` apart, TLA+ does not, so the enum is refused where the second spelling is written.
+    @Test func anEnumWithAliasedCasesIsRefusedAtTheAlias() {
+        let source = """
+            @TLAModel struct Marks {
+                enum Status: String { case on = "e\\u{301}", off, alias = "é" }
+                private(set) var seen: Set<Status> = []
+                @Action mutating func see(status: Status) { seen.insert(status) }
+            }
+            """
+        let result = Gate.check(source: source, file: "Marks.swift")
+        #expect(result.models.isEmpty)
+        let first = result.diagnostics.first
+        #expect(first?.rule == .caseSpelling && first?.line == 2, "\(result.diagnostics)")
     }
 }

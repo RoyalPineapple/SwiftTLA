@@ -966,6 +966,8 @@ struct EnumReader {
         let type: ModelType.Enumeration
         let isCaseIterable: Bool
         let isFiniteDomain: Bool
+        /// Swift can hash its values: it has no payloads, or it declares `Hashable`. State needs this.
+        var isHashable = true
     }
 
     let expressions: ExprReader
@@ -975,7 +977,7 @@ struct EnumReader {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
         let known = [
             "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "Error", "NoneEncodedOptionalElement",
-            "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible"
+            "FiniteTLAValueDomain", "FormalCollectionElement"
         ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "An enum is plain, `Int` or `String` here, and may be `CaseIterable`.")
@@ -1054,7 +1056,7 @@ struct EnumReader {
                     other.text == text && (!declaration.attributes.has(Vocabulary.outputs)
                         || other.name != element.name.text || Set(other.fields.map(\.name)) == labels)
                 }) else {
-                    throw expressions.refuse(element, "Two cases of `\(declaration.name.text)` are written `\(text)` outside Swift.")
+                    throw expressions.refuse(element, .caseSpelling(type: declaration.name.text, text: text))
                 }
                 let rawValue = inherited.contains("String") ? (element.rawValue == nil ? element.name.text : text) : nil
                 cases.append(.init(name: element.name.text, text: text, fields: fields, rawValue: rawValue, tuplePayload: unnamed > 0))
@@ -1075,11 +1077,13 @@ struct EnumReader {
         if stringNil, encoded.contains(where: { $0.encoding == .string && $0.text == "none" }) {
             throw expressions.refuse(declaration.name, "The formal string \"none\" is reserved for nil.")
         }
-        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag, usesStringNil: stringNil)
+        let type = ModelType.Enumeration(name: declaration.name.text, cases: encoded, effects: outputs, tagField: tag, usesStringNil: stringNil,
+            hasAliasedCases: hasAliases)
         if type.tagged && iterable && cases.contains(where: { !$0.fields.isEmpty }) {
             throw expressions.refuse(declaration.name, "Cases with arguments need an explicit domain.")
         }
-        return Declared(type: type, isCaseIterable: iterable && !hasAliases, isFiniteDomain: finite)
+        return Declared(type: type, isCaseIterable: iterable && !hasAliases, isFiniteDomain: finite,
+            isHashable: outputs || inherited.contains("Hashable") || cases.allSatisfy { $0.fields.isEmpty })
     }
 }
 
@@ -1104,7 +1108,7 @@ struct RecordReader {
                 ["hash", "=="].contains(method.name.text), !Gate.mayDefineIdentity(method) { continue }
             guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindings.count == 1, let binding = variable.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self).map({ Name.unescaped($0.identifier.text) }), binding.accessorBlock == nil,
-                binding.initializer == nil, let annotation = binding.typeAnnotation,
+                binding.initializer == nil, let annotation = binding.typeAnnotation, variable.attributes.isEmpty,
                 !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
             else {
                 if let method = member.decl.as(FunctionDeclSyntax.self), ["hash", "=="].contains(method.name.text) {

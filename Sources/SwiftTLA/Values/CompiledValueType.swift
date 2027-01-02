@@ -11,7 +11,7 @@ package struct CompiledFieldType: Hashable, Sendable {
 /// Compiler value types carried through checking and backend generation.
 package indirect enum CompiledValueType: Hashable, Sendable {
     case unknown
-    case int, bool, string, modelValue, controlLocation
+    case int, bool, string, modelValue
     case named(String)
     /// A type parameter of the model, such as `Key` in `enum Closure<Key: Hashable & Sendable>`. A value of
     /// this type supports equality only. In TLA+ it is a member of a `CONSTANT` set of model values.
@@ -108,7 +108,6 @@ package indirect enum CompiledValueType: Hashable, Sendable {
         case .bool: "Bool"
         case .string: "String"
         case .modelValue: "_ModelValue"
-        case .controlLocation: "_ControlLocation"
         case .named(let name), .parameter(let name): name
         case .nominalRecord(let name, _): name
         case .finite: "FiniteValue"

@@ -54,35 +54,6 @@ struct FormalStringRenderingTests {
         #expect(tla.contains(#"EXCEPT !["__SwiftTLA_UTF8_V1__65CC81"]"#))
     }
 
-    @Test("authored dictionary keys read into formal storage in NFC")
-    func readsAuthoredDictionaryKeysInNFC() throws {
-        let composed = "é"
-        let decomposed = "e\u{301}"
-        let source = [decomposed: 10, "spare": 20]
-        #expect(source.keys.contains { $0.utf8.elementsEqual(decomposed.utf8) })
-        let stored = try _NativeMachineOperations.formalStringKeyedDictionary(source)
-        #expect(stored == [.init(formalString: composed): 10, .init(formalString: "spare"): 20])
-        #expect(try _NativeMachineOperations.authoredStringKeyedDictionary(stored) == source)
-    }
-
-    @Test("Authored string storage rejects a formal value or key whose bytes it cannot preserve")
-    func rejectsLossyAuthoredDictionaryKey() throws {
-        let composed = _NativeString(formalString: "é")
-        let decomposed = _NativeString(formalString: "e\u{301}")
-        #expect(composed != decomposed)
-        #expect(_nativeAuthoredStringsEqual(composed.formalString, decomposed.formalString))
-        #expect(!_nativeAuthoredStringsEqual(composed.formalString, "e"))
-        #expect(try _nativeAuthoredString(composed).utf8.elementsEqual(composed.formalString.utf8))
-        #expect(throws: TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")) {
-            try _nativeAuthoredString(decomposed)
-        }
-        let accepted = try _NativeMachineOperations.authoredStringKeyedDictionary([composed: 10])
-        #expect(accepted == ["é": 10])
-        #expect(throws: TLAStateProjectionDiagnostic.self) {
-            try _NativeMachineOperations.authoredStringKeyedDictionary([decomposed: 10])
-        }
-    }
-
     @Test("TLA string literals escape ASCII syntax and encode Unicode reversibly")
     func escapedLiterals() throws {
         let ascii = "quote\" slash\\ newline\n return\r tab\t form\u{c}"

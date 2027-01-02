@@ -89,17 +89,22 @@ package struct Scheduler {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "7104453e57959672b8c58a28b9bf115e7cd0fdb29505c4b4017e50bc34af2eae"
+        "c8c27509b25f198880f26ac8814e7d128a4a52fe335ddb44b5ceeac7949640f9"
     }
 
-    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+    public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
         throws -> [Self] {
-
-        return try Self.initialMachines()
+        try Self.initialMachines()
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "order")!, value: try Scheduler._nativeFormalValue0(state.order))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "order")!, state.order, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        return try sink.projection()
     }
 
     public static func _interactionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
@@ -115,7 +120,6 @@ package struct Scheduler {
     }
 
     public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
         guard lhs.order == rhs.order else {
             return false
         }
@@ -123,7 +127,6 @@ package struct Scheduler {
     }
 
     public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-
         hasher.combine(self.order)
     }
 
@@ -244,7 +247,7 @@ package struct Scheduler {
         guard _saved.entries.count == 1 else {
             return nil
         }
-        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+        guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [Int].self) else {
             return nil
         }
         return try Self(validating: Self(_swiftTLAFields: (), order: _decoded0))
@@ -258,13 +261,13 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors0(
-        from state: Self, _present_1: [SwiftTLA.TLAValue.IntegerLiteralType], _previous_3: [SwiftTLA.TLAValue.IntegerLiteralType], resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _present_0: [Int], _previous_1: [Int], resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`reconcile`(_present_1, in: _previous_3, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`reconcile`(_present_0, in: _previous_1, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -273,13 +276,13 @@ package struct Scheduler {
     }
 
     private static func _visitSuccessors1(
-        from state: Self, _turn_6: SwiftTLA.TLAValue.IntegerLiteralType, resuming _cursor: SwiftTLA._AuthoredCursor?,
+        from state: Self, _turn_0: Int, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
 
         let _model = state
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
-            try SwiftTLA._authoredStep(_attempt.`record`(_turn_6, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
+            try SwiftTLA._authoredStep(_attempt.`record`(_turn_0, _swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
             }) { _next, _choices in
 
             let candidate = _next
@@ -305,10 +308,20 @@ package struct Scheduler {
 
     fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
         switch action {
-            case .reconcile(present: let _present_1, in: let _previous_3):
-            return FormalActionCall(name: "reconcile", arguments: [try Scheduler._nativeFormalValue0(_present_1), try Scheduler._nativeFormalValue0(_previous_3)])
-        case .record(turn: let _turn_6):
-            return FormalActionCall(name: "record", arguments: [SwiftTLA._nativeFormalInt(_turn_6)])
+            case .reconcile(present: let _present_0, in: let _previous_1):
+            return FormalActionCall(name: "reconcile", arguments: [try SwiftTLA._nativeFormalArgument(_present_0, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        }), try SwiftTLA._nativeFormalArgument(_previous_1, { value, out in
+                            try out.sequence(value, { value1, out1 in
+                                    try out1.integer(value1)
+                                })
+                        })])
+        case .record(turn: let _turn_0):
+            return FormalActionCall(name: "record", arguments: [try SwiftTLA._nativeFormalArgument(_turn_0, { value, out in
+                            try out.integer(value)
+                        })])
         }
     }
 
@@ -327,10 +340,10 @@ package struct Scheduler {
     private func _visitOutcomes(for action: Action, resuming _cursor: SwiftTLA._AuthoredCursor?,
                                 _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void) throws {
         switch action {
-            case .reconcile(present: let _present_1, in: let _previous_3):
-        return try Self._visitSuccessors0(from: self, _present_1: _present_1, _previous_3: _previous_3, resuming: _cursor, visit)
-        case .record(turn: let _turn_6):
-            return try Self._visitSuccessors1(from: self, _turn_6: _turn_6, resuming: _cursor, visit)
+            case .reconcile(present: let _present_0, in: let _previous_1):
+        return try Self._visitSuccessors0(from: self, _present_0: _present_0, _previous_1: _previous_1, resuming: _cursor, visit)
+        case .record(turn: let _turn_0):
+            return try Self._visitSuccessors1(from: self, _turn_0: _turn_0, resuming: _cursor, visit)
         }
     }
 
@@ -606,12 +619,6 @@ package struct Scheduler {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
     @_documentation(visibility: internal)
     public static var _formalFieldNames: [SwiftTLA.TLAValue.StringLiteralType] {
         Self.__swifttlaFormalProjectionTokens.map {
@@ -625,20 +632,20 @@ package struct Scheduler {
                                 on _load: @autoclosure () throws -> Scheduler,
                                 refusals _refusals: SwiftTLA.RefusalReasons? = nil) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .reconcile(present: let _present_1, in: let _previous_3):
+        case .reconcile(present: let _present_0, in: let _previous_1):
             let _model = try _load()
-            guard _model._swiftTLADomain_reconcile_0(contains: _present_1) else {
+            guard _model._swiftTLADomain_reconcile_0(contains: _present_0) else {
                 _refusals?.record("present is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_reconcile_1(contains: _previous_3) else {
+            guard _model._swiftTLADomain_reconcile_1(contains: _previous_1) else {
                 _refusals?.record("previous is not one of its @In values")
                 return false
             }
             return true
-        case .record(turn: let _turn_6):
+        case .record(turn: let _turn_0):
             let _model = try _load()
-            guard _model._swiftTLADomain_record_0(contains: _turn_6) else {
+            guard _model._swiftTLADomain_record_0(contains: _turn_0) else {
                 _refusals?.record("turn is not one of its @In values")
                 return false
             }
@@ -648,16 +655,16 @@ package struct Scheduler {
 
     fileprivate static func _visitActionCandidates(model _model: Scheduler, _ visit: (Action) throws -> Void) throws {
         do {
-            for _present_1 in _model._swiftTLADomain_reconcile_0() {
-                for _previous_3 in _model._swiftTLADomain_reconcile_1() {
-                    try visit(.reconcile(present: _present_1, in: _previous_3))
+            for _present_0 in _model._swiftTLADomain_reconcile_0() {
+                for _previous_1 in _model._swiftTLADomain_reconcile_1() {
+                    try visit(.reconcile(present: _present_0, in: _previous_1))
                 }
             }
         }
 
         do {
-            for _turn_6 in _model._swiftTLADomain_record_0() {
-                try visit(.record(turn: _turn_6))
+            for _turn_0 in _model._swiftTLADomain_record_0() {
+                try visit(.record(turn: _turn_0))
             }
         }
 
@@ -806,17 +813,6 @@ package struct Scheduler {
         self._swiftTLAState_order = order
     }
 
-    static func _swiftTLAProject<_Source, _Result, _Storage>(
-        _ _carry: (_Source) -> _Storage, order _field0: @escaping (_Source) throws -> [Int],
-        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
-    ) throws -> _Result {
-
-        return try check(Self.initialMachines()) { _snapshot in
-            let state = try Self(_swiftTLAFields: (), order: _field0(_snapshot))
-            return state
-        }
-    }
-
     static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
         _ check: ([Self], (_Source) throws -> Self) throws -> _Result
@@ -861,7 +857,7 @@ package struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("79e0376c31fe5488871cf2dfb5357fa804fa6a6a4e0ee2d8df5129dd24c5c982", _build, [])
+        return ("d80419b922177893824a8cee86ac671e4461b598a30ea1dc75076de2e18eb245", _build, [])
     }
 
     @_documentation(visibility: internal)

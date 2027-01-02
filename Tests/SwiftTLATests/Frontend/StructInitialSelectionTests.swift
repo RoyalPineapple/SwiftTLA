@@ -33,7 +33,7 @@ struct StructInitialSelectionTests {
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "PreferredSelectionFields" })
-        var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
+        let emitter = SwiftEmitter(model: try ModelSourceCompiler.parseForExpansion(declaration).model)
         let startsWithSettings = try emitter.machineMembers().compactMap { $0.as(InitializerDeclSyntax.self) }.filter {
             $0.signature.parameterClause.parameters.map(\.firstName.text) == ["configuredWith"]
         }

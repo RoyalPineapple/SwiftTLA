@@ -51,7 +51,7 @@ extension ExprReader {
             access.declName.argumentNames == nil, let owner = access.base?.as(DeclReferenceExprSyntax.self),
             owner.baseName.text == "Int", scope.reference("Int", at: span(node)) == nil,
             modelName != "Int", enums["Int"] == nil, records["Int"] == nil, aliases["Int"] == nil {
-            choices = try apply(.integerDomain, [], node, span(node))
+            throw refuse(node, "`Int` has no finite set of values to choose from. Choose from a range, such as `#anyOf(0...3)`.")
         } else if let arrays = try reader.unboundedArrays(node, &scope, initial: true, element: element) {
             choices = arrays
         } else {

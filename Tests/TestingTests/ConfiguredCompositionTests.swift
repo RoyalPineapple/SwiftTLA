@@ -95,21 +95,18 @@ struct ConfiguredCompositionTests {
             #expect(local.value(named: "service") == nil && local.value(named: "factor") == nil)
             #expect(local.value(named: "position") == exported["position"])
             #expect(model._finished == (model.answer == 3 * factor))
-            let position = try #require(fields["pc"])
+            let position = try #require(fields["position"])
             #expect(exported["position"] == position)
             #expect(exported["pc"] == nil && local.value(named: "pc") == nil)
             #expect(exported["lamp"] == model.lamp._linkedFormal)
             #expect(exported["service"] != nil && exported["factor"] == nil)
             #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
-            for (name, value) in fields where name.hasPrefix("process_") {
-                let key = String(name.dropFirst("process_".count))
-                guard case .tuple(let values) = value else { continue }
-                let expected = values.first ?? TLAValue.constant("None")
-                #expect(exported[key] == expected)
-                #expect(local.value(named: key) == expected)
-                #expect(exported[name] == nil && local.value(named: name) == nil)
-                retained.insert(expected)
-            }
+            // The value the process keeps across its await is exported under its own name: the value, or `None`
+            // before the process saves one.
+            let kept = try #require(fields["received"])
+            #expect(exported["received"] == kept)
+            #expect(local.value(named: "received") == kept)
+            retained.insert(kept)
         }
         let first = ConfiguredMeterProcess(factor: factor)
         let other = ConfiguredMeterProcess(factor: factor + 1)

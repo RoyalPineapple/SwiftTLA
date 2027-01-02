@@ -30,17 +30,6 @@ package struct AuthoredStateField {
         return value.inferredSpelling
     }
 
-    package func resolvedType(using resolver: SourceTypeResolver) throws -> CompiledValueType {
-        switch fieldType {
-        case .annotated(let type): try resolver.resolve(type)
-        case .inferred(let type): type
-        }
-    }
-    package func authoredSwiftType(using resolver: SourceTypeResolver) throws -> AuthoredSwiftType? {
-        guard case .annotated(let type) = fieldType else { return nil }
-        return try resolver.authoredSwiftType(for: type)
-    }
-
     package let initial: ExprSyntax?
     /// The values a configuration field may be given, written `@In(values)` on it: any finite Swift collection of the
     /// field's type, read as a parameter's `@In` is. A field without `@In` has no domain: its value is always given.

@@ -334,7 +334,7 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "In a model with members, a claim per id asks about the same ids in every "
                     + "state: return `TotalMap<Customer, Bool>` and write `TotalMap { customer in condition }`.", source: variable)
             case .fixed(let key):
-                guard let expression = singleExpression(in: body), let map = Gate.PerIdClaim(totalMap: expression) else {
+                guard let expression = ModelSpecificationSyntax.singleExpression(in: body), let map = Gate.PerIdClaim(totalMap: expression) else {
                     throw SourceParseDiagnostic(message: Gate.PerIdClaim.form, source: body)
                 }
                 kind = .perId(word: word, key: key, ids: map.ids)
@@ -344,7 +344,7 @@ package enum WiredSystemSyntax {
         }
         var observation: TemporalSyntax?
         if case .temporal = kind {
-            guard let expression = singleExpression(in: body), let checked = TemporalSyntax(expression, owner: owner) else {
+            guard let expression = ModelSpecificationSyntax.singleExpression(in: body), let checked = TemporalSyntax(expression, owner: owner) else {
                 throw SourceParseDiagnostic(message: "Write the claim as one temporal expression over the model's state.", source: variable)
             }
             observation = checked
@@ -354,18 +354,6 @@ package enum WiredSystemSyntax {
         }
         let name = check.name.unescapedSwift
         return .init(kind: kind, name: name, formalName: check.name.tla ?? name, observation: observation, declaration: variable)
-    }
-
-    /// The one expression of a getter body: `a` or `return a`.
-    private static func singleExpression(in statements: CodeBlockItemListSyntax) -> ExprSyntax? {
-        guard statements.count == 1, let statement = statements.first else { return nil }
-        switch statement.item {
-        case .expr(let expression): return expression
-        case .stmt(let statement):
-            if let returned = statement.as(ReturnStmtSyntax.self) { return returned.expression }
-            return statement.as(ExpressionStmtSyntax.self)?.expression
-        default: return nil
-        }
     }
 
     /// The names of the checks every system with wires has.

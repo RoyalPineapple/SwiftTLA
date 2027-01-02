@@ -11,7 +11,7 @@ struct ProcessTurnContractTests {
     @Test("Pending turns commit separately. Completion advances once and hands the saved value to the next turn.")
     func commitsAndAdvances() throws {
         var machine = try PendingScan(configuredWith: .init())
-        let position = try #require(TLAStateProjection.Token(validating: "pc"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
         for (count, value) in [(1, 1), (2, 3)] {
             let before = machine.snapshot
@@ -116,7 +116,7 @@ struct ProcessTurnContractTests {
     func transferAfterPending() throws {
         typealias Model = ProcessTransfer
         let credit = 41
-        let position = try #require(TLAStateProjection.Token(validating: "pc"))
+        let position = try #require(TLAStateProjection.Token(validating: "position"))
         var machine = try Model(validating: .init(credit: credit))
         for (prepared, next) in [(1, "prepare"), (2, "transfer")] {
             let successors = try machine.successors(for: .prepare)
@@ -215,7 +215,7 @@ struct ProcessTurnContractTests {
     func interleavedHandoff() throws {
         var machine = try InterleavedTurns(configuredWith: .init())
         let saved = try #require(TLAStateProjection.Token(validating: "saved"))
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         try machine.step(.reserve(process: 1))
         let first = machine.snapshot
         let firstResult = try machine.formalProjection(of: first)

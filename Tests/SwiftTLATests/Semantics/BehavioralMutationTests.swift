@@ -129,7 +129,7 @@ struct BehavioralMutationTests {
         let observation = try nativeObservation(source: continuationSource(mutated: mutated), body: #"""
             var machine = try ContinuationSeed(configuredWith: .init())
             try machine.step(.launch)
-            let key = TLAStateProjection.Token(validating: "pc")!
+            let key = TLAStateProjection.Token(validating: "position")!
             guard case .string(let position)? = try machine.formalProjection(of: machine.snapshot).value(for: key) else {
                 preconditionFailure("Missing process position")
             }

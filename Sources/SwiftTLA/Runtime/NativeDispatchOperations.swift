@@ -38,10 +38,3 @@ public func _nativeSelectedSendOutcome<Snapshot: Sendable>(
 @inlinable public func _nativeIsModelEvaluationFailure(_ failure: NativeMachineEvaluationError) -> Bool {
     failure.isModelEvaluationFailure
 }
-
-@_documentation(visibility: internal)
-public func _nativeInitialCandidates<Value: Sendable>(
-    selecting selected: Value?, enumerate: () throws -> [Value], contains: (Value) throws -> Bool
-) throws -> [Value] {
-    try _NativeMachineOperations.initialCandidates(selecting: selected, enumerate: enumerate, contains: contains)
-}

@@ -345,18 +345,11 @@ enum CanonicalBinaryState {
                 guard slots.updateValue((slot, process.family), forKey: field) == nil else { throw CodingError.malformed }
                 reserved.formUnion([field, slot.native])
             }
-            reserved.formUnion(process.procedure.map { Array($0.idle.keys) } ?? [])
             if let native = process.native { reserved.insert(native) }
         }
         for _ in 0..<count {
             let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
             if let process = pending.removeValue(forKey: name) {
-                if let procedure = process.procedure {
-                    for field in procedure.idle.keys {
-                        var copy = cursor
-                        fields.append((field, try copy.position(process, field: field)))
-                    }
-                }
                 let value = try cursor.position(process)
                 if let native = process.native { fields.append((native, value)) }
             } else if let saved = slots.removeValue(forKey: name) {
@@ -725,20 +718,13 @@ enum CanonicalBinaryState {
             return value
         }
 
-        mutating func position(_ projection: PositionProjection.Process, field: String? = nil) throws -> Data {
+        mutating func position(_ projection: PositionProjection.Process) throws -> Data {
             func write(_ cursor: inout Cursor, _ output: inout Data) throws {
                 guard try cursor.byte() == 3 else { throw CodingError.malformed }
                 let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
                 let label = try projection.position(name)
-                if let field {
-                    guard let saved = projection.procedure?.values(at: label)[field] else { throw CodingError.malformed }
-                    var writer = CanonicalWriter()
-                    try writer.value(saved)
-                    output.append(contentsOf: writer.bytes)
-                } else {
-                    output.append(3)
-                    try CanonicalBinaryState.appendString(label, to: &output)
-                }
+                output.append(3)
+                try CanonicalBinaryState.appendString(label, to: &output)
             }
             if projection.family { return try mapFunction(write) }
             var result = Data()

@@ -204,8 +204,11 @@ struct ModelReader {
             if let problem = problems[node.id] { refusals.append(problem) }
         }
         let types = TypeReader(expressions: expressions)
+        // A library function is declared outside the model, so it never sees the model's own types.
+        let libraryTypes = TypeReader(expressions: expressions.hidingTypes(ownNames))
         var statements = StmtReader(expressions: expressions)
         var scope = Scope()
+        scope.libraryTypes = Set((shared + LibraryReader.standard).filter { $0.attributes.has(Vocabulary.library) }.map(\.name.text))
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
         var settings: [Model.Setting] = []
@@ -419,7 +422,15 @@ struct ModelReader {
                     switch Gate.Storage(variable, binding) {
                     case nil:
                         throw expressions.refuse(variable, "A static property is a constant: `static let name = value`.")
-                    case .state: break
+                    case .state:
+                        // A property wrapper stores something other than the value the model reads and writes.
+                        if let mark = variable.attributes.unknown(besides: [Vocabulary.rename]).first {
+                            if attributeName(mark) == Vocabulary.domain {
+                                throw expressions.refuse(mark, "`@In` gives the values of a configuration `let` or a parameter. "
+                                    + "A state `var` starts at its value, or at each of `#anyOf(values)`.")
+                            }
+                            throw expressions.refuse(mark, "`@\(mark.attributeName.trimmedDescription)` is not in the subset on a state property.")
+                        }
                     case .constant(let value):
                         let read = try expressions.read(value, &scope, expecting: declared)
                         constants.append(.init(name: label, value: read, span: at))
@@ -683,7 +694,8 @@ struct ModelReader {
             }
             let ordered = values.keys.sorted().compactMap { values[$0] }
             return .init(name: projection.name, target: target, settings: Array(ordered.prefix(target.settings.count)),
-                fields: Array(ordered.dropFirst(target.settings.count)), behavior: projection.behavior, span: expressions.span(variable))
+                fields: Array(ordered.dropFirst(target.settings.count)), behavior: projection.behavior,
+                mapsPosition: position != nil, span: expressions.span(variable))
         }
         // Helpers: what each one takes and gives first, so their bodies can call each other.
         var pending: [(index: Int, body: CodeBlockItemListSyntax, node: Syntax, tla: String?)] = []
@@ -1003,6 +1015,7 @@ struct ModelReader {
         // Each pass has its own stack frame. A nested initializer or helper
         // does not need the temporaries of unrelated declarations on the stack.
         func readSignature(_ function: FunctionDeclSyntax) throws(Refusal) {
+            let types = owners[function.id] == nil ? types : libraryTypes
             if owners[function.id] != nil {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
                     function.attributes.unknown(besides: [Vocabulary.rename]).isEmpty else {
@@ -1076,7 +1089,8 @@ struct ModelReader {
             if function.genericParameterClause != nil || function.signature.parameterClause.parameters.contains(where: {
                 $0.type.is(FunctionTypeSyntax.self)
             }) {
-                try scope.specializations.declare(function, owner: owners[function.id], reader: expressions)
+                try scope.specializations.declare(function, owner: owners[function.id],
+                    reader: owners[function.id] == nil ? expressions : expressions.hidingTypes(ownNames))
                 return
             }
             guard let body = function.body,
@@ -1389,7 +1403,7 @@ struct ModelReader {
                     scope.library = nil
                     scope.pendingDeliveryQueues = nil
                 }
-                var reader = expressions
+                var reader = scope.library == nil ? expressions : expressions.hidingTypes(ownNames)
                 if scope.library == nil { reader.selectedActions = steps } else { reader.selectedTurns = [] }
                 let qualified = scope.library.map { _ in
                     DeclarationNames.tlaDeclarationStem(declared.name.split(separator: ".").joined(separator: "_"))
@@ -1653,7 +1667,15 @@ struct ModelReader {
         }
         func readTemporal(_ function: FunctionDeclSyntax, _ check: Gate.CheckingDeclaration) throws(Refusal) {
             guard let body = function.body else { throw expressions.refuse(function.name, .checkingShape(check.role.methodForm)) }
-            let parameters = try domains(header.parameters(of: function, in: declaration))
+            let inputs = header.parameters(of: function, in: declaration)
+            let parameters = try domains(inputs)
+            // TLA+ binds a claim's parameters once, before the run; a domain that read state would change along it.
+            for (parameter, input) in zip(parameters, inputs) {
+                if case .members(let values) = parameter.domain, !readsOnlyValues(values) {
+                    throw expressions.refuse(input.syntax, "A `@Temporal` parameter's values come from constants and settings, "
+                        + "not state: a claim about the whole run binds its parameters once, before the run starts.")
+                }
+            }
             temporals.append(
                 .init(name: check.name, parameters: parameters, shape: try shape(body.statements, function.name),
                     span: expressions.span(function)))
@@ -1697,7 +1719,9 @@ struct ModelReader {
             try actionReader.checkMutations(in: scope)
         } catch {
             refusals.append(error)
-            return nil
+            // Read alone, a helper can stop at a type or property another file declares. The process is still planned,
+            // so the model's own file declares its continuation turns; a step that calls the helper stays unread.
+            if !declarationOnly { return nil }
         }
         var batchReads: [Int: [BatchRead]] = [:]
         for (id, input) in zip(inputSlots, steps) {
@@ -2214,8 +2238,9 @@ struct ModelReader {
                 if case .each = group.target { return group.actions }
                 return []
             }).union(actions.indices.filter { [.weakEach, .strongEach].contains(actions[$0].fairness) })
-            // A promise binds the entire call, including payloads after the participant.
-            for index in actions.indices where eligible.contains(index) {
+            // A promise binds the entire call, including payloads after the participant. A fair action's promise is
+            // made for a fixed set of calls too, so its values cannot read the state either.
+            for index in actions.indices where eligible.contains(index) || actions[index].fairness != .none {
                 for parameter in actions[index].parameters {
                     if case .members(let values) = parameter.domain, !readsOnlyValues(values) {
                         throw Refusal(message: Gate.fixedFairnessDomain(parameter.name.unescapedSwift), span: parameter.span)
@@ -2266,6 +2291,21 @@ struct ModelReader {
                         pools.append(.init(model: model, size: nil))
                     }
                 }
+            }
+            // The author's struct is the state, so Swift hashes every value it holds. An enum with payloads is
+            // `Hashable` only when it says so. A generic model's own enums get their witnesses from its parameters.
+            if declaration.genericParameterClause == nil,
+               let (name, span) = fields.lazy.compactMap({ field in
+                   field.type.payloadEnums.first { expressions.enums[$0]?.isHashable == false }.map { ($0, field.span) }
+               }).first {
+                throw Refusal(.unhashableState(name), span: span)
+            }
+            // A Swift `Set` or `Dictionary` keeps two cases that are one formal value apart, where the check keeps one.
+            let typed = fields.map { ($0.type, $0.span) } + settings.map { ($0.type, $0.span) }
+                + actions.flatMap { $0.parameters.map { ($0.type, $0.span) } }
+            if let (_, span) = typed.first(where: { !$0.0.collectsFormally }) {
+                throw Refusal(message: "A Set or Dictionary here holds an enum with two cases written the same outside "
+                    + "Swift: Swift would keep both where the check keeps one. Give each case a distinct spelling.", span: span)
             }
             // Checked on its own, a model admits each step over every queue in its state. Held by
             // another model, its steps are the holder's, which admits them over the whole step.
@@ -2472,5 +2512,20 @@ extension ModelReader {
             pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
         }
         return found
+    }
+}
+
+private extension ModelType {
+    /// The enums with payloads inside this type, by name, outermost first. A recursive enum is named, not entered.
+    var payloadEnums: [String] {
+        switch self {
+        case .set(let inner), .array(let inner), .optional(let inner): inner.payloadEnums
+        case .dictionary(let key, let value), .totalMap(let key, let value): key.payloadEnums + value.payloadEnums
+        case .record(let declared): declared.fields.flatMap(\.type.payloadEnums)
+        case .enumeration(let declared):
+            declared.cases.contains { !$0.fields.isEmpty }
+                ? [declared.name] + declared.cases.flatMap { $0.fields.flatMap(\.type.payloadEnums) } : []
+        case .bool, .int, .string, .range, .recursiveEnum, .identifier, .key: []
+        }
     }
 }

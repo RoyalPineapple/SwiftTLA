@@ -10,12 +10,12 @@ import Testing
 /// The generator expands a checked-in engine model without diagnostics and reproduces the committed engine file.
 @Suite("swifttla-generate reproduces the committed engine machines")
 struct GeneratorHostNestingLimitTests {
-    static let name = "InitializationCertificate"
+    static let name = "DependencyOrder"
 
     @Test("an engine model expands without diagnostics to the committed engine file", .timeLimit(.minutes(1)))
     func deepMachine() async throws {
         // The plugin compiled this model into SwiftTLAEngineModels.
-        _ = SwiftTLAEngineModels.InitializationCertificate.self
+        _ = SwiftTLAEngineModels.DependencyOrder.self
         let fileName = "\(Self.name).swift"
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent("Sources/EngineModels/\(fileName)"), encoding: .utf8)

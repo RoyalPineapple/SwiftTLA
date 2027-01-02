@@ -116,6 +116,10 @@ extension Gate {
                     throw HeaderError(message: "Two actions are named `\(name)`. Give each action its own Swift name: "
                         + "enabledness, fairness and output reads select an action by it.", source: method.name)
                 }
+                let formal = header.name.tla ?? name
+                guard !actions.values.contains(where: { ($0.name.tla ?? $0.name.unescapedSwift) == formal }) else {
+                    throw HeaderError(.sharedFormalName(formal, kind: "action"), source: method.name)
+                }
                 actions[key] = header
             } else {
                 otherParameters[key] = inputs

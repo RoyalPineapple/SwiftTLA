@@ -173,38 +173,26 @@ struct OwnedFrameTests {
         #expect(!repeated)
     }
 
-    @Test func aProcedurePublishesItsStackAndRestoresItsCaller() throws {
+    /// A procedure keeps no frame: its call and return are positions of the process, so the state holds only where
+    /// the process stands and what it keeps.
+    @Test func aProcedureRestoresItsCaller() throws {
         var reader = OwnedFrameCounter()
-        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
         func projection(_ reader: OwnedFrameCounter) throws -> TLAStateProjection {
             try _heldFormal(OwnedFrameCounter.self, reader)
         }
-        let start = try projection(reader)
-        #expect(start.value(for: stack) == .tuple([]))
+        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        #expect(try projection(reader).value(for: stack) == nil)
         let entered = try OwnedFrameCounter._heldTake(1, on: &reader, choices: nil, assertions: nil)
         try #require(entered == true)
         let waiting = try projection(reader)
-        guard case .tuple(let frames)? = waiting.value(for: stack) else {
-            Issue.record("Missing procedure stack")
-            return
-        }
-        #expect(frames.count == 1)
-        var lostStack = reader
-        lostStack._swiftTLAStack.removeAll()
-        #expect(lostStack.structuralIdentity != reader.structuralIdentity)
-        var lostSlot = reader
-        lostSlot._swiftTLAArgument0 = 0
-        #expect(lostSlot.structuralIdentity != reader.structuralIdentity)
         let refused = reader._apply(.setOffset(offset: 3))
         #expect(!refused)
         #expect(try projection(reader) == waiting)
         let applied = reader._apply(.setOffset(offset: 1))
         try #require(applied)
-        #expect(try projection(reader).value(for: stack) == waiting.value(for: stack))
         let wrote = try OwnedFrameCounter._heldTake(2, on: &reader, choices: nil, assertions: nil)
         try #require(wrote == true)
         #expect(reader.recorded == 8)
-        #expect(try projection(reader).value(for: stack) == .tuple([]))
         let recorded = try OwnedFrameCounter._heldTake(3, on: &reader, choices: nil, assertions: nil)
         try #require(recorded == true)
         #expect(reader.recorded == 9)

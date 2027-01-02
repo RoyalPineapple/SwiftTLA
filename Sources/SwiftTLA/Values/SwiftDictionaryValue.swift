@@ -5,59 +5,7 @@ public protocol FormalDictionaryValue: TLAValueType {
 
 extension Dictionary: FormalDictionaryValue where Key: TLAValueType, Value: TLAValueType {}
 
-extension TypedExpression where ExpressionValue: FormalSetValue, ExpressionValue.Element: FormalDictionaryValue {
-    @_disfavoredOverload
-    public func contains<Mapping: FormalDictionaryValue>(_ mapping: some TypedExpression<Mapping>) -> Expr<Bool>
-    where Mapping.Key == ExpressionValue.Element.Key, Mapping.Value == ExpressionValue.Element.Value {
-        Expr(.in(mapping.stateExpr, stateExpr))
-    }
-}
-
-extension TypedExpression where ExpressionValue: FormalDictionaryValue {
-    public var keys: Expr<Set<ExpressionValue.Key>> { Expr(.domain(stateExpr)) }
-
-    public func updating(
-        _ key: some TypedExpression<ExpressionValue.Key>,
-        to value: some TypedExpression<ExpressionValue.Value>
-    ) -> Expr<ExpressionValue> {
-        Expr(.except(stateExpr, key.stateExpr, value.stateExpr))
-    }
-
-    /// The dictionary that maps `key` to `value`, whether or not `key` was present.
-    public func updatingValue(
-        _ value: some TypedExpression<ExpressionValue.Value>,
-        forKey key: some TypedExpression<ExpressionValue.Key>
-    ) -> Expr<ExpressionValue> {
-        Expr(.partialFunctionOverriding(stateExpr, key: key.stateExpr, value: value.stateExpr))
-    }
-
-    /// The dictionary without `key`. An absent key leaves it unchanged.
-    public func removingValue(forKey key: some TypedExpression<ExpressionValue.Key>) -> Expr<ExpressionValue> {
-        Expr(.functionRemovingKey(stateExpr, key: key.stateExpr))
-    }
-
-    public func updatingValue(
-        _ value: ExpressionValue.Value, forKey key: some TypedExpression<ExpressionValue.Key>
-    ) -> Expr<ExpressionValue> {
-        updatingValue(value.expr, forKey: key)
-    }
-
-    public func updatingValue(
-        _ value: some TypedExpression<ExpressionValue.Value>, forKey key: ExpressionValue.Key
-    ) -> Expr<ExpressionValue> {
-        updatingValue(value, forKey: key.expr)
-    }
-
-    public func updatingValue(_ value: ExpressionValue.Value, forKey key: ExpressionValue.Key) -> Expr<ExpressionValue> {
-        updatingValue(value.expr, forKey: key.expr)
-    }
-
-    public func removingValue(forKey key: ExpressionValue.Key) -> Expr<ExpressionValue> {
-        removingValue(forKey: key.expr)
-    }
-}
-
-extension Dictionary: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
+extension Dictionary: TLAValueType, TLAValueConvertible
 where Key: TLAValueType, Value: TLAValueType {
     public static var defaultValue: Self { [:] }
     public static var formalValueShape: FormalValueShape {

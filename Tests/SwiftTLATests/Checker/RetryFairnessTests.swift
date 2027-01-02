@@ -93,7 +93,7 @@ struct RetryFairnessTests {
     private func familyGraph(
         _ graph: ReachabilityGraph<Family>, machine: Family
     ) throws -> [FamilyState: Family] {
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         func key(_ snapshot: Family) throws -> FamilyState {
             func member(_ id: Int) -> Member {
                 if snapshot.finished.contains(id) { return .done }
@@ -186,7 +186,7 @@ struct RetryFairnessTests {
     }
 
     private func toggleGraph(_ graph: ReachabilityGraph<Toggle>, machine: Toggle, finish: Toggle.Action) throws {
-        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let pc = try #require(TLAStateProjection.Token(validating: "position"))
         func key(_ snapshot: Toggle) throws -> ToggleState {
             let position = try machine.formalProjection(of: snapshot).value(for: pc)
             if position == .string("Done") {

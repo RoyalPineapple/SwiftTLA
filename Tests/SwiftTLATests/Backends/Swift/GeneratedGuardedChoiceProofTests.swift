@@ -17,7 +17,7 @@ struct GeneratedGuardedChoiceProofTests {
         }.first { $0.name.text == "GeneratedGuardedChoiceProofModel" })
         let compiled = try ModelSourceCompiler.parseForExpansion(declaration).model
         // A struct model's step runs the author's method, so its successor visitor calls `_authoredStep`.
-        var emitter = SwiftEmitter(model: compiled)
+        let emitter = SwiftEmitter(model: compiled)
         _ = try #require(try emitter.machineMembers().first {
             ($0.as(FunctionDeclSyntax.self)?.name.text.hasPrefix("_visitSuccessors") ?? false) && $0.description.contains("_authoredStep(")
         })

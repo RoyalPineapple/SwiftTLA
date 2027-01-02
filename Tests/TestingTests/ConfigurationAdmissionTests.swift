@@ -79,8 +79,8 @@ extension ConfigurationAdmissionTests {
         #expect(throws: ExplorationError.noInitialStates) { try plain.checkReport(maximumStates: 4) }
     }
 
-    @Test("An initializer failure wins over a false assumption, while an explicit choice stands alone")
-    func leafFaultPrecedesAdmission() throws {
+    @Test("An initializer failure stops the check, while an explicit choice stands alone")
+    func leafFaultPrecedesAdmission() async throws {
         typealias Machine = StandaloneAdmission
         let configuration = StandaloneAdmission.Configuration(order: [0, Int.max, -1], bound: 0)
         let selected = try Machine(
@@ -91,13 +91,11 @@ extension ConfigurationAdmissionTests {
         #expect(throws: ExplorationError.assumptionViolated) {
             try ReachabilityGraph(initialMachines: [selected], maximumStates: 4)
         }
-        let check = CheckRequest<Machine>("Fault", configuration: configuration, checking: [], deadlock: nil)
-        do {
-            _ = try check.checkReport(maximumStates: 4)
-            Issue.record("A fault during startup returned a report")
-        } catch let event as InitialEvaluationFailure {
-            #expect(event.site == .initializer(1))
-            #expect(event.failure == .integerOverflow(.addition, operands: [Int.max, 2]))
+        // The author's start overflows: the check traps there, as it would in a step, and never reports.
+        await #expect(processExitsWith: .failure) {
+            let configuration = StandaloneAdmission.Configuration(order: [0, Int.max, -1], bound: 0)
+            let check = CheckRequest<StandaloneAdmission>("Fault", configuration: configuration, checking: [], deadlock: nil)
+            _ = try? check.checkReport(maximumStates: 4)
         }
     }
 

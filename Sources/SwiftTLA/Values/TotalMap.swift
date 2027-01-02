@@ -107,7 +107,7 @@ extension TotalMap: CustomStringConvertible {
 
 extension TotalMap: FormalDictionaryValue where Key: TLAValueType, Value: TLAValueType {}
 
-extension TotalMap: TLAValueType, TLAValueConvertible, TypedExpression, StateExprConvertible
+extension TotalMap: TLAValueType, TLAValueConvertible
 where Key: TLAValueType, Value: TLAValueType {
     /// The map with no keys, the function on the empty set.
     public static var defaultValue: Self { Self(storage: [:]) }
@@ -185,16 +185,6 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Key: H
     var entries: [Key: Value] = [:]
     for entry in function { entries[try key(entry.key)] = try value(entry.value) }
     return TotalMap(entries)
-}
-
-/// A function-valued field handed to an abstract model that stores it as a dictionary.
-@_documentation(visibility: internal)
-@inlinable public func _refinementField<Key, Value>(_ value: [Key: Value]) -> [Key: Value] { value }
-
-/// A function-valued field handed to an abstract model that stores it as a total map.
-@_documentation(visibility: internal)
-public func _refinementField<Key, Value>(_ value: [Key: Value]) -> TotalMap<Key, Value> {
-    TotalMap(storage: value)
 }
 
 /// Translate the formal labels of a process family to the target's typed positions.

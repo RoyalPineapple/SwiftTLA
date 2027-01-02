@@ -11,12 +11,13 @@ package struct ReceiverValueRequirements {
     package let projections: [String]
     let additionalProtocols: String
 
-    // Swift forbids a protocol extension alias in the inherited type of 'some'.
-    // Spell only the receiver projections already used for the conformance bounds.
-    private final class AssociatedTypes: SyntaxRewriter {
+    /// Collects the generic types a stored value's type names: an owner's payload parameter (`Payload`), or a role of
+    /// the owner's model parameter (`M.Input`, read as the model's `M.StepInput`). Each one needs value witnesses
+    /// before the value has them.
+    private final class StoredGenericTypes: SyntaxVisitor {
         let parameters: [String]
         let payloads: Set<String>
-        var values: Set<String> = []
+        var names: Set<String> = []
 
         init(_ parameters: [String], payloads: Set<String>) {
             self.payloads = payloads
@@ -24,27 +25,22 @@ package struct ReceiverValueRequirements {
             super.init(viewMode: .sourceAccurate)
         }
 
-        override func visit(_ node: IdentifierTypeSyntax) -> TypeSyntax {
-            if payloads.contains(node.name.trimmedDescription) { values.insert(node.name.trimmedDescription) }
-            return super.visit(node)
+        override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
+            if payloads.contains(node.name.trimmedDescription) { names.insert(node.name.trimmedDescription) }
+            return .visitChildren
         }
 
-        override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
+        override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
             guard node.genericArgumentClause == nil,
                   let root = node.baseType.as(IdentifierTypeSyntax.self), root.genericArgumentClause == nil,
                   parameters.contains(root.name.trimmedDescription),
-                  ["Input", "Reply", "Output"].contains(node.name.text) else { return super.visit(node) }
+                  ["Input", "Reply", "Output"].contains(node.name.text) else { return .visitChildren }
             let role = node.name.text == "Output" ? "Output" : "Step" + node.name.text
-            values.insert(root.name.trimmedDescription + "." + role)
-            var member = node
-            member.name = .identifier(role, leadingTrivia: node.name.leadingTrivia, trailingTrivia: node.name.trailingTrivia)
-            return TypeSyntax(member)
+            names.insert(root.name.trimmedDescription + "." + role)
+            return .skipChildren
         }
     }
 
-    private let spellings: [String: String]
-
-    func expressionType(_ type: String) -> String { spellings[type] ?? type }
     let clause: String
 
     init(_ declaration: some DeclGroupSyntax, context: some MacroExpansionContext) {
@@ -61,37 +57,31 @@ package struct ReceiverValueRequirements {
         let payloads = Set(owner?.genericParameterClause?.parameters.map { $0.name.trimmedDescription } ?? [])
             .subtracting(parameters)
         guard !parameters.isEmpty || !payloads.isEmpty else {
-            spellings = [:]
             projections = []
             additionalProtocols = ""
             clause = ""
             return
         }
-        let associated = AssociatedTypes(parameters, payloads: payloads)
-        var types: [String: String] = [:]
-        func read(_ type: TypeSyntax) {
-            types[type.trimmedDescription] = associated.rewrite(type).trimmedDescription
-        }
+        let generics = StoredGenericTypes(parameters, payloads: payloads)
         for item in declaration.memberBlock.members {
             if let property = item.decl.as(VariableDeclSyntax.self) {
                 for binding in property.bindings where binding.accessorBlock == nil {
-                    if let type = binding.typeAnnotation?.type { read(type) }
+                    if let type = binding.typeAnnotation?.type { generics.walk(type) }
                 }
             } else if let cases = item.decl.as(EnumCaseDeclSyntax.self) {
                 for element in cases.elements {
-                    for parameter in element.parameterClause?.parameters ?? [] { read(parameter.type) }
+                    for parameter in element.parameterClause?.parameters ?? [] { generics.walk(parameter.type) }
                 }
             }
         }
-        spellings = types
-        let values = associated.values
+        let values = generics.names
         projections = values.sorted()
         // Swift requires every inherited protocol on a conditional conformance.
         let inherited = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
         var protocols: [String] = []
         if !values.isEmpty {
             if declaration.is(StructDeclSyntax.self) { protocols += ["SwiftTLA.FormalRecordValue", "SwiftTLA.TLAValueType"] }
-            protocols += ["SwiftTLA.TLAValueConvertible", "SwiftTLA.TypedExpression", "SwiftTLA.StateExprConvertible"]
+            protocols += ["SwiftTLA.TLAValueConvertible"]
             if !inherited.contains("Hashable") {
                 protocols += ["Swift.Hashable", "Swift.Equatable"]
             }
@@ -103,31 +93,8 @@ package struct ReceiverValueRequirements {
     }
 }
 
-public protocol RecordValueExpansion: ExtensionMacro, MemberMacro {}
+public protocol RecordValueExpansion: ExtensionMacro {}
 extension RecordValueExpansion {
-    public static func expansion(
-        of node: AttributeSyntax,
-        providingMembersOf declaration: some DeclGroupSyntax,
-        conformingTo _: [TypeSyntax],
-        in context: some MacroExpansionContext
-    ) throws -> [DeclSyntax] {
-        guard let record = declaration.as(StructDeclSyntax.self) else { return [] }
-        let bounds = ReceiverValueRequirements(record, context: context)
-        let access = accessPrefix(for: record, in: context)
-        let declarations = try recordFields(record)
-        let parameters = declarations.enumerated().map { index, field in
-            "`\(field.name)` _field\(index): some SwiftTLA.TypedExpression<\(bounds.expressionType(field.type))>"
-        }.joined(separator: ", ")
-        let fields = declarations.enumerated().map { index, field in
-            ".init(name: \(String(reflecting: field.name)), value: _field\(index).stateExpr)"
-        }.joined(separator: ", ")
-        return [DeclSyntax("""
-        \(raw: access)static func expression(\(raw: parameters)) -> SwiftTLA.Expr<Self>\(raw: bounds.clause) {
-            SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [\(raw: fields)])))
-        }
-        """)]
-    }
-
     /// The machine stores records in Swift `Set` and `Dictionary`, so their Swift equality must be their TLA+
     /// equality: field by field. Declaring the witnesses here, as Swift would synthesize them, makes a hand-written
     /// `==` or `hash(into:)` anywhere in the module an invalid redeclaration, and wins over any default a protocol

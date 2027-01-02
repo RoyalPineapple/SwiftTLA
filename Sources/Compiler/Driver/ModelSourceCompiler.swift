@@ -20,7 +20,7 @@ package enum ModelSourceCompiler {
     }
 
     package static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
-        if declaration.is(EnumDeclSyntax.self) || isStructModel(declaration),
+        if isStructModel(declaration),
            let attribute = modelAttribute(in: declaration),
            let flag = attribute.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "refinementTarget" }) {
             return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
@@ -58,7 +58,8 @@ package enum ModelSourceCompiler {
         return (read.model, read.source.authored, read.source.declarations)
     }
 
-    /// What the syntax parser read from one model declaration, before compilation.
+    /// What the generated Swift reads from one model declaration beside the gate's checked model: the author's syntax, the
+    /// declarations the macro adds, and the Swift types they name.
     struct ParsedModel {
         let authored: StructModelSyntax
         let declarations: [DeclSyntax]
@@ -70,22 +71,18 @@ package enum ModelSourceCompiler {
         /// The shared declarations of linked modules that the model's types name: top-level Swift types.
         let sharedTypeNames: Set<String>
         let sharedDeclarations: [DeclSyntax]
-        let parsed: ModelParser.ParsedSource
-        var specification: TLASpec { parsed.specification }
-        var sourceTypeResolver: SourceTypeResolver { SourceTypeResolver(metadata: sourceMetadata) }
     }
 
     private static func parsedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
-        armLocation: ((Syntax, Syntax) -> String?)? = nil,
         checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], holder: WiredSystemSyntax.System.Own?, targetBinding: Bool
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
         if var model = try StructModelSyntax.read(declaration, checked: checked, holder: holder), let header = checked.header {
             model.throwingMethods = throwingMethods
-            return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
-                linked: linked, boundValues: checked.usedSharedValues, armLocation: armLocation, targetBinding: targetBinding)
+            return try parsedStructModel(model, typeParameters: header.keyParameters,
+                linked: linked, boundValues: checked.usedSharedValues, targetBinding: targetBinding)
         }
         throw SourceParseDiagnostic(message: "'\(typeName)' declares no state, actions, process, or assumptions.",
             source: declaration, expected: "a supported @TLAModel declaration",
@@ -100,11 +97,11 @@ package enum ModelSourceCompiler {
         }
     }
 
-    /// Reads an authored struct's members and supplies the generated State, Configuration and Action
-    /// declarations to the shared source type resolver.
+    /// Reads an authored struct's members, adds the generated State, Configuration and Action declarations,
+    /// and collects the source type metadata and the shared declarations the model names.
     private static func parsedStructModel(
-        _ model: StructModelSyntax, moduleName: String, typeParameters: [String], linked: LinkedDeclarations, boundValues: Set<String>,
-        armLocation: ((Syntax, Syntax) -> String?)?, targetBinding: Bool
+        _ model: StructModelSyntax, typeParameters: [String], linked: LinkedDeclarations, boundValues: Set<String>,
+        targetBinding: Bool
     ) throws -> ParsedModel {
         let declaration = model.model
         let memberList = model.layoutMembers
@@ -112,21 +109,16 @@ package enum ModelSourceCompiler {
         try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
         let declarations = try model.generatedDeclarations(targetBinding: targetBinding)
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
-        var input = try ModelParser.ParseInput(name: moduleName, structModel: model)
         let shared = linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
             actionNamespace: header.actions, fieldTypes: fieldTypes(of: model), boundValues: boundValues)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
             typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
-        input.sourceTypes = sourceMetadata
-        input.linked = linked
-        input.armLocation = armLocation
-        input.effectBinding = model.effectDeclaration != nil || model.processes.contains { $0.plan.waiting != nil } ? "outputs" : nil
         return ParsedModel(authored: model, declarations: declarations, typeName: model.typeName, members: withGenerated, header: header,
             effects: header.effects.map { $0 + "Requests" },
             sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
                 .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
-            sharedDeclarations: shared, parsed: try ModelParser.parse(input))
+            sharedDeclarations: shared)
     }
 
     /// The type each stored field names, written on it or, without an annotation, by its initial value
@@ -168,7 +160,7 @@ package enum ModelSourceCompiler {
         armLocation: ((Syntax, Syntax) -> String?)?,
         invariantLocation: ((Syntax) -> String?)?,
         own: WiredSystemSyntax.System.Own? = nil, checked: Gate.DeclarationResult? = nil, targetBinding: Bool = false
-    ) throws -> (model: MacroCompilation, source: ParsedModel, specification: LoweredModule) {
+    ) throws -> (model: MacroCompilation, source: ParsedModel) {
         try AuthoredSwiftSource.requireComplete(declaration)
         try ModelWordSyntax.rejectOldSpellings(in: declaration)
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
@@ -196,44 +188,31 @@ package enum ModelSourceCompiler {
         let locate: ((Syntax, Syntax) -> String?)? = armLocation.map { locate in
             { locate(original($0), original($1)) }
         }
-        let read = try parsedModel(normalized, linked: linked, armLocation: locate,
+        let read = try parsedModel(normalized, linked: linked,
             checked: checked, throwingMethods: throwing?.throwingMethods ?? [], holder: own, targetBinding: targetBinding)
-        let parsed = read.specification
-        do {
-            // The attached declaration path also lowers on Swift Testing workers.
-            // Lowering needs only the finished AST, never the macro context.
-            let compilation = try AuthoredSwiftSource.withCompilerStack { try Pipeline.lower(parsed) }
-            // A stateless service can answer inputs or emit outputs. The own part
-            // of a system can also act solely on its members.
-            let authored = read.authored
-            if own == nil, authored.state.isEmpty, authored.actions.isEmpty, authored.processes.isEmpty,
-               !authored.properties.contains(where: { $0.role == .assumption }) {
-                throw ModelMacroError.emptyState
-            }
-            let resolver = read.sourceTypeResolver
-            let program = try Pipeline.typedIR(compilation, types: resolver)
-            // A holder's inputs call the checked operation whole; only a plain model's `@Action` bodies have arms of their own.
-            let inputs = authored.holdsMembers ? [] : authored.actions.filter { !$0.isProcessTurn }
-            let actionSteps = inputs.compactMap { original(Syntax($0.function)).as(FunctionDeclSyntax.self) }
-            var generated = surface(of: read, declaration: normalized, resolver: resolver, checked: checked,
-                                 locate: locate, invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
-                                 arms: armLocations(actions: actionSteps, processes: checked.processes, in: model, locate: armLocation),
-                                 assertions: assertionLocations(checked, in: model, locate: armLocation))
-            generated.actionAssertions = actionAssertions(checked)
-            generated.targetBinding = targetBinding
-            if let own {
-                generated.isOwnPart = true
-                generated.emitsValueStep = true
-                generated.ownedMembers = own.ownedHandles
-                generated.memberSteps = own.memberSteps
-                generated.memberActions = own.memberActions
-            }
-            return (try MacroCompilation(program: program, surface: generated), read, compilation)
-        } catch let diagnostic as CompilationDiagnostic {
-            var located = diagnostic
-            located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
-            throw located
+        // A stateless service can answer inputs or emit outputs. The own part of a system can also act solely on its members.
+        let authored = read.authored
+        if own == nil, authored.state.isEmpty, authored.actions.isEmpty, authored.processes.isEmpty,
+           !authored.properties.contains(where: { $0.role == .assumption }) {
+            throw ModelMacroError.emptyState
         }
+        // A holder's inputs call the checked operation whole; only a plain model's `@Action` bodies have arms of their own.
+        let inputs = authored.holdsMembers ? [] : authored.actions.filter { !$0.isProcessTurn }
+        let actionSteps = inputs.compactMap { original(Syntax($0.function)).as(FunctionDeclSyntax.self) }
+        var generated = surface(of: read, declaration: normalized, checked: checked,
+                                locate: locate, invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
+                                arms: armLocations(actions: actionSteps, processes: checked.processes, in: model, locate: armLocation),
+                                assertions: assertionLocations(checked, in: model, locate: armLocation))
+        generated.actionAssertions = actionAssertions(checked)
+        generated.targetBinding = targetBinding
+        if let own {
+            generated.isOwnPart = true
+            generated.emitsValueStep = true
+            generated.ownedMembers = own.ownedHandles
+            generated.memberSteps = own.memberSteps
+            generated.memberActions = own.memberActions
+        }
+        return (try MacroCompilation(surface: generated), read)
     }
 
     /// Why a declaration read on its own has no checked model, and so no machine: the gate's first refusal, at the
@@ -305,9 +284,14 @@ package enum ModelSourceCompiler {
     ) -> [SourceSpan: String] {
         guard let locate else { return [:] }
         var locations: [SourceSpan: String] = [:]
-        let sites = checked.processes.flatMap { $0.plan?.assertionSites ?? [] } + actionAssertions(checked).values.flatMap(\.self)
-        for site in sites where locations[site] == nil {
-            let start = AbsolutePosition(utf8Offset: model.position.utf8Offset + site.utf8.lowerBound)
+        // A process turn's spans are relative to the model the gate read. An action's are in the tree the gate read,
+        // which can be the whole file while `model` is detached from it: the model's own span places them.
+        let turns = checked.processes.flatMap { $0.plan?.assertionSites ?? [] }.map { ($0, model.position.utf8Offset) }
+        let start = model.positionAfterSkippingLeadingTrivia.utf8Offset
+        let actionBase = start - (checked.model?.span.utf8.lowerBound ?? start)
+        let sites = turns + actionAssertions(checked).values.flatMap(\.self).map { ($0, actionBase) }
+        for (site, base) in sites where locations[site] == nil {
+            let start = AbsolutePosition(utf8Offset: base + site.utf8.lowerBound)
             guard let token = model.token(at: start) else { continue }
             var node: Syntax? = Syntax(token)
             while let current = node, !current.is(FunctionCallExprSyntax.self) { node = current.parent }
@@ -319,9 +303,9 @@ package enum ModelSourceCompiler {
     }
 
     /// The facts the generated Swift takes from the model's source: the author's syntax (`StructModelSyntax`) and the gate's
-    /// checked result. Nothing here reads the old parser's output.
+    /// checked result.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver,
+        of read: ParsedModel, declaration: some DeclGroupSyntax,
         checked: Gate.DeclarationResult, locate: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?,
         arms: [Int: String], assertions: [SourceSpan: String]
     ) -> GeneratedSurface {
@@ -330,7 +314,7 @@ package enum ModelSourceCompiler {
         surface.checked = checked.model
         // The library helpers the gate reached, transitively: the generated Swift calls them.
         surface.implementationDependencies = checked.libraryBodies
-        // The resolver already followed these type references transitively.
+        // `sharedDeclarations(namedIn:)` already followed these type references transitively.
         for shared in read.sharedDeclarations {
             if let name = shared.asProtocol(NamedDeclSyntax.self)?.name.text {
                 surface.implementationDependencies?["type:" + name] = shared.trimmedDescription
@@ -338,7 +322,6 @@ package enum ModelSourceCompiler {
                 surface.implementationDependencies = nil
             }
         }
-        surface.namespace = read.authored.holdsMembers || declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
             declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
                 || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
@@ -364,34 +347,20 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.stillSteps = checked.stillSteps.intersection(names)
         surface.authoredStruct?.refusingSteps = checked.refusingSteps.intersection(names)
         surface.authoredStruct?.writtenFields = checked.writtenFields
+        // The name of the type the author wrote on a stored property, without its module or generic arguments.
+        func typeName(_ field: Gate.StoredProperty) -> String? {
+            let type = field.binding.typeAnnotation?.type
+            return type?.as(IdentifierTypeSyntax.self)?.name.text ?? type?.as(MemberTypeSyntax.self)?.name.text
+        }
+        surface.zeroBasedSequenceFields = Set(authored.state.filter { typeName($0) == "ZeroBasedSequence" }
+            .map(\.identifier.sourceIdentifierName))
+        surface.formalStringFields = Set(authored.state.filter { ["FormalString", "_NativeString"].contains(typeName($0)) }
+            .map(\.identifier.sourceIdentifierName))
         for field in authored.settings {
             let name = field.identifier.sourceIdentifierName
             if field.variable.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "In" }) {
                 surface.constrainedConfigurationFields.insert(name)
-            }
-            if let syntax = field.binding.typeAnnotation?.type, let authored = try? resolver.authoredSwiftType(for: syntax) {
-                surface.authoredConfigurationTypes[name] = authored
-            }
-        }
-        let recordIdentities = metadata.structs.values
-            .filter { SourceDeclarationTypes.inheritedTypeNames(in: $0.inheritanceClause).contains("FormalCollectionElement") }
-            .map { SourceTypeResolver.qualifiedName(of: $0) }
-        surface.sourceSetIdentities = Set(metadata.enums.filter(\.ownsSetIdentity).map(\.typeName)).union(recordIdentities)
-        let customEquality = CustomEqualityFinder.declarations(in: read.members, actionNamespace: read.header.actions)
-        surface.customEqualityTypes = Set(customEquality.enums.flatMap { [CompiledValueType.named($0), .named($0 + "?")] })
-        surface.sharedTypeNames = read.sharedTypeNames
-        for name in metadata.structs.keys { _ = try? resolver.resolve(name) }
-        let sourceIdentities = surface.sourceSetIdentities
-        // The resolver sees a detached list of members. Keep nominal identity stable and qualify
-        // nested records with the declaring model wherever generated Swift references them.
-        let nested = Set(metadata.structQualifications.values)
-        for (type, record) in resolver.authoredRecords {
-            guard case .nominalRecord(let name, _) = type else { continue }
-            let spelling = nested.contains(record.declarationName) ? read.typeName + "." + name : name
-            surface.authoredRecords[type] = (spelling, record.fields)
-            if sourceIdentities.contains(record.declarationName) { surface.sourceSetIdentities.insert(name) }
-            if customEquality.records.contains(record.declarationName) {
-                surface.customEqualityTypes.insert(type)
+                surface.settingDomainSettings[name] = StructModelSyntax.settingDomainSetting(field)
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
@@ -401,9 +370,17 @@ package enum ModelSourceCompiler {
         for property in authored.properties where property.role == .invariant && !property.check.readsPrevious {
             surface.invariantLocations[property.name] = invariantLocation?(Syntax(property.declaration))
         }
+        for property in authored.properties {
+            if let label = property.displayLabel { surface.claimDisplayLabels[property.name] = label }
+        }
         for refinement in authored.refinements {
+            if let label = refinement.declaration.name.displayLabel {
+                surface.claimDisplayLabels[refinement.declaration.formalName] = label
+            }
             guard let property = refinement.variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self) else { continue }
-            surface.refinementGetters[refinement.declaration.formalName] = property.identifier.text
+            let declaration = refinement.declaration
+            surface.refinements.append(.init(name: declaration.formalName, getter: property.identifier.text,
+                target: declaration.target, behavior: declaration.behavior))
         }
         surface.effectsType = read.effects
         surface.authoredHeader = read.header
@@ -425,16 +402,6 @@ package enum AuthoredBranchLocationSpelling {
 public struct CompiledModel: Sendable {
     private let compilation: MacroCompilation
     private let sourceMachinePath: String
-
-    /// The specification the syntax parser read from this model's source.
-    package let parsedSpecification: TLASpec
-    /// The compilation of `parsedSpecification` that `program` was resolved from.
-    package let specification: LoweredModule
-
-    package var program: IRProgram { compilation.program }
-
-    /// How the generated machine runs each action, with the argument checks that build a whole domain.
-    package var executionReport: MachineExecutionReport { SwiftBackend.executionReport(for: compilation) }
 
     public init<D: DeclGroupSyntax & NamedDeclSyntax>(
         declaration original: D, fileName: String = "<source>",
@@ -465,8 +432,6 @@ public struct CompiledModel: Sendable {
             armLocation: { location(from: $0, through: $1) },
             invariantLocation: { location(from: $0, through: $0) }, checked: checked)
         compilation = verified.model
-        parsedSpecification = verified.source.specification
-        specification = verified.specification
         let sourceHost = Self.typePath(containing: Syntax(original))
         sourceMachinePath = sourceHost
     }
@@ -548,7 +513,6 @@ public struct CompiledModel: Sendable {
         // Keep the declaration attached so source locations still refer to the caller's file.
         let models = file.statements.compactMap { item -> (any DeclGroupSyntax & NamedDeclSyntax)? in
             if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }
-            if let model = item.item.as(EnumDeclSyntax.self), model.name.text == name { return model }
             return nil
         }
         guard models.count == 1, let declaration = models.first else {
@@ -566,7 +530,7 @@ public struct CompiledModel: Sendable {
                       fileName: file.path, fileID: fileID, linked: linked)
     }
 
-    /// The same member declarations the attached macro emits from this resolved program.
+    /// The same member declarations the attached macro emits for this model.
     public func nativeMembers() throws -> [DeclSyntax] {
         try SwiftBackend.members(for: compilation)
     }
@@ -608,13 +572,13 @@ public struct CompiledModel: Sendable {
 
     /// Tie a native run to the same source declaration before choosing its formal checks.
     package func validatedIdentity<Scenario: ModelValidationScenario>(for scenario: Scenario) throws -> CompilationIdentity {
-        guard scenario.compilationIdentity == compilation.program.identity.value,
+        guard scenario.compilationIdentity == compilation.identity.value,
               emitsMachine(Scenario.Machine.self) else {
             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering, path: scenario.name,
                 expected: compilation.typeName, actual: String(describing: Scenario.Machine.self),
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
-        return compilation.program.identity
+        return compilation.identity
     }
 }
 
@@ -667,35 +631,6 @@ package enum StandardTypeExtensions {
             }
             return .skipChildren
         }
-    }
-}
-
-private enum CustomEqualityFinder {
-    /// Model declarations and action payload declarations are the two local scopes read by the type resolver.
-    static func declarations(in members: MemberBlockItemListSyntax, actionNamespace: String?) -> (enums: Set<String>, records: Set<String>) {
-        var enums: Set<String> = []
-        var records: Set<String> = []
-        func collect(in members: MemberBlockItemListSyntax, enumPrefix: String) {
-            for member in members {
-                if let record = member.decl.as(StructDeclSyntax.self), hasPossibleWitness(in: record.memberBlock.members) {
-                    records.insert(SourceTypeResolver.qualifiedName(of: record))
-                }
-                guard let enumeration = member.decl.as(EnumDeclSyntax.self) else { continue }
-                if hasPossibleWitness(in: enumeration.memberBlock.members) {
-                    enums.insert(enumPrefix + enumeration.name.text)
-                    enums.insert(enumPrefix + enumeration.name.sourceIdentifierName)
-                }
-                if enumPrefix.isEmpty, enumeration.name.text == actionNamespace {
-                    collect(in: enumeration.memberBlock.members, enumPrefix: enumeration.name.text + ".")
-                }
-            }
-        }
-        collect(in: members, enumPrefix: "")
-        return (enums, records)
-    }
-
-    private static func hasPossibleWitness(in members: MemberBlockItemListSyntax) -> Bool {
-        members.contains { $0.decl.as(FunctionDeclSyntax.self).map(Gate.mayDefineIdentity) == true }
     }
 }
 

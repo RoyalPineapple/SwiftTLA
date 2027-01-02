@@ -105,7 +105,7 @@ public protocol StateMachine: Sendable {
     /// Whether this declaration requires action validity at a probed arrival.
     @_documentation(visibility: internal)
     static var _checksArrivalEvaluation: Bool { get }
-    /// The model's declaration name and the identity of its compiled program, as the TLA+ export names them.
+    /// The model's declaration name and a digest of its checked model, as the TLA+ export names them.
     @_documentation(visibility: internal)
     static var _modelDeclarationName: String { get }
     @_documentation(visibility: internal)

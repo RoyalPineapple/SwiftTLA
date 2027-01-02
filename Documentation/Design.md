@@ -93,7 +93,7 @@ These are the main engine models and their jobs.
 | Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `GroupJudge`, `FairLoopSearch`, `FairCycleSearch`, `LassoSearch`, `PathSearch`, `BipartiteMatching` |
 | Check temporal and refinement claims | `TemporalJudge`, `TemporalObservations`, `RetainedClaims`, `ProjectionReview`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |
 | Run applications and wired models | `SystemScheduling`, `LiveExecution`, `OutcomeDispatch` |
-| Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure`, `InitializationCertificate`, `VisibleSymbols` |
+| Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure` |
 
 ### Judging a temporal claim
 
@@ -120,29 +120,21 @@ checks each explicit edge against the original source row and target before
 requesting replay. An implicit stutter has no action to replay and cannot satisfy
 a fairness obligation.
 
-### Engine models in the compiler
+### Engine models in the library and its tools
 
-A pass numbers its inputs, runs the machine to completion with `Model.run(_:)`
-(`TerminatingAlgorithm`), and maps the numbers back. The lowerer orders variable initializations with
-`DependencyOrder` (first ready in declaration order).
-It orders actions by their ENABLED reads with `DependencyOrder` and closes
-those reads with `ShortestTraceSearch` run with no goal from each action's
-reads. `InitializationCertificate` certifies the resolved initialization plan;
-it shares nothing with `DependencyOrder`, whose order it checks.
-The module linker finds the module closure and checks a bundle's closure with
-`PostOrderClosure` (depth-first post-order from roots, or the first cycle),
-takes each entry's sub-closure with `ShortestTraceSearch`, and folds the
-visible symbols with `VisibleSymbols`. Every "is this function recursive"
-question is one run of `StronglyConnectedComponents` through `CallCycles`: a
-node is recursive when its component has more than one node or it calls
-itself. The lowerer asks it for LET operators, the resolver for definitions
-with an operator parameter (TLA+ has no such `RECURSIVE` operator), the export
-for locals that stay in a `LET`, and the macro's helper reader for recursive
-helpers. One model answers one question: `PostOrderClosure` stops at the first
-cycle and records the edges it reads, while `StronglyConnectedComponents`
-covers every node, for these call graphs and for the liveness checker.
+A caller numbers its inputs, runs the machine to completion with
+`Model.run(_:)` (`TerminatingAlgorithm`), and maps the numbers back. The
+checker finds its shortest traces, and the states a linked service can reach,
+with `ShortestTraceSearch`. The TLC comparison bundles a module with its
+imports in the order `PostOrderClosure` gives (depth-first post-order from
+roots, or the first cycle). `swifttla-generate` expands the engine models in
+the order `DependencyOrder` gives (first ready in declaration order), so a
+held model is read before its holder, and it reports a cycle in their
+composition. One model answers one question: `PostOrderClosure` stops at the
+first cycle and records the edges it reads, while `DependencyOrder` orders
+every node.
 
-The compiler therefore compiles the models of its own algorithms. The
+The tools therefore run machines compiled from the models of their own algorithms. The
 committed machines are right for a tree when they are a fixed point: a
 `swifttla-generate` built with them generates them again, byte for byte. CI
 proves that with `scripts/generate-engine-machines.sh --check`.
@@ -161,7 +153,7 @@ Together these checks exercise the language, compiler, generated runtime, and
 checker on the algorithms that the product itself uses. The results describe
 the configurations and assumptions of the checks that ran.
 
-After a change to the emitter or the lowerer, run the script without
+After a change to the gate or the Swift emitter, run the script without
 arguments. It regenerates, rebuilds with the new machines and regenerates
 again, until nothing changes. If a regenerated machine does not compile, put
 the committed ones back (`git checkout -- Sources/SwiftTLA/Engine`), fix the

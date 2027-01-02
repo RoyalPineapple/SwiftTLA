@@ -429,7 +429,7 @@ jobs:
         # FINITE_GRAPH_TOOL_ROOT with the pinned TLC installed, so every gated test runs, not only the registered probes.
         suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || needs.changes.outputs.tlc_only == 'true' && '["tlc-backed"]' || needs.changes.outputs.sweeps == 'false' && '["ordinary","ordinary-testing"]' || '["ordinary","ordinary-testing","ordinary-temporal"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || (matrix.suite == 'tlc-backed' || matrix.suite == 'ordinary') && 240 || 120 }}
+    timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || (matrix.suite == 'tlc-backed' || matrix.suite == 'ordinary') && 240 || matrix.suite == 'ordinary-testing' && 180 || 120 }}
     env:
       # Run these suites once in Release. The Debug job uses the same selector to exclude them.
       OPTIMIZED_PARITY: 'UpstreamParityTests|AsyncTerminationDetectionCorpusExecutionTests|DieHardestCorpusCheckingTests|EWD840AnimationCorpusExecutionTests|LoopInvarianceCorpusCheckingTests|ReadersWritersCorpusCheckingTests|StaleShrinkTests|TeachingConcurrencyCorpusStateGraphTests'

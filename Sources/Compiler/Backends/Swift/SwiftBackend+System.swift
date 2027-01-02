@@ -46,7 +46,7 @@ extension SwiftBackend {
         if (!system.enabledMembers.isEmpty || system.needsEnabledReceipt) && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "A selected member turn needs an entirely owned holder.", source: host.name)
         }
-        let ownerQueries = own.map { system.queriesOwner || !$0.nativeEnabledActionIDs.isEmpty } ?? false
+        let ownerQueries = own.map { system.queriesOwner || !$0.enabledSteps.isEmpty } ?? false
         if ownerQueries && !system.holdsOnlyOwned {
             throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
         }
@@ -67,10 +67,7 @@ extension SwiftBackend {
                                       members: system.members.filter { !$0.isLinked }.map(\.handle))
             return try nativeDeclarations(surface + source + "\n" + fields + "\n" + SwiftEmitter.noCopyFamily)
         }
-        guard own.isSystemMember else {
-            throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
-        }
-        var emitter = SwiftEmitter(model: own, ownerQueries: ownerQueries)
+        let emitter = SwiftEmitter(model: own, ownerQueries: ownerQueries)
         var declarations = try emitter.ownerDeclarations(for: system)
         declarations += try emitter.ownedInitialDeclarations(for: system, memberSettings: memberSettings)
         declarations += try emitter.ownerTurnDeclarations()
@@ -80,7 +77,7 @@ extension SwiftBackend {
     /// Match only the holder's own inputs and turns. Unprojected movement
     /// stays nil so the checker tests the entire composed transition.
     private static func ownerFairnessSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation?) -> String {
-        guard let compiled, !compiled.program.behavior.fairness.isEmpty else { return "" }
+        guard let compiled, compiled.promisesFairness else { return "" }
         return """
             @_documentation(visibility: internal)
             public static func _ownerFairness(_ configuration: Configuration) throws
@@ -659,7 +656,7 @@ extension SwiftBackend {
         let emitter = SwiftEmitter(model: compiled)
         var cases: [String] = []
         let inputs = try compiled.inputActions.map { api, method in
-            let formal = try compiled.formalName(of: compiled.program[api.compiledAction])
+            let formal = try compiled.formalName(of: api)
             return "\(String(reflecting: formal)): \(String(reflecting: method.name))"
         }
         let lift = emitter.usesActionAsStepInput ? "" : "._ownerAction"
@@ -1984,5 +1981,35 @@ struct WiredActionSurface {
             return nil
         }
         """
+    }
+}
+
+/// Rewrites an authored type for one concrete holder: each generic parameter becomes its argument, and a member's
+/// `Input`/`Reply` becomes the `StepInput`/`StepReply` its specialization declares.
+final class ConcreteRecordArguments: SyntaxRewriter {
+    let substitutions: [String: TypeSyntax]
+    let modelParameters: Set<String>
+
+    init(_ substitutions: [String: TypeSyntax], modelParameters: Set<String> = []) {
+        self.substitutions = substitutions
+        self.modelParameters = modelParameters
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
+        guard let parameter = node.baseType.as(IdentifierTypeSyntax.self),
+              parameter.genericArgumentClause == nil, modelParameters.contains(parameter.name.sourceIdentifierName),
+              node.genericArgumentClause == nil else { return super.visit(node) }
+        switch node.name.sourceIdentifierName {
+        case "Input", "Reply":
+            return super.visit(node.with(\.name, .identifier("Step" + node.name.text)))
+        default:
+            return super.visit(node)
+        }
+    }
+
+    override func visit(_ node: IdentifierTypeSyntax) -> TypeSyntax {
+        if node.genericArgumentClause == nil, let type = substitutions[node.name.sourceIdentifierName] { return type }
+        return super.visit(node)
     }
 }

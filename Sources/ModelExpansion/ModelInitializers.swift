@@ -112,14 +112,13 @@ extension ModelExpansion {
             projection.append("\(raw: visibility)init(\(raw: inputs.joined(separator: ", "))) { \(raw: assignments.joined(separator: "\n")) }")
         }
         if projectsState {
-            projection.append(Self.projection(fields, carriesStorage: carriesStorage))
             projection.append(Self.authoredProjection(fields, carriesStorage: carriesStorage))
         }
         var signatures = [fields]
         if let positionType {
             // A family can be the target of an identity mapping or a translation between
             // different algorithms. Only the latter supplies the waiting positions.
-            projection.append(Self.projection(fields, positionType: positionType))
+            projection.append(Self.authoredPositions(fields))
             signatures.append(fields + [InitializerField(name: .identifier("position"), type: positionType, setting: false,
                 checked: false, assignment: "self._swiftTLAPosition = position")])
         }
@@ -134,7 +133,7 @@ extension ModelExpansion {
                 linked: Set(held.filter(\.isLinked).map(\.handle)), targetBinding: targetBinding))
         }
         let arguments = settings.map { "\($0.name.text): \($0.name.text)" }
-        let forward = "self.init(" + (start.labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
+        let forward = StartArguments.forward(start.labels, arguments: arguments)
         // Moving defaults to backing slots suppresses Swift's ordinary memberwise initializer.
         // Preserve its omitted arguments in declaration order, without evaluating supplied fields.
         let memberwiseDefaults = needsExplicitStart ? Set<String>() : Set(initialized.map(\.name))
@@ -209,54 +208,18 @@ extension ModelExpansion {
             """
     }
 
-    /// Only the target knows which inputs stay fixed. Its setting closures receive no state,
-    /// so a mapping that reads a snapshot to bind a setting cannot type-check. A state
-    /// property can depend on the snapshot or be a constant.
-    private static func projection(
-        _ fields: [InitializerField], positionType: String? = nil, carriesStorage: Bool = false
-    ) -> DeclSyntax {
-        var inputs = fields.enumerated().map { index, field in
-            let argument = field.setting ? "(())" : "@escaping (_Source)"
-            return "\(field.name.text) _field\(index): \(argument) throws -> \(field.type)"
-        }.joined(separator: ", ")
-        if let positionType {
-            if !inputs.isEmpty { inputs += ", " }
-            inputs += "position _position: @escaping (_Source) throws -> \(positionType)"
-        }
-        if !inputs.isEmpty { inputs += "," }
-        func arguments(settings: Bool) -> String {
-            fields.enumerated().compactMap { index, field -> String? in
-                guard field.setting == settings else { return nil }
-                return "\(field.name.sourceIdentifierName): _field\(index)(\(settings ? "()" : "_snapshot"))"
-            }.joined(separator: ", ")
-        }
-        let configuration = arguments(settings: true)
-        let setup = configuration.isEmpty ? "" : "let _configuration = try Configuration(\(configuration))"
-        let initial = configuration.isEmpty ? "" : "configuration: _configuration"
-        let mapped = configuration.isEmpty ? "" : ", configuration: _configuration"
-        let factory: String
-        if positionType != nil {
-            factory = "try Self._machineForRefinement(state, position: _position(_snapshot))"
-        } else if carriesStorage {
-            factory = "try Self._machineForRefinement(state, carrying: _carry(_snapshot)\(mapped))"
-        } else {
-            factory = "state"
-        }
-        // The source supplies its hidden fields without exposing them as public API. A target
-        // with no hidden state accepts any source. Otherwise the tuple labels and types must agree.
-        let storage = carriesStorage ? "@escaping (_Source) -> Self._Carried" : "(_Source) -> _Storage"
-        let generic = carriesStorage ? "" : ", _Storage"
-        let attempt = fields.contains { !$0.setting } ? "try " : ""
-        let supplied = ["_swiftTLAFields: ()", arguments(settings: false), initial].filter { !$0.isEmpty }.joined(separator: ", ")
+    /// A refinement that translates between two algorithms builds this family target with `position:`, the waiting
+    /// step of each process. The source's getter runs on each source state; the machine takes the positions it wrote.
+    private static func authoredPositions(_ fields: [InitializerField]) -> DeclSyntax {
+        let copied = fields.filter { !$0.setting }.map { ", \($0.name.sourceIdentifierName): _mapped.\($0.name.text)" }.joined()
         return """
-            static func _swiftTLAProject<_Source, _Result\(raw: generic)>(
-                _ _carry: \(raw: storage), \(raw: inputs)
+            static func _swiftTLAProjectAuthored<_Source, _Result>(
+                _ _mapping: @escaping (_Source) throws -> Self, from _: _Source,
                 _ check: ([Self], (_Source) throws -> Self) throws -> _Result
             ) throws -> _Result {
-                \(raw: setup)
-                return try check(Self.initialMachines(\(raw: initial))) { _snapshot in
-                    let state = \(raw: attempt)Self(\(raw: supplied))
-                    return \(raw: factory)
+                try check(Self.initialMachines()) { _snapshot in
+                    let _mapped = try _mapping(_snapshot)
+                    return try Self._machineForRefinement(Self(_swiftTLAFields: ()\(raw: copied)), position: _mapped._swiftTLAPosition)
                 }
             }
             """
@@ -306,15 +269,18 @@ extension ModelExpansion {
 struct StartArguments {
     let members: Set<String>
     let choices: [String]
-    private let values: Set<String>
     var labels: [String] {
-        (members.isEmpty ? [] : ["_swiftTLAMembers"]) + choices.map { "_swiftTLAChoice_" + $0 }
+        (members.isEmpty ? [] : ["_swiftTLAMembers"]) + (choices.isEmpty ? [] : [Self.startLabel])
+            + choices.map { "_swiftTLAChoice_" + $0 }
     }
+
+    /// The checker's choices, which each `#anyOf` of a start asks for its value. Without them a start takes only a
+    /// selected value, and a public start that makes a choice traps as `#anyOf` always has.
+    static let startLabel = "_swiftTLAStart"
 
     init(_ stored: [Gate.StoredProperty], initializer: InitializerDeclSyntax?) {
         var initialized = Set<String>()
         var offers = Set<String>()
-        var beforeChoice = Set<String>()
         // Swift runs stored defaults before init. Only a choice inside init
         // can read fields that already have a value.
         for field in stored {
@@ -324,19 +290,11 @@ struct StartArguments {
         }
         for item in initializer?.body?.statements ?? [] {
             guard let (name, _, value) = Self.assignment(item) else { continue }
-            if value.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" {
-                beforeChoice = initialized
-                offers.insert(name)
-            }
+            if value.as(MacroExpansionExprSyntax.self)?.macroName.text == "anyOf" { offers.insert(name) }
             initialized.insert(name)
         }
         members = Set(stored.filter { $0.isMember && initialized.contains($0.name) }.map(\.name))
         choices = stored.map(\.name).filter(offers.contains)
-        // The macro can run before sibling declarations are bound. The emitter
-        // supplies only the values the checked choice domains actually needed.
-        values = Set(stored.filter {
-            !$0.setting && !$0.isMember && beforeChoice.contains($0.name) && !offers.contains($0.name)
-        }.map(\.name))
     }
 
     private static func assignment(_ item: CodeBlockItemSyntax) -> (String, ExprSyntax, ExprSyntax)? {
@@ -348,17 +306,28 @@ struct StartArguments {
     }
 
     static func forward(_ labels: [String], parameters: FunctionParameterListSyntax) -> String {
-        let arguments = parameters.map { parameter in
+        forward(labels, arguments: parameters.map { parameter in
             let label = parameter.firstName.text
             return (label == "_" ? "" : label + ": ") + (parameter.secondName ?? parameter.firstName).text
-        }
-        return "self.init(" + (labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
+        })
+    }
+
+    /// A public start enters the selecting initializer with nothing selected. That initializer throws only when a
+    /// choice finds no value, which a public start never reaches: its `#anyOf` traps first.
+    static func forward(_ labels: [String], arguments: [String]) -> String {
+        let call = "self.init(" + (labels.map { $0 + ": nil" } + arguments).joined(separator: ", ") + ")"
+        return labels.contains(startLabel) ? "try! " + call : call
+    }
+
+    /// `#anyOf(values)` in a start: the value the checker's choices select, or the selected value when it is one of
+    /// `values`.
+    private static func choice(_ macro: MacroExpansionExprSyntax, selected: String) -> String {
+        "try SwiftTLA._anyOf(\(macro.arguments.trimmedDescription), start: \(startLabel), selected: \(selected))"
     }
 
     private func selection(_ name: String) -> String? {
         if members.contains(name) { return "_swiftTLAMembers?._" + name }
         if choices.contains(name) { return "_swiftTLAChoice_" + name }
-        if values.contains(name) { return "_swiftTLAValue_" + name }
         return nil
     }
 
@@ -370,13 +339,17 @@ struct StartArguments {
         for field in fields where choices.contains(field.name.sourceIdentifierName) {
             inputs.append("_swiftTLAChoice_\(field.name.sourceIdentifierName): Swift.Optional<\(field.type)>")
         }
-        for field in fields where values.contains(field.name.sourceIdentifierName) {
-            inputs.append("_swiftTLAValue_\(field.name.sourceIdentifierName): Swift.Optional<\(field.type)> = nil")
-        }
+        if !choices.isEmpty { inputs.insert("\(Self.startLabel): SwiftTLA._InitialChoices?", at: members.isEmpty ? 0 : 1) }
         var body = initialized.map { field -> String in
             let fallback = "Self._swiftTLAStart_\(field.name)"
             let target = "self.\(field.backingName) = "
             guard var selected = selection(field.name) else { return target + fallback }
+            if choices.contains(field.name), let value = field.binding.initializer?.value {
+                let start = StartReads([:]).visit(value)
+                if let macro = start.as(MacroExpansionExprSyntax.self), macro.macroName.text == "anyOf" {
+                    return target + Self.choice(macro, selected: selected)
+                }
+            }
             if linked.contains(field.name) {
                 selected = "_swiftTLAMembers.map { .init($0._\(field.name), role: Self._swiftTLALink_\(field.name)) }"
             }
@@ -394,9 +367,11 @@ struct StartArguments {
                     continue
                 }
                 let field = target.as(DeclReferenceExprSyntax.self).map { "self." + $0.baseName.text } ?? target.trimmedDescription
-                let expression = value.as(MacroExpansionExprSyntax.self).flatMap {
-                    $0.macroName.text == "anyOf" ? ModelWord.anyOf.expression(of: $0) : nil
-                } ?? value
+                if let macro = value.as(MacroExpansionExprSyntax.self), macro.macroName.text == "anyOf" {
+                    body.append("\(field) = \(Self.choice(macro, selected: selected))")
+                    continue
+                }
+                let expression = value
                 body.append("""
                     if let _selected = \(selected) {
                         \(field) = _selected
@@ -410,6 +385,7 @@ struct StartArguments {
             body += settings.map(\.assignment)
         }
         let access = targetBinding ? "" : "private "
-        return "\(raw: access)init(\(raw: inputs.joined(separator: ", "))) { \(raw: body.joined(separator: "\n")) }"
+        let effects = choices.isEmpty ? "" : " throws"
+        return "\(raw: access)init(\(raw: inputs.joined(separator: ", ")))\(raw: effects) { \(raw: body.joined(separator: "\n")) }"
     }
 }

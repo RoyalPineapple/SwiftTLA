@@ -1,12 +1,5 @@
 import Foundation
 
-/// Applies one generated refinement mapping. `Target` is the abstract model's field type, which the call takes
-/// from the field it is passed to; the generated body builds that type field by field or case by case.
-@inlinable
-public func _refinementMapping<Source, Target>(_ value: Source, _ convert: (Source) throws -> Target) rethrows -> Target {
-    try convert(value)
-}
-
 /// Applies one generated refinement mapping to a function: `Target` is the abstract model's dictionary type,
 /// taken from the field it is passed to, so each key and value conversion is inferred from its key and value types.
 @inlinable
@@ -18,49 +11,8 @@ public func _refinementFunction<Source: Sequence, SourceKey, SourceValue, Target
     return result
 }
 
-/// A concrete string mapped into the abstract model: the same string, or the abstract enum case whose raw value is
-/// that string. Swift picks the overload from the field it is passed to.
-@inlinable
-public func _refinementString(_ value: String) throws -> String { value }
-
-@inlinable
-public func _refinementString<Target: RawRepresentable>(_ value: String) throws -> Target where Target.RawValue == String {
-    try _NativeMachineOperations.refinementRawValue(value)
-}
-
-/// A concrete integer mapped into the abstract model: the same integer, or the abstract enum case whose raw value
-/// it is. Swift picks the overload from the field it is passed to.
-@inlinable
-public func _refinementInteger(_ value: Int) throws -> Int { value }
-
-@inlinable
-public func _refinementInteger<Target: RawRepresentable>(_ value: Int) throws -> Target where Target.RawValue == Int {
-    try _NativeMachineOperations.refinementRawValue(value)
-}
-
-/// A concrete enum case mapped into the abstract model: the same value when the field has the same type, or the
-/// abstract case with the same raw value. A case the abstract enum lacks throws at that value.
-@inlinable
-public func _refinementCase<Value>(_ value: Value) throws -> Value { value }
-
-@inlinable
-public func _refinementCase<Source: RawRepresentable, Target: RawRepresentable>(_ value: Source) throws -> Target
-where Source.RawValue == Target.RawValue {
-    try _NativeMachineOperations.refinementRawValue(value.rawValue)
-}
-
 /// An enum with no raw type: each case is the TLC model value its macro names.
 public protocol _ModelValueEnum: CaseIterable, TLAValueType {}
-
-/// A concrete model-value case mapped into the abstract model: the abstract case with the same model value.
-@inlinable
-public func _refinementCase<Source: _ModelValueEnum, Target: _ModelValueEnum>(_ value: Source) throws -> Target {
-    let formal = value.tlaValue
-    guard let match = Target.allCases.first(where: { $0.tlaValue == formal }) else {
-        throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
-    }
-    return match
-}
 
 /// A failed value operation while executing a generated Swift machine.
 public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStringConvertible {
@@ -204,27 +156,11 @@ public func _nativeIntAdd(_ lhs: Int, _ rhs: Int) throws -> Int {
     try _NativeMachineOperations.add(lhs, rhs)
 }
 
-/// Bind the minimum integer literal away from caller member declarations.
-@_documentation(visibility: internal)
-public func _nativeIntMinimum() -> Int { Int.min }
-
-/// Keep the maximum integer opaque, so Swift does not decide a generated comparison with it at compile time.
-@_documentation(visibility: internal)
-public func _nativeIntMaximum() -> Int { Int.max }
-
 /// Keep generated collection mutation in library scope, away from caller overloads.
 @_documentation(visibility: internal)
 @inlinable
 public func _appendNativeOutcome<Outcome: Sendable>(_ outcomes: inout [Outcome], _ outcome: Outcome) {
     outcomes.append(outcome)
-}
-
-/// Keep generated state conversion in library scope, away from caller overloads.
-@_documentation(visibility: internal)
-public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
-    _ outcomes: [Source], _ transform: (Source) -> Result
-) -> [Result] {
-    outcomes.map(transform)
 }
 
 @_documentation(visibility: internal)
@@ -270,22 +206,10 @@ extension StateMachine {
     }
 }
 
-/// Bind formal integer construction in library scope, away from caller extensions.
-@_documentation(visibility: internal)
-public func _nativeFormalInt(_ value: Int) -> TLAValue { .int(value) }
-
-/// Bind raw formal string construction in library scope without normalization.
-@_documentation(visibility: internal)
-public func _nativeFormalString(_ value: String) -> TLAValue { .string(value) }
-
 /// A formal string read into a generated machine, in Unicode NFC so Swift equality on it is formal equality.
 public func _nativeSwiftString(_ value: String) -> String {
     value.utf8.allSatisfy { $0 < 0x80 } ? value : value.precomposedStringWithCanonicalMapping
 }
-
-/// Bind Swift's canonical String equality in library scope, away from caller overloads.
-@_documentation(visibility: internal)
-@inlinable public func _nativeAuthoredStringsEqual(_ lhs: String, _ rhs: String) -> Bool { lhs == rhs }
 
 /// Validate generated projections in library scope, away from caller initializers.
 @_documentation(visibility: internal)
@@ -307,14 +231,6 @@ public func _nativeFormalProjectionToken(
     tokens[index]
 }
 
-/// Keep projection entry construction in library scope, preserving its token and value.
-@_documentation(visibility: internal)
-public func _nativeFormalProjectionEntry(
-    _ tokens: [TLAStateProjection.Token], at index: Int, value: TLAValue
-) -> TLAStateProjection.Entry {
-    TLAStateProjection.Entry(token: _nativeFormalProjectionToken(tokens, at: index), value: value)
-}
-
 /// Bind a checked domain failure to the immutable prefix in scope at its first evaluation.
 /// Errors outside the model (capacity, missing context, etc.) retain their original type.
 @_documentation(visibility: internal)
@@ -330,6 +246,22 @@ public func _checkedInitialValue<Value>(
         guard let failure = error.nativeFailure, failure.isModelEvaluationFailure else { throw error }
         throw InitialEvaluationFailure(site: .initializer(ordinal), failure: failure, projectingBefore: projectingBefore)
     }
+}
+
+/// A process family's field at its start: the same `start` for each member of the family.
+@_documentation(visibility: internal)
+public func _familyStart<Members: Sequence, Value>(_ members: Members, _ start: Value) -> [Members.Element: Value]
+where Members.Element: Hashable {
+    Dictionary(members.map { ($0, start) }) { first, _ in first }
+}
+
+/// The value a restored start selects for one chosen field, or `nil` when no start is restored. A restored start that
+/// lacks the field is not a start of the model.
+@_documentation(visibility: internal)
+public func _restoredStart<Value>(_ saved: TLAStateProjection?, _ token: TLAStateProjection.Token) throws -> Value? {
+    guard let saved else { return nil }
+    guard let value = saved._restoringField(token, as: Value.self) else { throw GeneratedMachineError.invalidInitialState }
+    return value
 }
 
 /// Preserve the first occurrence of each member in an ordered offer.
@@ -371,12 +303,6 @@ public enum _NativeMachineOperations: Sendable {
             return [selected]
         case .empty: return []
         }
-    }
-
-    /// Checks the authored value before a caller-provided snapshot enters a tuple VIEW.
-    @_documentation(visibility: internal)
-    public static func _validateViewInitialValue<Value: TLAValueType>(_ value: Value, path: String) throws {
-        guard value.sourceIssue == nil else { throw TLAStateProjectionDiagnostic.invalidValue(path: path) }
     }
 
     /// Converts a value between two Swift representations of one formal type.
@@ -439,74 +365,6 @@ public enum _NativeMachineOperations: Sendable {
         return target
     }
 
-    /// The author's `Swift.String` for a formal string a record field stores as `String`.
-    ///
-    /// A Swift string reads back in canonical composition, so a formal string that is not composed
-    /// that way has no `String` that keeps it, and is rejected.
-    public static func authoredString(_ value: _NativeString) throws -> String {
-        let text = value.formalString
-        guard text.precomposedStringWithCanonicalMapping.utf8.elementsEqual(text.utf8) else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: "Swift.String")
-        }
-        return text
-    }
-
-    /// Convert just the keys of a dictionary whose values already have the computed storage type.
-    @_documentation(visibility: internal)
-    public static func formalStringKeyedDictionary<Value>(_ source: [String: Value]) throws -> [_NativeString: Value] {
-        try projectingDictionaryKeys(source) { _NativeString(sourceString: $0) }
-    }
-
-    /// Keep a formal dictionary's keys only when the authored String keys preserve them.
-    @_documentation(visibility: internal)
-    public static func authoredStringKeyedDictionary<Value>(_ source: [_NativeString: Value]) throws -> [String: Value] {
-        try projectingDictionaryKeys(source) { try? authoredString($0) }
-    }
-
-    private static func projectingDictionaryKeys<SourceKey: Hashable, TargetKey: Hashable, Value>(
-        _ source: [SourceKey: Value], key: (SourceKey) -> TargetKey?
-    ) throws -> [TargetKey: Value] {
-        var target = [TargetKey: Value](minimumCapacity: source.count)
-        for (original, value) in source {
-            guard let converted = key(original), target.updateValue(value, forKey: converted) == nil else {
-                throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: [TargetKey: Value].self))
-            }
-        }
-        return target
-    }
-
-    /// The author's Swift `Set` for a set computed with formal identity, which a record field stores as `Set`.
-    ///
-    /// Two members the formal identity keeps apart and Swift equality merges are rejected.
-    public static func authoredSet<Identity: _NativeSetIdentity>(_ value: _NativeSet<Identity>) throws -> Set<Identity.IdentifiedValue>
-    where Identity.IdentifiedValue: Hashable {
-        let members = Set(value)
-        guard members.count == value.count else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Set<Identity.IdentifiedValue>.self))
-        }
-        return members
-    }
-
-    /// A concrete model value mapped to the abstract model's case with the same formal name.
-    public static func refinementRawValue<Target: RawRepresentable>(_ name: Target.RawValue) throws -> Target {
-        guard let value = Target(rawValue: name) else {
-            throw TLAStateProjectionDiagnostic.invalidValue(path: String(reflecting: Target.self))
-        }
-        return value
-    }
-
-    public static func stringSet<Element: Hashable>() throws -> Set<Element> {
-        throw NativeMachineEvaluationError.nonEnumerableStringDomain
-    }
-
-    public static func typeParameterValues<Key: TLAKey>(of type: Key.Type) throws -> Set<Key> {
-        throw NativeMachineEvaluationError.nonEnumerableKeyDomain
-    }
-
-    public static func integerSet() throws -> Set<Int> {
-        throw NativeMachineEvaluationError.nonEnumerableIntegerDomain
-    }
-
     @inlinable
     public static func add(_ lhs: Int, _ rhs: Int) throws -> Int {
         try checked(lhs.addingReportingOverflow(rhs), operation: .addition, operands: [lhs, rhs])
@@ -526,13 +384,6 @@ public enum _NativeMachineOperations: Sendable {
         guard divisor != 0 else { throw NativeMachineEvaluationError.divisionByZero }
         return try checked(
             dividend.dividedReportingOverflow(by: divisor), operation: .division, operands: [dividend, divisor]
-        )
-    }
-
-    public static func swiftRemainder(_ dividend: Int, _ divisor: Int) throws -> Int {
-        guard divisor != 0 else { throw NativeMachineEvaluationError.divisionByZero }
-        return try checked(
-            dividend.remainderReportingOverflow(dividingBy: divisor), operation: .remainder, operands: [dividend, divisor]
         )
     }
 
@@ -661,20 +512,6 @@ public enum _NativeMachineOperations: Sendable {
         return Result(functions)
     }
 
-    public static func randomSubset<Values: Collection & SetAlgebra & Sendable>(
-        upTo count: Int, from values: Values
-    ) throws -> Values {
-        try validateRandomSubsetCount(count)
-        return Values(values.shuffled().prefix(FiniteDomainOperations.subsetCount(requested: count, available: values.count)))
-    }
-
-    public static func randomSubsetInitialSupport<Values: Collection & SetAlgebra & Sendable>(
-        upTo count: Int, from values: Values
-    ) throws -> Values {
-        try validateRandomSubsetCount(count)
-        return FiniteDomainOperations.sampling(requested: count, cardinality: values.count) == .empty ? Values() : values
-    }
-
     public static func randomFunctionInitialSupport<Key: Hashable & Sendable, Value: Hashable & Sendable>(
         upTo count: Int, from domain: Set<Key>, to range: Set<Value>
     ) throws -> Set<[Key: Value]> {
@@ -795,88 +632,6 @@ public enum _NativeMachineOperations: Sendable {
     }
 
     @inlinable
-    public static func sequenceAppend<Element: Sendable>(_ sequence: [Element], _ element: Element) -> [Element] {
-        var result = sequence
-        result.append(element)
-        return result
-    }
-
-    @inlinable
-    public static func sequenceConcatenate<Element: Sendable>(_ left: [Element], _ right: [Element]) -> [Element] {
-        var result = left
-        result.append(contentsOf: right)
-        return result
-    }
-
-    @inlinable
-    public static func sequenceRemoving<Element: Sendable>(_ sequence: [Element], at index: Int) throws -> [Element] {
-        guard index >= 1, index <= sequence.count else {
-            throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: sequence.count)
-        }
-        var result = sequence
-        result.remove(at: index - 1)
-        return result
-    }
-
-    /// A one-based index a sequence of `count` elements can read or write. Any other index is an error.
-    @inlinable
-    public static func checkSequenceIndex(_ index: Int, count: Int) throws {
-        guard index >= 1, index <= count else {
-            throw NativeMachineEvaluationError.indexOutOfBounds(index: index, count: count)
-        }
-    }
-
-    /// Puts a value in at a one-based index, before the element there. The index one past the end puts the value last.
-    @inlinable
-    public static func sequenceInserting<Element: Sendable>(
-        _ sequence: [Element], at index: Int, value: Element
-    ) throws -> [Element] {
-        try checkSequenceIndex(index, count: sequence.count + 1)
-        var result = sequence
-        result.insert(value, at: index - 1)
-        return result
-    }
-
-    /// Replaces the element at a one-based index. An index outside the sequence is an error, as it is for a read.
-    @inlinable
-    public static func sequenceReplacing<Element: Sendable>(
-        _ sequence: [Element], at index: Int, with value: Element
-    ) throws -> [Element] {
-        try checkSequenceIndex(index, count: sequence.count)
-        var result = sequence
-        result[index - 1] = value
-        return result
-    }
-
-    /// Exchanges the elements at two one-based indices. The first index is checked before the second.
-    @inlinable
-    public static func sequenceSwapping<Element: Sendable>(
-        _ sequence: [Element], at first: Int, and second: Int
-    ) throws -> [Element] {
-        try checkSequenceIndex(first, count: sequence.count)
-        try checkSequenceIndex(second, count: sequence.count)
-        var result = sequence
-        result.swapAt(first - 1, second - 1)
-        return result
-    }
-
-    @inlinable
-    public static func sequencePrefix<Element: Sendable>(_ sequence: [Element], length: Int) throws -> [Element] {
-        guard length <= sequence.count else {
-            throw NativeMachineEvaluationError.indexOutOfBounds(index: length, count: sequence.count)
-        }
-        return Array(sequence.prefix(Swift.max(0, length)))
-    }
-
-    @inlinable
-    public static func sequenceFunctionValue<Element: Sendable>(at index: Int, in sequence: [Element]) throws -> Element {
-        do { return try sequenceElement(sequence, at: index) }
-        catch NativeMachineEvaluationError.indexOutOfBounds {
-            throw NativeMachineEvaluationError.tupleIndexOutsideDomain(index)
-        }
-    }
-
-    @inlinable
     public static func sequenceHead<Element: Sendable>(_ sequence: [Element]) throws -> Element {
         guard !sequence.isEmpty else { throw NativeMachineEvaluationError.emptySequence }
         return sequence[sequence.startIndex]
@@ -886,19 +641,6 @@ public enum _NativeMachineOperations: Sendable {
     public static func sequenceTail<Element: Sendable>(_ sequence: [Element]) throws -> [Element] {
         guard !sequence.isEmpty else { throw NativeMachineEvaluationError.emptySequence }
         return Array(sequence.dropFirst())
-    }
-
-    @inlinable
-    public static func sequenceDomain<Element: Sendable>(_ sequence: [Element]) -> Set<Int> {
-        Set(sequence.indices.map { $0 + 1 })
-    }
-
-    @inlinable
-    public static func sequenceUpdated<Element: Sendable>(_ sequence: [Element], at index: Int, to value: Element) -> [Element] {
-        guard index >= 1, index <= sequence.count else { return sequence }
-        var updated = sequence
-        updated[index - 1] = value
-        return updated
     }
 
     @inlinable
@@ -961,16 +703,6 @@ public enum _NativeMachineOperations: Sendable {
         guard function[key] != nil else { return function }
         var updated = function
         updated[key] = nil
-        return updated
-    }
-
-    @inlinable
-    public static func functionUpdatedIfChanged<Key: Hashable & Sendable, Value: Equatable & Sendable>(
-        _ function: [Key: Value], at key: Key, to value: Value
-    ) -> [Key: Value] {
-        var updated = function
-        guard let index = updated.index(forKey: key), updated.values[index] != value else { return function }
-        updated.values[index] = value
         return updated
     }
 

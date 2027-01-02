@@ -295,9 +295,16 @@ public struct Model: Hashable, Sendable, Codable {
         public enum Behavior: String, Hashable, Sendable, Codable { case specification, initialAndNext }
         public let behavior: Behavior
         public let settings: [Expr], fields: [Expr]
+        /// The author maps the target's process position with `position:`, so the target takes the positions as given
+        /// instead of carrying this model's own.
+        public let mapsPosition: Bool
         public let span: SourceSpan
-        public init(name: Name, target: Model, settings: [Expr], fields: [Expr], behavior: Behavior = .specification, span: SourceSpan) {
+        public init(
+            name: Name, target: Model, settings: [Expr], fields: [Expr], behavior: Behavior = .specification,
+            mapsPosition: Bool = false, span: SourceSpan
+        ) {
             self.behavior = behavior
+            self.mapsPosition = mapsPosition
             self.name = name; self.target = target; self.settings = settings; self.fields = fields; self.span = span
         }
     }

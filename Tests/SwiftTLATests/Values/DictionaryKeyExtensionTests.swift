@@ -30,7 +30,7 @@ struct DictionaryKeyExtensionTests {
         // The machine keys a Swift Dictionary by the author's type, so a hand-written witness must not compile.
         try #require(client.status != 0, "\(client.output)")
         #expect(client.output.contains("invalid redeclaration of '=='")
-            || client.output.contains("[customEqualityInModelState] at validation types.ExtensionDictionaryKeys.Key."),
+            || client.output.contains("`ExtensionDictionaryKeys.Key` has a hand-written"),
                 "\(client.output)")
     }
 
