@@ -181,10 +181,10 @@ extension _InitialChoices {
     /// chooses from `values`. Without choices and a selection the start was not built by the checker, and `#anyOf`
     /// traps as it does in a public start.
     fileprivate static func value<Value: Sendable & Hashable>(
-        _ values: () -> [Value], contains: (Value) -> Bool, start: _InitialChoices?, selected: Value?
+        _ values: () throws -> [Value], contains: (Value) throws -> Bool, start: _InitialChoices?, selected: Value?
     ) throws -> Value {
         if let selected {
-            guard contains(selected) else { throw _NoInitialValue() }
+            guard try contains(selected) else { throw _NoInitialValue() }
             guard let start else { return selected }
             guard let value = try start.next({ [selected] }) else { throw _NoInitialValue() }
             return start.recorded(value)
@@ -206,20 +206,25 @@ extension _InitialChoices {
 }
 
 /// `#anyOf(values)` in a start, over a written list: its values in the order written, each once.
+///
+/// A start runs once for each combination of its choices, and a later run takes this choice's values from the order
+/// the first run kept (`ChoiceScript.knownOrder`). So `elements` is built only when that order is not known yet.
 @_documentation(visibility: internal)
 public func _anyOf<Element: Hashable & Sendable>(
-    _ elements: [Element], start: _InitialChoices?, selected: Element?
+    _ elements: @autoclosure () throws -> [Element], start: _InitialChoices?, selected: Element?
 ) throws -> Element {
-    try _InitialChoices.value({ _initialMembers(elements) }, contains: elements.contains, start: start, selected: selected)
+    try _InitialChoices.value({ _initialMembers(try elements()) }, contains: { try elements().contains($0) },
+                              start: start, selected: selected)
 }
 
-/// `#anyOf(values)` in a start, over any other collection: its values in the order of their formal values.
+/// `#anyOf(values)` in a start, over any other collection: its values in the order of their formal values, built and
+/// sorted only when no earlier run of the start kept their order.
 @_documentation(visibility: internal)
 public func _anyOf<Elements: Sequence>(
-    _ elements: Elements, start: _InitialChoices?, selected: Elements.Element?
+    _ elements: @autoclosure () throws -> Elements, start: _InitialChoices?, selected: Elements.Element?
 ) throws -> Elements.Element where Elements.Element: Hashable & Sendable {
-    let values = _authoredDomain(elements)
-    return try _InitialChoices.value({ values }, contains: values.contains, start: start, selected: selected)
+    try _InitialChoices.value({ _authoredDomain(try elements()) }, contains: { try elements().contains($0) },
+                              start: start, selected: selected)
 }
 
 /// `#anyOf(Array.all(of: alphabet))` in a start: a supplied sequence over the alphabet. The checker cannot list
