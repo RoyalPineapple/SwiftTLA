@@ -209,6 +209,21 @@ extension AssumptionModel {
 }
 
 /// The product result for a configured module with no state machine.
+/// Hears every event of the search a report runs. `finished` says whether that search went through every state the
+/// model itself reaches: it ran to the end, and kept each state as the model's own rather than as one of a family.
+package struct SearchWatch<Machine: StateMachine> {
+    package let began: () -> Void
+    package let observe: (MachineValidationObservation<Machine>) throws -> Void
+    package let finished: (_ everyState: Bool) -> Void
+
+    package init(began: @escaping () -> Void, observe: @escaping (MachineValidationObservation<Machine>) throws -> Void,
+                 finished: @escaping (_ everyState: Bool) -> Void) {
+        self.began = began
+        self.observe = observe
+        self.finished = finished
+    }
+}
+
 public struct AssumptionEvaluation: Sendable {
     public let satisfied: Bool
     public let prints: [AssumptionPrint<TLAValue>]
@@ -361,9 +376,10 @@ extension ModelValidationScenario {
     package func checkReport(initial: [Machine], maximumStates: Int, stateComparison: NativeStateComparison? = nil,
                              plan: LinkedSearch? = nil, capture: LinkedCapture<Machine>? = nil,
                              swapping group: ValueSymmetryGroup? = nil,
-                             discovery: ((LinkedSearch.Discovery) -> Void)? = nil) throws -> CheckReport<Machine> {
+                             discovery: ((LinkedSearch.Discovery) -> Void)? = nil,
+                             watch: SearchWatch<Machine>? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
-        let run: ReachabilityGraph<Machine>.Search
+        var run: ReachabilityGraph<Machine>.Search
         let multipleMatches = group?.checksChoices == true ? Locked(false) : nil
         if let group {
             // Only claims every swap leaves unchanged come here: a claim over whole behaviors needs every state.
@@ -378,6 +394,20 @@ extension ModelValidationScenario {
                                           capture: capture, discovery: discovery)
         } else {
             run = search(initial, maximumStates: maximumStates)
+        }
+        if let watch {
+            // A swap, a VIEW or a linked projection keeps one state for several of the model's own.
+            let concrete = group == nil && !usesView && plan?.needsProjection != true
+            let search = run
+            run = { checking, stopOnViolation, stopOnReachability, fairness, retaining, observe in
+                watch.began()
+                let result = try search(checking, stopOnViolation, stopOnReachability, fairness, retaining) { event in
+                    try watch.observe(event)
+                    try observe(event)
+                }
+                watch.finished(concrete && result.summary.completion == .exhausted)
+                return result
+            }
         }
         let scenario = CheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName,

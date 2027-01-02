@@ -71,10 +71,14 @@ enum CheckReportText {
             sections.append(lines("Untranslated Swift", [
                 "Ran as compiled Swift, not translated to TLA+: " + list(actions),
                 "The purity scan checked that they reach only Swift whose source it walked or that is on its approved list",
-                "TLC checks the search, the claims and the guards, using this check's results for what these actions write"
-            ] + (report.untranslatedRuns.map {
-                ["Order sampled, not proven: \($0) runs with fresh hash seeds, and each state's actions again on "
-                    + "\(UntranslatedResultsTable.redos) copies with rebuilt Sets and Dictionaries, gave the same results"]
+                "TLC does not check what these actions write: it trusts the results this check recorded. It checks the "
+                    + "search, the claims and the guards"
+            ] + (report.untranslatedRuns.map { runs in
+                [report.untranslatedRebuilt == false
+                    ? "Order sampled, not proven: \(runs) runs with fresh hash seeds gave the same results. Not run again "
+                        + "on rebuilt Sets and Dictionaries: this model's state is not one value the check can rebuild"
+                    : "Order sampled, not proven: \(runs) runs with fresh hash seeds, and each state's actions again on "
+                        + "\(untranslatedRedos) copies with rebuilt Sets and Dictionaries, gave the same results"]
             } ?? [])))
         }
         if case .crashed(let crash) = report.outcome {

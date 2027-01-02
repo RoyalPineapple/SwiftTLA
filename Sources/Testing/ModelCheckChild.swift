@@ -79,25 +79,28 @@ package func checkReport<Machine: StateMachine>(
     CheckBreadcrumbs.current?.site("building the initial states")
     let initial = try whole.initialMachines()
     CheckBreadcrumbs.current?.site("preparing the search")
+    let untranslated = (Machine.SystemModel.self as? any CheckableModel.Type).flatMap { untranslatedResults($0) }
+    let table = untranslated.flatMap { UntranslatedResultsTable(initial: initial, actions: Set($0.actions)) }
     var report: CheckReport
     if !recovering,
        var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
                                       request: request) {
         report = try swapped.report(runs: &runs)
-            ?? linkedReport(whole, initial: initial, claims: claims, runs: &runs, maximumStates: maximumStates, recovering: false)
+            ?? linkedReport(whole, initial: initial, claims: claims, runs: &runs, maximumStates: maximumStates, recovering: false,
+                            watch: table?.watch)
         report.swapsUnavailable = swapped.unavailable
     } else {
         report = try linkedReport(whole, initial: initial, claims: claims, runs: &runs, maximumStates: maximumStates,
-                                  recovering: recovering)
+                                  recovering: recovering, watch: table?.watch)
     }
     if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
         report = try settling(report, running, starts: initial, evidence: &runs, maximumStates: maximumStates)
     }
-    if let model = Machine.SystemModel.self as? any CheckableModel.Type, let results = untranslatedResults(model) {
+    if let untranslated, let table {
         CheckBreadcrumbs.current?.site("writing the results of untranslated Swift")
-        try UntranslatedResultsTable.write(whole, initial: initial, maximumStates: maximumStates, to: results.path,
-                                           actions: Set(results.actions))
-        report.untranslatedActions = results.actions
+        try table.write(whole, initial: initial, maximumStates: maximumStates, to: untranslated.path)
+        report.untranslatedActions = untranslated.actions
+        report.untranslatedRebuilt = table.redone
     }
     CheckBreadcrumbs.current?.site("returning the check report")
     return report
@@ -157,7 +160,7 @@ private func settling<Running: ActorMachine, Subject: StateMachine>(
 /// during that phase must be retried on the composed machine in a fresh child.
 private func linkedReport<Machine: StateMachine>(
     _ request: CheckRequest<Machine>, initial: [Machine], claims: ClaimSelection<Machine>,
-    runs: inout RunEvidence<Machine>?, maximumStates: Int, recovering: Bool
+    runs: inout RunEvidence<Machine>?, maximumStates: Int, recovering: Bool, watch: SearchWatch<Machine>?
 ) throws -> CheckReport {
     guard let first = initial.first else { throw ExplorationError.noInitialStates }
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
@@ -169,14 +172,15 @@ private func linkedReport<Machine: StateMachine>(
     func run(_ initialPlan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         CheckBreadcrumbs.current?.site("starting the search")
         plan = initialPlan
-        let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: initialPlan, capture: recording) { event in
+        let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: initialPlan, capture: recording,
+                                            discovery: { event in
             switch event {
             case .began: writeUnbuffered(ReportOutput.discovery, to: 1)
             case .finished(let resolved):
                 plan = resolved
                 writeUnbuffered(ReportOutput.discovered, to: 1)
             }
-        }
+        }, watch: watch)
         runs = search.runs
         CheckBreadcrumbs.current?.site("building the check report")
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
