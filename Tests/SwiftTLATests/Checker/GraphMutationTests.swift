@@ -5,7 +5,7 @@ import Testing
 @testable import UpstreamParity
 
 struct GraphMutationTests {
-    @Test("both graph comparisons reject swapped empty-jug labels and an omitted initial flag")
+    @Test("the graph comparison rejects swapped empty-jug labels and an omitted initial flag")
     func waterJugMutationsPreserveAllOtherGraphFacts() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let native = root.appendingPathComponent("native")
@@ -48,8 +48,6 @@ struct GraphMutationTests {
                 edges: actionIDs.enumerated().map { (source: 0, action: $0.element, target: $0.offset + 1) })
         }
         let original = try graph(initial, actionIDs: [0, 1])
-        let generated = root.appendingPathComponent("generated.bin")
-        try referenceGraph(initial, actionIDs: [0, 1]).write(to: generated)
         for (flags, labels, expected) in [(initial, [0, 1], nil), (initial, [1, 0], "complete labeled edge set"),
                                           ([0], [0, 1], "initial state set")] as [(Set<Int>, [Int], String?)] {
             let changed = try graph(flags, actionIDs: labels)
@@ -66,10 +64,8 @@ struct GraphMutationTests {
 
             let reference = root.appendingPathComponent("reference.bin")
             try referenceGraph(flags, actionIDs: labels).write(to: reference)
-            try #require(try ValidationEvidenceComparison.compareNativeReferenceGraph(caseID: "fixture", native: native,
-                reference: reference, actions: declared, in: root) == expected)
-            try #require(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: declared, in: root, maximumGeneratedStates: 3) == expected)
+            try #require(try ValidationEvidenceComparison.compareNativeTLCGraph(caseID: "fixture", native: native,
+                tlc: reference, actions: declared, in: root) == expected)
         }
         print("Semantic probe · jug-graph · mutations=rejected")
     }
@@ -121,8 +117,8 @@ struct GraphMutationTests {
         func compare(_ spellings: [String]) throws -> String? {
             let declarations = spellings.map { ("Invoke", "<Invoke(\($0)) line 1, col 1 to line 1, col 8 of module Fixture>") }
             try tlcGraph(keys: keys, initial: [0], actions: declarations, edges: edges).write(to: reference)
-            return try ValidationEvidenceComparison.compareNativeReferenceGraph(caseID: "fixture", native: native,
-                reference: reference, actions: actions, in: root)
+            return try ValidationEvidenceComparison.compareNativeTLCGraph(caseID: "fixture", native: native,
+                tlc: reference, actions: actions, in: root)
         }
         let printed = arguments.map(\.printed)
         #expect(try compare(printed) == nil)

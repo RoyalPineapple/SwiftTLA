@@ -44,7 +44,7 @@ jobs:
     with:
       case_id: ${{ matrix.case.id }}
       native_enabled: ${{ matrix.case.native }}
-      upstream_enabled: ${{ matrix.case.upstream }}
+      original_enabled: ${{ matrix.case.original }}
       swift_tla_sha: ${{ inputs.swift_tla_sha }}
       admission_mode: ${{ inputs.admission_mode }}
       profile_native: ${{ inputs.profile_native }}

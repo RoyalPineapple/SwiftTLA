@@ -37,12 +37,17 @@ but does not claim complete graph parity or a verdict for a selected deadlock
 check that TLC never reached. The reports retain that selection explicitly.
 Missing, malformed, truncated, or unsupported evidence fails closed.
 
-The `upstream-parity` job is separate. It runs TLC on the TLA+ SwiftTLA writes
-and the pinned upstream TLA+ fixture using the declared configuration. It
-compares the same verdicts and, for exhaustive runs, the complete graphs.
-Only this job stages upstream examples. It never invokes the native checker.
+Agreement with the original spec is a separate check, and TLC is its only judge.
+[`scripts/check-against-original.sh`](../scripts/check-against-original.sh) exports
+the port's TLA+ and runs TLC twice on two short wrapper modules in
+[`Examples/Verification/AgainstOriginal/<case>`](../Examples/Verification/AgainstOriginal).
+`PortRefinesOriginal` checks every behavior of the port against the original's
+spec; `OriginalRefinesPort` checks every behavior of the original, under the
+original's own configuration, against the port's. See
+[Checking a port against its original](#checking-a-port-against-its-original).
+No Swift code reads the original's states or graph.
 
-Both jobs retain their TLC inputs, stdout/stderr, process record, graph-event
+The comparison job retains its TLC inputs, stdout/stderr, process record, graph-event
 stream, counterexample when present, native event stream when applicable, and
 machine-readable comparison report. The generated-TLA oracle report records a
 content identity covering the TLA+ modules, configuration, pinned toolchain,
@@ -68,33 +73,9 @@ invariant, or a miscompiled invariant, that is weaker than upstream's but still
 holds on every reachable state produces the same "satisfied" verdict and
 passes. Graph equality protects states and transitions, not property text.
 
-**Seven upstream comparisons rewrite the upstream states first.** For these
-cases the port stores a variable in a different shape from upstream. The
-`upstream-parity` job rewrites each upstream TLC state into the port's shape
-before comparing it with the generated-TLA graph. The rewrites are declared in
-[`Examples/Sources/PortRegistry/PublishedPorts.swift`](../Examples/Sources/PortRegistry/PublishedPorts.swift)
-and applied only to the upstream reference graph, in `readBinary` in
-[`ValidationEvidenceComparison.swift`](../Sources/UpstreamParity/Conformance/ValidationEvidenceComparison.swift)
-(`CanonicalBinaryState.mappingUpstreamTuples`, then
-`CanonicalBinaryState.mappingUpstreamValues`, then
-`CanonicalBinaryState.wrappingIndexedField`). The generated-TLA graph and the
-`dsl-native-parity` job are not rewritten.
-
-| Cases | Upstream variable | Rewrite |
-| --- | --- | --- |
-| `dining-philosophers`, `ap-dining-philosophers` | `hungry`, a per-process sequence of Booleans | Renamed to `philosopher`; element *i* becomes the one-field record `[hungry \|-> hungry[i]]`. |
-| `readers-writers`, `ap-readers-writers` | `waiting`, a sequence of pairs | Each pair `<<k, a>>` becomes the record `[kind \|-> k, actor \|-> a]`. Sequence order is kept. |
-| `bosco-bosco`, `bosco-apbosco` | `sent`, a set of pairs; `rcvd`, a per-process sequence of sets of pairs | Each pair `<<s, e>>` becomes `[sender \|-> s, echo \|-> e]`. Set elements are re-sorted into canonical order. |
-| `ewd840-anim-0` | `history`, a triple | `<<s, r, a>>` becomes `[lastSender \|-> s, lastRecipient \|-> r, action \|-> a]`. |
-| `mc-internal-memory`, `mc-live-internal-memory`, `mc-write-through-cache` | `memInt`, a pair; `buf`, per process a request record, a value or `NoVal`; `memQ` (write-through cache only), a sequence of pairs | `<<p, d>>` becomes `[process \|-> p, message \|-> d]` in `memInt` and `[process \|-> p, request \|-> d]` in `memQ`. A request record `r` in `buf` or `memInt.message` becomes `[tag \|-> "request", values \|-> <<r>>]`, and a model value `v` becomes `[tag \|-> "reply", values \|-> <<v>>]`. |
-| `ap-acp-sb` | Every variable | The configuration substitutes the strings `"yes"`, `"no"`, `"undecided"`, `"commit"`, `"abort"`, `"waiting"` and `"notsent"` for the spec's constants; each becomes the model value of the same name. |
-
-Each rewrite maps every tuple slot to exactly one named field, every untagged
-alternative to exactly one tagged case, and every listed string to exactly one
-model value, and drops no participant, field, or value. Two values that the
-rewrite would make equal, or a listed string used as a record field, fail the
-comparison. A state that does not have the declared shape,
-or a declared layout that is never used, fails the comparison.
+**A port and its original may store state in different shapes.** Where they
+do, a TLA+ map next to the wrapper modules says how, and TLC checks it in both
+directions. See [Checking a port against its original](#checking-a-port-against-its-original).
 
 **Symmetry reduction is off in every case.** Every case in `cases.json`
 declares `"symmetryReduction": "disabled"`, and the manifest reader rejects any
@@ -171,40 +152,68 @@ comparison to retained representatives. Claims about all concrete behaviors,
 the validity of a replay, or the meaning of an authored property need their
 own evidence.
 
-## Port an upstream example locally
+## Checking a port against its original
 
-Capture the original module with its published configuration before writing the
-Swift model. Use the pinned tools prepared by `scripts/setup-finite-graph-tools.sh`
-and the same `tlc-validate` executable as CI. For example, from the repo root,
-with the original Peterson sources staged in `$original`:
-
-```sh
-export FINITE_GRAPH_TOOL_ROOT="$PWD/.build/finite-graph-tools"
-export SWIFTTLA_UPSTREAM_REFERENCE_CACHE="$PWD/.build/upstream-reference-cache"
-tlc-validate reference capture --case peterson-safety \
-  --module "$original/Peterson.tla" --config "$original/Peterson.cfg" \
-  --output "$run/original" "Peterson=$original/Lock.tla" \
-  "Peterson=$original/TLAPS.tla" "Lock=$original/TLAPS.tla"
-```
-
-Once the Swift port has a native case, run it after each edit. Use a new output
-directory for each run and keep the same reference cache.
+Each folder under [`Examples/Verification/AgainstOriginal`](../Examples/Verification/AgainstOriginal)
+is named for a case in `cases.json` and holds two wrapper modules, their
+configuration additions and, when the shapes differ, a map module. Run, with the
+pinned TLC jar and a built `tlc-validate`:
 
 ```sh
-tlc-validate native run --case peterson-safety --output "$run/native" --maximum-states 10000000
-tlc-validate reference compare --case peterson-safety \
-  --module "$original/Peterson.tla" --config "$original/Peterson.cfg" \
-  --output "$run/compare" --native "$run/native" "Peterson=$original/Lock.tla" \
-  "Peterson=$original/TLAPS.tla" "Lock=$original/TLAPS.tla"
+VALIDATOR=.build/debug/tlc-validate TLA2TOOLS_JAR=/path/to/tla2tools.jar \
+  scripts/check-against-original.sh die-hard spanning disruptor-spmc
 ```
 
-The comparison requires a cached capture for those exact inputs. For complete
-graphs it compares initial states, reachable states, and labeled transitions.
-Counts help locate a mismatch. The existing native and upstream parity commands
-check selected property verdicts separately. The upstream job also uses this
-cache for original TLC executions. Changing the Swift port can reuse them.
-Changing a reference module, configuration, tool pin, or TLC invocation requires
-a new capture. Cached captures retain their original process records and logs.
+For each case the script exports the port with `tlc-validate oracle export`,
+renames its root module to `Port`, and runs TLC on both wrappers. A case holds
+only when both runs print "No error has been found" and both print the same
+values for the original's constants. Evidence goes to
+`.build/against-original/<case>/`.
+
+- `PortRefinesOriginal` extends the port's export and instantiates the
+  original's model module as `O`, with each original variable given by the
+  map. It checks the original's spec, fairness included, as a property of the
+  port's behaviors. It runs with the port's configuration.
+- `OriginalRefinesPort` extends the original's model module, so the original's
+  published configuration applies unchanged, and instantiates `Port` as `P`. It
+  checks the port's spec, fairness included, as a property of the original's
+  behaviors.
+- The two runs use two configurations, so each prints, by name, every
+  constant the original's configuration sets, as it sees them
+  (`SameConstants`). The script fails the case unless the two prints agree and
+  name each of those constants: a port checked at a smaller size, or with
+  another member of a set, doesn't match. A constant replaced by an operator
+  with parameters (majority's `Seq <- BoundedSeq`) can't be printed, so the
+  port's run must carry the same replacement. The two runs must also find the
+  same number of states.
+- Both check each claim the two specs share (`Inv <=> O!Inv`) in every state,
+  each named step (`[][A(p) <=> O!A(p)]_vars`), and, with a map, that the map
+  and its inverse round-trip on every reachable state, so a map that merges two
+  values fails.
+- With no map, fairness is part of the spec each run checks, and `SameEnabled`
+  compares `ENABLED` directly. TLC cannot evaluate `ENABLED` through a
+  non-identity map. So with a map, each weak fairness condition `WF_v(A)` of the
+  other side is written as `<>[] ENABLED (Next /\ <<A>>_v) => []<> <<A>>_v`,
+  where `Next` is the running side's own step. On a reachable state, "some
+  step of the running side is an `A` step" is the same as "`A` is enabled",
+  because the other run shows that every step of one side is a step of the
+  other. This needs `A` to be part of the running side's `Next`. A wrapper that restates the port's fairness this way also copies the
+  export's `Spec` line into a `PortSpec:` comment, and the script fails the case
+  if the export's `Spec` changes.
+- Symmetry and `VIEW` are off in these runs. A `CONSTRAINT` is kept.
+
+`scripts/write-against-original.py <case> <export-directory>` writes the wrappers for a case
+whose port and original have the same variables. A map is written by hand:
+`XToOriginal` and `XToPort` operators for each variable that differs, in a
+`<Name>Map.tla` module beside the wrappers. See
+[`spanning`](../Examples/Verification/AgainstOriginal/spanning) and
+[`disruptor-spmc`](../Examples/Verification/AgainstOriginal/disruptor-spmc).
+
+`scripts/test-against-original.sh` plants mistakes that must not match: a
+spanning port with its fairness deleted, the same port with its `Spec` changed
+behind the wrapper's back, a coffee-can port checked at a tenth of the
+original's size, a prisoners port with another prisoner as the counter, and a
+majority run without the original's bounded `Seq`. The validation workflow runs it with the `spanning` case.
 
 To time the search itself, run `tlc-validate native check --case <id-or-all>
 --maximum-states <n>`. It runs the same exhaustive search and the same selected
@@ -236,9 +245,10 @@ gh workflow run validation-pipeline.yml \
 
 For one family, use `case_ids` with comma-separated IDs instead of `case_id`,
 for example `-f case_ids="prisoners-single-switch-0,prisoners-single-switch-1,prisoners-single-switch-2,prisoners-single-switch-3"`.
-The workflow rejects repeated or unknown IDs and requires each ID in both
-comparison matrices. It builds the validator once, then runs each configuration
-as independent native and upstream jobs, retaining separate artifacts. Do not
+The workflow rejects repeated or unknown IDs and requires each ID to have a
+native scenario; an ID with a folder under `AgainstOriginal` is also checked
+against its original. It builds the validator once, then runs each configuration
+as independent native and against-original jobs, retaining separate artifacts. Do not
 launch a batch alongside a full run for the same candidate.
 
 Omit both selectors to run the complete represented corpus. Only that

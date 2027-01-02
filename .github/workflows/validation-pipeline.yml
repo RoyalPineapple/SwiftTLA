@@ -166,7 +166,9 @@ jobs:
           PROFILE_NATIVE: ${{ inputs.profile_native && 'true' || 'false' }}
         run: |
           native=$(.build/release/tlc-validate native list)
-          upstream=$(.build/release/tlc-validate upstream list)
+          # A case is checked against its original when it has a folder of TLC wrappers, unless the folder holds a
+          # WAITING.md that says what it waits for.
+          original=$(find Examples/Verification/AgainstOriginal -mindepth 1 -maxdepth 1 -type d '!' -exec test -e '{}/WAITING.md' ';' -printf '%f\n' | sort | jq -Rsc 'split("\n") | map(select(. != ""))')
           if [ -n "$BATCH_CASES" ]; then
             test -z "$FOCUSED_CASE"
             test "$PROFILE_NATIVE" != true
@@ -178,31 +180,26 @@ jobs:
                 else $ids end
             ')
             jq -e --argjson ids "$requested" '. as $available | all($ids[]; . as $id | $available | index($id) != null)' <<< "$native"
-            jq -e --argjson ids "$requested" '. as $available | all($ids[]; . as $id | $available | index($id) != null)' <<< "$upstream"
+            original=$(jq -c --argjson ids "$requested" '[.[] | select(. as $id | $ids | index($id) != null)]' <<< "$original")
             native="$requested"
-            upstream="$requested"
           elif [ -n "$FOCUSED_CASE" ]; then
             test "$ADMISSION_MODE" = candidate
             native=$(jq -ce --arg id "$FOCUSED_CASE" '[.[] | select(. == $id)]' <<< "$native")
-            upstream=$(jq -ce --arg id "$FOCUSED_CASE" '[.[] | select(. == $id)]' <<< "$upstream")
-            test "$(jq 'length' <<< "$native")" -gt 0 || test "$(jq 'length' <<< "$upstream")" -gt 0
-            if [ "$(jq 'length' <<< "$native")" -eq 0 ]; then native='["__skip__"]'; fi
-            if [ "$(jq 'length' <<< "$upstream")" -eq 0 ]; then upstream='["__skip__"]'; fi
+            original=$(jq -ce --arg id "$FOCUSED_CASE" '[.[] | select(. == $id)]' <<< "$original")
+            test "$(jq 'length' <<< "$native")" -gt 0
           else
             test "$(jq 'length' <<< "$native")" -gt 0
-            test "$(jq 'length' <<< "$upstream")" -gt 0
-            jq -ne --argjson native "$native" --argjson upstream "$upstream" '
-              ($upstream - $native) as $missing
+            jq -ne --argjson native "$native" --argjson original "$original" '
+              ($original - $native) as $missing
               | if $missing == [] then true
-                else error("upstream cases without native scenarios: \($missing | join(", "))") end
+                else error("wrappers for cases without native scenarios: \($missing | join(", "))") end
             '
           fi
-          cases=$(jq -cn --argjson native "$native" --argjson upstream "$upstream" '
-            ($native + $upstream | unique | map(select(. != "__skip__"))) as $ids
-            | $ids | map(. as $id | {
+          cases=$(jq -cn --argjson native "$native" --argjson original "$original" '
+            $native | map(. as $id | {
                 id: $id,
-                native: ($native | index($id) != null),
-                upstream: ($upstream | index($id) != null)
+                native: true,
+                original: ($original | index($id) != null)
               })
           ')
           test "$(jq 'length' <<< "$cases")" -gt 0
@@ -357,9 +354,6 @@ jobs:
               [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
               echo "oracle_name=generated-oracle-$REPLAY_SHA-$REPLAY_RUN_ID-$CASE_ID" >> "$GITHUB_OUTPUT"
               ;;
-            "upstream-parity-$REPLAY_SHA-$REPLAY_RUN_ID-"*"-$CASE_ID")
-              echo "oracle_name=generated-oracle-$REPLAY_SHA-$REPLAY_RUN_ID-$CASE_ID" >> "$GITHUB_OUTPUT"
-              ;;
             *) echo "Replay artifact does not match evidence revision and case" >&2; exit 1 ;;
           esac
       - uses: actions/download-artifact@v5
@@ -373,10 +367,6 @@ jobs:
         run: |
           if [[ "$REPLAY_ARTIFACT_NAME" == dsl-native-* ]] &&
               [ ! -f ".build/replay-evidence/oracle/$CASE_ID/oracle.json" ]; then
-            echo 'download=true' >> "$GITHUB_OUTPUT"
-          elif [[ "$REPLAY_ARTIFACT_NAME" == upstream-parity-* ]] &&
-              [ ! -f ".build/replay-evidence/upstream/$CASE_ID/generated-graph/graph-events.bin.gz" ] &&
-              [ ! -f ".build/replay-evidence/upstream/$CASE_ID/generated-full-graph/graph-events.bin.gz" ]; then
             echo 'download=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/download-artifact@v5
@@ -397,23 +387,6 @@ jobs:
                 test -f ".build/replay-evidence/native/$CASE_ID/report.json"
                 test -f ".build/replay-evidence/oracle/$CASE_ID/tlc/tlc-process.json"
               fi
-              ;;
-            upstream-parity-*)
-              generated=".build/replay-evidence/upstream/$CASE_ID/generated-graph"
-              oracle=".build/replay-evidence/oracle/$CASE_ID"
-              if [ ! -f "$generated/graph-events.bin.gz" ] &&
-                  [ ! -f ".build/replay-evidence/upstream/$CASE_ID/generated-full-graph/graph-events.bin.gz" ]; then
-                python3 scripts/validation-provenance.py verify-graph "$CASE_ID" "$oracle" "$generated"
-                ln "$oracle/tlc-graph/graph-events.bin.gz" "$generated/graph-events.bin.gz" ||
-                  cp "$oracle/tlc-graph/graph-events.bin.gz" "$generated/graph-events.bin.gz"
-              fi
-              for side in generated reference; do
-                graph=".build/replay-evidence/upstream/$CASE_ID/$side-graph"
-                full=".build/replay-evidence/upstream/$CASE_ID/$side-full-graph"
-                test -f "$graph/graph-events.bin.gz" || test -f "$full/graph-events.bin.gz"
-                spool=".build/replay-evidence/upstream/$CASE_ID/$side-graph-spool"
-                if [ -d "$spool" ]; then rm -r -- "$spool"; fi
-              done
               ;;
           esac
       - name: Identify comparator compiler
@@ -460,29 +433,17 @@ jobs:
           if [ -f ".build/replay-evidence/oracle/$CASE_ID/evidence-origin.json" ]; then
             cp ".build/replay-evidence/oracle/$CASE_ID/evidence-origin.json" .build/replay-result/evidence-oracle-origin.json
           fi
-          if [[ "$REPLAY_ARTIFACT_NAME" == upstream-parity-* ]]; then
-            /usr/bin/time "$TIME_FLAG" .build/release/tlc-validate upstream compare-retained-graphs \
-              --case "$CASE_ID" --evidence .build/replay-evidence/upstream \
-              --output .build/replay-work 2>&1 | tee .build/replay-result/comparator.log
-            cp .build/replay-work/comparison.json \
-              ".build/replay-result/comparison/$CASE_ID/comparison.json"
-            du -sk ".build/replay-evidence/upstream/$CASE_ID" \
-              .build/replay-work > .build/replay-result/artifact-sizes-kib.txt
-            jq -e '.result == "exact" and .graphCompared == true' \
-              ".build/replay-result/comparison/$CASE_ID/comparison.json"
-          else
-            /usr/bin/time "$TIME_FLAG" .build/release/tlc-validate compare run --case "$CASE_ID" \
-              --native .build/replay-evidence/native --oracle .build/replay-evidence/oracle \
-              --output .build/replay-work 2>&1 | tee .build/replay-result/comparator.log
-            cp ".build/replay-work/$CASE_ID/comparison.json" \
-              ".build/replay-result/comparison/$CASE_ID/comparison.json"
-            du -sk ".build/replay-evidence/native/$CASE_ID" \
-              ".build/replay-evidence/oracle/$CASE_ID" \
-              .build/replay-work \
-              > .build/replay-result/artifact-sizes-kib.txt
-            jq -e '.result == "exact" and (.graphCompared == true or .assumptionCompared == true)' \
-              ".build/replay-result/comparison/$CASE_ID/comparison.json"
-          fi
+          /usr/bin/time "$TIME_FLAG" .build/release/tlc-validate compare run --case "$CASE_ID" \
+            --native .build/replay-evidence/native --oracle .build/replay-evidence/oracle \
+            --output .build/replay-work 2>&1 | tee .build/replay-result/comparator.log
+          cp ".build/replay-work/$CASE_ID/comparison.json" \
+            ".build/replay-result/comparison/$CASE_ID/comparison.json"
+          du -sk ".build/replay-evidence/native/$CASE_ID" \
+            ".build/replay-evidence/oracle/$CASE_ID" \
+            .build/replay-work \
+            > .build/replay-result/artifact-sizes-kib.txt
+          jq -e '.result == "exact" and (.graphCompared == true or .assumptionCompared == true)' \
+            ".build/replay-result/comparison/$CASE_ID/comparison.json"
       - uses: actions/upload-artifact@v6
         if: always()
         with:

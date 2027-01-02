@@ -48,15 +48,14 @@ From the repository root, build once and run the executable from this package. E
 
 ```sh
 cli=$(scripts/local-validation.sh port-build 4 debug)
-(cd Examples && "$cli" upstream list)
+(cd Examples && "$cli" native list)
 (cd Examples && "$cli" oracle export --case kvsnap --output /tmp/kvsnap-export)
 ```
 
-For an exhaustive case with retained native and generated TLC captures, the guarded driver can run both comparisons together:
+To check a port against the spec it ports, with TLC as the only judge, run the case's wrappers in [`Verification/AgainstOriginal`](Verification/AgainstOriginal):
 
 ```sh
-tlc-validate upstream run --case "$caseID" --output "$results" \
-  --exact-oracle "$oracle/$caseID" --native "$native/$caseID"
+VALIDATOR="$cli" TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-against-original.sh spanning
 ```
 
-The native comparison writes `native-comparison/<caseID>/comparison.json` under the results directory. The published TLC comparison writes `<caseID>/comparison.json`. Both can read the same decoded generated graph. Use `--exact-oracle` to require matching inputs and exploration limit, or `--oracle` to allow a fresh capture when the configuration differs.
+TLC checks every behavior of the port against the original and every behavior of the original against the port. See [checking a port against its original](../Documentation/FiniteGraphComparison.md#checking-a-port-against-its-original).

@@ -21,12 +21,7 @@ private let diagnosticModels: [CorpusEntry] = [
 let nativeReportCommandCatalog = withPublishedPorts {
     let ports = PortCatalog.current
     return PortCatalog(models: ports.models + diagnosticModels,
-        assumptions: ports.assumptions,
-        referenceRecords: ports.referenceRecords, referenceTuples: ports.referenceTuples,
-        referenceConstants: ports.referenceConstants, referenceVariants: ports.referenceVariants,
-        referenceValues: ports.referenceValues, referenceCounters: ports.referenceCounters,
-        unnamedReferenceActions: ports.unnamedReferenceActions, mergedReferenceActions: ports.mergedReferenceActions,
-        referenceNextNames: ports.referenceNextNames)
+        assumptions: ports.assumptions)
 }
 
 extension ReportCommandClock {

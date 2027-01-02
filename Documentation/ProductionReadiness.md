@@ -234,7 +234,7 @@ The independent validator checks out the requested SHA, verifies its prepared
 binary against the compiler provenance and uses pinned TLC inputs. Match
 `generated-oracle-<SHA>-<run ID>-<case>` to the corresponding
 `dsl-native-<SHA>-<run ID>-<attempt>-<case>` and
-`upstream-parity-<SHA>-<run ID>-<attempt>-<case>` as applicable.
+`against-original-<SHA>-<run ID>-<attempt>-<case>` as applicable.
 The temporal/symmetry artifact also includes the SHA, run ID and attempt.
 Check the result and origin records inside the artifacts. A capture reused
 under a matching input and toolchain key can retain an earlier producer SHA

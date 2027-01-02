@@ -32,40 +32,10 @@ struct ValidationEvidenceComparisonTests {
         try writeGzip(tlcGraph(edgeCount: 1, viewRepresentativeOffset: 0,
             omitViewRepresentative: true), to: missing)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: first, reference: second, actions: [actions[0]], in: root, maximumGeneratedStates: 2) == nil)
+            first: first, second: second, actions: [actions[0]], in: root) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("missing view representative")) {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: missing, reference: second, actions: [actions[0]], in: root, maximumGeneratedStates: 2)
-        }
-    }
-
-    @Test("A positional vote matches its declared fields and rejects reversed field order")
-    func referenceRecordFieldsPreserveGraphIdentity() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let token = try #require(TLAStateProjection.Token(validating: "inboxes"))
-        func snapshot(_ votes: Set<TLAValue>) throws -> Data {
-            try CanonicalBinaryState.encode(TLAStateProjection(validating: [
-                .init(token: token, value: .tuple([.set(votes)]))
-            ]))
-        }
-        let empty = try snapshot([])
-        let published = try snapshot([.tuple([.int(1), .string("yes")]), .tuple([.int(2), .string("no")])])
-        let port = try snapshot([.record(["sender": .int(1), "echo": .string("yes")]),
-                                 .record(["sender": .int(2), "echo": .string("no")])])
-        let reference = root.appendingPathComponent("reference.bin.gz")
-        let generated = root.appendingPathComponent("generated.bin.gz")
-        try writeGzip(tlcGraph(edgeCount: 1, stateKeys: [empty, published]), to: reference)
-        try writeGzip(tlcGraph(edgeCount: 1, stateKeys: [empty, port]), to: generated)
-        for (fields, matches) in [(["sender", "echo"], true), (["echo", "sender"], false)] {
-            let catalog = PortCatalog(referenceTuples: ["fixture": ["inboxes": .init(in: [.sequence, .set], fields: fields)]])
-            let difference = try PortCatalog.$current.withValue(catalog) {
-                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                    generated: generated, reference: reference, actions: [actions[0]], in: root, maximumGeneratedStates: 2)
-            }
-            #expect((difference == nil) == matches)
+                first: missing, second: second, actions: [actions[0]], in: root)
         }
     }
 
@@ -324,11 +294,11 @@ struct ValidationEvidenceComparisonTests {
             #expect(difference == (target == 1 && action == "advance" ? nil : "complete labeled edge set"))
             let reference = try fixture(tlcAction: action, checked: false)
             defer { try? FileManager.default.removeItem(at: reference) }
-            let upstream = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
-                reference: reference.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"),
-                actions: actions, in: root, maximumGeneratedStates: 2, prepared: prepared, position: checkedPosition())
-            #expect(upstream == (action == "advance" ? nil : "complete labeled edge set"))
+            let other = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                first: oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
+                second: reference.appendingPathComponent("oracle/tlc-graph/graph-events.bin.gz"),
+                actions: actions, position: checkedPosition(), in: root)
+            #expect(other == (action == "advance" ? nil : "complete labeled edge set"))
             #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("shared").path).isEmpty)
         }
     }
@@ -562,178 +532,11 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1).write(to: generated)
         try tlcGraph(edgeCount: 1, source: 303, target: 404, reverseStates: true).write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2) == nil)
-    }
-
-    @Test("a reference with one unnamed Next compares transitions without labels")
-    func unnamedReferenceComparesTransitions() throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let generated = root.appendingPathComponent("generated.bin")
-        let reference = root.appendingPathComponent("reference.bin")
-        let location = "<Next line 2, col 1 to line 2, col 10 of module Example>"
-        try tlcGraph(edgeCount: 1).write(to: generated)
-        try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location).write(to: reference)
-        func compare(unnamed: Set<String>) throws -> String? {
-            try PortCatalog.$current.withValue(PortCatalog(unnamedReferenceActions: unnamed)) {
-                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                    generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2)
-            }
-        }
-        #expect(try compare(unnamed: ["fixture"]) == nil)
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
-            "unnamed TLC action Next in a reference whose case lists no merged actions")) {
-            try compare(unnamed: ["other"])
-        }
-        try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location, reverseEdge: true).write(to: reference)
-        #expect(try compare(unnamed: ["fixture"]) == "complete labeled edge set")
-        try tlcGraph(edgeCount: 1).write(to: reference)
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action advance in a reference listed as unnamed")) {
-            try compare(unnamed: ["fixture"])
-        }
-    }
-
-    @Test("an unnamed reference whose next-state relation has another name needs exactly that name")
-    func unnamedReferenceWithAnotherNextName() throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let generated = root.appendingPathComponent("generated.bin")
-        let reference = root.appendingPathComponent("reference.bin")
-        try tlcGraph(edgeCount: 1).write(to: generated)
-        func compare(_ name: String, declared: [String: String]) throws -> String? {
-            let location = "<\(name) line 2, col 1 to line 2, col 10 of module Example>"
-            try tlcGraph(edgeCount: 1, actionName: name, actionLocation: location).write(to: reference)
-            return try PortCatalog.$current.withValue(
-                PortCatalog(unnamedReferenceActions: ["fixture"], referenceNextNames: declared)) {
-                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                    generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2)
-            }
-        }
-        #expect(try compare("HNext", declared: ["fixture": "HNext"]) == nil)
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action HNext in a reference listed as unnamed")) {
-            try compare("HNext", declared: [:])
-        }
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action Next in a reference listed as unnamed")) {
-            try compare("Next", declared: ["fixture": "HNext"])
-        }
+            first: generated, second: reference, actions: actions, in: root) == nil)
     }
 
     // The port steps `advance` from 101 to 202 and `Other` from 202 back to 101; the reference leaves `advance` unnamed.
-    private func mergedComparison(
-        port: Data, reference: Data, merged: Set<String>?, in root: URL
-    ) throws -> String? {
-        let generated = root.appendingPathComponent("generated.bin")
-        let referenceURL = root.appendingPathComponent("reference.bin")
-        try port.write(to: generated)
-        try reference.write(to: referenceURL)
-        return try PortCatalog.$current.withValue(PortCatalog(mergedReferenceActions: merged.map { ["fixture": $0] } ?? [:])) {
-            try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: referenceURL, actions: actions, in: root, maximumGeneratedStates: 2)
-        }
-    }
-
     private let nextLocation = "<Next line 2, col 1 to line 2, col 10 of module Example>"
-
-    private func portSteps() -> Data {
-        tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
-    }
-
-    @Test("a reference that leaves the listed actions unnamed matches them as Next and the rest by name")
-    func mergedReferenceMatchesListedActions() throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let reference = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation,
-            terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
-        #expect(try mergedComparison(port: portSteps(), reference: reference, merged: ["advance"], in: root) == nil)
-        // The states and their order still have to match.
-        let reversed = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation, reverseEdge: true,
-            terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
-        #expect(try mergedComparison(port: portSteps(), reference: reversed, merged: ["advance"], in: root)
-            == "complete labeled edge set")
-        // Without the list, the unnamed edge is an error and not a silent match.
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
-            "unnamed TLC action Next in a reference whose case lists no merged actions")) {
-            try mergedComparison(port: portSteps(), reference: reference, merged: nil, in: root)
-        }
-    }
-
-    @Test("an unnamed reference edge where the port takes an unlisted action is a wrong label")
-    func mergedReferenceRejectsUnlistedNext() throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        // The reference calls the step back from 202 to 101 `Next`, but the port takes `Other`, which is not listed.
-        let reference = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation,
-            terminatingStutter: true, terminatingTarget: 101, terminatingName: "Next")
-        #expect(try mergedComparison(port: portSteps(), reference: reference, merged: ["advance"], in: root)
-            == "complete labeled edge set")
-    }
-
-    @Test("a listed action that never occurs in the port graph is invalid")
-    func mergedActionMustOccur() throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let reference = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation)
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("merged action Other never occurs in the port graph")) {
-            try mergedComparison(port: tlcGraph(edgeCount: 1), reference: reference, merged: ["advance", "Other"], in: root)
-        }
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("merged action Missing never occurs in the port graph")) {
-            try mergedComparison(port: tlcGraph(edgeCount: 1), reference: reference, merged: ["advance", "Missing"], in: root)
-        }
-    }
-
-    @Test("TLC naming a listed action is invalid")
-    func mergedActionMustBeUnnamed() throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let reference = tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("TLC names merged action advance as advance")) {
-            try mergedComparison(port: portSteps(), reference: reference, merged: ["advance"], in: root)
-        }
-    }
-
-    @Test("a Terminating stutter matches only a state where the reference stops")
-    func terminatingStutterMatchesOnlyWhereTheReferenceStops() throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let generated = root.appendingPathComponent("generated.bin")
-        let reference = root.appendingPathComponent("reference.bin")
-        let terminating = RenderedAction(sourceName: "Terminating", arguments: [], renderedName: "Terminating")
-        func compare(_ port: Data, _ upstream: Data) throws -> String? {
-            try port.write(to: generated)
-            try upstream.write(to: reference)
-            return try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture", generated: generated,
-                reference: reference, actions: actions + [terminating], in: root, maximumGeneratedStates: 2)
-        }
-        // The final state stutters in the port and stops in the reference: the same behavior.
-        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true), tlcGraph(edgeCount: 1)) == nil)
-        // A reference written in PlusCal has the stutter too.
-        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true),
-            tlcGraph(edgeCount: 1, terminatingStutter: true)) == nil)
-        // The reference can still step from that state, so the port's Terminating is not the end of a behavior.
-        #expect(try compare(tlcGraph(edgeCount: 1, reverseEdge: true, terminatingStutter: true),
-            tlcGraph(edgeCount: 1, reverseEdge: true)) == "complete labeled edge set")
-        // A Terminating that changes the state is a step the reference lacks.
-        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101),
-            tlcGraph(edgeCount: 1)) == "complete labeled edge set")
-        // Only Terminating ends a behavior: the reference's stop does not excuse the port's own extra stutter.
-        #expect(try compare(tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingName: "advance"),
-            tlcGraph(edgeCount: 1)) == "complete labeled edge set")
-        // The reference's stop is not missing from the port.
-        #expect(try compare(tlcGraph(edgeCount: 1), tlcGraph(edgeCount: 1, terminatingStutter: true))
-            == "complete labeled edge set")
-        // A reference that names no actions still stops, and the port's Terminating stays apart from its `Next`.
-        let location = "<Next line 2, col 1 to line 2, col 10 of module Example>"
-        func compareUnnamed(_ port: Data, _ upstream: Data) throws -> String? {
-            try PortCatalog.$current.withValue(PortCatalog(unnamedReferenceActions: ["fixture"])) {
-                try compare(port, upstream)
-            }
-        }
-        #expect(try compareUnnamed(tlcGraph(edgeCount: 1, terminatingStutter: true),
-            tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location)) == nil)
-        #expect(try compareUnnamed(tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101),
-            tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location, reverseEdge: true))
-            == "complete labeled edge set")
-    }
 
     @Test("substituted TLC actions retain the selected outer label")
     func substitutedActionUsesOuterLabel() throws {
@@ -746,7 +549,7 @@ struct ValidationEvidenceComparisonTests {
             actionLocation: "<Move(0) line 2, col 1 to line 2, col 10 of module Example>")
             .write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [actions[0]], in: root, maximumGeneratedStates: 2) == nil)
+            first: generated, second: reference, actions: [actions[0]], in: root) == nil)
     }
 
     @Test("upstream action names resolve across generated name allocation")
@@ -760,10 +563,10 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1, actionName: "Next__2", actionLocation: "").write(to: generated)
         try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: "").write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [action], in: root, maximumGeneratedStates: 2) == nil)
+            first: generated, second: reference, actions: [action], in: root) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Next()")) {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: reference, reference: generated, actions: [action], in: root, maximumGeneratedStates: 2)
+                first: reference, second: generated, actions: [action], in: root)
         }
     }
 
@@ -778,11 +581,11 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1, actionName: "advance", actionLocation: location).write(to: reference)
         let leaf = RenderedAction(sourceName: "Move", arguments: [.int(0)], renderedName: "Move(0)")
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [leaf], in: root, maximumGeneratedStates: 2) == nil)
+            first: generated, second: reference, actions: [leaf], in: root) == nil)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
             "ambiguous TLC action advance() or Move(0)")) {
             _ = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: [actions[0], leaf], in: root, maximumGeneratedStates: 2)
+                first: generated, second: reference, actions: [actions[0], leaf], in: root)
         }
     }
 
@@ -801,11 +604,11 @@ struct ValidationEvidenceComparisonTests {
         try graph(#"addr |-> a1, op |-> "Rd""#).write(to: generated)
         try graph(#"op |-> "Rd", addr |-> a1"#).write(to: reference)
         #expect(try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-            generated: generated, reference: reference, actions: [action], in: root, maximumGeneratedStates: 2) == nil)
+            first: generated, second: reference, actions: [action], in: root) == nil)
         try graph("op |-> Rd, addr |-> a1").write(to: reference)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Issue([addr|->a1,op|->Rd])")) {
             try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: [action], in: root, maximumGeneratedStates: 2)
+                first: generated, second: reference, actions: [action], in: root)
         }
     }
 
@@ -822,200 +625,8 @@ struct ValidationEvidenceComparisonTests {
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
             "undeclared TLC action Wakeup(0,1)")) {
             _ = try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
-                generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2)
+                first: generated, second: reference, actions: actions, in: root)
         }
-    }
-
-    @Test("retained TLC graph replay requires completed runs")
-    func retainedGraphReplayRequiresCompletion() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        for (side, source, target) in [("generated", UInt64(101), UInt64(202)),
-                                        ("reference", UInt64(303), UInt64(404))] {
-            let directory = root.appendingPathComponent("\(side)-graph")
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try writeGzip(tlcGraph(edgeCount: 1, source: source, target: target),
-                to: directory.appendingPathComponent("graph-events.bin.gz"))
-            let process: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 0]]
-            try JSONSerialization.data(withJSONObject: process)
-                .write(to: directory.appendingPathComponent("tlc-process.json"))
-            if side == "reference" {
-                let capture = try GeneratedTLCOracleReport.Capture(in: directory)
-                let origin = ["key": "original", "files": [
-                    "graph-events.bin.gz": capture.graphSHA256, "tlc-process.json": capture.processSHA256
-                ]] as [String: Any]
-                try JSONSerialization.data(withJSONObject: origin).write(to: directory.appendingPathComponent("reference-origin.json"))
-            } else {
-                try GeneratedTLCOracleReport.Capture(in: directory).write(to: directory)
-            }
-        }
-        let output = root.appendingPathComponent("replay")
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
-        #expect(try UpstreamTLCParity.compareRetainedGraphs(
-            id: "fixture", actions: actions, maximumStates: 2, in: root, to: output) == nil)
-
-        let reference = root.appendingPathComponent("reference-graph")
-        let referenceGraph = reference.appendingPathComponent("graph-events.bin.gz")
-        let original = try Data(contentsOf: referenceGraph)
-        try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404, reverseEdge: true), to: referenceGraph)
-        let forged = GeneratedTLCOracleReport(capture: try .init(in: reference),
-            schema: "swifttla.generated-tlc-oracle", caseID: "fixture", scenario: "Fixture", maximumStates: 2,
-            graphComplete: true, graphInputSHA256: "wrong producer", initialEvaluationFailure: nil,
-            properties: [:], deadlock: nil, deadlockSelected: false)
-        let forgedReceipt = reference.appendingPathComponent("oracle.json")
-        try JSONEncoder().encode(forged).write(to: forgedReceipt)
-        #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph digest: reference-graph")) {
-            try UpstreamTLCParity.compareRetainedGraphs(id: "fixture", actions: actions,
-                maximumStates: 2, in: root, to: root.appendingPathComponent("forged-reference"))
-        }
-        try FileManager.default.removeItem(at: forgedReceipt)
-        try original.write(to: referenceGraph)
-
-        let referenceProcess = reference.appendingPathComponent("tlc-process.json")
-        let incomplete: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 12]]
-        try JSONSerialization.data(withJSONObject: incomplete).write(to: referenceProcess)
-        #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph: reference-graph")) {
-            try UpstreamTLCParity.compareRetainedGraphs(
-                id: "fixture", actions: actions, maximumStates: 2, in: root, to: root.appendingPathComponent("rejected"))
-        }
-    }
-
-    @Test("paired graph substitutions cannot preserve a cached exact verdict")
-    func cachedUpstreamRejectsGraphSubstitutionOnEitherSide() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let sides = ["generated-graph", "reference-graph"]
-        var originals: [String: Data] = [:]
-        for (index, side) in sides.enumerated() {
-            let directory = root.appendingPathComponent(side)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let graph = directory.appendingPathComponent("graph-events.bin.gz")
-            try writeGzip(tlcGraph(edgeCount: 1, source: UInt64(101 + index * 202), target: UInt64(202 + index * 202)), to: graph)
-            originals[side] = try Data(contentsOf: graph)
-            let receipt: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 0]]
-            try JSONSerialization.data(withJSONObject: receipt)
-                .write(to: directory.appendingPathComponent("tlc-process.json"))
-            try GeneratedTLCOracleReport.Capture(in: directory).write(to: directory)
-        }
-        let prior = UpstreamTLCParityReport(
-            schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: .exact,
-            graphCompared: true, difference: nil, generatedProperties: [:], referenceProperties: [:],
-            generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false)
-        let report = root.appendingPathComponent("comparison.json")
-        let priorBytes = try JSONEncoder().encode(prior)
-        try priorBytes.write(to: report)
-        #expect(try UpstreamTLCParity.recompareCached(
-            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == .exact)
-
-        // Independently valid graph streams add a reverse edge while retaining case and run ids,
-        // state keys, action labels, process inputs, status and the original digests.
-        for (index, side) in sides.enumerated() {
-            let graph = root.appendingPathComponent("\(side)/graph-events.bin.gz")
-            try writeGzip(tlcGraph(edgeCount: 1, source: UInt64(101 + index * 202),
-                target: UInt64(202 + index * 202), reverseEdge: true), to: graph)
-        }
-        for side in sides {
-            try priorBytes.write(to: report)
-            #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph digest: \(side)")) {
-                _ = try UpstreamTLCParity.recompareCached(
-                    id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
-            }
-            let retained = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-            #expect(retained.result != .exact)
-            let original = try #require(originals[side])
-            try original.write(to: root.appendingPathComponent("\(side)/graph-events.bin.gz"))
-        }
-
-        let reference = root.appendingPathComponent("reference-graph")
-        let process = reference.appendingPathComponent("tlc-process.json")
-        let unchanged = try Data(contentsOf: process)
-        var changed = try #require(JSONSerialization.jsonObject(with: unchanged) as? [String: Any])
-        changed["configuration"] = "CHECK_DEADLOCK FALSE"
-        try JSONSerialization.data(withJSONObject: changed).write(to: process)
-        try priorBytes.write(to: report)
-        #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph digest: reference-graph")) {
-            _ = try UpstreamTLCParity.recompareCached(
-                id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
-        }
-        try unchanged.write(to: process)
-        try FileManager.default.removeItem(at: reference.appendingPathComponent("graph-capture.json"))
-        try priorBytes.write(to: report)
-        #expect(throws: UpstreamTLCParityError.invalidOutcome("missing retained TLC graph capture: reference-graph")) {
-            _ = try UpstreamTLCParity.recompareCached(
-                id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
-        }
-    }
-
-    @Test("a cached exact verdict is replaced when retained TLC edges no longer match")
-    func cachedUpstreamGraphIsRecompared() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let generated = root.appendingPathComponent("generated-graph/graph-events.bin.gz")
-        let reference = root.appendingPathComponent("reference-graph/graph-events.bin.gz")
-        try FileManager.default.createDirectory(at: generated.deletingLastPathComponent(),
-            withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(),
-            withIntermediateDirectories: true)
-        try writeGzip(tlcGraph(edgeCount: 1), to: generated)
-        try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404), to: reference)
-        let completed: [String: Any] = ["caseID": "fixture", "invocation": ["exitStatus": 0]]
-        let generatedReceipt = generated.deletingLastPathComponent().appendingPathComponent("tlc-process.json")
-        let referenceReceipt = reference.deletingLastPathComponent().appendingPathComponent("tlc-process.json")
-        let receipt = try JSONSerialization.data(withJSONObject: completed)
-        try receipt.write(to: generatedReceipt)
-        try receipt.write(to: referenceReceipt)
-        for directory in [generated.deletingLastPathComponent(), reference.deletingLastPathComponent()] {
-            try GeneratedTLCOracleReport.Capture(in: directory).write(to: directory)
-        }
-        let prior = UpstreamTLCParityReport(
-            schema: "swifttla.upstream-tlc-parity", caseID: "fixture", result: .exact,
-            graphCompared: true, difference: nil,
-            generatedProperties: ["Safe": .satisfied], referenceProperties: ["Safe": .satisfied],
-            generatedDeadlock: nil, referenceDeadlock: nil, deadlockSelected: false)
-        let report = root.appendingPathComponent("comparison.json")
-        try JSONEncoder().encode(prior).write(to: report)
-        #expect(try UpstreamTLCParity.recompareCached(
-            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).result == .exact)
-
-        #expect(throws: ValidationEvidenceComparisonError.generatedTLCStateLimitExceeded(
-            maximumStates: 1, observedStates: 2)) {
-            _ = try UpstreamTLCParity.recompareCached(
-                id: "fixture", decisive: false, actions: actions, maximumStates: 1, in: root)
-        }
-        let overBudget = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(overBudget.result != .exact)
-
-        try JSONEncoder().encode(prior).write(to: report)
-        try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404, actionName: "Other"), to: reference)
-        let referenceDirectory = reference.deletingLastPathComponent()
-        try FileManager.default.removeItem(at: referenceDirectory.appendingPathComponent("graph-capture.json"))
-        try GeneratedTLCOracleReport.Capture(in: referenceDirectory).write(to: referenceDirectory)
-        #expect(try UpstreamTLCParity.recompareCached(
-            id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root).difference
-            == "complete labeled edge set")
-        let retained = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(retained.result == .different)
-
-        try writeGzip(tlcGraph(edgeCount: 1, source: 303, target: 404), to: reference)
-        try FileManager.default.removeItem(at: referenceReceipt)
-        try JSONEncoder().encode(prior).write(to: report)
-        #expect(throws: UpstreamTLCParityError.invalidOutcome("missing retained TLC process: reference-graph")) {
-            _ = try UpstreamTLCParity.recompareCached(
-                id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
-        }
-        let missing = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(missing.result != .exact)
-
-        var interrupted = completed
-        interrupted["invocation"] = ["exitStatus": 12]
-        try JSONSerialization.data(withJSONObject: interrupted).write(to: referenceReceipt)
-        try JSONEncoder().encode(prior).write(to: report)
-        #expect(throws: UpstreamTLCParityError.invalidOutcome("retained TLC graph: reference-graph")) {
-            _ = try UpstreamTLCParity.recompareCached(
-                id: "fixture", decisive: false, actions: actions, maximumStates: 2, in: root)
-        }
-        let incomplete = try JSONDecoder().decode(UpstreamTLCParityReport.self, from: Data(contentsOf: report))
-        #expect(incomplete.result != .exact)
     }
 
     private func compare(
@@ -1212,8 +823,7 @@ struct ValidationEvidenceComparisonTests {
         actionName: String = "advance", actionLocation: String = "", reverseEdge: Bool = false,
         stateCount: Int = 2, lastEdgeTarget: Int? = nil, reverseStates: Bool = false,
         viewRepresentativeOffset: Int? = nil, omitViewRepresentative: Bool = false, stateKeys: [Data]? = nil,
-        checked: Bool = false, terminatingStutter: Bool = false, terminatingTarget: UInt64? = nil,
-        terminatingName: String = "Terminating") -> Data {
+        checked: Bool = false) -> Data {
         var body = Data("STLAGRF2".utf8)
         body.append(1)
         append("fixture", to: &body)
@@ -1256,16 +866,6 @@ struct ValidationEvidenceComparisonTests {
         append(UInt32(0), to: &body)
         append(actionName, to: &body)
         append(actionLocation, to: &body)
-        if terminatingStutter {
-            body.append(1)
-            append(UInt32(1), to: &body)
-            append(terminatingName, to: &body)
-            append("", to: &body)
-            body.append(3)
-            append(target, to: &body)
-            append(UInt32(1), to: &body)
-            append(terminatingTarget ?? target, to: &body)
-        }
         if reverseEdge {
             body.append(3)
             append(target, to: &body)
@@ -1286,7 +886,7 @@ struct ValidationEvidenceComparisonTests {
         }
         let digest = Data(Crypto.SHA256.hash(data: body))
         body.append(255)
-        let edges = edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0) + (terminatingStutter ? 1 : 0)
+        let edges = edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0)
         for count in [stateCount, 1, edges, 0, 0, 0, 0, 0] {
             append(UInt64(count), to: &body)
         }

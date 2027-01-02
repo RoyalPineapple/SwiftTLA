@@ -20,22 +20,20 @@ private enum CompareCommandError: Error, CustomStringConvertible {
 
 func runCompare(arguments: [String]) -> Never {
     do {
-        if arguments.count == 9, arguments[0] == "spool-tlc",
-           arguments[1] == "--kind", arguments[3] == "--case",
-           arguments[5] == "--input", arguments[7] == "--output",
-           let kind = SpoolKind(argument: arguments[2]) {
-            let rendered = try spoolSpecification(caseID: arguments[4], source: kind.source)
+        if arguments.count == 7, arguments[0] == "spool-tlc", arguments[1] == "--case",
+           arguments[3] == "--input", arguments[5] == "--output" {
+            let rendered = try spoolSpecification(caseID: arguments[2])
             try ValidationEvidenceComparison.writeTLCSpool(
-                URL(fileURLWithPath: arguments[6]).standardizedFileURL,
-                caseID: arguments[4], actions: rendered.actions, kind: kind, position: rendered.positionProjection,
-                in: URL(fileURLWithPath: arguments[8]).standardizedFileURL)
+                URL(fileURLWithPath: arguments[4]).standardizedFileURL,
+                caseID: arguments[2], actions: rendered.actions, position: rendered.positionProjection,
+                in: URL(fileURLWithPath: arguments[6]).standardizedFileURL)
             exit(0)
         }
         if arguments.count == 9, arguments[0] == "spool-native",
            arguments[1] == "--case", arguments[3] == "--input",
            arguments[5] == "--complete", arguments[7] == "--output",
            ["true", "false"].contains(arguments[6]) {
-            let actions = try spoolSpecification(caseID: arguments[2], source: .native).actions
+            let actions = try spoolSpecification(caseID: arguments[2]).actions
             try ValidationEvidenceComparison.writeNativeSpool(
                 URL(fileURLWithPath: arguments[4]).standardizedFileURL,
                 caseID: arguments[2], expectedComplete: arguments[6] == "true", actions: actions,
@@ -95,19 +93,9 @@ func runCompare(arguments: [String]) -> Never {
     }
 }
 
-private func spoolSpecification(caseID: String, source: SpoolKind.Source) throws -> any GraphSpecification {
-    if source == .native {
-        guard let scenario = try modelValidationScenarios(caseID: caseID).first else {
-            throw CompareCommandError.unknownScenario(caseID)
-        }
-        return try renderCorpusValidation(scenario.scenario)
-    }
-    let root = try RetainedFiles.projectRoot(
-        URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
-    let manifest = try decode(FiniteGraphManifest.self,
-        at: root.appendingPathComponent("Verification/FiniteGraph/cases.json"))
-    guard let declaration = manifest.cases.first(where: { $0.id == caseID }) else {
+private func spoolSpecification(caseID: String) throws -> any GraphSpecification {
+    guard let scenario = try modelValidationScenarios(caseID: caseID).first else {
         throw CompareCommandError.unknownScenario(caseID)
     }
-    return try declaration.renderModel()
+    return try renderCorpusValidation(scenario.scenario)
 }
