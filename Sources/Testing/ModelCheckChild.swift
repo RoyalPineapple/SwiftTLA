@@ -100,7 +100,6 @@ package func checkReport<Machine: StateMachine>(
         CheckBreadcrumbs.current?.site("writing the results of untranslated Swift")
         try table.write(whole, initial: initial, maximumStates: maximumStates, to: untranslated.path)
         report.untranslatedActions = untranslated.actions
-        report.untranslatedRebuilt = table.redone
     }
     CheckBreadcrumbs.current?.site("returning the check report")
     return report

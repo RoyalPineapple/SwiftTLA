@@ -22,7 +22,7 @@ final class UntranslatedResultsTable<Machine: StateMachine> {
     private var rows: [String: Set<String>] = [:]
     private var everyState = false
     /// Whether every state the table holds was also run again on rebuilt copies.
-    private(set) var redone = true
+    private var redone = true
 
     init?(initial: [Machine], actions: Set<String>) {
         guard let machine = initial.first, !actions.isEmpty else { return nil }
@@ -55,6 +55,8 @@ final class UntranslatedResultsTable<Machine: StateMachine> {
                 stopOnReachability: false, fairness: [], fairnessFailure: nil,
                 recording: (retainGraph: false, projectIdentity: false), observe: watch.observe)
         }
+        // The fresh-process runs alone can give one order every time, so a state that cannot be rebuilt stops the check.
+        guard redone else { throw NotRebuilt() }
         let module = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
         let lines = rows.keys.sorted().map { key in "<<\(key), {\(rows[key]!.sorted().joined(separator: ", "))}>>" }
         let text = UntranslatedResults.text(of: String(module.dropLast("_results".count)), rows: lines)
@@ -88,6 +90,13 @@ final class UntranslatedResultsTable<Machine: StateMachine> {
     struct MissingState: Error, CustomStringConvertible {
         let id: Int
         var description: String { "The search reported an edge from state \(id) before the state itself." }
+    }
+
+    struct NotRebuilt: Error, CustomStringConvertible {
+        var description: String {
+            "This model's state is not one value the check can rebuild with its Sets and Dictionaries in new storage, "
+                + "so it cannot run its untranslated Swift again on rebuilt copies. Untranslated Swift needs that check."
+        }
     }
 
     struct OrderFinding: Error, CustomStringConvertible {
