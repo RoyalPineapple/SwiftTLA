@@ -54,6 +54,16 @@ def variables(tla: str) -> set[str]:
     return names
 
 
+def constants(tla: str) -> set[str]:
+    """Every name in a CONSTANT or CONSTANTS declaration, which runs until the next definition or keyword."""
+    text = re.sub(r"\(\*.*?\*\)|\\\*[^\n]*", "", tla, flags=re.S)
+    names = set()
+    for m in re.finditer(r"^\s*CONSTANTS?\b(.*?)(?=^\s*$|^\S.*==|^\s*(?:CONSTANTS?|ASSUME|VARIABLES?|INSTANCE|LOCAL|-{4,}|={4,})\b)",
+                         text, re.M | re.S):
+        names |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*(?=\s*(?:,|$|\())", m.group(1), re.M))
+    return names
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
@@ -75,6 +85,10 @@ def main() -> int:
               f"  only in the original: {sorted(original_vars - port_vars)}", file=sys.stderr)
         return 1
     port_ops, original_ops = operators(port_text), operators(original_text)
+    # Steps are compared over the variables themselves: an export with one variable defines no `vars`.
+    subscript = "<<" + ", ".join(sorted(port_vars)) + ">>"
+    # A model value the port declares as a constant, where the original only names it in its configuration.
+    extra = sorted(constants(port_text) - constants(original_text))
 
     # The original's behaviour: its SPECIFICATION, or INIT and NEXT with no fairness.
     spec = dict((k, v.split()[0]) for k, v in original_cfg if k in ("SPECIFICATION", "INIT", "NEXT"))
@@ -82,16 +96,19 @@ def main() -> int:
         original_spec = f"O!{spec['SPECIFICATION']}"
         original_side = f"{spec['SPECIFICATION']}"
     else:
-        original_spec = f"O!{spec['INIT']} /\\ [][O!{spec['NEXT']}]_vars"
-        original_side = f"{spec['INIT']} /\\ [][{spec['NEXT']}]_P!vars"
+        original_spec = f"O!{spec['INIT']} /\\ [][O!{spec['NEXT']}]_{subscript}"
+        original_side = f"{spec['INIT']} /\\ [][{spec['NEXT']}]_{subscript}"
     original_next = spec.get("NEXT") or "Next"
     port_claims = [n for k, v in port_cfg if k in ("INVARIANT", "INVARIANTS") for n in v.split()
                    if not n.endswith("_defined") and n in original_ops and original_ops[n] == 0 and n != "TypeOK2"]
     # A step with a parameter is compared for each value the port's Next quantifies it over.
     domains = dict(re.findall(r"\\E\s+\w+\s+\\in\s+([^:]+?)\s*:\s*(\w+)\(\w+\)", port_text))
     domains = {action: domain for domain, action in domains.items()}
-    names = json.loads(next(export.glob("*.names.json")).read_text())
-    shared = [a for a in sorted(names.get("actions", {})) if a in original_ops and port_ops.get(a) == original_ops[a]]
+    # The port's steps are the operators its Next names; each is compared where the original has one of that name.
+    body = re.search(r"^Next\s*==(.*?)(?=^\S)", port_text, re.M | re.S)
+    named = set(re.findall(r"\b(\w+)\b", body.group(1))) if body else set()
+    shared = [a for a in sorted(named) if a in port_ops and a in original_ops and port_ops[a] == original_ops[a]
+              and a not in ("Init", "Next", "Spec", "vars", "Terminating")]
 
     def step_agreement(port_prefix: str, original_prefix: str) -> str:
         lines = []
@@ -115,25 +132,26 @@ O == INSTANCE {original_root}
 OriginalSpec == {original_spec}
 SameEnabled == (ENABLED Next) <=> (ENABLED O!{original_next})
 SameClaims == {claims_p}
-{f"SameActions == [][{port_steps}]_vars" if port_steps else ""}
+{f"SameActions == [][{port_steps}]_{subscript}" if port_steps else ""}
 ====
 """)
     (folder / "OriginalRefinesPort.tla").write_text(f"""---- MODULE OriginalRefinesPort ----
 \\* Runs the original; checks every behaviour is one of the Swift port's. Same names and shapes: no map.
 EXTENDS {original_root}
+{("CONSTANTS " + ", ".join(extra)) if extra else ""}
 P == INSTANCE Port
 OriginalSpec == {original_side}
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED {original_next})
 SameClaims == {claims_o}
-{f"SameActions == [][{original_steps}]_P!vars" if original_steps else ""}
+{f"SameActions == [][{original_steps}]_{subscript}" if original_steps else ""}
 ====
 """)
     actions = " SameActions" if port_steps else ""
     (folder / "PortRefinesOriginal.cfg").write_text(f"PROPERTY OriginalSpec{actions}\nINVARIANT SameEnabled SameClaims\n")
     kept = [f"{k}\n    {v}" for k, v in original_cfg if k in ("CONSTANT", "CONSTANTS", "CONSTRAINT", "CONSTRAINTS", "CHECK_DEADLOCK")]
-    port_values = [f"CONSTANT {v}" for k, v in port_cfg if k == "CONSTANT" and re.fullmatch(r"(\w+) = \1", v)
-                   and v.split()[0] not in original_text]
+    port_values = [f"CONSTANT {b.strip()}" for k, v in port_cfg if k in ("CONSTANT", "CONSTANTS")
+                   for b in v.splitlines() if b.strip() and b.split("=")[0].strip() in extra]
     (folder / "OriginalRefinesPort.cfg").write_text("\n".join(
         kept + port_values + ["SPECIFICATION OriginalSpec", f"PROPERTY PortSpec{actions}", "INVARIANT SameEnabled SameClaims"]) + "\n")
     print(f"{case_id}: wrote {folder.relative_to(ROOT)}; {len(shared)} steps and {len(port_claims)} claims compared by name")
