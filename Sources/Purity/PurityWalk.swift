@@ -97,6 +97,15 @@ struct Walk {
             if !isConstant { refuse(line, "'\(scan.signature(target))' is a global or static variable, which the check cannot see") }
             return
         }
+        // A standard function on the approved list is judged by its row, whether or not its body is in this module:
+        // the row says whether it walks, sorts or hashes.
+        if scan.isSwiftSymbol(target) {
+            let (name, given) = approvedName(target, substitutions)
+            if name.firstMatch(of: Self.standardName) != nil, let kind = scan.approved[name] {
+                lean(kind, given, name, at: line, caller: caller)
+                return
+            }
+        }
         if scan.sil.functions[target]?.isDefined == true {
             walk(target)
             // The closed list: a Set or Dictionary is used only by the standard functions on the approved list, which
@@ -126,18 +135,9 @@ struct Walk {
             refuse(line, "'\(target)' is not a Swift function (a C name from @_silgen_name, @_cdecl or an import)")
             return
         }
-        var name = scan.signature(target)
-        var given = substitutions
-        if let match = name.wholeMatch(of: /generic specialization <(.*?)> of (.*)/) {
-            given += " " + match.1
-            name = String(match.2)
-        }
-        name = name.replacing(/\.subscript\.(?:getter|read|_read|modify|unsafeAddressor) : \((.*)\) -> (.*)$/) {
-            "." + "subscript(\($0.1)) -> \($0.2)"
-        }
-        name = name.replacing(/\.(\w+)\.(?:getter|read|_read|unsafeAddressor) : (.*)$/) { ".\($0.1) : \($0.2)" }
+        let (name, given) = approvedName(target, substitutions)
         guard let kind = scan.approved[name] else {
-            let standard = name.firstMatch(of: /^(static )?(\(extension in Swift\):)?Swift\./) != nil
+            let standard = name.firstMatch(of: Self.standardName) != nil
             if name.contains(".random") || name.contains(".shuffled") {
                 refuse(line, "'\(name)' picks at random; the check does not yet try every result of a pick, so it "
                     + "refuses random words for now. Use #oneOf to try every value")
@@ -148,6 +148,23 @@ struct Walk {
         }
         lean(kind, given, name, at: line, caller: caller)
     }
+
+    /// The signature a row of the approved list names, and the types a specialization gives.
+    private func approvedName(_ target: String, _ substitutions: String) -> (name: String, given: String) {
+        var name = scan.signature(target)
+        var given = substitutions
+        if let match = name.wholeMatch(of: /generic specialization <(.*?)> of (.*)/) {
+            given += " " + match.1
+            name = String(match.2)
+        }
+        name = name.replacing(/\.subscript\.(?:getter|read|_read|modify|unsafeAddressor) : \((.*)\) -> (.*)$/) {
+            "." + "subscript(\($0.1)) -> \($0.2)"
+        }
+        name = name.replacing(/\.(\w+)\.(?:getter|read|_read|unsafeAddressor) : (.*)$/) { ".\($0.1) : \($0.2)" }
+        return (name, given)
+    }
+
+    nonisolated(unsafe) static let standardName = /^(static )?(\(extension in Swift\):)?Swift\./
 
     /// Refuses a call whose answer leans on an order or a hash the check cannot fix.
     private mutating func lean(_ kind: PurityScan.Kind, _ given: String, _ name: String, at line: Substring?, caller: String?) {
