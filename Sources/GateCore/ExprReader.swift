@@ -802,6 +802,10 @@ struct ExprReader {
               !["self", "Self"].contains(base.trimmedDescription),
               base.as(DeclReferenceExprSyntax.self).map({ scope.reference($0.baseName.text, at: span($0)) != nil }) ?? true
         else { return nil }
+        // Only a name some enum declares as a method: reading the receiver for any other call could count as a
+        // use of the target's declarations.
+        let suffix = "." + access.declName.baseName.text
+        guard scope.helpers.contains(where: { $0.name.hasSuffix(suffix) && $0.labels != nil }) else { return nil }
         var trial = scope
         guard let value = try? read(base, &trial), case .enumeration(let family) = value.type else { return nil }
         let labels = call.arguments.map { $0.label?.text }

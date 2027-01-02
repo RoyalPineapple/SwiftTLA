@@ -1424,7 +1424,7 @@ struct ModelReader {
             }
         }
         // An enum's computed properties and methods: helpers that take the enum value first, as `self`.
-        for enumeration in enums {
+        for enumeration in enums where enumeration.memberBlock.members.contains(where: { usedHelpers.contains($0.decl.id) }) {
             do throws(Refusal) {
                 // An enum the subset can't hold, or a member whose types it can't read, is left out: a model that
                 // calls it is refused at the call.
