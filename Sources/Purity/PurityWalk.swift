@@ -6,8 +6,9 @@ struct Walk {
     private(set) var refusals: [PurityScan.Refusal] = []
     private(set) var walked: Set<String> = []
     private var visiting: Set<String> = []
-    /// Functions whose answer leans on order or hashing of a value their caller chooses: judged at each call.
-    private var sensitive: Set<String> = []
+    /// Functions whose answer leans on the order or the hash of a type their caller chooses, and on which: judged at
+    /// each call, by the types the caller gives.
+    private var sensitive: [String: Set<PurityScan.Kind>] = [:]
     private var seen: Set<PurityScan.Refusal> = []
 
     init(scan: PurityScan) { self.scan = scan }
@@ -53,6 +54,12 @@ struct Walk {
                             || type.hasPrefix("τ_") || type == "Self") {
                     refuse(line, "the scan can't find which function implements \(proto).\(requirement) for \(type)")
                 }
+            case "init_existential_addr", "alloc_existential_box":
+                // `any Collection` holding a Set: whatever walks it later sees only the existential.
+                let stored = text.components(separatedBy: ", $").dropFirst().joined(separator: " ")
+                if Self.words(stored).contains(where: Self.unordered.contains) {
+                    refuse(line, Self.hides("an existential (`any ...`)"))
+                }
             case "keypath":
                 for match in text.matches(of: PurityScan.keyPathSymbol) {
                     judge(String(match.1), at: line, substitutions: "", in: symbol)
@@ -92,7 +99,27 @@ struct Walk {
         }
         if scan.sil.functions[target]?.isDefined == true {
             walk(target)
-            if sensitive.contains(target) { lean(.walks, substitutions, scan.signature(target), at: line, caller: caller) }
+            // The closed list: a Set or Dictionary is used only by the standard functions on the approved list, which
+            // say what each leans on. Given to a generic parameter of the author's own code, it would be used through
+            // the parameter's requirements, where nothing says whether order matters.
+            let words = Self.words(substitutions)
+            if words.contains(where: Self.unordered.contains) || Self.hidden(substitutions) {
+                refuse(line, Self.hides("a generic parameter of '\(String(scan.signature(target).prefix(60)))'"))
+                return
+            }
+            let parameters = caller.map { Self.genericParameters(scan.sil.functions[$0]?.head ?? "") } ?? []
+            let named = words.filter { !Self.typeWords.contains($0) && !parameters.contains($0) && $0 != scan.module && $0 != "Swift" }
+            let short = String(scan.signature(target).prefix(60))
+            if sensitive[target]?.contains(.sorts) == true, let unlawful = named.first(where: { !lawful($0, .order) }) {
+                refuse(line, "'\(short)' sorts a Set or Dictionary of \(unlawful), whose < the compiler didn't write")
+            }
+            if sensitive[target]?.contains(.hashes) == true, let unlawful = named.first(where: { !lawful($0, .hash) }) {
+                refuse(line, "'\(short)' hashes \(unlawful), whose == or hash the compiler didn't write through all its fields")
+            }
+            // A caller that gives its own generic parameter passes the question up.
+            if let caller, words.contains(where: { parameters.contains($0) || $0.hasPrefix("τ_") }) {
+                sensitive[caller, default: []].formUnion(sensitive[target] ?? [])
+            }
             return
         }
         guard scan.isSwiftSymbol(target) else {
@@ -132,14 +159,15 @@ struct Walk {
             return
         }
         let words = Self.words(given)
-        let hidden = given.contains("@opened(") || given.contains("@_opaqueReturnTypeOf(") || words.contains("any")
+        let hidden = Self.hidden(given)
         let unordered = hidden || words.contains { Self.unordered.contains($0) }
         let named = words.filter { !Self.typeWords.contains($0) && !parameters.contains($0) && $0 != scan.module && $0 != "Swift" }
         let generic = words.contains { parameters.contains($0) || $0.hasPrefix("τ_") }
         switch kind {
         case .walks where unordered:
             let what = hidden ? "a value whose type is hidden (any, some)" : "a Set or Dictionary"
-            refuse(line, "'\(short)' walks \(what), whose order the check can't know")
+            refuse(line, "'\(short)' walks \(what), whose order the check can't know. Walk `sorted()`, or keep an "
+                + "Array where the order matters")
         case .sorts where unordered && !named.allSatisfy({ lawful($0, .order) }):
             let unlawful = named.filter { !lawful($0, .order) }.joined(separator: ", ")
             refuse(line, "'\(short)' sorts an unordered source by a < the compiler didn't write (\(unlawful))")
@@ -148,7 +176,16 @@ struct Walk {
             refuse(line, "'\(short)' hashes \(unlawful), whose == or hash the compiler didn't write through all its fields")
         default: break
         }
-        if kind != .value, generic, let caller { sensitive.insert(caller) }
+        if generic, let caller, kind == .hashes || (kind == .sorts && unordered) { sensitive[caller, default: []].insert(kind) }
+    }
+
+    private static func hidden(_ given: String) -> Bool {
+        given.contains("@opened(") || given.contains("@_opaqueReturnTypeOf(") || words(given).contains("any")
+    }
+
+    private static func hides(_ place: String) -> String {
+        "this passes a Set or Dictionary (or a value whose type is hidden) to \(place), which could walk it in hash "
+            + "order. Pass `sorted()` of it, or keep an Array where the order matters"
     }
 
     private enum Law { case hash, order }

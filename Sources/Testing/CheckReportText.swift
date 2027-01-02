@@ -77,9 +77,9 @@ enum CheckReportText {
             if let reason = report.untranslatedTableIncomplete {
                 untranslated.append("The results table TLC reads is incomplete: " + reason)
             }
+            untranslated.append("The purity scan let them use Sets and Dictionaries only in ways that don't depend on order")
             if let runs = report.untranslatedRuns {
-                untranslated.append("Order sampled, not proven: \(runs) runs with fresh hash seeds, and each state's actions "
-                    + "again on \(untranslatedRedos) copies with rebuilt Sets and Dictionaries, gave the same results")
+                untranslated.append("Sampled, not proven: \(runs) runs with fresh hash seeds gave the same results")
             }
             sections.append(lines("Untranslated Swift", untranslated))
         }

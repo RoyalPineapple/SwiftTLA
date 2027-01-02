@@ -2,11 +2,6 @@ import Foundation
 import SwiftTLA
 import SwiftTLAFormalStrings
 
-/// How many times each reached state's untranslated actions run again, each time on the state rebuilt in new storage:
-/// a Set lists its elements in the order its storage gives, so Swift that leans on that order can give another result.
-/// A sample, as the separate runs are: a difference is a finding, the same results prove nothing.
-let untranslatedRedos = 4
-
 /// What a model's untranslated Swift did, written for TLC (`UntranslatedResults`).
 ///
 /// The export writes an action that runs Swift it cannot translate as its translated guards and a lookup: by the state
@@ -54,18 +49,14 @@ final class UntranslatedResultsTable<Machine: StateMachine> {
             + "finished have no rows. TLC stops at a missing row. To see the finding in TLC, replay the check's trace."
     }
 
-    /// Runs the untranslated actions again on rebuilt copies of every state the search went through, then writes the
-    /// table beside the exported module and returns the number of rows.
+    /// Writes the table beside the exported module and returns the number of rows.
     @discardableResult
     func write(to path: String) throws -> Int {
         guard let concrete else { throw NoSearch() }
         // A family's one state has the edges of every member: its rows would give TLC results that no Swift gave.
         guard concrete else { throw Projected() }
+        // The state the search was on when it stopped may be missing some of its steps.
         let finished = sources.subtracting(exhausted ? [] : lastSource.map { [$0] } ?? [])
-        for (id, snapshot) in states.sorted(by: { $0.key < $1.key }) {
-            // A state with no recorded step, or one the search may not have finished, lists its steps here.
-            try redo(snapshot, expected: finished.contains(id) ? results[id] ?? [:] : nil)
-        }
         var rows: [String: Set<String>] = [:]
         for id in finished {
             for (call, targets) in results[id] ?? [:] {
@@ -104,8 +95,6 @@ final class UntranslatedResultsTable<Machine: StateMachine> {
         }
     }
 
-    private typealias Call = FormalActionCall
-
     struct NoSearch: Error, CustomStringConvertible {
         var description: String { "The check's search never reached the results table of its untranslated Swift." }
     }
@@ -120,60 +109,5 @@ final class UntranslatedResultsTable<Machine: StateMachine> {
     struct MissingState: Error, CustomStringConvertible {
         let id: Int
         var description: String { "The search reported an edge from state \(id) before the state itself." }
-    }
-
-    struct NotRebuilt: Error, CustomStringConvertible {
-        var description: String {
-            "The check cannot rebuild every Set and Dictionary this model holds in new storage: one sits inside a struct, "
-                + "an enum's payload or a tuple, or the model's state is not one value. So it cannot run the untranslated "
-                + "Swift again on rebuilt copies, and untranslated Swift needs that check. Keep Sets and Dictionaries in "
-                + "the model's own properties, or in Arrays and Optionals of them."
-        }
-    }
-
-    struct OrderFinding: Error, CustomStringConvertible {
-        let description: String
-    }
-
-    /// Runs the untranslated actions again from a reached state, on rebuilt copies of it, and throws when any copy
-    /// gives other results than the search saw. `expected` is nil for a state the search took no step from, or may
-    /// not have finished: its own steps are listed here.
-    private func redo(_ snapshot: Machine.Identity, expected: [Call: Set<String>]?) throws {
-        // The fresh-process runs alone can give one order every time, so a state that cannot be rebuilt stops the check.
-        guard let state = snapshot as? Machine, state is any GeneratedModelFields else { throw NotRebuilt() }
-        let expected = try expected ?? results(of: state)
-        for redo in 1...untranslatedRedos {
-            guard let copy = rebuilt(state, scale: 1 << redo) else { throw NotRebuilt() }
-            guard try results(of: copy) == expected else {
-                let text = (try? state.describeForReport(snapshot)) ?? "a reached state"
-                throw OrderFinding(description: "Run again on the same state with its Sets and Dictionaries in new "
-                    + "storage, the untranslated Swift gave other results. It leans on the order of a Set or a "
-                    + "Dictionary, or on a hash. State: \(text)")
-            }
-        }
-    }
-
-    /// What the untranslated actions give from `state`, as the search keeps it: the steps a constraint excludes are
-    /// not edges.
-    private func results(of state: Machine) throws -> [Call: Set<String>] {
-        var found: [Call: Set<String>] = [:]
-        for (action, next) in try state.successors() {
-            let call = try state.formalCall(for: action)
-            guard actions.contains(call.name), try next.satisfiesStateConstraint(),
-                  try !Machine.hasActionConstraint || state.satisfiesActionConstraint(to: next) else { continue }
-            let target = try state.formalProjection(of: next.snapshot).entries.map(\.value)
-            found[call, default: []].insert(TLAValue.tuple(target).description)
-        }
-        return found
-    }
-
-    /// The state with every Set and Dictionary in new storage, or nil when some could not be rebuilt.
-    private func rebuilt(_ state: Machine, scale: Int) -> Machine? {
-        guard let fields = state as? any GeneratedModelFields else { return nil }
-        func rebuild<Fields: GeneratedModelFields>(_ value: Fields) -> Fields? {
-            var copy = value
-            return copy._swiftTLARebuildStorage(scale: scale) ? copy : nil
-        }
-        return rebuild(fields) as? Machine
     }
 }
