@@ -1023,6 +1023,9 @@ struct ProcessReader {
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
                 parameters: family, fairness: fairness, body: reset + body, span: at, isServiceReply: site.service))
         }
+        if bodyIssue == nil, actions.count == shape.sites.count {
+            actions = try passThrough(shape, position: position, reset: reset, actions: actions, turns: &turns)
+        }
         let locals = shape.locals.enumerated().map { index, local in
             Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.storage, type: local.wrapped,
                 start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil,
@@ -1032,6 +1035,179 @@ struct ProcessReader {
             locals: locals, turns: turns, waitingStorageName: shape.waitingStorageName)
         if let bodyIssue { return (.failure(bodyIssue), plan) }
         return (.success(actions), plan)
+    }
+
+    /// Swift runs an actor's code from one `await` to the next `await` that code reaches as one step: no other work
+    /// runs in between, whatever joins, arms or loops lie on the way. A process waits only where it starts, at an
+    /// awaited step or service reply, where it resumes after a member's answer, and at a turn that can refuse
+    /// (`#when`). It passes through every other turn's position inside the step that moved it there. Each such turn is
+    /// marked, and its statements take the place of the move that leads to it, so the export's step runs all the way
+    /// to the next wait. The machine chains the same turns (`SwiftEmitter.chainedStep`).
+    ///
+    /// A kept value that no later turn reads is dead, as the local is in Swift, so a step that reaches a wait also
+    /// clears every kept value dead there: the state holds nothing Swift has already forgotten.
+    private func passThrough(
+        _ shape: Shape, position: FieldID, reset: [Stmt], actions: [Model.Action], turns: inout [Model.Process.Plan.Turn]
+    ) throws(Refusal) -> [Model.Action] {
+        let bodies = actions.map { Array($0.body.dropFirst(reset.count)) }
+        let finished = shape.sites.count
+        func refuses(_ statements: [Stmt]) -> Bool {
+            statements.contains { statement in
+                switch statement {
+                case .when: true
+                case .branch(_, let yes, let no, _): refuses(yes) || refuses(no)
+                default: false
+                }
+            }
+        }
+        /// The turn a move to `value` puts the process at, or `finished`, when the move is to a turn.
+        func target(_ value: Expr) -> Int? {
+            switch value.kind {
+            case .enumCase(let index, _): return index <= finished ? index : nil
+            case .apply(.dictSetting, let operands) where operands.count == 3: return target(operands[2])
+            default: return nil
+            }
+        }
+        func targets(_ statements: [Stmt]) -> [Int] {
+            statements.flatMap { statement -> [Int] in
+                switch statement {
+                case .assign(let field, let value, _) where field == position: target(value).map { [$0] } ?? []
+                case .branch(_, let yes, let no, _): targets(yes) + targets(no)
+                default: []
+                }
+            }
+        }
+        // Code after a member's answer resumes on the process's own actor, after other work may have run.
+        // A linked request's moves run when its answer is delivered, so they are the turn's, not its action's.
+        let resumes = Set(shape.sites.indices.flatMap { index in
+            guard shape.sites[index].linked != nil || shape.sites[index].answer != nil else { return [Int]() }
+            let turn = turns[index]
+            return targets(bodies[index] + turn.completed + (turn.otherwise ?? []) + (turn.absent ?? []))
+        })
+        let passes = shape.sites.indices.map { index in
+            let site = shape.sites[index]
+            // The first statement is the test that the process is at this turn. The process starts at its entry and
+            // waits there first, but a loop that comes back to it passes through like any other turn.
+            return !resumes.contains(index) && site.region != nil && site.linked == nil
+                && site.answer == nil && !site.service && !refuses(Array(bodies[index].dropFirst()))
+        }
+        guard passes.contains(true) else { return actions }
+        // A way round a loop that reaches no wait would be one step that never ends.
+        var state = [Int: Bool]()
+        func visit(_ index: Int) throws(Refusal) {
+            if state[index] == true { return }
+            if state[index] == false {
+                throw Refusal(message: "This loop can go round without reaching an `await`, so Swift would run it "
+                    + "as one step that may never end. Reach an `await` on every way round the loop.", span: actions[index].span)
+            }
+            state[index] = false
+            for next in targets(bodies[index]) where next < finished && passes[next] { try visit(next) }
+            state[index] = true
+        }
+        for index in shape.sites.indices where passes[index] { try visit(index) }
+
+        // Which kept values each turn may read before it sets them, and which it always sets.
+        let keptFields = shape.locals.indices.map { FieldID(position.index + 1 + $0) }
+        let keptIndices = Set(keptFields.map(\.index))
+        func flow(_ statements: [Stmt]) -> (reads: Set<Int>, sets: Set<Int>) {
+            var reads = Set<Int>(), sets = Set<Int>()
+            for statement in statements {
+                switch statement {
+                case .assign(let field, let value, _):
+                    reads.formUnion(value.readFields.subtracting(sets))
+                    sets.insert(field.index)
+                case .branch(let test, let yes, let no, _):
+                    reads.formUnion(test.readFields.subtracting(sets))
+                    let (left, right) = (flow(yes), flow(no))
+                    reads.formUnion(left.reads.union(right.reads).subtracting(sets))
+                    sets.formUnion(left.sets.intersection(right.sets))
+                default:
+                    reads.formUnion(Set(statement.expressions.flatMap(\.readFields)).subtracting(sets))
+                }
+            }
+            return (reads.intersection(keptIndices), sets.intersection(keptIndices))
+        }
+        let flows = bodies.map(flow)
+        var live = Array(repeating: Set<Int>(), count: finished + 1)
+        var changed = true
+        while changed {
+            changed = false
+            for index in shape.sites.indices {
+                let after = targets(bodies[index]).reduce(into: Set<Int>()) { $0.formUnion(live[$1]) }
+                let now = flows[index].reads.union(after.subtracting(flows[index].sets))
+                if now != live[index] { live[index] = now; changed = true }
+            }
+        }
+        let here = Expr.parameter(ParameterID(0), shape.family?.type ?? .bool, at: actions[0].span)
+        func clears(at wait: Int, _ at: SourceSpan) throws(Refusal) -> [Stmt] {
+            var statements: [Stmt] = []
+            for (local, field) in keptFields.enumerated() where !live[wait].contains(field.index) {
+                let value = try built(at) { () throws(Expr.Malformed) -> Expr in
+                    let type = shape.locals[local].wrapped
+                    let absent: Expr
+                    if shape.ranges.indices.contains(local) {
+                        absent = .int(shape.ranges[local].lower, at: at)
+                    } else if type.isOptional {
+                        absent = try .arrayLiteral([], of: type, at: at)
+                    } else {
+                        absent = try .none(type, at: at)
+                    }
+                    guard shape.family != nil else { return absent }
+                    return try .apply(.dictSetting, [.field(field, fieldType(shape, local: local), at: at), here, absent], at: at)
+                }
+                statements.append(.assign(field, value, at))
+            }
+            return statements
+        }
+        /// `statements` with each move to a turn the process passes through replaced by that turn's statements, and
+        /// each move to a wait followed by the clearing of what is dead there.
+        func inlined(_ statements: [Stmt], passing: Bool) throws(Refusal) -> [Stmt] {
+            var result: [Stmt] = []
+            for statement in statements {
+                switch statement {
+                case .assign(let field, let value, let at) where field == position:
+                    guard let next = target(value) else { result.append(statement); continue }
+                    if next < finished, passes[next] {
+                        result += passing ? try inlined(Array(bodies[next].dropFirst()), passing: true) : [statement]
+                    } else {
+                        result += [statement] + (try clears(at: next, at))
+                    }
+                case .branch(let test, let yes, let no, let span):
+                    result.append(.branch(test, then: try inlined(yes, passing: passing), else: try inlined(no, passing: passing), span))
+                default:
+                    result.append(statement)
+                }
+            }
+            return result
+        }
+        // The waits whose step runs each turn the process passes through, for the claims its asserts make.
+        var chainedFrom = Array(repeating: [Int](), count: turns.count)
+        for wait in shape.sites.indices where !passes[wait] || wait == shape.entry {
+            var seen = Set<Int>(), stack = [wait]
+            if passes[wait] { chainedFrom[wait].append(wait) }
+            while let index = stack.popLast() {
+                for next in targets(bodies[index]) where next < finished && passes[next] && seen.insert(next).inserted {
+                    if next != wait { chainedFrom[next].append(wait) }
+                    stack.append(next)
+                }
+            }
+        }
+        for index in turns.indices {
+            turns[index].passesThrough = passes[index]
+            turns[index].chainedFrom = chainedFrom[index]
+            // The machine runs each turn's own moves: clear where they reach a wait, as the export's step does.
+            let turn = turns[index]
+            turns[index].replaceMoves(completed: try inlined(turn.completed, passing: false),
+                otherwise: try turn.otherwise.map { moves throws(Refusal) in try inlined(moves, passing: false) },
+                absent: try turn.absent.map { moves throws(Refusal) in try inlined(moves, passing: false) })
+        }
+        return try actions.indices.map { index throws(Refusal) in
+            let action = actions[index]
+            guard !passes[index] || index == shape.entry else { return action }
+            return Model.Action(name: action.name, parameters: action.parameters, fairness: action.fairness,
+                body: reset + (try inlined(bodies[index], passing: true)), span: action.span,
+                fairnessProjection: action.fairnessProjection, result: action.result, isServiceReply: action.isServiceReply)
+        }
     }
 
     /// All the arguments of a call are read in the caller's scope, before

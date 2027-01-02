@@ -1080,11 +1080,19 @@ extension SwiftEmitter {
                 }
                 """
             let services = turn.isServiceReply ? "try _request(\(String(reflecting: turn.name)))" : "nil"
-            let step = try checkedTurn(turn, process: ordinal, binding: binding, here: place.index, services: services, kept: &kept)
-            entry += "\n" + step.entry
-            call = step.call
-            destination = step.destination
-            pends = step.pends
+            if let plan = process.plan, plan.turns.contains(where: \.passesThrough) {
+                let chain = try chainedStep(turn, of: plan, process: ordinal, binding: binding, here: place.index,
+                    services: services, kept: &kept)
+                entry += "\n" + chain.entry
+                call = chain.call
+                pends = chain.pends
+            } else {
+                let step = try checkedTurn(turn, process: ordinal, binding: binding, here: place.index, services: services, kept: &kept)
+                entry += "\n" + step.entry
+                call = step.call
+                destination = step.destination
+                pends = step.pends
+            }
             kept[.process(counter)] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
         } else if let turn, let place {
             // Omitting the counter does not omit the checked arguments, including

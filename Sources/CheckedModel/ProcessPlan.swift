@@ -208,16 +208,30 @@ extension Model.Process {
             /// to `result` and the error here.
             package let caught: FieldID?
             package let conditional: Bool
-            package let completed: [Stmt]
-            package let otherwise: [Stmt]?
+            package private(set) var completed: [Stmt]
+            package private(set) var otherwise: [Stmt]?
             /// An optional Boolean consumed by this turn has three distinct exits.
-            package let absent: [Stmt]?
+            package private(set) var absent: [Stmt]?
             /// The assertions this turn reaches, including inside mutating helpers, in source order.
             package let assertions: [SourceSpan]
             /// The arms selected by a `#oneOf`: an `if` or `guard` through its condition, or an `else`.
             package let choiceArms: [SourceSpan]
             /// The body can ask whether an action is enabled. True when a sibling keeps the body unresolved.
             package var asksEnabledness: Bool
+            /// No `await` comes before this turn: the process only passes through its position, inside the step that
+            /// moved it there. Swift runs the code from one `await` to the next one reached as one step, so the checker
+            /// runs this turn right after the one before it, and the export inlines it there.
+            package var passesThrough = false
+            /// For a turn the process passes through, the turns it waits at whose step can run this one. The entry,
+            /// where the process waits first, lists itself.
+            package var chainedFrom: [Int] = []
+
+            /// Where the turn goes next, with the kept values that are dead there cleared (`ProcessReader.passThrough`).
+            package mutating func replaceMoves(completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?) {
+                self.completed = completed
+                self.otherwise = otherwise
+                self.absent = absent
+            }
 
             package init(
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,

@@ -259,8 +259,9 @@ Swift offers no actor initializer without `services:` for such a model, so it
 cannot start without a gateway.
 
 `@Service @Fair` promises that every request gets a reply: the request's step
-is fair with the rest of the process. Without `@Fair` nothing promises it, and
-a check of a claim that needs the reply fails.
+is fair with the rest of the process. `@Fair` on the whole model promises it
+too, because it makes every next step fair, the reply included. Without either,
+nothing promises it, and a check of a claim that needs the reply fails.
 
 A service can fail. It says so with a typed error, an enum the model declares
 that is `CaseIterable` and `Error`, and the process catches it:

@@ -187,14 +187,55 @@ extension SwiftEmitter {
             let save = fields.compactMap { field in
                 writes[field.field].map { "\(target).\(localPath)\(field.property) = \($0)" }
             }.joined(separator: "\n")
+            // The turns the process only passes through run in this step, as the checker's machine runs them
+            // (`chainedStep`): Swift runs from one await to the next one reached with nothing else in between.
+            var chain = ""
+            let chains = plan.turns.contains(where: \.passesThrough)
+            if chains {
+                let current = try processStorage(fields, on: target)
+                var cases: [String] = []
+                for (next, passing) in plan.turns.enumerated() where passing.passesThrough {
+                    guard needsPicker || authored?.inPlaceSteps.contains(passing.name) == true else {
+                        throw unsupported("a turn that makes choices after a held turn that makes none")
+                    }
+                    var kept: [HiddenField: String] = [:]
+                    let turn = try checkedTurn(passing, process: place.process, binding: binding, here: next,
+                        on: target, storage: current, services: "nil", kept: &kept)
+                    guard !turn.pends else { throw unsupported("a pending turn the process passes through") }
+                    let saved = fields.compactMap { field in
+                        kept[field.field].map { "\(target).\(localPath)\(field.property) = \($0)" }
+                    }.joined(separator: "\n")
+                    cases.append("""
+                    case \(position(next, of: place.process))\(key.isEmpty ? "" : "?"):
+                        do {
+                            \(turn.entry)
+                            \(turn.call)
+                            \(turn.destination)
+                            \(target)._swiftTLAPosition\(suffix)\(key) = _to
+                            \(saved)
+                        }
+                    """)
+                }
+                // A family's position is read from a dictionary, so its cases match an optional.
+                chain = """
+                    _chain: while true {
+                        switch \(target)._swiftTLAPosition\(suffix)\(key) {
+                        \(cases.joined(separator: "\n"))
+                        default: break _chain
+                        }
+                    }
+                    """
+            }
             // The checked destinations decide whether this turn can stutter. A
             // turn that advances needs no copy of the value it is about to edit.
             var before = "", unchanged = ""
             // Completing a service request is a physical occurrence, including
             // an unchanged answer or modeled error at the same process position.
-            if step.canStay && !turn.isServiceReply {
-                var same = ["!_includeStutters", "_to == \(here)"]
-                if writes.isEmpty, !model.surface.memberSteps.contains(method),
+            if (step.canStay || chains) && !turn.isServiceReply {
+                // A chain moves the position past `_to`, so it is read back from the value.
+                let landed = chains ? "\(target)._swiftTLAPosition\(suffix)\(key)" : "_to"
+                var same = ["!_includeStutters", "\(landed) == \(here)"]
+                if writes.isEmpty, !chains, !model.surface.memberSteps.contains(method),
                    let authored, let written = authored.writtenFields[method],
                    let fields = localWrites(written) {
                     for (number, field) in fields.enumerated() {
@@ -227,7 +268,7 @@ extension SwiftEmitter {
                 \(step.call)
                 \(step.destination)
                 \(target)._swiftTLAPosition\(suffix)\(key) = _to
-                \(save)
+                \(save)\(chain.isEmpty ? "" : "\n" + chain)
                 \(unchanged)
                 \(commit)return true
                 """

@@ -293,11 +293,68 @@ struct Names {
         }
         unreached = probes
         var witnesses: [TLAName: TLAName] = [:]
-        for (index, action) in model.actions.enumerated() where action.isServiceReply && action.fairness != .none {
+        for (index, action) in model.actions.enumerated()
+        where action.isServiceReply && action.fairness != .none && Self.mayStutter(action) {
             witnesses[actions[index]] = own(actions[index].text + "_reply")
         }
         replyWitnesses = witnesses
         self.taken = taken
+    }
+}
+
+extension Names {
+    /// Whether a fair service reply can leave every variable as it was. Only then does fairness need a hidden bit that
+    /// the reply flips, so that the reply is a step TLC sees; a reply that always moves its process needs none, and the
+    /// bit would only add states the Swift checker doesn't have. The reply is possible where its process waits at one
+    /// position (its first test); it can stay only if some way through it doesn't move the process elsewhere.
+    static func mayStutter(_ action: Model.Action) -> Bool {
+        func position(_ value: Expr) -> (field: FieldID, case: Int)? {
+            switch value.kind {
+            case .apply(.equal, let operands) where operands.count == 2:
+                guard case .enumCase(let index, _) = operands[1].kind else { return nil }
+                switch operands[0].kind {
+                case .field(let field): return (field, index)
+                case .apply(.dictValue, let inner) where inner.count == 2:
+                    if case .field(let field) = inner[0].kind { return (field, index) }
+                    return nil
+                default: return nil
+                }
+            default: return nil
+            }
+        }
+        func target(_ value: Expr) -> Int? {
+            switch value.kind {
+            case .enumCase(let index, _): index
+            case .apply(.dictSetting, let operands) where operands.count == 3: target(operands[2])
+            default: nil
+            }
+        }
+        let waits = action.body.lazy.compactMap { statement -> (field: FieldID, case: Int)? in
+            guard case .when(let test, _) = statement else { return nil }
+            return position(test)
+        }.first
+        guard let waits else { return true }
+        /// Whether every way through `statements` sets the position.
+        func surely(_ statements: [Stmt]) -> Bool {
+            statements.contains { statement in
+                switch statement {
+                case .assign(let field, _, _): field == waits.field
+                case .branch(_, let yes, let no, _): surely(yes) && surely(no)
+                default: false
+                }
+            }
+        }
+        /// Whether some way through `statements` sets the position back to where it waits, or somewhere unknown.
+        func returns(_ statements: [Stmt]) -> Bool {
+            statements.contains { statement in
+                switch statement {
+                case .assign(let field, let value, _): field == waits.field && target(value).map { $0 == waits.case } != false
+                case .branch(_, let yes, let no, _): returns(yes) || returns(no)
+                default: false
+                }
+            }
+        }
+        return !surely(action.body) || returns(action.body)
     }
 }
 
