@@ -151,6 +151,10 @@ struct Walk {
         lean(kind, given, name, at: line, caller: caller)
     }
 
+    /// `==`, `hash` and `<` are judged by the laws (the compiler wrote them, through every field), and a hash is
+    /// what the runs with fresh seeds sample; walking them here would refuse every own Hashable type.
+    static let lawProtocols: Set<String> = ["Equatable", "Hashable", "Comparable"]
+
     /// Walks every witness of the author's own types that a call gives to generic code, or that an existential holds.
     /// Generic code uses a type only through its conformances, so whatever it could call is walked here, whichever
     /// requirement it picks: a witness that walks a Set is refused like any other function that does.
@@ -158,7 +162,8 @@ struct Walk {
         let own = Set(Self.words(types)).intersection(scan.ownTypes)
         guard !own.isEmpty else { return }
         for (conformance, requirements) in scan.sil.tables.sorted(by: { "\($0.key)" < "\($1.key)" })
-        where own.contains(PurityScan.lastWord(conformance.type)) {
+        where own.contains(PurityScan.lastWord(String(conformance.type.prefix { $0 != "<" })))
+            && !Self.lawProtocols.contains(conformance.proto) {
             for witness in requirements.values.sorted() { judge(witness, at: line, substitutions: "", in: caller) }
         }
     }

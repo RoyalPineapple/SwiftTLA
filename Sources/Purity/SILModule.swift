@@ -89,7 +89,7 @@ struct SILModule {
 
     private static let declarationWords = ["struct ", "enum ", "class ", "actor ", "protocol "]
     nonisolated(unsafe) private static let functionHead = /^sil (?:\[[^\]]*\] |\w+ )*@(\S+) :/
-    nonisolated(unsafe) private static let tableHead = /^sil_witness_table (?:\w+ )*([^:]+): (\w+) module \w+ \{/
+    nonisolated(unsafe) private static let tableHead = /^sil_witness_table (?:\w+ )*(?:<[^{]*?> )?([^:]+): (\w+) module \w+ \{/
     nonisolated(unsafe) private static let tableEntry = /method #\w+\.("?[^:"!]+"?)(?:!\w+)?:.*: @(\S+)/
     nonisolated(unsafe) private static let global = /^sil_global (?:\[[^\]]*\] |\w+ )*@(\S+)/
     nonisolated(unsafe) private static let declarationHead =
