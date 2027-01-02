@@ -17,6 +17,9 @@ struct Scope {
     var idleTurns: [MemberOfferID]?
     var readsIdle = false
     var library: String?
+    /// The `@TLALibrary` enums the target declares or imports, used or not: a call `Library.name(...)` names one of
+    /// them even when the model uses none of its functions.
+    var libraryTypes: Set<String> = []
     var parameters: [(name: String, type: ModelType)] = []
     /// A helper as its callers see it. `labels` is `nil` for a computed property.
     struct Helper {

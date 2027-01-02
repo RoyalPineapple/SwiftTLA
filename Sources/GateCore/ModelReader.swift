@@ -208,6 +208,7 @@ struct ModelReader {
         let libraryTypes = TypeReader(expressions: expressions.hidingTypes(ownNames))
         var statements = StmtReader(expressions: expressions)
         var scope = Scope()
+        scope.libraryTypes = Set((shared + LibraryReader.standard).filter { $0.attributes.has(Vocabulary.library) }.map(\.name.text))
         var constants: [Model.Constant] = []
         var fields: [Model.Field] = []
         var settings: [Model.Setting] = []
