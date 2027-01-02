@@ -107,12 +107,14 @@ struct LinkedProcessWitnessExpansionTests {
             guard let diagnostic = error as? CompilationDiagnostic else { return false }
             return diagnostic.code == .unsupportedAuthoredStep && diagnostic.path == "model.StockObserver"
         }
+        // With its sibling resolved, the holder's own steps run in place, as the gate's read of the holder says.
         let facts = try #require(native.surface.authoredStruct)
-        #expect(facts.inPlaceSteps.isEmpty)
-        #expect(facts.pickingSteps.isEmpty)
-        #expect(facts.choosingInputs.contains("clear"))
-        #expect(facts.stillSteps.isEmpty)
-        #expect(facts.writtenFields.isEmpty)
+        #expect(!facts.inPlaceSteps.isEmpty)
+        // The gate also lists each link's doors (`$stock.receive`), which the expansion does not write as steps.
+        #expect(facts.inPlaceSteps == own.checked.inPlaceSteps.filter { !$0.hasPrefix("$") })
+        #expect(facts.pickingSteps == own.checked.pickingSteps)
+        #expect(facts.stillSteps == own.checked.stillSteps)
+        #expect(facts.writtenFields == own.checked.writtenFields)
 
         // The complete declaration is still where the closed-world rule applies.
         let invalid = Parser.parse(source: holder.trimmedDescription.replacingOccurrences(
@@ -237,9 +239,9 @@ struct LinkedProcessWitnessExpansionTests {
         let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
         let facts = try #require(compiled.model.surface.authoredStruct)
         #expect(own.checked.header?.isSystem == true)
-        #expect(own.checked.model == nil)
-        #expect(own.checked.inPlaceSteps.isEmpty)
-        #expect(facts.inPlaceSteps.isEmpty)
+        // With its sibling resolved, the holder has a checked model, and the expansion runs the steps the gate says.
+        #expect(own.checked.model != nil)
+        #expect(facts.inPlaceSteps == own.checked.inPlaceSteps.filter { !$0.hasPrefix("$") })
         #expect(facts.startParameters == ["depth"])
         #expect(compiled.authored.processes.first?.plan.turns.compactMap { $0.call?.role } == ["far", "near"])
 
