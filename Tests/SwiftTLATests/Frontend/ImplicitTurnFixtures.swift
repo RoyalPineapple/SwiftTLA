@@ -142,3 +142,40 @@ import SwiftTLAMacros
 
     @Invariant var atomic: Bool { (count == 3 && observed == 0) || (count == 8 && observed == 4) }
 }
+
+/// A procedure's code before its await runs in the caller's step: `flag` is set and cleared there, never seen.
+@TLAModel struct ImplicitProcedureEntry {
+    private(set) var flag = false
+    private(set) var count = 0
+
+    @Process private mutating func run() async throws {
+        await start()
+        flag = true
+        await work()
+    }
+
+    private mutating func work() async {
+        flag = false
+        await tick()
+    }
+
+    @Step private mutating func start() { count += 1 }
+    @Step private mutating func tick() { count += 1 }
+    @TLAName("SawFlag") @Temporal var sawFlag: TemporalProperty { .eventually(flag) }
+}
+
+/// An assert after an `if` that may await: the start's step and `decide`'s step both run it.
+@TLAModel struct ImplicitAssertJoin {
+    let reply: Int
+    private(set) var count = 1
+
+    @Process private mutating func run() async throws {
+        let first = count < 5
+        if first { try await decide() }
+        let second = count > 0
+        if second { count += 0 }
+        assert(count < 3)
+    }
+
+    @Step private mutating func decide() { count = reply }
+}

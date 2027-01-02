@@ -51,6 +51,9 @@ extension SwiftEmitter {
         case .int(let number): return String(number)
         case .bool(let flag): return String(flag)
         case .string(let text): return String(reflecting: text)
+        // A kept value cleared where it is dead (`ProcessReader.passThrough`): the process keeps it as an array.
+        case .none: return "[]"
+        case .arrayLiteral(let elements) where elements.isEmpty: return "[]"
         case .parameter:
             guard let binding else { throw unsupported("a process identifier outside a family") }
             return argumentName(binding)
@@ -110,20 +113,29 @@ extension SwiftEmitter {
         }
         guard let ordinal = assertions.indices.first(where: { CompilerAssertionName.algorithm(ordinal: $0) == name }) else { return nil }
         let (process, plan, (index, site)) = assertions[ordinal]
-        let turn = plan.turns[index]
-        let api = model.processTurnActions[process][index]
-        let binding = api.bindings.first
-        func value(_ id: FieldID) throws -> String {
-            let whole = try stateValue(id)
-            return processKey(binding).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(whole)))" } ?? whole
-        }
-        var waits: [String] = []
-        if let counter = counter(of: process) {
-            waits.append("SwiftTLA._nativeEqual(\(try value(counter)), \(position(index, of: process)))")
-        }
-        if let waiting = turn.call?.waiting { waits.append("!\(try value(waiting))") }
         let at = assertionLocation(plan, turn: index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
-        return try assertionCheck(function, at: at, of: api, waits: waits, configurationParameters: configurationParameters)
+        // An assert in a turn the process passes through runs in the step of each wait that chains to it.
+        let waits = plan.turns[index].passesThrough ? plan.turns[index].chainedFrom : [index]
+        func check(_ wait: Int, _ function: String) throws -> String {
+            let api = model.processTurnActions[process][wait]
+            let binding = api.bindings.first
+            func value(_ id: FieldID) throws -> String {
+                let whole = try stateValue(id)
+                return processKey(binding).map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(whole)))" } ?? whole
+            }
+            var guards: [String] = []
+            if let counter = counter(of: process) {
+                guards.append("SwiftTLA._nativeEqual(\(try value(counter)), \(position(wait, of: process)))")
+            }
+            if let waiting = plan.turns[wait].call?.waiting { guards.append("!\(try value(waiting))") }
+            return try assertionCheck(function, at: at, of: api, waits: guards, configurationParameters: configurationParameters)
+        }
+        guard waits.count != 1 else { return try check(waits[0], function) }
+        let parts = try waits.enumerated().map { number, wait in try check(wait, "\(function)_\(number)") }
+        let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
+        let all = waits.indices.map { "guard try \(function)_\($0)(in: state\(arguments), reading: query) else { return false }\n" }
+        return (parts + [assertionFunction(function, configurationParameters: configurationParameters,
+            body: all.joined() + "return true")]).joined(separator: "\n")
     }
 
     /// An `assert` in an `@Action`, named as the export numbers it (`CompilerAssertionName.step`). The check runs the
@@ -188,16 +200,22 @@ extension SwiftEmitter {
     /// failure of the step at its line. `nil` when one of them cannot be placed, and then any assert counts.
     func assertionSites(_ place: MacroCompilation.ProcessTurn) -> String {
         guard let plan = ownProcesses[place.process].plan else { return "nil" }
-        let places = plan.turnAssertions.filter { $0.turn == place.index }.map {
-            assertionLocation(plan, turn: place.index, site: $0.site)
+        let places = plan.turnAssertions.filter { reaches(plan, place.index, $0.turn) }.map {
+            assertionLocation(plan, turn: $0.turn, site: $0.site)
         }
         guard !places.contains(where: { $0 == nil }) else { return "nil" }
         return "[" + places.compactMap { $0.map { "SwiftTLA.AuthoredBranchLocation" + $0 } }.joined(separator: ", ") + "]"
     }
 
-    /// Whether turn `place` reaches an assertion.
+    /// Whether turn `place` reaches an assertion, in its own code or in a turn its step passes through.
     func turnAsserts(_ place: MacroCompilation.ProcessTurn) -> Bool {
-        ownProcesses[place.process].plan?.turnAssertions.contains { $0.turn == place.index } == true
+        guard let plan = ownProcesses[place.process].plan else { return false }
+        return plan.turnAssertions.contains { reaches(plan, place.index, $0.turn) }
+    }
+
+    /// Whether the step of wait `wait` runs turn `turn`: its own, or one it passes through.
+    private func reaches(_ plan: SwiftTLACheckedModel.Model.Process.Plan, _ wait: Int, _ turn: Int) -> Bool {
+        plan.turns[turn].passesThrough ? plan.turns[turn].chainedFrom.contains(wait) : turn == wait
     }
 
     /// Whether the machine marks the call of `turn`'s method with `_authoredStep`, because the method gives back
@@ -235,7 +253,7 @@ extension SwiftEmitter {
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
         binding: GeneratedMachineAPI.Binding?, here location: Int, receiving: Bool = false, on receiver: String = "_attempt",
         storage: [FieldID: String]? = nil, services: String, choices: String = "_choices", assertions: String = "_assertions",
-        kept: inout [HiddenField: String]
+        chained: Bool = false, kept: inout [HiddenField: String]
     ) throws -> CheckedTurn {
         let process = ownProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
@@ -245,6 +263,8 @@ extension SwiftEmitter {
         let locals = plan.locals
         let slots = processSlots(plan)
         func initial(_ id: FieldID) throws -> String {
+            // A chained step keeps the process's values in variables the turns share: `chainedStep`.
+            if chained, slots.contains(id) { return "_kept\(id.index)" }
             guard let storage else { return try stateValue(id) }
             guard let value = storage[id] else { throw unsupported("a continuation outside the process value") }
             return value
@@ -367,8 +387,8 @@ extension SwiftEmitter {
             body = try write(invocation.waiting, "false") + "\n" + body
         }
         body = capturedWrites + body
-        var destination = "let _to: \(positionType(of: ordinal))\n"
-        for field in locals.map(\.field) + (plan.waiting.map { [$0] } ?? []) where written.contains(field) {
+        var destination = chained ? "" : "let _to: \(positionType(of: ordinal))\n"
+        for field in locals.map(\.field) + (plan.waiting.map { [$0] } ?? []) where written.contains(field) && !chained {
             let name = try slot(field, before: false)
             destination += "var \(name) = \(try slot(field, before: true))\n"
             kept[.process(field)] = name
@@ -387,6 +407,55 @@ extension SwiftEmitter {
         }
         return CheckedTurn(entry: opening, call: method, destination: destination + body, pends: progresses,
                            canStay: returnsToEntry || progresses || (call.call != nil && !receiving))
+    }
+
+    /// Turn `turn` and every turn the process only passes through after it, as one step: Swift runs an actor's code
+    /// from one `await` to the next one it reaches with nothing else in between (`ProcessReader.passThrough`). Each
+    /// turn is the author's own method, called in turn on the same candidate under the same choices, so a choice in a
+    /// later turn is one more choice of this step. The process's position and kept values live in variables the turns
+    /// share, set back to the state's at the start of every run of the step.
+    func chainedStep(
+        _ turn: SwiftTLACheckedModel.Model.Process.Plan.Turn, of plan: SwiftTLACheckedModel.Model.Process.Plan,
+        process ordinal: Int, binding: GeneratedMachineAPI.Binding?, here location: Int, services: String,
+        kept: inout [HiddenField: String]
+    ) throws -> (entry: String, call: String, pends: Bool) {
+        let fields = plan.locals.map(\.field) + (plan.waiting.map { [$0] } ?? [])
+        var shared = "var _to: \(positionType(of: ordinal)) = \(position(location, of: ordinal))\n"
+        var restart = "_to = \(position(location, of: ordinal))\n"
+        for field in fields {
+            shared += "var _kept\(field.index) = \(try stateValue(field))\n"
+            restart += "_kept\(field.index) = \(try stateValue(field))\n"
+            kept[.process(field)] = "_kept\(field.index)"
+        }
+        var unused: [HiddenField: String] = [:]
+        let first = try checkedTurn(turn, process: ordinal, binding: binding, here: location, services: services,
+            chained: true, kept: &unused)
+        var cases: [String] = []
+        for (index, next) in plan.turns.enumerated() where next.passesThrough {
+            let step = try checkedTurn(next, process: ordinal, binding: binding, here: index, services: "nil",
+                chained: true, kept: &unused)
+            guard !step.pends else { throw unsupported("a pending turn the process passes through") }
+            cases.append("""
+            case \(position(index, of: ordinal)):
+                do {
+                    \(step.entry)
+                    \(step.call)
+                    \(step.destination)
+                }
+            """)
+        }
+        let call = """
+            \(restart)
+            \(first.call)
+            \(first.destination)
+            _chain: while true {
+                switch _to {
+                \(cases.joined(separator: "\n"))
+                default: break _chain
+                }
+            }
+            """
+        return (shared + first.entry, call, first.pends)
     }
 
     /// Delivery transfers only the checked return value and continuation. The

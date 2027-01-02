@@ -478,7 +478,7 @@ struct BipartiteMatching {
     @_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()
 
     fileprivate static var _configurationIdentity: String {
-        "f7474e35c57b4ddcdcd64648a0337656a8753dd8320dfe917750f4ecd7e0c5be"
+        "4f4eda674e555f54360e12b08858ad2b16d70a101cf91238f7acd022e006cba5"
     }
 
     fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
@@ -588,7 +588,7 @@ struct BipartiteMatching {
     }
 
     public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-        "f7474e35c57b4ddcdcd64648a0337656a8753dd8320dfe917750f4ecd7e0c5be"
+        "4f4eda674e555f54360e12b08858ad2b16d70a101cf91238f7acd022e006cba5"
     }
 
     public static func _starts(configuration: Configuration, sampled _: SwiftTLA.TLAValue.BooleanLiteralType)
@@ -2167,7 +2167,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("6ad3917e84685389b5f934697fe7595f7c2af78e2be095c65509fe5495493305", _build, [])
+        return ("5aa8cb4dc2f903c551b993c6df014913d302ce323de51fedb584a5d26fbbf021", _build, [])
     }
 
     @_documentation(visibility: internal)

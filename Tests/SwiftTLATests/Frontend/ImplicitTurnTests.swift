@@ -3,7 +3,9 @@ import SwiftParser
 import SwiftSyntax
 import enum SwiftTLAGateCore.Gate
 import Testing
+@testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
+import SwiftTLATesting
 
 struct ImplicitTurnTests {
     @Test func aBranchAndHelperCommitOneAnswerWithoutIntermediatePositions() throws {
@@ -31,13 +33,15 @@ struct ImplicitTurnTests {
         #expect(resumed.execution.committed == 0)
     }
 
+    /// Swift runs from one await to the next one it reaches: the start up to `credit`, then `credit` with the code
+    /// after it, which reads the saved value.
     @Test func aNamedStepKeepsBothBoundariesAndTheExactSavedValue() throws {
         var machine = try ImplicitTransfer(configuredWith: .init())
-        for (balance, done) in [(7, false), (8, false), (10, true)] {
+        for (balance, done) in [(7, false), (10, true)] {
             let actions = try machine.enabledActions()
             try #require(actions.count == 1)
             let action = try #require(actions.first)
-            #expect((action == .credit) == (balance == 8))
+            #expect((action == .credit) == (balance == 10))
             try machine.step(action)
             #expect(machine.balance == balance)
             #expect(machine.done == done)
@@ -47,22 +51,25 @@ struct ImplicitTurnTests {
 }
 
 extension ImplicitTurnTests {
+    /// Waiting for `decide`, waiting for `named`, finished: the join after the `if` runs in `named`'s step.
     @Test func aResumedBranchCommitsItsSynchronousSuffixBeforePublication() throws {
         let graph = try ReachabilityGraph(initialMachines: ImplicitJoin.initialMachines(), maximumStates: 5)
-        #expect(graph.transitions.count == 4)
+        #expect(graph.transitions.count == 3)
         #expect(graph.transitions.keys.allSatisfy { $0.first == $0.second })
         #expect(graph.transitions.keys.contains { $0.second })
     }
 
+    /// `decide` and all the code after it are one step: no state shows `count == 1`.
     @Test func aGuardDoesNotPublishTheTemporaryValue() throws {
         let graph = try ReachabilityGraph(initialMachines: ImplicitGuard.initialMachines(), maximumStates: 4)
-        #expect(graph.transitions.count == 3)
+        #expect(graph.transitions.count == 2)
         #expect(Set(graph.transitions.keys.map(\.count)) == [0, 2])
     }
 
+    /// Start, waiting for `named` with 7 observed, finished with 8.
     @Test func aLexicalValueStillShadowsAFieldAfterTheAwait() throws {
         let graph = try ReachabilityGraph(initialMachines: ImplicitShadow.initialMachines(), maximumStates: 5)
-        #expect(graph.transitions.count == 4)
+        #expect(graph.transitions.count == 3)
         #expect(graph.transitions.keys.allSatisfy { $0.saved == 99 })
         #expect(Set(graph.transitions.keys.map(\.observed)) == [0, 7, 8])
     }
@@ -82,9 +89,10 @@ extension ImplicitTurnTests {
             return
         }
         #expect(witness.violations == [.invariant(.AlwaysPositive)])
-        #expect(witness.trace.map(\.state.accepted) == [true, true, false, false, false])
-        #expect(witness.trace.map(\.state.score) == [9, 9, 9, 9, 0])
-        #expect(witness.trace.map(\.state.answered) == [false, false, false, false, true])
+        // Waiting for `decline`, then for `quote`, then finished: each reply runs with the code after it.
+        #expect(witness.trace.map(\.state.accepted) == [true, false, false])
+        #expect(witness.trace.map(\.state.score) == [9, 9, 0])
+        #expect(witness.trace.map(\.state.answered) == [false, false, true])
     }
 }
 
@@ -142,5 +150,55 @@ extension ImplicitTurnTests {
         let tokens = parsed.tokens(viewMode: .sourceAccurate).map(\.tokenKind)
         #expect(tokens.contains(.infixQuestionMark))
         #expect(!tokens.contains(.postfixQuestionMark))
+    }
+}
+
+extension ImplicitTurnTests {
+    /// Waiting for `start`, waiting for `tick`, finished: `work`'s code before its await runs in `start`'s step.
+    @Test func aProcedureEntersInItsCallersStep() throws {
+        let start = try ImplicitProcedureEntry(configuredWith: .init())
+        let graph = try ReachabilityGraph(initialMachines: [start], maximumStates: 5)
+        #expect(graph.transitions.count == 3)
+        #expect(graph.transitions.keys.allSatisfy { !$0.flag })
+        let report = try start.checkReport(properties: [.SawFlag], checkDeadlock: false, maximumStates: 5)
+        #expect(report.selectionSummary == .failed)
+    }
+
+    /// The holder takes the member's whole step at once, so no state shows `flag`.
+    @Test func aHeldMemberRunsItsPassedThroughTurnsInOneStep() async throws {
+        let report = try await #check(HeldImplicitNestedIf.self, failing: \.sawFlag)
+        #expect(report.outcome == .violated("sawFlag"))
+        #expect(report.distinctStates == 2)
+    }
+
+    /// The assert fails its own claim from the step that runs it, and holds when no step makes it false.
+    @Test(arguments: [(4, true), (2, false)])
+    func anAssertInAPassedThroughTurnIsItsOwnClaim(reply: Int, fails: Bool) throws {
+        let start = try ImplicitAssertJoin(configuredWith: .init(reply: reply))
+        let report = try start.checkReport(properties: [.__pcal_assert_0], checkDeadlock: true, maximumStates: 5)
+        if fails {
+            guard case .counterexample(let witness) = report.outcome else {
+                Issue.record("Expected the assert to fail: \(report)")
+                return
+            }
+            #expect(witness.violations == [.invariant(.__pcal_assert_0)])
+        } else {
+            guard case .exhausted = report.outcome else {
+                Issue.record("Expected the assert to hold: \(report)")
+                return
+            }
+        }
+    }
+}
+
+extension ImplicitTurnTests {
+    /// A family's chained turns compile and take the states Swift's steps give, alone and held.
+    @Test func aFamilyBranchThatAwaitsChainsPerId() async throws {
+        let alone = try await #check(ImplicitFamilyBranch.self)
+        #expect(alone.outcome == .held)
+        #expect(alone.distinctStates == 12)
+        let held = try await #check(HeldImplicitFamilyBranch.self)
+        #expect(held.outcome == .held)
+        #expect(held.distinctStates == 12)
     }
 }
