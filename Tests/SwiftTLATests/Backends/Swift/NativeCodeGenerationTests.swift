@@ -16,8 +16,8 @@ import SwiftBasicFormat
 struct NativeCodeGenerationTests {
     @Test("An external app executes the generated machine after its source is removed")
     func standaloneMachine() throws {
-        let client = try runExternalGeneratedConsumer("""
-        import Foundation
+        // A file with a model imports only SwiftTLA, so the app that removes it is a file of its own.
+        let model = """
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Counter {
@@ -25,15 +25,20 @@ struct NativeCodeGenerationTests {
 
             @Action mutating func tick() { count += 1 }
         }
+        """
+        let app = """
+        import Foundation
+        import SwiftTLA
         @main struct App {
             static func main() throws {
-                try FileManager.default.removeItem(atPath: #filePath)
+                try FileManager.default.removeItem(atPath: #filePath.replacingOccurrences(of: "App.swift", with: "Counter.swift"))
                 var machine = try Counter(configuredWith: .init())
                 try machine.step(.tick)
                 print(machine.count)
             }
         }
-        """)
+        """
+        let client = try runExternalGeneratedConsumer(files: [("Counter.swift", model), ("App.swift", app)])
         try #require(client.status == 0, "\(client.output)")
         #expect(client.output.trimmingCharacters(in: .whitespacesAndNewlines) == "1")
     }
