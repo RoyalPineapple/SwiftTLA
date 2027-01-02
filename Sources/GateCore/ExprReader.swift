@@ -48,8 +48,12 @@ struct ExprReader {
     func read(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType? = nil) throws(Refusal) -> Expr {
         // A value the statement took before it ran, such as the result of `a.removeFirst()`.
         let at = span(node)
-        let taken = node.is(MacroExpansionExprSyntax.self) ? nil : scope.picked[node.id]
-        let value = try taken ?? bare(node, &scope, expecting: expecting)
+        let value: Expr
+        if let taken = scope.picked[node.id], !node.is(MacroExpansionExprSyntax.self) {
+            value = taken
+        } else {
+            value = try bare(node, &scope, expecting: expecting)
+        }
         if value.type.hasMixedRecordDomain {
             guard readsInitialChoices, value.isLiteralAlternative else {
                 throw refuse(node, "Use `OneOf` records with matching keys only as literal alternatives of `#anyOf`.")
