@@ -152,7 +152,7 @@ extension ExprReader {
             if let argument = named.genericArgumentClause?.arguments, argument.count == 1,
                 case .type(let nested)? = argument.first?.argument {
                 switch (name, actual) {
-                case ("Set", .set(let element)), ("Array", .array(let element)), ("ZeroBasedSequence", .dictionary(.int, let element)):
+                case ("Set", .set(let element)), ("Array", .array(let element)):
                     return try infer(nested, from: element, generics: generics, bindings: &bindings)
                 default: break
                 }

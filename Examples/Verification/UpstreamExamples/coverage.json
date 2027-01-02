@@ -4884,7 +4884,7 @@
             "upstreamGitBlobSHA": "2ef9629709baecc38451b5bcb7861f4665d5967e",
             "scope": "Source mapping against the pinned fixture. Test names identify coverage, not universal proofs or new upstream configurations. Runtime results remain recorded separately in localDiagnostics and configuration evidence.",
             "mappings": [
-              { "upstream": "EmptyZSeq", "swift": "Empty tuple branches in ZSequences.module; ZeroBasedSequence.literal() denotes the equivalent empty function.", "checks": "SequenceIndexConversionTests empty-input cases" },
+              { "upstream": "EmptyZSeq", "swift": "Empty tuple branches in ZSequences.module; an empty `[Int: Element]` is the equivalent empty function.", "checks": "SequenceIndexConversionTests empty-input cases" },
               { "upstream": "ZIndices", "swift": "ZSequences.indices(of:)", "checks": "Generated rotation transitions exercise ZIndices; configured TypeInvariant checks" },
               { "upstream": "LOCAL ZSeqOfLength", "swift": "ZSequences.module ZSeqOfLength definition", "checks": "TLAModuleBundleTests.importedModuleUsesScopedFiniteReplacement; generated bounded initialization" },
               { "upstream": "ZSeq", "swift": "ZSequences.sequences(over:)", "checks": "ImportedModuleConfigurationTests.executesConfiguredSequenceDomains; SequenceMembershipTests" },

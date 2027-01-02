@@ -38,8 +38,8 @@ struct StandardUtilityModel {
 
 @TLAModel
 struct LinkedLexicographicOrderModel {
-    private(set) var left: ZeroBasedSequence<Int> = [0: 1, 1: 2]
-    private(set) var right: ZeroBasedSequence<Int> = [0: 1, 1: 3, 2: 0]
+    private(set) var left: [Int: Int] = [0: 1, 1: 2]
+    private(set) var right: [Int: Int] = [0: 1, 1: 3, 2: 0]
     private(set) var ordered: Bool = false
 
     @Action mutating func compare() {

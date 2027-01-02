@@ -33,7 +33,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     let rotation = try #require(lines.first { $0.hasPrefix("ZeroBasedSequenceOperators_rotation(sequence, shift) ==") })
     #expect(rotation.contains("ZeroBasedSequenceOperators_wrappedIndex("))
     let correctness = try #require(lines.first { $0.hasPrefix("Correctness ==") })
-    #expect(correctness.contains("ZeroBasedSequenceOperators_rotation(sequence, k)"))
+    #expect(correctness.contains("ZeroBasedSequenceOperators_rotation(b, k)"))
     #expect(!bundle.root.tla.contains("Rotation("))
   }
 

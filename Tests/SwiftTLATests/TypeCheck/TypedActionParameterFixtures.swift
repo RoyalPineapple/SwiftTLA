@@ -34,7 +34,7 @@ struct CollectionParameterUpdates {
 
     private(set) var table: [Key: Int] = [.first: 0, .second: 0]
     private(set) var partial: [Key: Int] = [:]
-    private(set) var sequence: ZeroBasedSequence<Int> = [0: 0, 1: 0]
+    private(set) var sequence: [Int: Int] = [0: 0, 1: 0]
 
     @Action mutating func replace(key: Key, @In(Set<Int>([1, 2])) value: Int) {
         table[key] = value

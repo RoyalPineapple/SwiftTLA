@@ -26,13 +26,6 @@
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeSequenceElements<Element: Hashable & Sendable>(
-    _ function: ZeroBasedSequence<Element>
-) throws -> [Element] {
-    try _NativeMachineOperations.sequenceElements(function)
-}
-
-@_documentation(visibility: internal)
 @inlinable public func _nativeSequenceOffsets(length: Int) -> Range<Int> {
     _NativeMachineOperations.sequenceOffsets(length: length)
 }
@@ -70,11 +63,4 @@
     _ entries: Entries, as _: _NativeDictionary<Key, Value>.Type
 ) -> _NativeDictionary<Key, Value> where Entries.Element == (Key.IdentifiedValue, Value.IdentifiedValue) {
     _NativeDictionary(uniqueKeysWithValues: entries)
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeDictionary<Entries: Sequence, Value: TLAValueType & Hashable>(
-    _ entries: Entries, as _: ZeroBasedSequence<Value>.Type
-) -> ZeroBasedSequence<Value> where Entries.Element == (Int, Value) {
-    ZeroBasedSequence(uniqueKeysWithValues: entries)
 }

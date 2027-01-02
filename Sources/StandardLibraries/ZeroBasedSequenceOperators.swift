@@ -1,24 +1,28 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
-/// Operations on the zero-based sequence values stored by a typed model.
+/// Operations on zero-based sequences, as in the upstream `ZSequences` TLA+ module.
+///
+/// A zero-based sequence is a dictionary whose keys are `0..<count`: the same value as a
+/// TLA+ function over `0..n-1`. Applying an operation to a dictionary with a gap in its keys
+/// reads a key that isn't there, which traps here and is outside the function's domain in TLA+.
 @TLALibrary
 public enum ZeroBasedSequenceOperators {
     @_TLARecordValue
-    public struct Rotation<Element: TLAValueType>: Hashable, Sendable {
+    public struct Rotation<Element: TLAValueType & Hashable>: Hashable, Sendable {
         public let shift: Int
-        public let seq: ZeroBasedSequence<Element>
+        public let seq: [Int: Element]
     }
 
-    public static func length<Element>(of sequence: ZeroBasedSequence<Element>) -> Int {
+    public static func length<Element>(of sequence: [Int: Element]) -> Int {
         sequence.count
     }
 
     /// Rotate left by a signed shift, keeping the zero-based domain and every occurrence.
     public static func rotation<Element: Hashable>(
-        of sequence: ZeroBasedSequence<Element>, leftBy shift: Int
-    ) -> ZeroBasedSequence<Element> {
-        ZeroBasedSequence<Element>(uniqueKeysWithValues: sequence.keys.map { index in
+        of sequence: [Int: Element], leftBy shift: Int
+    ) -> [Int: Element] {
+        Dictionary(uniqueKeysWithValues: sequence.keys.map { index in
             (index, sequence[wrappedIndex(index, shift, sequence.count)]!)
         })
     }
@@ -30,12 +34,12 @@ public enum ZeroBasedSequenceOperators {
 
     /// Compare the first differing elements. If one sequence is a prefix, compare their lengths.
     public static func lexicographicallyPrecedesOrEquals(
-        _ left: ZeroBasedSequence<Int>, _ right: ZeroBasedSequence<Int>
+        _ left: [Int: Int], _ right: [Int: Int]
     ) -> Bool {
         isLexLeq(left, right, 0)
     }
 
-    private static func isLexLeq(_ left: ZeroBasedSequence<Int>, _ right: ZeroBasedSequence<Int>, _ index: Int) -> Bool {
+    private static func isLexLeq(_ left: [Int: Int], _ right: [Int: Int], _ index: Int) -> Bool {
         index == left.count || index == right.count
             ? left.count <= right.count
             : (left[index]! < right[index]! ? true

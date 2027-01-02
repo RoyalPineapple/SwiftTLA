@@ -9,7 +9,7 @@ import enum SwiftTLACheckedModel.ModelType
 /// a member of the model, in the author's own scope, so that spelling needs no qualification.
 ///
 /// Where the author wrote no type (a property whose type Swift infers, a part of a typealias), the structure spells it
-/// with Swift's own types. `FormalString`, `FormalSet`, `FormalDictionary` and `ZeroBasedSequence` have the structure
+/// with Swift's own types. `FormalString`, `FormalSet` and `FormalDictionary` have the structure
 /// of `String`, `Set` and `Dictionary`: only the author's spelling tells them apart.
 struct EmitterType: Hashable {
     let model: ModelType

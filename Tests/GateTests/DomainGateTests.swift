@@ -206,9 +206,8 @@ struct DomainGateTests {
             @TLAModel struct Rotated {
                 private(set) var word: [Int: Int] = #anyOf(ZSequences.words(over: 0..<2, maximumLength: 3))
                 @Invariant var identity: Bool {
-                    let original = ZeroBasedSequence<Int>(uniqueKeysWithValues: word.keys.map { key in (key, word[key]!) })
-                    let rotated = ZeroBasedSequenceOperators.rotation(of: original, leftBy: 0)
-                    return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(original, rotated)
+                    let rotated = ZeroBasedSequenceOperators.rotation(of: word, leftBy: 0)
+                    return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(word, rotated)
                 }
             }
             """)

@@ -140,8 +140,8 @@ extension TypedActionParameterTests {
                 try next.send(.replace(key: key, value: value))
                 #expect(next.table[key] == value)
                 #expect(next.partial == [key: value])
-                #expect(next.sequence.element(at: 0) == value)
-                #expect(next.sequence.element(at: 1) == 0)
+                #expect(next.sequence[0] == value)
+                #expect(next.sequence[1] == 0)
                 #expect(try machine.formalCall(for: .replace(key: key, value: value)) ==
                     FormalActionCall(name: "replace", arguments: [.string(key.rawValue), .int(value)]))
                 let projected = try next.formalProjection(of: next.snapshot)
