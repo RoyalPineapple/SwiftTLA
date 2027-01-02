@@ -60,6 +60,7 @@ struct Walk {
                 if Self.words(stored).contains(where: Self.unordered.contains) {
                     refuse(line, Self.hides("an existential (`any ...`)"))
                 }
+                walkConformances(of: stored, at: line, in: symbol)
             case "keypath":
                 for match in text.matches(of: PurityScan.keyPathSymbol) {
                     judge(String(match.1), at: line, substitutions: "", in: symbol)
@@ -93,6 +94,7 @@ struct Walk {
     }
 
     mutating func judge(_ target: String, at line: Substring?, substitutions: String, in caller: String?) {
+        walkConformances(of: substitutions, at: line, in: caller)
         if let isConstant = scan.sil.globals[target] {
             if !isConstant { refuse(line, "'\(scan.signature(target))' is a global or static variable, which the check cannot see") }
             return
@@ -147,6 +149,18 @@ struct Walk {
             return
         }
         lean(kind, given, name, at: line, caller: caller)
+    }
+
+    /// Walks every witness of the author's own types that a call gives to generic code, or that an existential holds.
+    /// Generic code uses a type only through its conformances, so whatever it could call is walked here, whichever
+    /// requirement it picks: a witness that walks a Set is refused like any other function that does.
+    private mutating func walkConformances(of types: String, at line: Substring?, in caller: String?) {
+        let own = Set(Self.words(types)).intersection(scan.ownTypes)
+        guard !own.isEmpty else { return }
+        for (conformance, requirements) in scan.sil.tables.sorted(by: { "\($0.key)" < "\($1.key)" })
+        where own.contains(PurityScan.lastWord(conformance.type)) {
+            for witness in requirements.values.sorted() { judge(witness, at: line, substitutions: "", in: caller) }
+        }
     }
 
     /// The signature a row of the approved list names, and the types a specialization gives.
