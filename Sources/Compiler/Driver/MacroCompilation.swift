@@ -259,7 +259,14 @@ package final class MacroCompilation: Sendable {
     private static func requireAvailableNames(_ checked: Model, model: String) throws {
         let reserved = DeclarationNames.integers.union(DeclarationNames.sequences).union(DeclarationNames.finiteSets)
             .union(DeclarationNames.tlaPredefinedIdentifierNames).union(["Init", "Next", "Spec", "vars"])
-        let declared = checked.settings.map(\.name) + checked.fields.map(\.name)
+        // Only what the author declared: the export renames a field it makes itself, such as a process's position.
+        let authored = checked.fields.filter { field in
+            switch field.storage {
+            case .position, .carried, .effects, .queue: false
+            case .state, .linked, .owned: true
+            }
+        }
+        let declared = checked.settings.map(\.name) + authored.map(\.name)
         // A declaration without a request keeps its Swift name.
         var taken: [String: String] = [:]
         for name in declared where name.tla == nil { taken[name.unescapedSwift] = name.unescapedSwift }
