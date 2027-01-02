@@ -23,10 +23,10 @@ extension TypeReader {
                     }
                 }
             default:
-                throw expressions.refuse(node, "Use records and plain enum cases as the alternatives of `OneOf`.")
+                throw expressions.refuse(node, .checked(.unionAlternatives, "Use records and plain enum cases as the alternatives of `OneOf`."))
             }
         }
-        guard !records.isEmpty else { throw expressions.refuse(node, "Give `OneOf` at least one record alternative.") }
+        guard !records.isEmpty else { throw expressions.refuse(node, .checked(.unionAlternatives, "Give `OneOf` at least one record alternative.")) }
         return union
     }
 

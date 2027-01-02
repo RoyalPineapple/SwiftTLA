@@ -75,7 +75,7 @@ struct StmtReader {
             let value = try expressions.read(returned, &inner, expecting: type)
             guard value.type == type else { throw expressions.refuse(returned, "Return a value of type \(type).") }
             if step, read.assigned, Progress(helpers: helpers).asks(value) {
-                throw Refusal(message: Self.enabledAfterAssignment, span: expressions.span(returned), evidence: .writeOrder)
+                throw Refusal(Self.enabledAfterAssignment, span: expressions.span(returned), evidence: .writeOrder)
             }
             return (result, value)
         }
@@ -238,7 +238,7 @@ struct StmtReader {
             if progress.assigned {
                 let own: [Expr] = if case .branch(let test, _, _, _) = statement { [test] } else { statement.expressions }
                 if own.contains(where: progress.asks) {
-                    return Refusal(message: enabledAfterAssignment, span: statement.span, evidence: .writeOrder)
+                    return Refusal(enabledAfterAssignment, span: statement.span, evidence: .writeOrder)
                 }
             }
             switch statement {
@@ -247,7 +247,7 @@ struct StmtReader {
                 if inPlace && !allowingPicks { return Refusal(message: "A choice requires separate successors.", span: at) }
                 // An empty choice says no, so one that can be empty comes before the first write like any refusal.
                 if progress.assigned, choices || !Self.neverEmpty(values) {
-                    return Refusal(message: choiceAfterAssignment, span: at, evidence: .writeOrder)
+                    return Refusal(choiceAfterAssignment, span: at, evidence: .writeOrder)
                 }
             case .when(_, let at) where progress.waits.contains(at):
                 continue
@@ -260,7 +260,7 @@ struct StmtReader {
                 }) { continue }
                 if !progress.assigned { progress.tested.append(test); continue }
                 if progress.asked { return refusalAfterRequest(in: [.request(nil, nil, at), statement]) }
-                if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at, evidence: .writeOrder) }
+                if !progress.proves(test) { return Refusal(whenAfterAssignment, span: at, evidence: .writeOrder) }
             case .assign, .send:
                 progress.assigned = true
                 progress.write(statement)
@@ -339,9 +339,7 @@ struct StmtReader {
         return false
     }
 
-    static let enabledAfterAssignment =
-        "`isEnabled` here comes after the step has changed the model, so it would ask about a half-made state. Ask it "
-        + "above the first change, `let open = isEnabled(.action(.step))`, and use the `let` below."
+    static let enabledAfterAssignment = Refusal.Reason.enabledAfterWrite
 
     static let refusalAfterAnswer =
         "This turn reads a service's answer, and then it can say no: the app keeps that answer, so the turn would say no "
@@ -353,10 +351,7 @@ struct StmtReader {
         + "makes those changes before the send waits. Send before the first change; a copy this step has just inserted "
         + "has room for as many sends as its capacity."
 
-    static let choiceAfterAssignment =
-        "This `#oneOf` can have nothing to pick from, and then the step says no after it has changed the model. Pick "
-        + "into a `let` above the first change, `let next = try #oneOf(values)`, and assign it below; a choice from a "
-        + "literal list, a closed range of literals, `allCases` or `Set.all(subsetsOf:)` always has a value and may come later."
+    static let choiceAfterAssignment = Refusal.Reason.choiceAfterWrite
 
     /// Whether `values` has a member in every state: a literal list or range, every case of an enum, the subsets of a set.
     static func neverEmpty(_ values: Expr) -> Bool {
@@ -379,9 +374,7 @@ struct StmtReader {
         "An `@Outputs(of:)` method cannot say no to a member's turn: the member has already changed the model when it "
         + "speaks. Take the output without `try #when`, or call a member's action that always runs."
 
-    static let whenAfterAssignment =
-        "`try #when` comes before the first assignment: an action that says no must leave the model unchanged. Swift "
-        + "makes the changes above it before it says no. Move the check above them, or test its condition at the top."
+    static let whenAfterAssignment = Refusal.Reason.whenAfterWrite
 
     func statement(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         var reply: ReplyDispatch?
@@ -803,7 +796,10 @@ struct StmtReader {
     }
 
     private func place(_ node: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> Place {
-        let refusal = expressions.refuse(node, "A step changes only the model's own stored properties, written `name = value`.")
+        let refusal = expressions.refuse(node, .assignmentTarget)
+        if let reference = node.as(DeclReferenceExprSyntax.self), let member = scope.linkedMember(spelled: reference.baseName.text) {
+            throw expressions.refuse(node, .linkedRead(member))
+        }
         let name = node.as(DeclReferenceExprSyntax.self)?.baseName.text ?? Gate.explicitField(node)?.text
         if name == nil, let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
             let outer = try place(base, &scope)

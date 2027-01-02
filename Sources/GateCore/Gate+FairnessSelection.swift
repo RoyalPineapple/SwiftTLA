@@ -40,7 +40,7 @@ extension Gate {
                 ?? declaration.as(VariableDeclSyntax.self)?.bindings.first?.typeAnnotation?.type
             guard let result, let qualification = try Self.qualification(result, in: model) else {
                 let role = CheckingRole.fairness
-                throw HeaderError(message: method == nil ? role.propertyForm : role.methodForm, source: declaration)
+                throw HeaderError(.checkingShape(method == nil ? role.propertyForm : role.methodForm), source: declaration)
             }
             typeQualified = qualification
             if let base = member.base {

@@ -512,6 +512,7 @@ struct OneStepBodyTests {
                 static func next(_ value: Int) -> Int { value == 0 ? 1 : 0 }
             }
             """
+        // `Sibling` is declared beside the model, so a turn that calls it is resolved only with the whole file.
         let model = try CompiledModel(source: source, declarationNamed: "Counter")
         let declaration = try #require(Parser.parse(source: source).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)

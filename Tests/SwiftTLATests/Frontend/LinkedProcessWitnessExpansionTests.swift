@@ -10,6 +10,44 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LinkedProcessWitnessExpansionTests {
+    /// A linked model whose one action answers whether it reserved. `configured` gives it a `depth` setting, and its
+    /// action answers with how much it reserved.
+    static func inventory(configured: Bool) -> String {
+        configured ? """
+            @TLAModel
+            struct Inventory {
+                let depth: Int
+                private(set) var available = true
+                @Action mutating func reserve() -> Int {
+                    available = false
+                    return depth
+                }
+            }
+            """ : """
+            @TLAModel
+            struct Inventory {
+                private(set) var available = true
+                @Action mutating func reserve() -> Bool {
+                    let accepted = available
+                    available = false
+                    return accepted
+                }
+            }
+            """
+    }
+
+    /// The holder as the SwiftTLAGate plugin reads it, with `Inventory` declared in a sibling file: the declaration in
+    /// that target's tree and the gate's answer for it. The attached macro leaves this holder to the plugin.
+    static func targetRead(
+        _ holder: String, named name: String, configured: Bool = false
+    ) throws -> (StructDeclSyntax, Gate.DeclarationResult) {
+        let target = Gate.check(sources: [("Holder.swift", holder), ("Inventory.swift", inventory(configured: configured))],
+            attachedImports: ModelSourceCompiler.standardImports)
+        try #require(target.diagnostics.isEmpty, "\(target.diagnostics.map(\.message))")
+        let imported = try #require(target.importedModels.first { $0.record.name == name })
+        return (imported.declaration, imported.owner)
+    }
+
     @Test func returningProcedureWitnessPreservesItsResultType() throws {
         let source = Parser.parse(source: """
             @_TLAProcessWitness private mutating func fetch() async throws -> Bool {
@@ -46,17 +84,22 @@ struct LinkedProcessWitnessExpansionTests {
                 @Step private mutating func commit() { finished = true }
             }
             """)
-        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let checked = Gate.check(declaration: holder)
+        let alone = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: alone)
         let continuation = try #require(checked.processes.first?.plan)
-        let sibling = try #require(checked.unresolved.first { $0.message.contains("Inventory") })
-        let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+        // Read alone, the sibling is unresolved, so the macro leaves the holder's machine to the plugin.
+        #expect(checked.unresolved.contains { $0.message.contains("Inventory") })
+        #expect(checked.needsTargetNames)
+        let (holder, owner) = try Self.targetRead(source.description, named: "StockObserver")
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: owner))
         let own = try #require(system.own)
-        #expect(own.checked.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
         let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
         let plan = try #require(compiled.authored.processes.first?.plan)
-        #expect(plan == continuation)
+        // The expansion keeps the plan the plugin's read gives the holder. The read alone already names the same
+        // awaited endpoint.
+        #expect(plan == owner.processes.first?.plan)
         #expect(plan.turns.compactMap { $0.call?.role } == ["stock"])
+        #expect(continuation.turns.compactMap { $0.call?.role } == ["stock"])
         let native = compiled.model
         #expect {
             _ = try SwiftBackend.members(for: native)
@@ -186,9 +229,10 @@ struct LinkedProcessWitnessExpansionTests {
                 }
             }
             """)
-        let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
-        let checked = Gate.check(declaration: holder)
-        let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
+        let alone = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
+        #expect(Gate.check(declaration: alone).needsTargetNames)
+        let (holder, owner) = try Self.targetRead(source.description, named: "ConfiguredObserver", configured: true)
+        let system = try #require(try WiredSystemSyntax.read(holder, checked: owner))
         let own = try #require(system.own)
         let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
         let facts = try #require(compiled.model.surface.authoredStruct)
@@ -266,12 +310,20 @@ struct LinkedProcessWitnessExpansionTests {
                 }
             }
             """
-        let target = Gate.check(sources: [("Fixtures/WitnessStore.swift", source.description), ("Fixtures/Inventory.swift", inventory)])
-        try #require(target.diagnostics.isEmpty, "\(target.diagnostics)")
-        let bindings = try SwiftBackend.machineBindings(target, clientModule: "Fixtures")
+        let target = try gateBindings(files: [("WitnessStore.swift", "import SwiftTLA\n" + source.description),
+                                              ("Inventory.swift", "import SwiftTLA\n" + inventory)], module: "Fixtures")
+        try #require(target.status == 0, "\(target.output)")
+        let bindings = target.bindings
         let record = Gate.Record(model, file: "Fixtures/WitnessStore.swift", enclosing: [])
-        let demand = record.demandName(module: "Fixtures", operation: nil, link: "inventory")
-        #expect(bindings.contains("\(demand)(1)"))
+        // The room each turn needs on a link: the process's first turn awaits `inventory` once; `spare` is never reached.
+        func demand(_ link: String) throws -> Substring {
+            let name = record.demandName(module: "Fixtures", operation: nil, link: link)
+            let start = try #require(bindings.range(of: "func \(name)(_ _site: Swift.Int)"))
+            let end = try #require(bindings[start.upperBound...].range(of: "\n}"))
+            return bindings[start.upperBound..<end.lowerBound]
+        }
+        #expect(try demand("inventory").contains("if _site == 1 { return 1 }"))
+        #expect(try !demand("spare").contains("return 1"))
         #expect(bindings.contains("_awaits_inventory"))
         #expect(!bindings.contains("_awaits_spare"))
         #expect(bindings.components(separatedBy: "returningFrom:").count == 2)

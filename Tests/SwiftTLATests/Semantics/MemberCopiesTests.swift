@@ -2,6 +2,7 @@
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
+import enum SwiftTLAGateCore.GateRule
 
 struct MemberCopiesTests {
     private func graph(lights: Int) throws -> (states: Int, transitions: Int)? {
@@ -94,8 +95,9 @@ struct MemberCopiesRefusalTests {
 
     @Test("Only the model's steps change its copies")
     func privateSet() {
-        let message = diagnostic(Self.hub("@Owned var lights: [MemberID<Light>: Light] = [:]"))
-        #expect(message?.contains("only the model's checked steps change a member") == true, "\(message ?? "compiled")")
+        // The member is on line 11.
+        #expect(targetRefusals(in: Self.hub("@Owned var lights: [MemberID<Light>: Light] = [:]"))
+            == [GateRefusal(.settableState, line: 11)])
     }
 
     @Test("The handler of copies takes the copy's id")

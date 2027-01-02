@@ -295,7 +295,7 @@ extension Gate {
             switch refusal.evidence {
             case .unresolved, .targetName: false
             case .missingName: inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
-            case .writeOrder: true
+            case .writeOrder, .local: true
             }
         }.map(\.1)
         var checked = reader.declarationResult(header: header, result: result,

@@ -1,6 +1,7 @@
 import SwiftTLACompilerSupport
 import SwiftTLAExport
 import enum SwiftTLAGateCore.Gate
+import enum SwiftTLAGateCore.GateRule
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -147,8 +148,8 @@ struct NativeCodeGenerationTests {
             enum Left: CaseIterable {
                 case left
             }
-            enum Right: CaseIterable {
-                case right
+            struct Right: Hashable, Sendable, FormalCollectionElement {
+                let count: Int
             }
             enum Foreign: CaseIterable {
                 case outside
@@ -156,7 +157,7 @@ struct NativeCodeGenerationTests {
             typealias Value = OneOf<Left, Right>
             private(set) var value: Value = OneOf<Left, Right>.first(Left.left)
             @Action mutating func advance() {
-                value = OneOf<Left, Right>.second(Right.right)
+                value = OneOf<Left, Right>.second(Right(count: 1))
             }
         }
         """)
@@ -167,13 +168,28 @@ struct NativeCodeGenerationTests {
         // Startup uses the authored initializer. Restoring that same field must decode both declared alternatives.
         #expect(generated.contains("let _model = NativeUnion()"))
         #expect(generated.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
-        #expect(generated.contains("guard let _decoded0 = _saved._restoringField("
-            + "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), "
-            + "as: OneOf<Left, Right>.self) else { return nil }"))
+        let restore = try #require(generated.split(separator: "\n").first { $0.contains("guard let _decoded0 = _saved._restoringField(") })
+        // The field decodes as the declared union of both alternatives, however the emitter qualifies their names.
+        #expect(restore.contains("OneOf<") && restore.contains("Left") && restore.contains("Right>.self) else { return nil }"),
+            "\(restore)")
         #expect(generated.contains("return try Self(validating: Self(_swiftTLAFields: (), value: _decoded0))"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
+    }
+
+    @Test("A union of two plain enums is refused where it is written: one enum says the same")
+    func unionOfPlainEnumsIsRefused() throws {
+        let source = """
+        @TLAModel struct PlainUnion {
+            enum Left: CaseIterable { case left }
+            enum Right: CaseIterable { case right }
+            private(set) var value: OneOf<Left, Right> = OneOf<Left, Right>.first(Left.left)
+            @Action mutating func advance() { value = OneOf<Left, Right>.second(Right.right) }
+        }
+        """
+        #expect(try gateRefusals(in: source).first == GateRefusal(.unionAlternatives, line: 4))
+        #expect(throws: SourceParseDiagnostic.self) { try CompiledModel(source: source, declarationNamed: "PlainUnion") }
     }
 }
 

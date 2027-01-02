@@ -84,11 +84,21 @@ package enum GateRule: String, Sendable, CaseIterable {
     case domainField = "domain-field"
     case unknownName = "unknown-name"
     case helperResult = "helper-result"
+    case linkedRead = "linked-read"
+    case checkingShape = "checking-shape"
+    case nextReadsStoredProperty = "next-reads-stored-property"
+    case unknownFunction = "unknown-function"
+    case selfAsValue = "self-as-value"
+    case assignmentTarget = "assignment-target"
+    case refusalAfterWrite = "refusal-after-write"
+    case wireObservation = "wire-observation"
     case genericHelperCycle = "generic-helper-cycle"
     case lastOutputsOutsideInvariant = "last-outputs-outside-invariant"
     case unorderedFirst = "unordered-first"
     case caseSpelling = "case-spelling"
     case unhashableState = "unhashable-state"
+    case unionAlternatives = "union-alternatives"
+    case finiteValuesList = "finite-values-list"
 }
 
 extension Refusal {
@@ -133,6 +143,18 @@ extension Refusal {
         case domainField(of: String, names: String)
         case unknownName(String)
         case helperResult
+        case linkedRead(String)
+        /// The form a checking declaration takes, written once beside its role.
+        case checkingShape(String)
+        case nextReadsStoredProperty
+        case unknownFunction(String)
+        case selfAsValue
+        case assignmentTarget
+        case whenAfterWrite
+        case choiceAfterWrite
+        case enabledAfterWrite
+        case wireObservation
+        case wireObservationThroughHelper(String)
         case genericHelperCycle
         case lastOutputsOutsideInvariant
         case domainType(String)
@@ -184,6 +206,15 @@ extension Refusal {
             case .domainField: .domainField
             case .unknownName: .unknownName
             case .helperResult: .helperResult
+            case .linkedRead: .linkedRead
+            case .checkingShape: .checkingShape
+            case .nextReadsStoredProperty: .nextReadsStoredProperty
+            case .unknownFunction: .unknownFunction
+            case .selfAsValue: .selfAsValue
+            case .assignmentTarget: .assignmentTarget
+            case .whenAfterWrite, .choiceAfterWrite, .enabledAfterWrite: .refusalAfterWrite
+            case .wireObservation: .wireObservation
+            case .wireObservationThroughHelper: .wireObservation
             case .genericHelperCycle: .genericHelperCycle
             case .lastOutputsOutsideInvariant: .lastOutputsOutsideInvariant
             case .domainType: .domainType
@@ -240,6 +271,28 @@ extension Refusal {
             case .caseConditionShape: "After the first condition, give Boolean tests."
             case .setCompactMap(let name): "`.\(name)` on a set gives an array in no fixed order; write `Set(values.\(name) { ... })`."
             case .unknownMember(let type, let member): "Value of type '\(type)' has no member '\(member)'."
+            case .wireObservationThroughHelper(let action):
+                "The action '\(action)' reads pendingDeliveries or isIdle through a helper. Only a claim can inspect them."
+            case .wireObservation:
+                "Read `pendingDeliveries.count`, `pendingDeliveries.isEmpty` or `isIdle` only in a claim of a model with its own wires."
+            case .enabledAfterWrite:
+                "`isEnabled` here comes after the step has changed the model, so it would ask about a half-made state. Ask it above the "
+                    + "first change, `let open = isEnabled(.action(.step))`, and use the `let` below."
+            case .choiceAfterWrite:
+                "This `#oneOf` can have nothing to pick from, and then the step says no after it has changed the model. Pick into a "
+                    + "`let` above the first change, `let next = try #oneOf(values)`, and assign it below; a choice from a literal list, a "
+                    + "closed range of literals, `allCases` or `Set.all(subsetsOf:)` always has a value and may come later."
+            case .whenAfterWrite:
+                "`try #when` comes before the first assignment: an action that says no must leave the model unchanged. Swift makes the "
+                    + "changes above it before it says no. Move the check above them, or test its condition at the top."
+            case .unknownFunction(let name): "`\(name)` is not a function of this model that returns a value."
+            case .selfAsValue:
+                "Use `self` only as `self.name`: the model passed on or kept in a `let` reaches its members where the check cannot see."
+            case .assignmentTarget: "A step changes only the model's own stored properties, written `name = value`."
+            case .checkingShape(let form): form
+            case .nextReadsStoredProperty: "Read a stored state property through `next`."
+            case .linkedRead(let name):
+                "`\(name)` is @Linked: it runs independently. Check its state there, or handle its output here."
             case .helperResult: "A function that is not an `@Action` returns a value and changes nothing, in the subset."
             case .genericHelperCycle: "A helper that takes a closure cannot call itself."
             case .unknownName(let name): "`\(name)` is not a property, parameter or `let` of this model."

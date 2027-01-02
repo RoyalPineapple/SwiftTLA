@@ -149,6 +149,14 @@ public enum Gate {
         }
     }
 
+    /// The name of the library `checkedDeclaration` read from `file`, one of its `linked` texts.
+    package static func libraryName(in file: String, linked: [String]) -> String? {
+        guard file.hasPrefix("Linked"), file.hasSuffix(".swift"),
+              let index = Int(file.dropFirst("Linked".count).dropLast(".swift".count)), linked.indices.contains(index)
+        else { return nil }
+        return parse(linked[index]).statements.first?.item.as(EnumDeclSyntax.self)?.name.text
+    }
+
     static func parse(_ source: String) -> SourceFileSyntax {
         CompilerStack.run(required: CompilerStack.parserStack) {
             var parser = Parser(source, maximumNestingLevel: CompilerStack.maximumNestingLevel)
@@ -737,8 +745,9 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 struct Refusal: Error {
     let reason: Reason
     let span: SourceSpan
-    /// Whether a sibling declaration can affect this refusal.
-    enum Evidence { case unresolved, missingName, targetName, writeOrder }
+    /// Whether a sibling declaration can affect this refusal. No sibling changes a `local` refusal: it is about what the
+    /// model itself declares, such as a label's spelling or a domain that reads the model's own state.
+    enum Evidence { case unresolved, missingName, targetName, writeOrder, local }
     var evidence: Evidence = .unresolved
 
     init(_ reason: Reason, span: SourceSpan, evidence: Evidence = .unresolved) {
