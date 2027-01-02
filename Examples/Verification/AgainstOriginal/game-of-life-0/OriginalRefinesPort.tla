@@ -3,7 +3,7 @@
 EXTENDS GameOfLife, GameOfLifeMap, TLC
 PGrid == GridToPort(grid)
 P == INSTANCE Port WITH grid <- PGrid
-ASSUME PrintT(<<"SameConstants", <<N>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [N |-> N]>>) /\ PrintT("SameConstantsEnd")
 PortSpec == P!Spec
 RoundTrip == GridToOriginal(PGrid) = grid
 SameClaims == P!TypeOK <=> TypeOK

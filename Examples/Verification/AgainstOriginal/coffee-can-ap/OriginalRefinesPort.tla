@@ -3,7 +3,7 @@
 EXTENDS APCoffeeCan, TLC
 
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<MaxBeanCount>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [MaxBeanCount |-> MaxBeanCount]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

@@ -3,7 +3,7 @@
 EXTENDS MC, TLC
 
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<Bridge, CarsLeft, CarsRight, Positions>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Bridge |-> Bridge, CarsLeft |-> CarsLeft, CarsRight |-> CarsRight, Positions |-> Positions]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

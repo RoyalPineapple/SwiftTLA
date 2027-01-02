@@ -49,8 +49,10 @@ for id in "$@"; do
     # A mutation test changes the prepared files here (scripts/test-against-original.sh); a real run never sets this.
     if [[ -n "${AGAINST_ORIGINAL_MUTATION:-}" ]]; then (cd "$work" && bash -c "$AGAINST_ORIGINAL_MUTATION"); fi
     # A wrapper that restates the port's fairness names the export's Spec it was written for; a changed Spec fails here.
+    # The whole definition is compared, with its spacing collapsed.
     written_for="$(sed -n 's/^\\\* PortSpec: //p' "$work/OriginalRefinesPort.tla")"
-    if [[ -n "$written_for" && "$(grep -m1 '^Spec ==' "$work/Port.tla" | sed 's/[[:space:]]*$//')" != "$written_for" ]]; then
+    exported="$(awk '/^Spec ==/{f=1} f && /^[^ \t]/ && !/^Spec ==/{exit} f && /^[ \t]*$/{exit} f' "$work/Port.tla" | tr -s '[:space:]' ' ' | sed 's/ $//')"
+    if [[ -n "$written_for" && "$exported" != "$(tr -s '[:space:]' ' ' <<<"$written_for" | sed 's/ $//')" ]]; then
         echo "$id: the export's Spec is no longer the one OriginalRefinesPort.tla restates; update its fairness"
         failed+=("$id"); continue
     fi
@@ -65,14 +67,38 @@ for id in "$@"; do
             failed+=("$id")
         fi
     done
-    # Both runs print the original's constants as they see them; the runs check the same sizes only if the two agree.
-    # TLC prints set members and record fields in its own order, so the prints are put in one spelling first.
-    sizes() { awk '/"SameConstantsEnd"/{exit} f; /"SameConstants"/{f=1; print}' "$work/$1.out" | "$root/scripts/tlc-value-canonical.py"; }
+    # Both runs print the original's constants by name, as each sees them; the runs check the same instance only if
+    # the prints agree. TLC prints set members and record fields in its own order, so both are put in one spelling.
+    sizes() { awk '/"SameConstantsEnd"/{exit} f; /"SameConstants"/{f=1; print}' "$work/$1.out" | "$root/scripts/tlc-value-canonical.py" "${@:2}"; }
     if [[ -z "$(sizes PortRefinesOriginal)" || "$(sizes PortRefinesOriginal)" != "$(sizes OriginalRefinesPort)" ]]; then
         echo "$id: the two runs checked different constants"
         echo "    port run:     $(sizes PortRefinesOriginal)"
         echo "    original run: $(sizes OriginalRefinesPort)"
         failed+=("$id")
+    fi
+    # Every constant the original's configuration gives a value is printed, or, where it is replaced by an operator
+    # (`Seq <- BoundedSeq`), the port's run is given the same replacement.
+    printed="$(sizes PortRefinesOriginal --names)"
+    original_cfg="$work/$(basename "$(jq -r '.configuration' <<<"$entry")")"
+    while read -r name how target; do
+        if [[ "$how" == "<-" ]] && grep -qE "^CONSTANTS?[[:space:]]+$name[[:space:]]*<-[[:space:]]*$target[[:space:]]*$" "$work/PortRefinesOriginal.cfg"; then
+            continue
+        fi
+        grep -qx "$name" <<<"$printed" || { echo "$id: the original's configuration sets $name, which the runs don't compare"; failed+=("$id"); }
+    done < <(python3 - "$original_cfg" <<'PY'
+import re, sys
+text = re.sub(r"\\\*.*", "", re.sub(r"\(\*.*?\*\)", "", open(sys.argv[1]).read(), flags=re.S))
+keywords = r"SPECIFICATION|INIT|NEXT|INVARIANTS?|PROPERT(?:Y|IES)|CONSTRAINTS?|ACTION_CONSTRAINTS?|SYMMETRY|VIEW|ALIAS|POSTCONDITION|CHECK_DEADLOCK"
+for block in re.findall(rf"^\s*CONSTANTS?\b(.*?)(?=^\s*(?:{keywords}|CONSTANTS?)\b|\Z)", text, re.M | re.S):
+    for name, how, target in re.findall(r"(\w+)\s*(=|<-)\s*(?:\[\w+\]\s*)?(\w*)", block):
+        print(name, how, target or "-")
+PY
+)
+    # Each map is one-to-one on reachable states and each run shows every step of its spec is one of the other's, so
+    # the two graphs have the same number of states; a difference means the runs checked different instances.
+    counts=$(for run in PortRefinesOriginal OriginalRefinesPort; do grep -oE '[0-9]+ distinct states found' "$work/$run.out" | tail -1; done | sort -u | wc -l)
+    if [[ "$counts" -ne 1 ]]; then
+        echo "$id: the two runs found different numbers of states"; failed+=("$id")
     fi
 done
 if [[ ${#failed[@]} -gt 0 ]]; then

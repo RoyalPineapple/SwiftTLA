@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Prints a value that TLC printed in one canonical spelling, so two runs' prints compare as text.
 
-usage: scripts/tlc-value-canonical.py < printed-value
+usage: scripts/tlc-value-canonical.py [--names] < printed-value
+
+With --names, the value must be <<label, record>> (or <<label, <<>>>>); it prints the record's field names, one a line.
 
 TLC prints a set's members and a record's fields in its own internal order, which depends on the order it first met
 each string. Two runs that load modules in another order print one value two ways. This sorts set members, record
@@ -67,12 +69,34 @@ def parse(toks: list[str], at: int) -> tuple[str, int]:
     return tok, at + 1
 
 
+def field_names(toks: list[str]) -> list[str]:
+    """The field names of the record in <<label, record>>."""
+    if toks[:3] != ["<<", toks[1], ","] or not toks[1].startswith('"'):
+        raise ValueError("expected <<label, record>>")
+    if toks[3:6] == ["<<", ">>", ">>"]:
+        return []
+    if toks[3] != "[":
+        raise ValueError("expected a record")
+    names, at = [], 4
+    while toks[at] != "]":
+        names.append(toks[at])
+        if toks[at + 1] != "|->":
+            raise ValueError("expected |->")
+        _, at = parse(toks, at + 2)
+        if toks[at] == ",":
+            at += 1
+    return names
+
+
 def main() -> int:
     toks = tokens(sys.stdin.read())
     value, at = parse(toks, 0)
     if at != len(toks):
         raise ValueError("trailing text")
-    print(value)
+    if sys.argv[1:] == ["--names"]:
+        print("\n".join(field_names(toks)))
+    else:
+        print(value)
     return 0
 
 

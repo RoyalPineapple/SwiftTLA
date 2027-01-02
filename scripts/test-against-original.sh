@@ -27,5 +27,11 @@ must_fail spanning "the export's Spec is no longer the one OriginalRefinesPort.t
 # A port checked at a smaller size than the original's published configuration.
 must_fail coffee-can-100 "the two runs checked different constants" \
     'sed -i "s/MaxBeanCount = 100/MaxBeanCount = 10/" PortRefinesOriginal.cfg'
+# A port checked with another member of a set as a constant (the original's Counter is p1).
+must_fail prisoners-0 "the two runs checked different constants" \
+    'sed -i "s/Counter = p1/Counter = p2/" PortRefinesOriginal.cfg'
+# The port's run without the original's replacement of Seq by bounded sequences.
+must_fail majority "the original's configuration sets Seq, which the runs don't compare" \
+    'sed -i "/^CONSTANT Seq <- BoundedSeq/d" PortRefinesOriginal.cfg'
 
 [[ $failures -eq 0 ]] || { echo "$failures planted mistakes matched"; exit 1; }

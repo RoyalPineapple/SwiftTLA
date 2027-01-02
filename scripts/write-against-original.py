@@ -147,13 +147,18 @@ def main() -> int:
     folder = ROOT / "Examples/Verification/AgainstOriginal" / case_id
     folder.mkdir(parents=True, exist_ok=True)
     port_steps, original_steps = step_agreement("", "O!"), step_agreement("P!", "")
-    # Both runs print the original's constants; the runner fails unless the two print the same values, so the two
-    # runs check the same sizes.
-    # A constant the original's own modules define (`XInit(v) == ...` for an instance's `CONSTANT XInit(_)`) is a
-    # definition, not a size, and is left out.
-    plain = sorted(c for c in constants(original_text) if c not in original_ops
-                   and not re.search(rf"^[ \t]*CONSTANTS?\b[^\n]*\b{c}[ \t]*\(", original_text, re.M) and re.fullmatch(r"[A-Za-z]\w*", c))
-    sizes = "ASSUME PrintT(<<\"SameConstants\", <<" + ", ".join(plain) + ">>>>) /\\ PrintT(\"SameConstantsEnd\")"
+    # Both runs print, by name, every constant the original's configuration gives a value; the runner fails unless the
+    # two prints agree and name each of those constants, so the two runs check the same sizes. A constant the
+    # configuration replaces with an operator that takes parameters (`Seq <- BoundedSeq`) can't be printed: the port's
+    # run gets the same replacement, through the original's operator.
+    bound = [(m.group(1), m.group(2), m.group(3)) for k, v in original_cfg if k in ("CONSTANT", "CONSTANTS")
+             for m in re.finditer(r"(\w+)\s*(=|<-)\s*(?:\[\w+\]\s*)?([^\s]+)", v)]
+    replaced = [(name, target) for name, how, target in bound if how == "<-" and original_ops.get(target, 0) > 0]
+    printed = sorted({name for name, _, _ in bound} - set(dict(replaced)))
+    record = "[" + ", ".join(f"{n} |-> {n}" for n in printed) + "]" if printed else "<<>>"
+    sizes = f"ASSUME PrintT(<<\"SameConstants\", {record}>>) /\\ PrintT(\"SameConstantsEnd\")"
+    through = "".join(f"{t}({', '.join(f'a{i}' for i in range(original_ops[t]))}) == O!{t}({', '.join(f'a{i}' for i in range(original_ops[t]))})\n"
+                      for _, t in replaced)
     claims_p = " /\\ ".join(f"({c} <=> O!{c})" for c in port_claims) or "TRUE"
     claims_o = " /\\ ".join(f"(P!{c} <=> {c})" for c in port_claims) or "TRUE"
     (folder / "PortRefinesOriginal.tla").write_text(f"""---- MODULE PortRefinesOriginal ----
@@ -161,7 +166,7 @@ def main() -> int:
 EXTENDS Port, TLC
 O == INSTANCE {original_root}
 {sizes}
-OriginalSpec == {original_spec}
+{through}OriginalSpec == {original_spec}
 SameEnabled == (ENABLED Next) <=> (ENABLED O!{original_next})
 SameClaims == {claims_p}
 {f"SameActions == [][{port_steps}]_{subscript}" if port_steps else ""}
@@ -183,7 +188,7 @@ SameClaims == {claims_o}
     actions = " SameActions" if port_steps else ""
     deadlock = [f"CHECK_DEADLOCK {v}" for k, v in original_cfg if k == "CHECK_DEADLOCK"]
     (folder / "PortRefinesOriginal.cfg").write_text("\n".join(
-        [f"PROPERTY OriginalSpec{actions}", "INVARIANT SameEnabled SameClaims"] + deadlock) + "\n")
+        [f"CONSTANT {n} <- {t}" for n, t in replaced] + [f"PROPERTY OriginalSpec{actions}", "INVARIANT SameEnabled SameClaims"] + deadlock) + "\n")
     kept = [f"{k}\n    {v}" for k, v in original_cfg if k in ("CONSTANT", "CONSTANTS", "CONSTRAINT", "CONSTRAINTS", "CHECK_DEADLOCK")]
     port_values = [f"CONSTANT {b.strip()}" for k, v in port_cfg if k in ("CONSTANT", "CONSTANTS")
                    for b in v.splitlines() if b.strip() and b.split("=")[0].strip() in extra]

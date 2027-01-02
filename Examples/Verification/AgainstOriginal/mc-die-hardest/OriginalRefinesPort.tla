@@ -3,7 +3,7 @@
 EXTENDS MCDieHardest, TLC
 CONSTANTS empty, fill, pour
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<Capacities, Goal>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Capacities |-> Capacities, Goal |-> Goal]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED NextInterleaved)

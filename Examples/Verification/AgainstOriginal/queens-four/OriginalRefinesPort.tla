@@ -3,7 +3,7 @@
 EXTENDS MC, TLC
 
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<N>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [N |-> N]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == spec_129269484699017000
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED PlaceQueen)

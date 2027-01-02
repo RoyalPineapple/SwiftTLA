@@ -3,7 +3,7 @@
 EXTENDS Cat, TLC
 
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<Number_Of_Boxes>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Number_Of_Boxes |-> Number_Of_Boxes]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

@@ -178,9 +178,14 @@ values for the original's constants. Evidence goes to
   published configuration applies unchanged, and instantiates `Port` as `P`. It
   checks the port's spec, fairness included, as a property of the original's
   behaviors.
-- The two runs use two configurations, so each prints the original's constants
-  as it sees them (`SameConstants`). The script fails the case unless the two
-  agree: a port checked at a smaller size than the original's doesn't match.
+- The two runs use two configurations, so each prints, by name, every
+  constant the original's configuration sets, as it sees them
+  (`SameConstants`). The script fails the case unless the two prints agree and
+  name each of those constants: a port checked at a smaller size, or with
+  another member of a set, doesn't match. A constant replaced by an operator
+  with parameters (majority's `Seq <- BoundedSeq`) can't be printed, so the
+  port's run must carry the same replacement. The two runs must also find the
+  same number of states.
 - Both check each claim the two specs share (`Inv <=> O!Inv`) in every state,
   each named step (`[][A(p) <=> O!A(p)]_vars`), and, with a map, that the map
   and its inverse round-trip on every reachable state, so a map that merges two
@@ -192,7 +197,7 @@ values for the original's constants. Evidence goes to
   where `Next` is the running side's own step. On a reachable state, "some
   step of the running side is an `A` step" is the same as "`A` is enabled",
   because the other run shows that every step of one side is a step of the
-  other. A wrapper that restates the port's fairness this way also copies the
+  other. This needs `A` to be part of the running side's `Next`. A wrapper that restates the port's fairness this way also copies the
   export's `Spec` line into a `PortSpec:` comment, and the script fails the case
   if the export's `Spec` changes.
 - Symmetry and `VIEW` are off in these runs. A `CONSTRAINT` is kept.
@@ -206,8 +211,9 @@ whose port and original have the same variables. A map is written by hand:
 
 `scripts/test-against-original.sh` plants mistakes that must not match: a
 spanning port with its fairness deleted, the same port with its `Spec` changed
-behind the wrapper's back, and a coffee-can port checked at a tenth of the
-original's size. The validation workflow runs it with the `spanning` case.
+behind the wrapper's back, a coffee-can port checked at a tenth of the
+original's size, a prisoners port with another prisoner as the counter, and a
+majority run without the original's bounded `Seq`. The validation workflow runs it with the `spanning` case.
 
 To time the search itself, run `tlc-validate native check --case <id-or-all>
 --maximum-states <n>`. It runs the same exhaustive search and the same selected

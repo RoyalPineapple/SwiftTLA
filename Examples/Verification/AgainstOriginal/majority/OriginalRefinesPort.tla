@@ -3,7 +3,7 @@
 EXTENDS MCMajority, TLC
 
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<A, B, C, bound>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [A |-> A, B |-> B, C |-> C, bound |-> bound]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

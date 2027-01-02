@@ -3,7 +3,7 @@
 EXTENDS Prisoner, TLC
 CONSTANTS Light_Unknown, Prisoner
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<Prisoner>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Light_Unknown |-> Light_Unknown, Prisoner |-> Prisoner]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

@@ -3,7 +3,7 @@
 EXTENDS Channel, TLC
 CONSTANTS d1, d2, d3
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<Data>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Data |-> Data]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

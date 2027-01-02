@@ -2,7 +2,7 @@
 \* Runs the Swift port's export; checks every behaviour is one of the original's. Same names and shapes: no map.
 EXTENDS Port, TLC
 O == INSTANCE CoffeeCan
-ASSUME PrintT(<<"SameConstants", <<MaxBeanCount>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [MaxBeanCount |-> MaxBeanCount]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == O!Spec
 SameEnabled == (ENABLED Next) <=> (ENABLED O!Next)
 SameClaims == (TypeInvariant <=> O!TypeInvariant)

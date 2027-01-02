@@ -3,7 +3,7 @@
 EXTENDS APDieHarder, TLC
 
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<Capacity, Goal, Jug>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Capacity |-> Capacity, Goal |-> Goal, Jug |-> Jug]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

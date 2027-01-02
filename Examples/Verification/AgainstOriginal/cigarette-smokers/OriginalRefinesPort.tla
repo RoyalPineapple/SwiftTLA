@@ -3,7 +3,7 @@
 EXTENDS CigaretteSmokers, TLC
 CONSTANTS matches, paper, tobacco
 P == INSTANCE Port
-ASSUME PrintT(<<"SameConstants", <<Ingredients, Offers>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Ingredients |-> Ingredients, Offers |-> Offers]>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

@@ -7,7 +7,7 @@ OMeetingPlace == PlaceToOriginal(meetingPlace, MeetingPlaceEmpty)
 OriginalFaded == Faded
 OriginalEmpty == MeetingPlaceEmpty
 O == INSTANCE Chameneos WITH chameneoses <- OChameneoses, meetingPlace <- OMeetingPlace
-ASSUME PrintT(<<"SameConstants", <<M, N>>>>) /\ PrintT("SameConstantsEnd")
+ASSUME PrintT(<<"SameConstants", [Faded |-> OriginalFaded, M |-> M, MeetingPlaceEmpty |-> OriginalEmpty, N |-> N]>>) /\ PrintT("SameConstantsEnd")
 \* The original has no fairness, so its whole spec is compared.
 OriginalSpec == O!Spec
 RoundTrip == /\ [i \in DOMAIN OChameneoses |-> CreatureToPort(OChameneoses[i], Faded)] = chameneoses
