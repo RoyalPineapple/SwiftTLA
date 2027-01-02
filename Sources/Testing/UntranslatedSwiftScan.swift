@@ -21,7 +21,7 @@ enum UntranslatedSwiftScan {
     /// The module is compiled twice, as a debug build (`DEBUG`, which the check runs) and as a release build, and both
     /// are scanned. A function the actions reach that compiles differently in the two is refused: the check would
     /// judge one build and the app ship the other. So is a line in a reached function that reads the platform, such
-    /// as `#if`, `MemoryLayout` or an integer's width, which the compiler folds to one platform's constant before the
+    /// as `#if` or `MemoryLayout`, which the compiler folds to one platform's constant before the
     /// scan sees it.
     static func refusals(_ untranslated: _UntranslatedSwift) throws(Failure) -> [PurityScan.Refusal] {
         let (debug, release) = try scans(of: untranslated)
@@ -55,7 +55,7 @@ enum UntranslatedSwiftScan {
     }
 
     nonisolated(unsafe) private static let platformWords =
-        /#if|#elseif|#else|MemoryLayout|\bbitWidth\b|\b(?:U?Int\d*)\.(?:max|min)\b|#filePath|#file\b|#fileID|#line\b|#column\b|#function\b/
+        /#if|#elseif|#else|MemoryLayout|#filePath|#file\b|#fileID|#line\b|#column\b|#function\b/
 
     /// The module's scans as a debug and as a release build, read once for every check in this process: the build
     /// that made them does not change while its tests run.

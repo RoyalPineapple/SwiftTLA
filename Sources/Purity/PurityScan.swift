@@ -67,10 +67,20 @@ public struct PurityScan {
         for symbol in sil.functions.filter({ $0.value.isDefined }).keys.sorted() where isRoot(signature(symbol)) {
             walk.walk(symbol)
         }
-        for (conformance, requirements) in sil.tables.sorted(by: { "\($0.key)" < "\($1.key)" })
-        where conformance.proto != "Hashable" && ownTypes.contains(Self.lastWord(conformance.type)) {
-            for witness in requirements.values.sorted() where isStandardWitness(witness) {
-                walk.judge(witness, at: nil, substitutions: "", in: nil)
+        // Generic code such as a Set's may run the standard conformances of any of the module's types that the walked
+        // code handles; a type it never names can't reach it. Walk those until no new type turns up.
+        var reached: Set<String> = []
+        while true {
+            let named = ownTypes.subtracting(reached).filter { type in
+                walk.walked.contains { symbol in sil.functions[symbol].map { Self.names($0, type) } ?? false }
+            }
+            if named.isEmpty { break }
+            reached.formUnion(named)
+            for (conformance, requirements) in sil.tables.sorted(by: { "\($0.key)" < "\($1.key)" })
+            where conformance.proto != "Hashable" && named.contains(Self.lastWord(conformance.type)) {
+                for witness in requirements.values.sorted() where isStandardWitness(witness) {
+                    walk.judge(witness, at: nil, substitutions: "", in: nil)
+                }
             }
         }
         for line in sil.cNames {
@@ -106,6 +116,14 @@ public struct PurityScan {
             for (file, range) in lines { spans[file, default: []].append(range.0...range.1) }
         }
         return spans
+    }
+
+    /// Whether a function's SIL names the type (by its last name, as `$Set<M.Model.Member>` or `$Member`).
+    private static func names(_ function: SILModule.Function, _ type: String) -> Bool {
+        let marks = [".", "$", "<", " "].map { $0 + type }
+        return ([Substring(function.head)] + function.body.map { Substring($0) }).contains { line in
+            line.contains(type) && marks.contains { line.contains($0) }
+        }
     }
 
     /// Whether a witness implements a standard-library protocol's requirement. Other protocols' requirements run only

@@ -32,7 +32,7 @@ struct SILModule {
     init(_ text: String) {
         var function: String?
         var table: Conformance?
-        var declaration: (name: String, indent: Int)?
+        var nesting: [(name: String, indent: Int)] = []
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if let name = function {
                 if line.hasPrefix("} // end sil function") { function = nil } else { functions[name]?.body.append(line) }
@@ -46,11 +46,17 @@ struct SILModule {
                 }
                 continue
             }
-            if let open = declaration {
+            if let open = nesting.last {
                 let indent = line.prefix { $0 == " " }.count
-                if line.trimmingCharacters(in: .whitespaces) == "}" && indent <= open.indent { declaration = nil; continue }
+                if line.trimmingCharacters(in: .whitespaces) == "}" && indent <= open.indent { nesting.removeLast(); continue }
                 if let match = line.wholeMatch(of: Self.storedField) { declarations[open.name, default: []].append(String(match.1)) }
                 if let match = line.wholeMatch(of: Self.payload) { declarations[open.name, default: []].append(String(match.1)) }
+                // A type declared inside another: its own fields are its own.
+                if Self.declarationWords.contains(where: line.contains), let match = line.firstMatch(of: Self.declarationHead) {
+                    let name = String(match.1)
+                    if declarations[name] == nil { declarations[name] = [] }
+                    if line.trimmingCharacters(in: .whitespaces).hasSuffix("{") { nesting.append((name, indent)) }
+                }
                 continue
             }
             if line.hasPrefix("sil_scope") { continue }
@@ -75,7 +81,7 @@ struct SILModule {
                 let name = String(match.1)
                 if declarations[name] == nil { declarations[name] = [] }
                 if line.trimmingCharacters(in: .whitespaces).hasSuffix("{") {
-                    declaration = (name, line.prefix { $0 == " " }.count)
+                    nesting.append((name, line.prefix { $0 == " " }.count))
                 }
             }
         }

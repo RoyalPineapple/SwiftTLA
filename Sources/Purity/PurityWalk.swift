@@ -177,6 +177,18 @@ struct Walk {
             guard let function = scan.sil.functions[symbol], function.isDefined else { return false }
             return !function.body.contains { $0.contains("loc \"") && !$0.contains("<compiler-generated>") }
         }
+        // SwiftTLA's own enum macro writes `==` and the hash of a model's plain enum by the case's index.
+        func enumMacroWritten(_ symbol: String) -> Bool {
+            guard let function = scan.sil.functions[symbol], function.isDefined else { return false }
+            return function.body.allSatisfy { line in
+                !line.contains("loc \"") || line.contains("_TLAFiniteEnumfMm_.swift\"") || line.contains("<compiler-generated>")
+            }
+        }
+        if law == .hash, let equal = witness("Equatable", "=="), let hash = witness("Hashable", "hash"),
+           enumMacroWritten(firstCall(equal) ?? equal), enumMacroWritten(firstCall(hash) ?? hash),
+           fields.isEmpty {
+            return true
+        }
         guard let equal = witness("Equatable", "=="), let equalBody = firstCall(equal),
               scan.signature(equalBody).contains("__derived_") else { return false }
         switch law {
@@ -201,7 +213,11 @@ struct Walk {
         }
     }
 
-    static func words(_ text: String) -> [String] { text.matches(of: /[A-Za-z_]\w*/).map { String($0.0) } }
+    /// The type names in a substitution. A nested type's path counts as its last name: in `M.Model.Member` only
+    /// `Member` is a value; `Model` names where it is declared.
+    static func words(_ text: String) -> [String] {
+        text.matches(of: /[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/).map { PurityScan.lastWord(String($0.0)) }
+    }
 
     static func genericParameters(_ head: String) -> [String] {
         guard let match = head.firstMatch(of: /\$@convention\([^)]*\) (?:@\w+ )*<([^>]*)>/) else { return [] }
@@ -226,7 +242,7 @@ struct Walk {
         apply try_apply begin_apply end_apply abort_apply partial_apply function_ref witness_method builtin
         alloc_stack dealloc_stack load store copy_addr destroy_addr begin_access end_access load_borrow end_borrow begin_borrow
         copy_value destroy_value move_value retain_value release_value strong_retain strong_release mark_dependence
-        br cond_br return throw unreachable cond_fail yield unwind debug_value debug_step metatype
+        br cond_br return throw throw_addr unreachable cond_fail yield unwind debug_value debug_step metatype
         thin_to_thick_function convert_function convert_escape_to_noescape init_existential_addr open_existential_addr
         keypath global_addr alloc_global end_cow_mutation ref_tail_addr index_addr pointer_to_address mark_uninitialized assign
         alloc_box project_box dealloc_box

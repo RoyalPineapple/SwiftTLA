@@ -59,6 +59,9 @@ extension PurityScan {
         SwiftTLA._when(Swift.Bool, Swift.StaticString) throws(SwiftTLA.Refusal) -> ()	value	what #when expands to: refuses the step when false
         (extension in Swift):Swift.Collection.isEmpty : Swift.Bool	value	whether there are no elements
         Swift.Array.count : Swift.Int	value	number of elements
+        Swift.Set.isEmpty : Swift.Bool	value	whether there are no members
+        Swift.Dictionary.isEmpty : Swift.Bool	value	whether there are no entries
+        Swift.Array.isEmpty : Swift.Bool	value	whether there are no elements
         Swift.Set.count : Swift.Int	value	number of elements
         Swift.Dictionary.count : Swift.Int	value	number of entries
         Swift.Set.contains(A) -> Swift.Bool	hashes	membership

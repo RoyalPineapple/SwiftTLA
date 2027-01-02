@@ -203,6 +203,14 @@ extension ModelExpansion {
                 let stored = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting && !$0.isMember }
                 let rebuild = stored.map { "self.\($0.identifier.text) = SwiftTLA._rebuiltStorage(self.\($0.identifier.text), scale: scale)" }
                 lexical.append("\(raw: visibility)mutating func _swiftTLARebuildStorage(scale: Int) { \(raw: rebuild.joined(separator: "\n")) }")
+                // The check runs untranslated Swift with a 64-bit Int. Where Int is narrower the same code can compute
+                // other values (`1 << 40`, an overflow), so the model does not build there.
+                lexical.append("""
+                    #if !_pointerBitWidth(_64)
+                    #error("This model runs Swift the export cannot translate, and SwiftTLA checked it with a 64-bit Int. \
+                    Int is narrower on this platform, so that Swift can compute other values here.")
+                    #endif
+                    """)
             }
             if checked != nil {
                 // The turn order the model's last run left. Every run starts from it (`_TurnMemory`); it is not state.
