@@ -377,6 +377,24 @@ import Testing
         #expect(tla.contains("turn' = Mark_other(turn)"), "\(tla)")
     }
 
+    /// `d[k, default: v] += 1` stores the changed default when `k` is missing, as Swift does.
+    @Test func dictionaryDefaultSubscriptChangesInPlace() throws {
+        let source = """
+            @TLAModel struct Tally {
+                private(set) var counts: [Int: Int] = [:]
+                private(set) var seen: [Int: Set<Int>] = [:]
+
+                @Action mutating func count(@In(1...2) key: Int) throws {
+                    try #when(counts[key, default: 0] < 2)
+                    counts[key, default: 0] += 1
+                    seen[key, default: []].insert(key)
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("counts' = key :> (IF key \\in DOMAIN counts THEN counts[key] ELSE 0) + 1 @@ counts"), "\(tla)")
+    }
+
     /// The negative table: one refused construct per row, with the place the message points at.
     @Test(arguments: [
         ("private(set) var total = 0.5", "This kind of expression is not in the subset.", "0.5"),

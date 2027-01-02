@@ -869,6 +869,8 @@ struct StmtReader {
         enum Step {
             case property(Int)
             case key(Expr)
+            /// `d[k, default: v]`: the value under `k`, or `v` when `k` is missing.
+            case keyWithDefault(Expr, Expr)
             case index(Expr)
         }
         let id: FieldID
@@ -897,6 +899,9 @@ struct StmtReader {
                 let old = try Expr.apply(.arraySubscript, [whole, index], at: whole.span)
                 let inner = try replace(in: old, path.dropFirst(), new)
                 return try .apply(.arraySetting, [whole, index, inner], at: whole.span)
+            case .keyWithDefault(let key, let fallback):
+                let old = try Expr.apply(.dictValueOrDefault, [whole, key, fallback], at: whole.span)
+                return try .apply(.dictSetting, [whole, key, try replace(in: old, path.dropFirst(), new)], at: whole.span)
             case .key(let key):
                 let inner = try replace(in: try .apply(.dictValue, [whole, key], at: whole.span), path.dropFirst(), new)
                 if case .totalMap = whole.type { return try .apply(.replacingValue, [whole, key, inner], at: whole.span) }
@@ -922,6 +927,15 @@ struct StmtReader {
         if let unwrap = node.as(ForceUnwrapExprSyntax.self) { keyed = unwrap.expression.as(SubscriptCallExprSyntax.self) }
         if let keyed {
             let outer = try place(keyed.calledExpression, &scope)
+            // `d[k, default: v] += 1` and `d[k, default: []].insert(x)`: Swift stores the changed default when `k` is missing.
+            if keyed.arguments.count == 2, !node.is(ForceUnwrapExprSyntax.self), case .dictionary(let key, let value) = outer.type,
+               let first = keyed.arguments.first, first.label == nil, let second = keyed.arguments.last, second.label?.text == "default" {
+                let read = try expressions.read(first.expression, &scope, expecting: key)
+                guard read.type == key else { throw expressions.refuse(first, "The key is \(key), not \(read.type).") }
+                let fallback = try expressions.read(second.expression, &scope, expecting: value)
+                guard fallback.type == value else { throw expressions.refuse(second, "The default is \(value), not \(fallback.type).") }
+                return Place(id: outer.id, root: outer.root, path: outer.path + [.keyWithDefault(read, fallback)], type: value)
+            }
             guard keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil else { throw refusal }
             if case .array(let element) = outer.type, !node.is(ForceUnwrapExprSyntax.self) {
                 let index = try expressions.read(only.expression, &scope, expecting: .int)
