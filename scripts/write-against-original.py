@@ -48,7 +48,7 @@ def variables(tla: str) -> set[str]:
     """Every name in a VARIABLE or VARIABLES declaration, which runs until the next definition or keyword."""
     text = re.sub(r"\(\*.*?\*\)|\\\*[^\n]*", "", tla, flags=re.S)
     names = set()
-    for m in re.finditer(r"^\s*VARIABLES?\b(.*?)(?=^\s*$|^\S.*==|^\s*(?:CONSTANTS?|ASSUME|VARIABLES?|INSTANCE|LOCAL|-{4,}|={4,})\b)",
+    for m in re.finditer(r"^\s*VARIABLES?\b(.*?)(?=^\S.*==|^\s*(?:CONSTANTS?|ASSUME|VARIABLES?|INSTANCE|LOCAL|-{4,}|={4,})\b)",
                          text, re.M | re.S):
         names |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", m.group(1)))
     return names
@@ -70,8 +70,20 @@ def main() -> int:
         return 64
     case_id, export = sys.argv[1], pathlib.Path(sys.argv[2])
     entry = next(c for c in json.loads(CASES.read_text())["cases"] if c["id"] == case_id)
-    original_files = [FIXTURES / entry["module"]] + [FIXTURES / i for i in entry["imports"]]
-    original_text = "\n".join(p.read_text() for p in original_files)
+    # The names in the root module's scope: its own, and those of the modules it extends or instantiates unnamed.
+    # A module instantiated under a name (`A == INSTANCE Alternate`) keeps its variables to itself.
+    available = {p.stem: p for p in [FIXTURES / entry["module"]] + [FIXTURES / i for i in entry["imports"]]}
+    pending, seen = [pathlib.Path(entry["module"]).stem], []
+    while pending:
+        name = pending.pop()
+        if name in seen or name not in available:
+            continue
+        seen.append(name)
+        text = available[name].read_text()
+        for m in re.finditer(r"^\s*EXTENDS\s+([\w\s,]+)$", text, re.M):
+            pending += re.findall(r"\w+", m.group(1))
+        pending += re.findall(r"^\s*(?:LOCAL\s+)?INSTANCE\s+(\w+)", text, re.M)
+    original_text = "\n".join(available[n].read_text() for n in seen)
     original_root = pathlib.Path(entry["module"]).stem
     original_cfg = sections((FIXTURES / entry["configuration"]).read_text())
     port_tla = next(export.glob("*.tla"))
@@ -98,7 +110,11 @@ def main() -> int:
     else:
         original_spec = f"O!{spec['INIT']} /\\ [][O!{spec['NEXT']}]_{subscript}"
         original_side = f"{spec['INIT']} /\\ [][{spec['NEXT']}]_{subscript}"
-    original_next = spec.get("NEXT") or "Next"
+    # The original's next-state relation: its NEXT, or the action its SPECIFICATION boxes.
+    original_next = spec.get("NEXT")
+    if original_next is None:
+        boxed = re.search(rf"^{re.escape(spec['SPECIFICATION'])}\s*==.*?\[\]\[\s*(\w+)\s*\]_", original_text, re.M | re.S)
+        original_next = boxed.group(1) if boxed else "Next"
     port_claims = [n for k, v in port_cfg if k in ("INVARIANT", "INVARIANTS") for n in v.split()
                    if not n.endswith("_defined") and n in original_ops and original_ops[n] == 0 and n != "TypeOK2"]
     # A step with a parameter is compared for each value the port's Next quantifies it over.
@@ -117,7 +133,13 @@ def main() -> int:
             if arity == 0:
                 lines.append(f"({port_prefix}{action} <=> {original_prefix}{action})")
             elif arity == 1 and action in domains:
-                lines.append(f"(\\A p \\in {domains[action]} : {port_prefix}{action}(p) <=> {original_prefix}{action}(p))")
+                # The domain is written in the port's names; a name only the port defines is read through P.
+                domain = domains[action]
+                if port_prefix == "P!" and re.fullmatch(r"\w+", domain) and domain in port_ops and domain not in original_ops:
+                    domain = "P!" + domain
+                elif port_prefix == "P!" and not (re.fullmatch(r"\w+", domain) and domain in set(original_ops) | constants(original_text)):
+                    continue
+                lines.append(f"(\\A p \\in {domain} : {port_prefix}{action}(p) <=> {original_prefix}{action}(p))")
         return " /\\ ".join(lines)
 
     folder = ROOT / "Examples/Verification/AgainstOriginal" / case_id
@@ -148,7 +170,9 @@ SameClaims == {claims_o}
 ====
 """)
     actions = " SameActions" if port_steps else ""
-    (folder / "PortRefinesOriginal.cfg").write_text(f"PROPERTY OriginalSpec{actions}\nINVARIANT SameEnabled SameClaims\n")
+    deadlock = [f"CHECK_DEADLOCK {v}" for k, v in original_cfg if k == "CHECK_DEADLOCK"]
+    (folder / "PortRefinesOriginal.cfg").write_text("\n".join(
+        [f"PROPERTY OriginalSpec{actions}", "INVARIANT SameEnabled SameClaims"] + deadlock) + "\n")
     kept = [f"{k}\n    {v}" for k, v in original_cfg if k in ("CONSTANT", "CONSTANTS", "CONSTRAINT", "CONSTRAINTS", "CHECK_DEADLOCK")]
     port_values = [f"CONSTANT {b.strip()}" for k, v in port_cfg if k in ("CONSTANT", "CONSTANTS")
                    for b in v.splitlines() if b.strip() and b.split("=")[0].strip() in extra]
