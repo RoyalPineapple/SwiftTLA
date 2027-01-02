@@ -29,6 +29,8 @@ extension EnumReader {
         var mapping: [String: Encoding] = [:]
         var inverse: InitializerDeclSyntax?
         for member in declaration.memberBlock.members where !member.decl.is(EnumCaseDeclSyntax.self) {
+            // A computed property or method reads as a helper that takes the value (ModelReader declares it).
+            if finite, Self.isHelper(member.decl) { continue }
             let refusal = expressions.refuse(member.decl, "An enum holds only its cases in the subset.")
             guard finite else { throw refusal }
             if let initializer = member.decl.as(InitializerDeclSyntax.self), raw, inverse == nil {
@@ -96,6 +98,24 @@ extension EnumReader {
             encoded.append(.init(name: item.name, text: text, isModelValue: modelValue, rawValue: item.rawValue))
         }
         return encoded
+    }
+
+    /// An instance `var name: Type { ... }` or a non-mutating `func name(...) -> Type { ... }` with no marks.
+    static func isHelper(_ decl: DeclSyntax) -> Bool {
+        if let variable = decl.as(VariableDeclSyntax.self) {
+            guard variable.attributes.isEmpty, !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+                  variable.bindings.count == 1, let binding = variable.bindings.first, binding.typeAnnotation != nil,
+                  case .getter? = binding.accessorBlock?.accessors,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                  !["tlaValue", "rawValue", "description"].contains(name) else { return false }
+            return true
+        }
+        if let function = decl.as(FunctionDeclSyntax.self) {
+            return function.attributes.isEmpty && function.body != nil && function.signature.returnClause != nil
+                && function.signature.effectSpecifiers == nil && function.genericParameterClause == nil
+                && !function.modifiers.contains(where: { [.keyword(.static), .keyword(.mutating)].contains($0.name.tokenKind) })
+        }
+        return false
     }
 
     private static func identifier(_ text: String) -> Bool {

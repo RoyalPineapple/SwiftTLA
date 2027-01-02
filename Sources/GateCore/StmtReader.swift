@@ -38,9 +38,21 @@ struct StmtReader {
     where Items.Element == CodeBlockItemSyntax {
         var block = Block()
         var progress = Progress(helpers: helpers)
-        for item in items {
+        let items = Array(items)
+        for (offset, item) in items.enumerated() {
             var reply: ReplyDispatch?
-            let read = try statement(item, &scope, reply: &reply)
+            let read: [Stmt]
+            // A `return` inside an `if` or `switch` ends the whole call, so what follows that statement must not run
+            // on its path. Only the top-level forms below say so; refuse the rest rather than run what follows.
+            if offset + 1 < items.count, !Self.exitsEarly(item), let nested = Self.nestedReturn(in: Syntax(item)) {
+                throw expressions.refuse(nested, "This `return` ends the call from inside a nested block, with statements after "
+                    + "that block. Write it as `guard condition else { return }` at the top of the body.")
+            }
+            if let exit = try earlyExit(item, then: items[(offset + 1)...], &scope, step: step) {
+                read = exit
+            } else {
+                read = try statement(item, &scope, reply: &reply)
+            }
             if step, let late = Self.lateWhen(read, &progress, choices: false) {
                 if scope.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
                 let at = expressions.span(item)
@@ -55,9 +67,68 @@ struct StmtReader {
             } else {
                 block.prefix += read
             }
+            if Self.exitsEarly(item) { break }
         }
         block.assigned = progress.assigned
         return block
+    }
+
+    /// `guard condition else { return }` and `if condition { return }` in a body that gives no value.
+    /// Swift runs the rest only when the guard holds, so the rest is the arm of a branch whose other
+    /// arm changes nothing. It is not a refusal: the call returns normally, as the app sees it.
+    static func exitsEarly(_ item: CodeBlockItemSyntax) -> Bool {
+        if let check = item.item.as(GuardStmtSyntax.self) { return onlyReturns(check.body.statements) }
+        let expression = item.item.as(ExpressionStmtSyntax.self)?.expression ?? item.item.as(ExprSyntax.self)
+        if let test = expression?.as(IfExprSyntax.self), test.elseBody == nil { return onlyReturns(test.body.statements) }
+        return false
+    }
+
+    /// A bare `return` anywhere inside `node`, outside closures and nested functions.
+    static func nestedReturn(in node: Syntax) -> ReturnStmtSyntax? {
+        if node.is(ClosureExprSyntax.self) || node.is(FunctionDeclSyntax.self) { return nil }
+        if let returned = node.as(ReturnStmtSyntax.self), returned.expression == nil { return returned }
+        for child in node.children(viewMode: .sourceAccurate) { if let found = nestedReturn(in: child) { return found } }
+        return nil
+    }
+
+    /// A block that ends in a bare `return`, with no other `return` before it: `{ return }` or `{ y = 9; return }`.
+    private static func onlyReturns(_ statements: CodeBlockItemListSyntax) -> Bool {
+        guard let returned = statements.last?.item.as(ReturnStmtSyntax.self), returned.expression == nil else { return false }
+        return statements.dropLast().allSatisfy { nestedReturn(in: Syntax($0)) == nil }
+    }
+
+    /// The statements of an early exit before its `return`.
+    private func exitArm(_ statements: CodeBlockItemListSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        try scope.block { (inner: inout Scope) throws(Refusal) in
+            try self.statements(statements.dropLast(), &inner, step: false).followed(by: [])
+        }
+    }
+
+    private func earlyExit(
+        _ item: CodeBlockItemSyntax, then rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, step: Bool
+    ) throws(Refusal) -> [Stmt]? {
+        guard Self.exitsEarly(item) else { return nil }
+        let remaining = { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+            try statements(rest, &inner, step: step).followed(by: [])
+        }
+        if let check = item.item.as(GuardStmtSyntax.self) {
+            let exit = try exitArm(check.body.statements, &scope)
+            return try scope.block { (inner: inout Scope) throws(Refusal) in
+                try conditions(Array(check.conditions)[...], remaining, exit, &inner)
+            }
+        }
+        // `if condition { return }`: the rest runs when the condition is false.
+        let expression = item.item.as(ExpressionStmtSyntax.self)?.expression ?? item.item.as(ExprSyntax.self)
+        guard let test = expression?.as(IfExprSyntax.self), test.conditions.count == 1,
+              case .expression(let condition) = test.conditions.first!.condition else {
+            throw expressions.refuse(item, "Write an early exit as `guard condition else { return }`.")
+        }
+        let at = expressions.span(item)
+        let read = try expressions.read(condition, &scope, expecting: .bool)
+        guard read.type == .bool else { throw expressions.refuse(condition, "A condition must give a Bool.") }
+        let exit = try exitArm(test.body.statements, &scope)
+        let then = try scope.block { (inner: inout Scope) throws(Refusal) in try remaining(&inner) }
+        return [.branch(read, then: exit, else: then, at)]
     }
 
     /// `step` is set for the top of an action's body: every refusal there comes before the first write
@@ -389,6 +460,8 @@ struct StmtReader {
             let picks = try nestedChoices(in: Syntax(expression), &scope)
             if !picks.isEmpty { return picks + (try statement(item, &scope)) }
         }
+        // `x = queue.removeFirst()` and `let x = ...`: take the value first, then shorten the array, as Swift does.
+        if let taken = try takenValues(item, &scope), !taken.isEmpty { return taken + (try statement(item, &scope)) }
         if let declaration = item.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let value = binding.initializer?.value
@@ -655,6 +728,121 @@ struct StmtReader {
         return node.children(viewMode: .sourceAccurate).contains { decidesWhatRuns($0) }
     }
 
+    /// The value-giving `a.removeFirst()` and `a.removeLast()` calls inside a statement, outside closures and parts
+    /// that run only on some paths. Each reads the end it takes into a local, then shortens the array. The
+    /// statement then reads that local where the call was. On an empty array both the read and Swift trap.
+    /// `a.removeFirst()` and `a.removeLast()` used for their value. Swift reads a statement left to right, and the
+    /// removal changes `a` in the middle of it. Until an ordered reading exists, a removal is accepted only where
+    /// nothing else in the statement can read state: the whole value of `let x = ...`, of `x = ...` on a plain
+    /// property (or one under a key that is a local, a parameter or a literal), or the one argument of
+    /// `b.append(...)` or `b.insert(...)` on another plain property. It reads the end it takes into a local, then
+    /// shortens the array; on an empty array both the read and Swift trap.
+    private func takenValues(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
+        let root: Syntax
+        if let expression = item.item.as(ExprSyntax.self) {
+            // A bare `a.removeFirst()` statement is a change with no value, read as before.
+            if let call = expression.as(FunctionCallExprSyntax.self), Self.takesEnd(call) != nil { return nil }
+            root = Syntax(expression)
+        } else if let declaration = item.item.as(VariableDeclSyntax.self), let value = declaration.bindings.first?.initializer?.value {
+            root = Syntax(value)
+        } else { return nil }
+        let takes = Self.removals(in: root)
+        guard let call = takes.first else { return nil }
+        guard takes.count == 1, let base = Self.plainField(call), try wholeValue(call, of: item, base: base, &scope) else {
+            throw expressions.refuse(takes[takes.count > 1 ? 1 : 0], Self.removalShape)
+        }
+        guard scope.picked[call.id] == nil, let name = Self.takesEnd(call) else { return [] }
+        let target = try place(ExprSyntax(base), &scope)
+        guard case .array(let element) = target.type else { return nil }
+        let at = expressions.span(call)
+        let array = try expressions.read(ExprSyntax(base), &scope, expecting: target.type)
+        do {
+            let index = name == "removeFirst" ? Expr.int(0, at: at)
+                : try Expr.apply(.intSubtract, [try Expr.apply(.arrayCount, [array], at: at), .int(1, at: at)], at: at)
+            let value = try Expr.apply(.arraySubscript, [array, index], at: at)
+            let id = scope.bind("taken", element, at: at)
+            scope.picked[call.id] = .local(id, element, at: at)
+            let shorten = try change(target, name == "removeFirst" ? .arrayRemovingFirst : .arrayRemovingLast, [], call, at)
+            return [.local(id, value, at), shorten]
+        } catch let error as Expr.Malformed {
+            throw expressions.refuse(call, .typeMismatch(error.description))
+        } catch let error as Refusal { throw error } catch { throw expressions.refuse(call, "This call is not in the subset.") }
+    }
+
+    static let removalShape = "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
+        + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first."
+
+    /// Every value-giving removal in `node`, in source order, outside closures and outside the blocks of an `if` or
+    /// `switch`, whose statements are read one by one.
+    private static func removals(in node: Syntax) -> [FunctionCallExprSyntax] {
+        if node.is(ClosureExprSyntax.self) || node.is(CodeBlockSyntax.self) || node.is(CodeBlockItemListSyntax.self) { return [] }
+        var found: [FunctionCallExprSyntax] = []
+        if let call = node.as(FunctionCallExprSyntax.self), takesEnd(call) != nil { found.append(call) }
+        for child in node.children(viewMode: .sourceAccurate) { found += removals(in: child) }
+        return found
+    }
+
+    /// `a` or `self.a` as the receiver of the removal.
+    private static func plainField(_ call: FunctionCallExprSyntax) -> ExprSyntax? {
+        guard let base = call.calledExpression.as(MemberAccessExprSyntax.self)?.base, plainName(base) != nil else { return nil }
+        return base
+    }
+
+    private static func plainName(_ node: ExprSyntax) -> String? {
+        if let reference = node.as(DeclReferenceExprSyntax.self), case .identifier(let name) = reference.baseName.tokenKind { return name }
+        if let access = node.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+            return access.declName.baseName.text
+        }
+        return nil
+    }
+
+    /// Whether the removal is the whole value in one of the accepted shapes.
+    private func wholeValue(
+        _ call: FunctionCallExprSyntax, of item: CodeBlockItemSyntax, base: ExprSyntax, _ scope: inout Scope
+    ) throws(Refusal) -> Bool {
+        let taken = Self.plainName(base)
+        if let declaration = item.item.as(VariableDeclSyntax.self) {
+            return declaration.bindingSpecifier.tokenKind == .keyword(.let) && declaration.bindings.count == 1
+                && declaration.bindings.first?.initializer?.value.id == ExprSyntax(call).id
+        }
+        let expression = item.item.as(ExprSyntax.self)
+        if let infix = expression?.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self),
+           infix.rightOperand.id == ExprSyntax(call).id {
+            var left = infix.leftOperand
+            if let keyed = left.as(SubscriptCallExprSyntax.self) {
+                guard keyed.arguments.count == 1, let key = keyed.arguments.first?.expression, isInert(key, &scope) else { return false }
+                left = keyed.calledExpression
+            }
+            guard let name = Self.plainName(left) else { return false }
+            return name != taken
+        }
+        if let outer = expression?.as(FunctionCallExprSyntax.self), outer.arguments.count == 1, outer.trailingClosure == nil,
+           outer.arguments.first?.expression.id == ExprSyntax(call).id, outer.arguments.first?.label == nil,
+           let access = outer.calledExpression.as(MemberAccessExprSyntax.self), ["append", "insert"].contains(access.declName.baseName.text),
+           let receiver = access.base, let name = Self.plainName(receiver) {
+            return name != taken
+        }
+        return false
+    }
+
+    /// A literal, or a name that is a local or a parameter here: reading it cannot see the removal.
+    private func isInert(_ key: ExprSyntax, _ scope: inout Scope) -> Bool {
+        if key.is(IntegerLiteralExprSyntax.self) || key.is(BooleanLiteralExprSyntax.self) { return true }
+        guard let reference = key.as(DeclReferenceExprSyntax.self), let value = scope.reference(reference.baseName.text, at: expressions.span(key))
+        else { return false }
+        switch value.kind {
+        case .local, .parameter: return true
+        default: return false
+        }
+    }
+
+    private static func takesEnd(_ call: FunctionCallExprSyntax) -> String? {
+        guard call.arguments.isEmpty, call.trailingClosure == nil, let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+              access.base != nil else { return nil }
+        let name = access.declName.baseName.text
+        return ["removeFirst", "removeLast"].contains(name) ? name : nil
+    }
+
     /// The picks of the `#oneOf`s written in `node`, in the order written, outside closures, each read once.
     private func nestedChoices(in node: Syntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         if node.is(ClosureExprSyntax.self) { return [] }
@@ -704,7 +892,15 @@ struct StmtReader {
     private func conditions(
         _ tests: ArraySlice<ConditionElementSyntax>, _ body: CodeBlockItemListSyntax, _ otherwise: [Stmt], _ scope: inout Scope
     ) throws(Refusal) -> [Stmt] {
-        guard let only = tests.first else { return try read(body, &scope) }
+        try conditions(tests, { (inner: inout Scope) throws(Refusal) -> [Stmt] in try read(body, &inner) }, otherwise, &scope)
+    }
+
+    /// The same, with the true arm's statements read by `body` once every condition has bound its names.
+    private func conditions(
+        _ tests: ArraySlice<ConditionElementSyntax>, _ body: (inout Scope) throws(Refusal) -> [Stmt], _ otherwise: [Stmt],
+        _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt] {
+        guard let only = tests.first else { return try body(&scope) }
         let at = expressions.span(only)
         switch only.condition {
         case .expression(let condition):
@@ -759,6 +955,8 @@ struct StmtReader {
         enum Step {
             case property(Int)
             case key(Expr)
+            /// `d[k, default: v]`: the value under `k`, or `v` when `k` is missing.
+            case keyWithDefault(Expr, Expr)
             case index(Expr)
         }
         let id: FieldID
@@ -787,6 +985,9 @@ struct StmtReader {
                 let old = try Expr.apply(.arraySubscript, [whole, index], at: whole.span)
                 let inner = try replace(in: old, path.dropFirst(), new)
                 return try .apply(.arraySetting, [whole, index, inner], at: whole.span)
+            case .keyWithDefault(let key, let fallback):
+                let old = try Expr.apply(.dictValueOrDefault, [whole, key, fallback], at: whole.span)
+                return try .apply(.dictSetting, [whole, key, try replace(in: old, path.dropFirst(), new)], at: whole.span)
             case .key(let key):
                 let inner = try replace(in: try .apply(.dictValue, [whole, key], at: whole.span), path.dropFirst(), new)
                 if case .totalMap = whole.type { return try .apply(.replacingValue, [whole, key, inner], at: whole.span) }
@@ -815,6 +1016,15 @@ struct StmtReader {
         if let unwrap = node.as(ForceUnwrapExprSyntax.self) { keyed = unwrap.expression.as(SubscriptCallExprSyntax.self) }
         if let keyed {
             let outer = try place(keyed.calledExpression, &scope)
+            // `d[k, default: v] += 1` and `d[k, default: []].insert(x)`: Swift stores the changed default when `k` is missing.
+            if keyed.arguments.count == 2, !node.is(ForceUnwrapExprSyntax.self), case .dictionary(let key, let value) = outer.type,
+               let first = keyed.arguments.first, first.label == nil, let second = keyed.arguments.last, second.label?.text == "default" {
+                let read = try expressions.read(first.expression, &scope, expecting: key)
+                guard read.type == key else { throw expressions.refuse(first, "The key is \(key), not \(read.type).") }
+                let fallback = try expressions.read(second.expression, &scope, expecting: value)
+                guard fallback.type == value else { throw expressions.refuse(second, "The default is \(value), not \(fallback.type).") }
+                return Place(id: outer.id, root: outer.root, path: outer.path + [.keyWithDefault(read, fallback)], type: value)
+            }
             guard keyed.arguments.count == 1, let only = keyed.arguments.first, only.label == nil else { throw refusal }
             if case .array(let element) = outer.type, !node.is(ForceUnwrapExprSyntax.self) {
                 let index = try expressions.read(only.expression, &scope, expecting: .int)

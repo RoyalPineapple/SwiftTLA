@@ -148,6 +148,20 @@ struct HelperReader {
         switch first.condition {
         case .expression(let condition): return Match(test: try expressions.read(condition, &scope, expecting: .bool))
         case .matchingPattern(let pattern): return try matches(pattern, &scope)
+        case .optionalBinding(let binding):
+            // `if let x` / `guard let x = optional`: test for a value, then name it in the arm.
+            guard binding.bindingSpecifier.tokenKind == .keyword(.let),
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else {
+                throw expressions.refuse(binding, "Write `let name = optional`.")
+            }
+            let source = binding.initializer?.value ?? ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
+            let optional = try expressions.read(source, &scope)
+            let at = expressions.span(binding)
+            let test = try checked(binding) { () throws(Expr.Malformed) in
+                try .apply(.not, [try .apply(.optionalIsNil, [optional], at: at)], at: at)
+            }
+            let value = try checked(binding) { () throws(Expr.Malformed) in try .apply(.optionalUnwrap, [optional], at: at) }
+            return Match(test: test, bindings: [(name, value)])
         default: throw expressions.refuse(first, "Use a Boolean condition or a case pattern.")
         }
     }

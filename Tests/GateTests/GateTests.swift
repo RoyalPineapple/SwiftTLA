@@ -275,6 +275,172 @@ import Testing
         #expect(exported.tla.contains("clear_defined == ~held = None => held /= None"))
     }
 
+    /// `guard ... else { return }` and `if ... { return }` end the call with nothing changed: the rest is one arm
+    /// of a branch whose other arm changes nothing. The call does not say no, so it is not a `#when`.
+    @Test func earlyReturnLeavesTheRestAsABranch() throws {
+        let source = """
+            @TLAModel struct Shelf {
+                private(set) var stock = 2
+                private(set) var sold = 0
+                private(set) var held: Int?
+
+                @Action mutating func sell() {
+                    guard stock > 0 else { return }
+                    stock -= 1
+                    sold += 1
+                }
+
+                @Action mutating func restock() {
+                    if stock == 2 { return }
+                    stock += 1
+                }
+
+                @Action mutating func release() {
+                    guard let value = held else { return }
+                    sold += value
+                    held = nil
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("sell == IF stock > 0 THEN"), "\(tla)")
+        #expect(tla.contains("restock == IF stock = 2 THEN UNCHANGED"), "\(tla)")
+        #expect(tla.contains("release == IF ~held = None THEN LET value == held IN "), "\(tla)")
+    }
+
+    /// An early exit may change state before its `return`: those writes are the other arm.
+    @Test func earlyExitRunsItsWritesThenLeaves() throws {
+        let source = """
+            @TLAModel struct Shelf {
+                private(set) var stock = 2
+                private(set) var sold = 0
+                private(set) var missed = 0
+
+                @Action mutating func sell() {
+                    guard stock > 0 else { missed += 1; return }
+                    stock -= 1
+                    sold += 1
+                }
+
+                @Action mutating func restock() {
+                    if stock == 2 { missed = 0; return }
+                    stock += 1
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("sell == IF stock > 0 THEN stock' = stock - 1 /\\ sold' = sold + 1 /\\ UNCHANGED missed "
+            + "ELSE missed' = missed + 1 /\\ UNCHANGED <<stock, sold>>"), "\(tla)")
+        #expect(tla.contains("restock == IF stock = 2 THEN missed' = 0 /\\ UNCHANGED <<stock, sold>> "
+            + "ELSE stock' = stock + 1 /\\ UNCHANGED <<sold, missed>>"), "\(tla)")
+    }
+
+    /// In a claim, `guard let` names the value for the rest, as `if let` does.
+    @Test func guardLetInAClaimNamesTheValue() throws {
+        let source = """
+            @TLAModel struct Pick {
+                private(set) var winner: Int?
+
+                @Action mutating func choose(@In(1...2) value: Int) throws {
+                    try #when(winner == nil)
+                    winner = value
+                }
+
+                @Invariant var small: Bool {
+                    guard let winner else { return true }
+                    return winner < 3
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("small == IF ~winner = None THEN LET winner2 == winner IN winner2 < 3 ELSE TRUE"), "\(tla)")
+    }
+
+    /// `x = a.removeFirst()` takes the first value, then shortens the array, as Swift does.
+    @Test func removeFirstGivesTheValueItTook() throws {
+        let source = """
+            @TLAModel struct Queue {
+                private(set) var waiting = [1, 2]
+                private(set) var served: [Int] = []
+                private(set) var last = 0
+
+                @Action mutating func serve() throws {
+                    try #when(!waiting.isEmpty)
+                    served.append(waiting.removeFirst())
+                }
+
+                @Action mutating func undo() throws {
+                    try #when(!served.isEmpty)
+                    last = served.removeLast()
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("LET taken == waiting[0 + 1] IN waiting' = Tail(waiting) /\\ served' = Append(served, taken)"), "\(tla)")
+        #expect(tla.contains("LET taken2 == served[Len(served) - 1 + 1] IN served' = SubSeq(served, 1, Len(served) - 1) /\\ last' = taken2"), "\(tla)")
+    }
+
+    /// A computed property or method on a state enum reads as a helper that takes the value as `self`.
+    @Test func enumComputedPropertyIsAHelper() throws {
+        let source = """
+            @TLAModel struct Turns {
+                enum Mark: Hashable, Sendable {
+                    case x, o
+                    var other: Mark { self == .x ? .o : .x }
+                    func beats(_ rival: Mark) -> Bool { self == .x && rival == .o }
+                }
+                private(set) var turn = Mark.x
+                private(set) var won = false
+
+                @Action mutating func play() throws {
+                    won = turn.beats(turn.other)
+                    turn = turn.other
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("Mark_other(self) == IF self = x THEN o ELSE x"), "\(tla)")
+        #expect(tla.contains("Mark_beats(self, rival) =="), "\(tla)")
+        #expect(tla.contains("turn' = Mark_other(turn)"), "\(tla)")
+    }
+
+    /// An enum member the model never reaches is not read, so code beside the model may use any Swift.
+    @Test func unusedEnumMemberIsNotRead() throws {
+        let source = """
+            @TLAModel struct Picker {
+                enum Style: Hashable, Sendable {
+                    case plain, bold
+                    var other: Style { self == .plain ? .bold : .plain }
+                    func render(_ text: String) -> any CustomStringConvertible { text }
+                }
+                private(set) var style = Style.plain
+
+                @Action mutating func flip() { style = style.other }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("style' = Style_other(style)"), "\(tla)")
+        #expect(!tla.contains("Style_render"), "\(tla)")
+    }
+
+    /// `d[k, default: v] += 1` stores the changed default when `k` is missing, as Swift does.
+    @Test func dictionaryDefaultSubscriptChangesInPlace() throws {
+        let source = """
+            @TLAModel struct Tally {
+                private(set) var counts: [Int: Int] = [:]
+                private(set) var seen: [Int: Set<Int>] = [:]
+
+                @Action mutating func count(@In(1...2) key: Int) throws {
+                    try #when(counts[key, default: 0] < 2)
+                    counts[key, default: 0] += 1
+                    seen[key, default: []].insert(key)
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("counts' = key :> (IF key \\in DOMAIN counts THEN counts[key] ELSE 0) + 1 @@ counts"), "\(tla)")
+    }
+
     /// The negative table: one refused construct per row, with the place the message points at.
     @Test(arguments: [
         ("private(set) var total = 0.5", "This kind of expression is not in the subset.", "0.5"),
@@ -284,6 +450,19 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
         ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`.", "n: Int"),
+        ("private(set) var q = [1, 2]\n    private(set) var y = 0\n    @Action mutating func f() throws { try #when(!q.isEmpty); y = q.count + q.removeFirst() }",
+            "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
+                + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first.",
+            "q.removeFirst()"),
+        ("private(set) var q = [1, 2]\n    private(set) var y = 0\n    var size: Int { q.count }\n"
+            + "    @Action mutating func f() throws { try #when(!q.isEmpty); y = size + q.removeFirst() }",
+            "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
+                + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first.",
+            "q.removeFirst()"),
+        ("private(set) var x = 0\n    private(set) var y = 0\n    @Action mutating func f() { if x > 1 { if x == 3 { return }; y += 10 }; y += 1 }",
+            "This `return` ends the call from inside a nested block, with statements after that block. "
+                + "Write it as `guard condition else { return }` at the top of the body.",
+            "return"),
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",

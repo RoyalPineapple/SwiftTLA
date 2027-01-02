@@ -1390,6 +1390,77 @@ struct ModelReader {
 
         // A computed property can inspect the process's current position. Its signature
         // is already available to the process domain, but its body needs the position field.
+        func readable(_ decl: DeclSyntax) -> Bool {
+            if let variable = decl.as(VariableDeclSyntax.self) {
+                return variable.bindings.first?.typeAnnotation.map { (try? types.read($0.type)) != nil } ?? false
+            }
+            guard let function = decl.as(FunctionDeclSyntax.self), let result = function.signature.returnClause?.type,
+                  (try? types.read(result)) != nil else { return false }
+            return function.signature.parameterClause.parameters.allSatisfy { (try? types.read($0.type)) != nil }
+        }
+        // Only the enum members this model reaches, directly or through another such member: an unused one is
+        // never read, so code beside the models (a demo's runner, say) is not held to the subset.
+        func helperName(_ decl: DeclSyntax) -> String? {
+            decl.as(FunctionDeclSyntax.self)?.name.text
+                ?? decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        }
+        let enumHelpers = enums.flatMap { $0.memberBlock.members.map(\.decl).filter { EnumReader.isHelper($0) } }
+        let helperIDs = Set(enumHelpers.map(\.id))
+        func names(in node: Syntax) -> Set<String> {
+            var found: Set<String> = []
+            var stack = [node]
+            while let next = stack.popLast() {
+                if helperIDs.contains(next.id), next.id != node.id { continue }
+                if let token = next.as(TokenSyntax.self), case .identifier(let text) = token.tokenKind { found.insert(text) }
+                stack.append(contentsOf: next.children(viewMode: .sourceAccurate))
+            }
+            return found
+        }
+        var reached = names(in: Syntax(declaration))
+        var usedHelpers: Set<SyntaxIdentifier> = []
+        var grew = true
+        while grew {
+            grew = false
+            for decl in enumHelpers where !usedHelpers.contains(decl.id) {
+                guard let name = helperName(decl), reached.contains(name) else { continue }
+                usedHelpers.insert(decl.id)
+                reached.formUnion(names(in: Syntax(decl)))
+                grew = true
+            }
+        }
+        // An enum's computed properties and methods: helpers that take the enum value first, as `self`.
+        for enumeration in enums where enumeration.memberBlock.members.contains(where: { usedHelpers.contains($0.decl.id) }) {
+            do throws(Refusal) {
+                // An enum the subset can't hold, or a member whose types it can't read, is left out: a model that
+                // calls it is refused at the call.
+                let named = TypeSyntax(IdentifierTypeSyntax(name: .identifier(enumeration.name.text)))
+                guard let own = try? types.read(named), case .enumeration = own else { continue }
+                for member in enumeration.memberBlock.members where usedHelpers.contains(member.decl.id) && readable(member.decl) {
+                    let name = enumeration.name.text + "."
+                    if let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
+                       let property = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                       case .getter(let body)? = binding.accessorBlock?.accessors, let annotation = binding.typeAnnotation {
+                        signatures[helpers.count] = [("self", own)]
+                        try declare(name + property, nil, [("self", own)], try types.read(annotation.type), body, variable, variable.attributes)
+                    } else if let function = member.decl.as(FunctionDeclSyntax.self), let body = function.body,
+                              let result = function.signature.returnClause?.type {
+                        var parameters: [(name: String, type: ModelType)] = [("self", own)]
+                        var labels: [String?] = []
+                        for parameter in function.signature.parameterClause.parameters {
+                            labels.append(parameter.firstName.text == "_" ? nil : parameter.firstName.text)
+                            parameters.append(((parameter.secondName ?? parameter.firstName).text, try types.read(parameter.type)))
+                        }
+                        signatures[helpers.count] = parameters
+                        try declare(name + function.name.text, labels, parameters, try types.read(result), body.statements,
+                                    function.name, function.attributes)
+                    }
+                    if pending.last?.tla == nil, let last = pending.indices.last {
+                        pending[last].tla = DeclarationNames.tlaDeclarationStem(scope.helpers[pending[last].index].name
+                            .split(separator: ".").joined(separator: "_"))
+                    }
+                }
+            } catch { refusals.append(error) }
+        }
         var checked = pending.map { ($0.index, $0.node) }
         for (index, body, node, tla) in pending {
             do throws(Refusal) {

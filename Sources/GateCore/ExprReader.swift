@@ -59,8 +59,14 @@ struct ExprReader {
 
     /// The surrounding type gives context to nil, empty collections and enum cases.
     func read(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType? = nil) throws(Refusal) -> Expr {
+        // A value the statement took before it ran, such as the result of `a.removeFirst()`.
         let at = span(node)
-        let value = try bare(node, &scope, expecting: expecting)
+        let value: Expr
+        if let taken = scope.picked[node.id], !node.is(MacroExpansionExprSyntax.self) {
+            value = taken
+        } else {
+            value = try bare(node, &scope, expecting: expecting)
+        }
         if value.type.hasMixedRecordDomain {
             guard readsInitialChoices, value.isLiteralAlternative else {
                 throw refuse(node, "Use `OneOf` records with matching keys only as literal alternatives of `#anyOf`.")
@@ -90,6 +96,7 @@ struct ExprReader {
                 return try malformed(node) { () throws(Expr.Malformed) in try .conditional(condition, positive, negative, at: at) }
             }
         }
+        if let call = node.as(FunctionCallExprSyntax.self), let method = try enumMethodCall(call, &scope) { return method }
         if let call = node.as(FunctionCallExprSyntax.self) {
             // A contextual enum case such as `.second(.first(...))` cannot be
             // a library, helper or method call. Read its payload directly.
@@ -671,6 +678,12 @@ struct ExprReader {
             if let counted = try countedValues(valuesNode, closure, &scope, whole: access) { return counted }
         }
         var value = try read(base, &scope)
+        if case .enumeration(let family) = value.type,
+           let index = scope.helpers.firstIndex(where: {
+               $0.name == "\(family.name).\(name)" && $0.labels == nil && $0.types == [value.type]
+           }) {
+            return .call(HelperID(index), [value], result: scope.helpers[index].result, at: span(access))
+        }
         if name == "rawValue", case .enumeration(let family) = value.type {
             let at = span(access)
             let literals = family.cases.compactMap { item -> Expr? in
@@ -800,6 +813,32 @@ struct ExprReader {
 
     /// Resolve a helper first by argument labels, then by the types of its arguments.
     /// A failed candidate's closure bindings must not enter the selected call's scope.
+    /// `value.method(args)` where `value` is an enum with that method: the helper takes the value first, as `self`.
+    func enumMethodCall(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
+        guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base, call.trailingClosure == nil,
+              !["self", "Self"].contains(base.trimmedDescription),
+              base.as(DeclReferenceExprSyntax.self).map({ scope.reference($0.baseName.text, at: span($0)) != nil }) ?? true
+        else { return nil }
+        // Only a name some enum declares as a method: reading the receiver for any other call could count as a
+        // use of the target's declarations.
+        let suffix = "." + access.declName.baseName.text
+        guard scope.helpers.contains(where: { $0.name.hasSuffix(suffix) && $0.labels != nil }) else { return nil }
+        var trial = scope
+        guard let value = try? read(base, &trial), case .enumeration(let family) = value.type else { return nil }
+        let labels = call.arguments.map { $0.label?.text }
+        let candidates = scope.functions("\(family.name).\(access.declName.baseName.text)")
+            .filter { $0.1.labels == labels && $0.1.types.first == value.type && $0.1.types.count == labels.count + 1 }
+        guard candidates.count == 1, let (id, helper) = candidates.first else { return nil }
+        scope = trial
+        var arguments = [value]
+        for (argument, type) in zip(call.arguments, helper.types.dropFirst()) {
+            let read = try read(argument.expression, &scope, expecting: type)
+            guard read.type == type else { throw refuse(argument, "`\(access.declName.baseName.text)` takes \(type) here, not \(read.type).") }
+            arguments.append(read)
+        }
+        return .call(id, arguments, result: helper.result, at: span(call))
+    }
+
     private func helperCall(_ name: String, _ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr {
         let functions = scope.functions(name, membersOnly: call.calledExpression.is(MemberAccessExprSyntax.self))
         if scope.library == nil || name.contains("."), let template = scope.specializations.templates[name],
