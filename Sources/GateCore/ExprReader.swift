@@ -47,9 +47,9 @@ struct ExprReader {
     /// The surrounding type gives context to nil, empty collections and enum cases.
     func read(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType? = nil) throws(Refusal) -> Expr {
         // A value the statement took before it ran, such as the result of `a.removeFirst()`.
-        if let taken = scope.picked[node.id], !node.is(MacroExpansionExprSyntax.self) { return taken }
         let at = span(node)
-        let value = try bare(node, &scope, expecting: expecting)
+        let taken = node.is(MacroExpansionExprSyntax.self) ? nil : scope.picked[node.id]
+        let value = try taken ?? bare(node, &scope, expecting: expecting)
         if value.type.hasMixedRecordDomain {
             guard readsInitialChoices, value.isLiteralAlternative else {
                 throw refuse(node, "Use `OneOf` records with matching keys only as literal alternatives of `#anyOf`.")
