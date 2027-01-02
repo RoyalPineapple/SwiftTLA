@@ -308,6 +308,16 @@ package struct ChoiceEnumeration {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ChoiceEnumeration._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = ChoiceEnumeration._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.offered]?.formalName, as: ([Int]).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.first]?.formalName, as: ([Int]).self)
+            guard let `offered` = _read0, let `first` = _read1 else {
+                return nil
+            }
+            return Self(`offered`: `offered`, `first`: `first`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

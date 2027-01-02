@@ -412,6 +412,17 @@ package struct StronglyConnectedComponents {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try StronglyConnectedComponents._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = StronglyConnectedComponents._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.count]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.offsets]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.targets]?.formalName, as: ([Int]).self)
+            guard let `count` = _read0, let `offsets` = _read1, let `targets` = _read2 else {
+                return nil
+            }
+            return Self(`count`: `count`, `offsets`: `offsets`, `targets`: `targets`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

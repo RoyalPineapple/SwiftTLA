@@ -230,6 +230,28 @@ package struct ExactExplorationVerdict {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ExactExplorationVerdict._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = ExactExplorationVerdict._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.projected]?.formalName, as: (Bool).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.fingerprints]?.formalName, as: (Bool).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.exhaustiveStarts]?.formalName, as: (Bool).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.configuredStarts]?.formalName, as: (Bool).self)
+            let _read4 = SwiftTLA._restoredSetting(projection, _formal[\Self.startsMatch]?.formalName, as: (Bool).self)
+            let _read5 = SwiftTLA._restoredSetting(projection, _formal[\Self.exhausted]?.formalName, as: (Bool).self)
+            let _read6 = SwiftTLA._restoredSetting(projection, _formal[\Self.excluded]?.formalName, as: (Bool).self)
+            let _read7 = SwiftTLA._restoredSetting(projection, _formal[\Self.traversalDependent]?.formalName, as: (Bool).self)
+            let _read8 = SwiftTLA._restoredSetting(projection, _formal[\Self.traversalAvailable]?.formalName, as: (Bool).self)
+            let _read9 = SwiftTLA._restoredSetting(projection, _formal[\Self.missingProperties]?.formalName, as: (Bool).self)
+            let _read10 = SwiftTLA._restoredSetting(projection, _formal[\Self.unknownProperties]?.formalName, as: (Bool).self)
+            let _read11 = SwiftTLA._restoredSetting(projection, _formal[\Self.needsDeadlock]?.formalName, as: (Bool).self)
+            let _read12 = SwiftTLA._restoredSetting(projection, _formal[\Self.deadlockSelected]?.formalName, as: (Bool).self)
+            let _read13 = SwiftTLA._restoredSetting(projection, _formal[\Self.deadlockDefinite]?.formalName, as: (Bool).self)
+            guard let `projected` = _read0, let `fingerprints` = _read1, let `exhaustiveStarts` = _read2, let `configuredStarts` = _read3, let `startsMatch` = _read4, let `exhausted` = _read5, let `excluded` = _read6, let `traversalDependent` = _read7, let `traversalAvailable` = _read8, let `missingProperties` = _read9, let `unknownProperties` = _read10, let `needsDeadlock` = _read11, let `deadlockSelected` = _read12, let `deadlockDefinite` = _read13 else {
+                return nil
+            }
+            return Self(`projected`: `projected`, `fingerprints`: `fingerprints`, `exhaustiveStarts`: `exhaustiveStarts`, `configuredStarts`: `configuredStarts`, `startsMatch`: `startsMatch`, `exhausted`: `exhausted`, `excluded`: `excluded`, `traversalDependent`: `traversalDependent`, `traversalAvailable`: `traversalAvailable`, `missingProperties`: `missingProperties`, `unknownProperties`: `unknownProperties`, `needsDeadlock`: `needsDeadlock`, `deadlockSelected`: `deadlockSelected`, `deadlockDefinite`: `deadlockDefinite`)
+        }
     }
 
     package enum Action: Hashable, Sendable {

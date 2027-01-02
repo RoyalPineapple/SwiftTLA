@@ -277,6 +277,20 @@ package struct InsideRun {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try InsideRun._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = InsideRun._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.count]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.offsets]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.targets]?.formalName, as: ([Int]).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.keeping]?.formalName, as: ([Bool]).self)
+            let _read4 = SwiftTLA._restoredSetting(projection, _formal[\Self.limit]?.formalName, as: (Int).self)
+            let _read5 = SwiftTLA._restoredSetting(projection, _formal[\Self.leavesScope]?.formalName, as: (Bool).self)
+            guard let `count` = _read0, let `offsets` = _read1, let `targets` = _read2, let `keeping` = _read3, let `limit` = _read4, let `leavesScope` = _read5 else {
+                return nil
+            }
+            return Self(`count`: `count`, `offsets`: `offsets`, `targets`: `targets`, `keeping`: `keeping`, `limit`: `limit`, `leavesScope`: `leavesScope`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

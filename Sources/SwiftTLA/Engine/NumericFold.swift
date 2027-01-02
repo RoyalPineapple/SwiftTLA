@@ -211,6 +211,17 @@ package struct NumericFold {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try NumericFold._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = NumericFold._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.operands]?.formalName, as: ([Int]).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.minimum]?.formalName, as: (Int).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.maximum]?.formalName, as: (Int).self)
+            guard let `operands` = _read0, let `minimum` = _read1, let `maximum` = _read2 else {
+                return nil
+            }
+            return Self(`operands`: `operands`, `minimum`: `minimum`, `maximum`: `maximum`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

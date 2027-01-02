@@ -103,6 +103,13 @@ public macro check<Model: AssumptionModel>(_ model: Model.Type, configuration: M
 @discardableResult
 public func _checkReport(_ report: CheckReport) -> CheckReport { report }
 
+/// The configuration a `#check` passes, built here in the test's process and written as its formal values for the
+/// check's process (`_ConfigurationWire`).
+@_documentation(visibility: internal)
+public func _configurationWire<Configuration: GeneratedModelConfiguration>(_ make: () throws -> Configuration) -> String {
+    _ConfigurationWire.encode(make)
+}
+
 #if os(macOS) || os(Linux)
 /// Runs the check in a child process, records one issue when it finds something and returns the report. `#check`
 /// writes the call.
@@ -147,7 +154,7 @@ public func _checkModel<Owner>(
     var report: CheckReport
     switch checked.exitStatus {
     case .exitCode(CheckChildExit.reported.rawValue):
-        guard let written = ReportOutput.report(in: checked.standardOutputContent) else {
+        guard let written = ReportOutput.report(in: checked.standardOutputContent), written.model == model else {
             Issue.record(Comment(rawValue: "The check of \(model) ended, but the child wrote no report it could read.\n"
                 + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
             throw CheckReportUnavailable(model: model)

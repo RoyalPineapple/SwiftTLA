@@ -363,6 +363,19 @@ package struct FiniteDomainOperations {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try FiniteDomainOperations._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = FiniteDomainOperations._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.dimensions]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.radix]?.formalName, as: (Int).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.bound]?.formalName, as: (Int).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.requested]?.formalName, as: (Int).self)
+            let _read4 = SwiftTLA._restoredSetting(projection, _formal[\Self.sample]?.formalName, as: (Bool).self)
+            guard let `dimensions` = _read0, let `radix` = _read1, let `bound` = _read2, let `requested` = _read3, let `sample` = _read4 else {
+                return nil
+            }
+            return Self(`dimensions`: `dimensions`, `radix`: `radix`, `bound`: `bound`, `requested`: `requested`, `sample`: `sample`)
+        }
     }
 
     package enum Action: Hashable, Sendable {

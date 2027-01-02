@@ -186,6 +186,18 @@ package struct LinkedPartition {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try LinkedPartition._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = LinkedPartition._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.observations]?.formalName, as: ([Int]).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.offsets]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.labels]?.formalName, as: ([Int]).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.targets]?.formalName, as: ([Int]).self)
+            guard let `observations` = _read0, let `offsets` = _read1, let `labels` = _read2, let `targets` = _read3 else {
+                return nil
+            }
+            return Self(`observations`: `observations`, `offsets`: `offsets`, `labels`: `labels`, `targets`: `targets`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

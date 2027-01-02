@@ -534,6 +534,26 @@ package struct AdmissionPolicy {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try AdmissionPolicy._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = AdmissionPolicy._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.usesView]?.formalName, as: (Bool).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.actionPermitted]?.formalName, as: (Bool).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.stateAdmitted]?.formalName, as: (Bool).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.knownIdentity]?.formalName, as: (Bool).self)
+            let _read4 = SwiftTLA._restoredSetting(projection, _formal[\Self.redirected]?.formalName, as: (Bool).self)
+            let _read5 = SwiftTLA._restoredSetting(projection, _formal[\Self.failed]?.formalName, as: (Bool).self)
+            let _read6 = SwiftTLA._restoredSetting(projection, _formal[\Self.reached]?.formalName, as: (Bool).self)
+            let _read7 = SwiftTLA._restoredSetting(projection, _formal[\Self.stopOnViolation]?.formalName, as: (Bool).self)
+            let _read8 = SwiftTLA._restoredSetting(projection, _formal[\Self.stopOnReachability]?.formalName, as: (Bool).self)
+            let _read9 = SwiftTLA._restoredSetting(projection, _formal[\Self.generated]?.formalName, as: (Bool).self)
+            let _read10 = SwiftTLA._restoredSetting(projection, _formal[\Self.word64]?.formalName, as: (Bool).self)
+            let _read11 = SwiftTLA._restoredSetting(projection, _formal[\Self.requestedExact]?.formalName, as: (Bool).self)
+            guard let `usesView` = _read0, let `actionPermitted` = _read1, let `stateAdmitted` = _read2, let `knownIdentity` = _read3, let `redirected` = _read4, let `failed` = _read5, let `reached` = _read6, let `stopOnViolation` = _read7, let `stopOnReachability` = _read8, let `generated` = _read9, let `word64` = _read10, let `requestedExact` = _read11 else {
+                return nil
+            }
+            return Self(`usesView`: `usesView`, `actionPermitted`: `actionPermitted`, `stateAdmitted`: `stateAdmitted`, `knownIdentity`: `knownIdentity`, `redirected`: `redirected`, `failed`: `failed`, `reached`: `reached`, `stopOnViolation`: `stopOnViolation`, `stopOnReachability`: `stopOnReachability`, `generated`: `generated`, `word64`: `word64`, `requestedExact`: `requestedExact`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

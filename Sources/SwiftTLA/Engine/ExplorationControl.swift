@@ -338,6 +338,15 @@ struct ExplorationControl {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ExplorationControl._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = ExplorationControl._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.budget]?.formalName, as: (Int).self)
+            guard let `budget` = _read0 else {
+                return nil
+            }
+            return Self(`budget`: `budget`)
+        }
     }
 
     enum Action: Hashable, Sendable {

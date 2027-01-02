@@ -1039,6 +1039,12 @@ package struct LiveExecution {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([SwiftTLA._systemParameter("stepLimit", self.`stepLimit`)])
         }
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard let _read0 = SwiftTLA._restoredSetting(projection, "stepLimit", as: (Int).self) else {
+                return nil
+            }
+            return try SwiftTLA._restoredConfiguration(Self(`stepLimit`: _read0))
+        }
     }
 
     private mutating func _swiftTLATakeOutputs_scheduler(
@@ -1778,7 +1784,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("9ce601a5535dd9b3b1c0c424846832c5477866ff61c6742d70bb9dec38a08757", _build, [Scheduler.self])
+        return ("f391ecf1f1e8471ec5a7dd22e27087d37a3e007212742ad52eb14bbae4d30406", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

@@ -137,6 +137,18 @@ package struct GlobalFreezePolicy {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try GlobalFreezePolicy._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = GlobalFreezePolicy._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.firstHits]?.formalName, as: ([Int]).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.successorLevel]?.formalName, as: (Int).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.changed]?.formalName, as: ([Bool]).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.containsGoal]?.formalName, as: ([Bool]).self)
+            guard let `firstHits` = _read0, let `successorLevel` = _read1, let `changed` = _read2, let `containsGoal` = _read3 else {
+                return nil
+            }
+            return Self(`firstHits`: `firstHits`, `successorLevel`: `successorLevel`, `changed`: `changed`, `containsGoal`: `containsGoal`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

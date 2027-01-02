@@ -1911,6 +1911,36 @@ struct Explore {
                     SwiftTLA._systemParameter("stopOnReachability", self.`stopOnReachability`),
                     SwiftTLA._systemParameter("retainGraph", self.`retainGraph`)])
         }
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard let _read0 = SwiftTLA._restoredSetting(projection, "budget", as: (Int).self) else {
+                return nil
+            }
+            guard let _read1 = SwiftTLA._restoredSetting(projection, "goals", as: (Int).self) else {
+                return nil
+            }
+            guard let _read2 = SwiftTLA._restoredSetting(projection, "invariants", as: (Int).self) else {
+                return nil
+            }
+            guard let _read3 = SwiftTLA._restoredSetting(projection, "usesView", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read4 = SwiftTLA._restoredSetting(projection, "frozenFields", as: (Int).self) else {
+                return nil
+            }
+            guard let _read5 = SwiftTLA._restoredSetting(projection, "shorterStops", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read6 = SwiftTLA._restoredSetting(projection, "stopOnViolation", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read7 = SwiftTLA._restoredSetting(projection, "stopOnReachability", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read8 = SwiftTLA._restoredSetting(projection, "retainGraph", as: (Bool).self) else {
+                return nil
+            }
+            return try SwiftTLA._restoredConfiguration(Self(`budget`: _read0, `goals`: _read1, `invariants`: _read2, `usesView`: _read3, `frozenFields`: _read4, `shorterStops`: _read5, `stopOnViolation`: _read6, `stopOnReachability`: _read7, `retainGraph`: _read8))
+        }
     }
 
     private mutating func _swiftTLATakeOutputs_exploration(
@@ -2878,7 +2908,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("8b09a2fb89353cc8c56f5cf60b3158c8c4645112951e3ca47789d55fc6a6c32c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("905d4ca53ad277c982e1e45f8f9f2c2102c002f902e3682cf557d3232fb4fe4a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     @_documentation(visibility: internal)

@@ -2791,6 +2791,39 @@ struct Checker {
                     SwiftTLA._systemParameter("retainGraph", self.`retainGraph`),
                     SwiftTLA._systemParameter("temporalClaims", self.`temporalClaims`)])
         }
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard let _read0 = SwiftTLA._restoredSetting(projection, "budget", as: (Int).self) else {
+                return nil
+            }
+            guard let _read1 = SwiftTLA._restoredSetting(projection, "goals", as: (Int).self) else {
+                return nil
+            }
+            guard let _read2 = SwiftTLA._restoredSetting(projection, "invariants", as: (Int).self) else {
+                return nil
+            }
+            guard let _read3 = SwiftTLA._restoredSetting(projection, "usesView", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read4 = SwiftTLA._restoredSetting(projection, "frozenFields", as: (Int).self) else {
+                return nil
+            }
+            guard let _read5 = SwiftTLA._restoredSetting(projection, "shorterStops", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read6 = SwiftTLA._restoredSetting(projection, "stopOnViolation", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read7 = SwiftTLA._restoredSetting(projection, "stopOnReachability", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read8 = SwiftTLA._restoredSetting(projection, "retainGraph", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read9 = SwiftTLA._restoredSetting(projection, "temporalClaims", as: (Int).self) else {
+                return nil
+            }
+            return try SwiftTLA._restoredConfiguration(Self(`budget`: _read0, `goals`: _read1, `invariants`: _read2, `usesView`: _read3, `frozenFields`: _read4, `shorterStops`: _read5, `stopOnViolation`: _read6, `stopOnReachability`: _read7, `retainGraph`: _read8, `temporalClaims`: _read9))
+        }
     }
 
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
@@ -4247,7 +4280,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("6ae7b82e5c7cbdeefa0c27a4a35ac2e3f9c2583754970268407153b2a4ec0143", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
+        return ("002d60d1cf8c804ac4a91f815af3ddeaadde8ea7d6600cde4357c58f763b7ff5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalJudge.self])
     }
 
     @_documentation(visibility: internal)

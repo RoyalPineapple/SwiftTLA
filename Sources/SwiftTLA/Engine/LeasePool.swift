@@ -323,6 +323,17 @@ public struct LeasePool {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try LeasePool._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = LeasePool._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.endpoint]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.tickets]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.callers]?.formalName, as: ([Caller]).self)
+            guard let `endpoint` = _read0, let `tickets` = _read1, let `callers` = _read2 else {
+                return nil
+            }
+            return Self(`endpoint`: `endpoint`, `tickets`: `tickets`, `callers`: `callers`)
+        }
     }
 
     public enum Action: Hashable, Sendable {

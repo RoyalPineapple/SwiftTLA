@@ -294,10 +294,11 @@ enum ReportOutput {
         return begin + "\n" + json + "\n" + end + "\n"
     }
 
-    /// Nil when the child wrote no report, or one this version cannot read.
+    /// Nil when the child wrote no report, more than one, or one this version cannot read. The child writes one
+    /// report; a second means something other than the checker wrote to its output, and neither can be trusted.
     static func report(in standardOutput: [UInt8]) -> CheckReport? {
         let text = String(decoding: standardOutput, as: UTF8.self)
-        guard let start = text.firstRange(of: begin + "\n"),
+        guard text.ranges(of: begin).count == 1, let start = text.firstRange(of: begin + "\n"),
               let stop = text[start.upperBound...].firstRange(of: "\n" + end) else { return nil }
         return try? JSONDecoder().decode(CheckReport.self, from: Data(text[start.upperBound..<stop.lowerBound].utf8))
     }

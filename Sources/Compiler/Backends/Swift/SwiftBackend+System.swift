@@ -270,14 +270,31 @@ extension SwiftBackend {
         return (claims + handlers).joined(separator: "\n")
     }
 
+    /// `memberSettings` names, for each field that holds a member's configuration, that member's settings in the order
+    /// its initializer takes them, each with its type.
     private static func configurationSource(
         _ fields: [WiredSystemSyntax.System.ConfigurationField],
-        formal: [(name: String, path: [String])], nested: [String] = [], empty: Set<String> = []
+        formal: [(name: String, path: [String])], nested: [String] = [], empty: Set<String> = [],
+        memberSettings: [String: [(name: String, type: String)]] = [:]
     ) -> String {
         func name(_ key: String) -> String { "`" + key + "`" }
         let inputs = fields.map { "\(name($0.name)): \($0.type)" + (empty.contains($0.name) ? " = .init()" : "") }
         let parameters = formal.map { field in
             "SwiftTLA._systemParameter(\(String(reflecting: field.name)), self." + field.path.map(name).joined(separator: ".") + ")"
+        }
+        // Each setting read back from its formal value, then the fields built from them as `init` takes them.
+        let formalName = Dictionary(formal.map { ($0.path, $0.name) }, uniquingKeysWith: { first, _ in first })
+        var reads: [String] = []
+        func read(_ path: [String], as type: String) -> String {
+            let local = "_read\(reads.count)"
+            let spelled = formalName[path].map { String(reflecting: $0) } ?? "nil"
+            reads.append("guard let \(local) = SwiftTLA._restoredSetting(projection, \(spelled), as: (\(type)).self) else { return nil }")
+            return local
+        }
+        let restoredArguments = fields.map { field -> String in
+            guard let settings = memberSettings[field.name] else { return "\(name(field.name)): \(read([field.name], as: field.type))" }
+            let inner = settings.map { "\($0.name): \(read([field.name, $0.name], as: $0.type))" }
+            return "\(name(field.name)): .init(\(inner.joined(separator: ", ")))"
         }
         return """
             /// The model's own configuration: its `let` fields without a value, from which it builds its members.
@@ -291,6 +308,10 @@ extension SwiftBackend {
                 public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { [:] }
                 public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
                     try SwiftTLA._nativeFormalProjection([\(parameters.joined(separator: ",\n"))])
+                }
+                public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+                    \(reads.joined(separator: "\n"))
+                    return try SwiftTLA._restoredConfiguration(Self(\(restoredArguments.joined(separator: ", "))))
                 }
             }
 
@@ -320,6 +341,7 @@ extension SwiftBackend {
         var empty: Set<String> = []
         var paths: Set<[String]> = []
         var projection: [String] = []
+        var memberSettings: [String: [(name: String, type: String)]] = [:]
         let members = authored.memberBlock.members.enumerated()
         for (index, item) in members where header.memberRoles[index] == nil {
             guard let property = Gate.StoredProperty(item), property.setting else { continue }
@@ -356,6 +378,7 @@ extension SwiftBackend {
                     """)
             }
             if child.settings.isEmpty { empty.insert(role) }
+            memberSettings[role] = try child.settings.map { (name: $0.name, type: try binding.boundType($0.type)) }
             fields.append(.init(name: role, type: type))
             let inputs = child.settings.map { setting in
                 paths.insert([role, setting.name])
@@ -374,7 +397,7 @@ extension SwiftBackend {
         if formal.isEmpty {
             return ("public typealias Configuration = SwiftTLA.EmptyModelConfiguration", "")
         }
-        let source = configurationSource(fields, formal: formal, nested: groups, empty: empty)
+        let source = configurationSource(fields, formal: formal, nested: groups, empty: empty, memberSettings: memberSettings)
         let refinement = refinementSource(type: binding.machineScope + ".Configuration", projection: projection.joined(separator: ", "))
         return (source, refinement)
     }

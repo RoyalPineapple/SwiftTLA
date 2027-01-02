@@ -642,6 +642,16 @@ struct SimulationControl {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try SimulationControl._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = SimulationControl._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.traceCount]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.maximumDepth]?.formalName, as: (Int).self)
+            guard let `traceCount` = _read0, let `maximumDepth` = _read1 else {
+                return nil
+            }
+            return Self(`traceCount`: `traceCount`, `maximumDepth`: `maximumDepth`)
+        }
     }
 
     enum Action: Hashable, Sendable {

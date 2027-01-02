@@ -1188,6 +1188,18 @@ struct ArrivalReview {
                     SwiftTLA._systemParameter("stopOnViolation", self.`stopOnViolation`),
                     SwiftTLA._systemParameter("stopOnReachability", self.`stopOnReachability`)])
         }
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard let _read0 = SwiftTLA._restoredSetting(projection, "usesView", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read1 = SwiftTLA._restoredSetting(projection, "stopOnViolation", as: (Bool).self) else {
+                return nil
+            }
+            guard let _read2 = SwiftTLA._restoredSetting(projection, "stopOnReachability", as: (Bool).self) else {
+                return nil
+            }
+            return try SwiftTLA._restoredConfiguration(Self(`usesView`: _read0, `stopOnViolation`: _read1, `stopOnReachability`: _read2))
+        }
     }
 
     // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
@@ -1928,7 +1940,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("76e5897e2dd3a4e1dcf2554151db670fa996b00de238bd826f6a30a320e3e2dd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("f5ddf4e16a2df912367df75f15aecc8e1f0a759ef791b96dbddd6cf02dbed065", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

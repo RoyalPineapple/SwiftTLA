@@ -300,6 +300,17 @@ package struct CandidateIndex {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try CandidateIndex._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = CandidateIndex._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.hashes]?.formalName, as: ([Int]).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.identities]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.linearLimit]?.formalName, as: (Int).self)
+            guard let `hashes` = _read0, let `identities` = _read1, let `linearLimit` = _read2 else {
+                return nil
+            }
+            return Self(`hashes`: `hashes`, `identities`: `identities`, `linearLimit`: `linearLimit`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
