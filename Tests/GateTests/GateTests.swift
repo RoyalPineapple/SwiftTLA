@@ -308,6 +308,33 @@ import Testing
         #expect(tla.contains("release == IF ~held = None THEN LET value == held IN "), "\(tla)")
     }
 
+    /// An early exit may change state before its `return`: those writes are the other arm.
+    @Test func earlyExitRunsItsWritesThenLeaves() throws {
+        let source = """
+            @TLAModel struct Shelf {
+                private(set) var stock = 2
+                private(set) var sold = 0
+                private(set) var missed = 0
+
+                @Action mutating func sell() {
+                    guard stock > 0 else { missed += 1; return }
+                    stock -= 1
+                    sold += 1
+                }
+
+                @Action mutating func restock() {
+                    if stock == 2 { missed = 0; return }
+                    stock += 1
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("sell == IF stock > 0 THEN stock' = stock - 1 /\\ sold' = sold + 1 /\\ UNCHANGED missed "
+            + "ELSE missed' = missed + 1 /\\ UNCHANGED <<stock, sold>>"), "\(tla)")
+        #expect(tla.contains("restock == IF stock = 2 THEN missed' = 0 /\\ UNCHANGED <<stock, sold>> "
+            + "ELSE stock' = stock + 1 /\\ UNCHANGED <<sold, missed>>"), "\(tla)")
+    }
+
     /// In a claim, `guard let` names the value for the rest, as `if let` does.
     @Test func guardLetInAClaimNamesTheValue() throws {
         let source = """
@@ -424,7 +451,13 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
         ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`.", "n: Int"),
         ("private(set) var q = [1, 2]\n    private(set) var y = 0\n    @Action mutating func f() throws { try #when(!q.isEmpty); y = q.count + q.removeFirst() }",
-            "This statement reads `q` before `removeFirst()` changes it. Read that value into a `let` on the line before.",
+            "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
+                + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first.",
+            "q.removeFirst()"),
+        ("private(set) var q = [1, 2]\n    private(set) var y = 0\n    var size: Int { q.count }\n"
+            + "    @Action mutating func f() throws { try #when(!q.isEmpty); y = size + q.removeFirst() }",
+            "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
+                + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first.",
             "q.removeFirst()"),
         ("private(set) var x = 0\n    private(set) var y = 0\n    @Action mutating func f() { if x > 1 { if x == 3 { return }; y += 10 }; y += 1 }",
             "This `return` ends the call from inside a nested block, with statements after that block. "

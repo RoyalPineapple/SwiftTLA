@@ -91,9 +91,17 @@ struct StmtReader {
         return nil
     }
 
+    /// A block that ends in a bare `return`, with no other `return` before it: `{ return }` or `{ y = 9; return }`.
     private static func onlyReturns(_ statements: CodeBlockItemListSyntax) -> Bool {
-        guard statements.count == 1, let returned = statements.first?.item.as(ReturnStmtSyntax.self) else { return false }
-        return returned.expression == nil
+        guard let returned = statements.last?.item.as(ReturnStmtSyntax.self), returned.expression == nil else { return false }
+        return statements.dropLast().allSatisfy { nestedReturn(in: Syntax($0)) == nil }
+    }
+
+    /// The statements of an early exit before its `return`.
+    private func exitArm(_ statements: CodeBlockItemListSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        try scope.block { (inner: inout Scope) throws(Refusal) in
+            try self.statements(statements.dropLast(), &inner, step: false).followed(by: [])
+        }
     }
 
     private func earlyExit(
@@ -104,8 +112,9 @@ struct StmtReader {
             try statements(rest, &inner, step: step).followed(by: [])
         }
         if let check = item.item.as(GuardStmtSyntax.self) {
+            let exit = try exitArm(check.body.statements, &scope)
             return try scope.block { (inner: inout Scope) throws(Refusal) in
-                try conditions(Array(check.conditions)[...], remaining, [], &inner)
+                try conditions(Array(check.conditions)[...], remaining, exit, &inner)
             }
         }
         // `if condition { return }`: the rest runs when the condition is false.
@@ -117,8 +126,9 @@ struct StmtReader {
         let at = expressions.span(item)
         let read = try expressions.read(condition, &scope, expecting: .bool)
         guard read.type == .bool else { throw expressions.refuse(condition, "A condition must give a Bool.") }
+        let exit = try exitArm(test.body.statements, &scope)
         let then = try scope.block { (inner: inout Scope) throws(Refusal) in try remaining(&inner) }
-        return [.branch(read, then: [], else: then, at)]
+        return [.branch(read, then: exit, else: then, at)]
     }
 
     /// `step` is set for the top of an action's body: every refusal there comes before the first write
@@ -721,6 +731,12 @@ struct StmtReader {
     /// The value-giving `a.removeFirst()` and `a.removeLast()` calls inside a statement, outside closures and parts
     /// that run only on some paths. Each reads the end it takes into a local, then shortens the array. The
     /// statement then reads that local where the call was. On an empty array both the read and Swift trap.
+    /// `a.removeFirst()` and `a.removeLast()` used for their value. Swift reads a statement left to right, and the
+    /// removal changes `a` in the middle of it. Until an ordered reading exists, a removal is accepted only where
+    /// nothing else in the statement can read state: the whole value of `let x = ...`, of `x = ...` on a plain
+    /// property (or one under a key that is a local, a parameter or a literal), or the one argument of
+    /// `b.append(...)` or `b.insert(...)` on another plain property. It reads the end it takes into a local, then
+    /// shortens the array; on an empty array both the read and Swift trap.
     private func takenValues(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
         let root: Syntax
         if let expression = item.item.as(ExprSyntax.self) {
@@ -730,68 +746,16 @@ struct StmtReader {
         } else if let declaration = item.item.as(VariableDeclSyntax.self), let value = declaration.bindings.first?.initializer?.value {
             root = Syntax(value)
         } else { return nil }
-        if Self.decidesWhatRuns(root) { return nil }
-        return try nestedTakes(in: root, &scope)
-    }
-
-    private static func rootName(_ base: ExprSyntax) -> String? {
-        var node = base
-        while true {
-            if let reference = node.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
-            if let access = node.as(MemberAccessExprSyntax.self), let inner = access.base {
-                if inner.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) { return access.declName.baseName.text }
-                node = inner
-            } else if let keyed = node.as(SubscriptCallExprSyntax.self) {
-                node = keyed.calledExpression
-            } else if let unwrap = node.as(ForceUnwrapExprSyntax.self) {
-                node = unwrap.expression
-            } else { return nil }
+        let takes = Self.removals(in: root)
+        guard let call = takes.first else { return nil }
+        guard takes.count == 1, let base = Self.plainField(call), try wholeValue(call, of: item, base: base, &scope) else {
+            throw expressions.refuse(takes[takes.count > 1 ? 1 : 0], Self.removalShape)
         }
-    }
-
-    /// Whether `name` is read in `statement` before `call` starts, other than as the receiver of an earlier removal.
-    private static func readsBefore(_ call: FunctionCallExprSyntax, name: String, in statement: Syntax) -> Bool {
-        statement.tokens(viewMode: .sourceAccurate).contains { token in
-            guard token.position < call.position, token.text == name, case .identifier = token.tokenKind else { return false }
-            var parent = token.parent
-            while let current = parent, current.position >= statement.position {
-                if let earlier = current.as(FunctionCallExprSyntax.self), takesEnd(earlier) != nil { return false }
-                if current.id == statement.id { break }
-                parent = current.parent
-            }
-            return true
-        }
-    }
-
-    private func item(of call: FunctionCallExprSyntax) -> Syntax {
-        var node = Syntax(call)
-        while let parent = node.parent, !parent.is(CodeBlockItemSyntax.self) { node = parent }
-        return node
-    }
-
-    private static func takesEnd(_ call: FunctionCallExprSyntax) -> String? {
-        guard call.arguments.isEmpty, call.trailingClosure == nil, let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-              access.base != nil else { return nil }
-        let name = access.declName.baseName.text
-        return ["removeFirst", "removeLast"].contains(name) ? name : nil
-    }
-
-    private func nestedTakes(in node: Syntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
-        if node.is(ClosureExprSyntax.self) { return [] }
-        var result: [Stmt] = []
-        for child in node.children(viewMode: .sourceAccurate) { result += try nestedTakes(in: child, &scope) }
-        guard let call = node.as(FunctionCallExprSyntax.self), scope.picked[call.id] == nil, let name = Self.takesEnd(call),
-              let base = call.calledExpression.as(MemberAccessExprSyntax.self)?.base else { return result }
-        let target = try place(base, &scope)
-        guard case .array(let element) = target.type else { return result }
+        guard scope.picked[call.id] == nil, let name = Self.takesEnd(call) else { return [] }
+        let target = try place(ExprSyntax(base), &scope)
+        guard case .array(let element) = target.type else { return nil }
         let at = expressions.span(call)
-        // Swift reads left to right: a read of the same property written before the removal sees it unshortened,
-        // but the removal is taken before the statement. Refuse that rather than read it after.
-        if let root = Self.rootName(base), Self.readsBefore(call, name: root, in: Syntax(item(of: call))) {
-            throw expressions.refuse(call, "This statement reads `\(root)` before `\(name)()` changes it. Read that value "
-                + "into a `let` on the line before.")
-        }
-        let array = try expressions.read(base, &scope, expecting: target.type)
+        let array = try expressions.read(ExprSyntax(base), &scope, expecting: target.type)
         do {
             let index = name == "removeFirst" ? Expr.int(0, at: at)
                 : try Expr.apply(.intSubtract, [try Expr.apply(.arrayCount, [array], at: at), .int(1, at: at)], at: at)
@@ -799,10 +763,84 @@ struct StmtReader {
             let id = scope.bind("taken", element, at: at)
             scope.picked[call.id] = .local(id, element, at: at)
             let shorten = try change(target, name == "removeFirst" ? .arrayRemovingFirst : .arrayRemovingLast, [], call, at)
-            return result + [.local(id, value, at), shorten]
+            return [.local(id, value, at), shorten]
         } catch let error as Expr.Malformed {
             throw expressions.refuse(call, .typeMismatch(error.description))
         } catch let error as Refusal { throw error } catch { throw expressions.refuse(call, "This call is not in the subset.") }
+    }
+
+    static let removalShape = "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
+        + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first."
+
+    /// Every value-giving removal in `node`, in source order, outside closures and outside the blocks of an `if` or
+    /// `switch`, whose statements are read one by one.
+    private static func removals(in node: Syntax) -> [FunctionCallExprSyntax] {
+        if node.is(ClosureExprSyntax.self) || node.is(CodeBlockSyntax.self) || node.is(CodeBlockItemListSyntax.self) { return [] }
+        var found: [FunctionCallExprSyntax] = []
+        if let call = node.as(FunctionCallExprSyntax.self), takesEnd(call) != nil { found.append(call) }
+        for child in node.children(viewMode: .sourceAccurate) { found += removals(in: child) }
+        return found
+    }
+
+    /// `a` or `self.a` as the receiver of the removal.
+    private static func plainField(_ call: FunctionCallExprSyntax) -> ExprSyntax? {
+        guard let base = call.calledExpression.as(MemberAccessExprSyntax.self)?.base, plainName(base) != nil else { return nil }
+        return base
+    }
+
+    private static func plainName(_ node: ExprSyntax) -> String? {
+        if let reference = node.as(DeclReferenceExprSyntax.self), case .identifier(let name) = reference.baseName.tokenKind { return name }
+        if let access = node.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+            return access.declName.baseName.text
+        }
+        return nil
+    }
+
+    /// Whether the removal is the whole value in one of the accepted shapes.
+    private func wholeValue(
+        _ call: FunctionCallExprSyntax, of item: CodeBlockItemSyntax, base: ExprSyntax, _ scope: inout Scope
+    ) throws(Refusal) -> Bool {
+        let taken = Self.plainName(base)
+        if let declaration = item.item.as(VariableDeclSyntax.self) {
+            return declaration.bindingSpecifier.tokenKind == .keyword(.let) && declaration.bindings.count == 1
+                && declaration.bindings.first?.initializer?.value.id == ExprSyntax(call).id
+        }
+        let expression = item.item.as(ExprSyntax.self)
+        if let infix = expression?.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self),
+           infix.rightOperand.id == ExprSyntax(call).id {
+            var left = infix.leftOperand
+            if let keyed = left.as(SubscriptCallExprSyntax.self) {
+                guard keyed.arguments.count == 1, let key = keyed.arguments.first?.expression, isInert(key, &scope) else { return false }
+                left = keyed.calledExpression
+            }
+            guard let name = Self.plainName(left) else { return false }
+            return name != taken
+        }
+        if let outer = expression?.as(FunctionCallExprSyntax.self), outer.arguments.count == 1, outer.trailingClosure == nil,
+           outer.arguments.first?.expression.id == ExprSyntax(call).id, outer.arguments.first?.label == nil,
+           let access = outer.calledExpression.as(MemberAccessExprSyntax.self), ["append", "insert"].contains(access.declName.baseName.text),
+           let receiver = access.base, let name = Self.plainName(receiver) {
+            return name != taken
+        }
+        return false
+    }
+
+    /// A literal, or a name that is a local or a parameter here: reading it cannot see the removal.
+    private func isInert(_ key: ExprSyntax, _ scope: inout Scope) -> Bool {
+        if key.is(IntegerLiteralExprSyntax.self) || key.is(BooleanLiteralExprSyntax.self) { return true }
+        guard let reference = key.as(DeclReferenceExprSyntax.self), let value = scope.reference(reference.baseName.text, at: expressions.span(key))
+        else { return false }
+        switch value.kind {
+        case .local, .parameter: return true
+        default: return false
+        }
+    }
+
+    private static func takesEnd(_ call: FunctionCallExprSyntax) -> String? {
+        guard call.arguments.isEmpty, call.trailingClosure == nil, let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+              access.base != nil else { return nil }
+        let name = access.declName.baseName.text
+        return ["removeFirst", "removeLast"].contains(name) ? name : nil
     }
 
     /// The picks of the `#oneOf`s written in `node`, in the order written, outside closures, each read once.
