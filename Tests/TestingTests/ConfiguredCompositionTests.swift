@@ -102,6 +102,11 @@ struct ConfiguredCompositionTests {
             #expect(exported["service"] != nil && exported["factor"] == nil)
             #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
             for (name, value) in fields where name.hasPrefix("process_") {
+                // The process's waiting flag is exported under its own name.
+                if let flag = exported[name] {
+                    #expect(flag == value)
+                    continue
+                }
                 // A kept local is its saved value, or `None` before the process saves one.
                 let key = String(name.dropFirst("process_".count))
                 #expect(exported[key] == value)
