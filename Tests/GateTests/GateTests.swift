@@ -275,6 +275,60 @@ import Testing
         #expect(exported.tla.contains("clear_defined == ~held = None => held /= None"))
     }
 
+    /// `guard ... else { return }` and `if ... { return }` end the call with nothing changed: the rest is one arm
+    /// of a branch whose other arm changes nothing. The call does not say no, so it is not a `#when`.
+    @Test func earlyReturnLeavesTheRestAsABranch() throws {
+        let source = """
+            @TLAModel struct Shelf {
+                private(set) var stock = 2
+                private(set) var sold = 0
+                private(set) var held: Int?
+
+                @Action mutating func sell() {
+                    guard stock > 0 else { return }
+                    stock -= 1
+                    sold += 1
+                }
+
+                @Action mutating func restock() {
+                    if stock == 2 { return }
+                    stock += 1
+                }
+
+                @Action mutating func release() {
+                    guard let value = held else { return }
+                    sold += value
+                    held = nil
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("sell == IF stock > 0 THEN"), "\(tla)")
+        #expect(tla.contains("restock == IF stock = 2 THEN UNCHANGED"), "\(tla)")
+        #expect(tla.contains("release == IF ~held = None THEN LET value == held IN "), "\(tla)")
+    }
+
+    /// In a claim, `guard let` names the value for the rest, as `if let` does.
+    @Test func guardLetInAClaimNamesTheValue() throws {
+        let source = """
+            @TLAModel struct Pick {
+                private(set) var winner: Int?
+
+                @Action mutating func choose(@In(1...2) value: Int) throws {
+                    try #when(winner == nil)
+                    winner = value
+                }
+
+                @Invariant var small: Bool {
+                    guard let winner else { return true }
+                    return winner < 3
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("small == IF ~winner = None THEN LET winner2 == winner IN winner2 < 3 ELSE TRUE"), "\(tla)")
+    }
+
     /// The negative table: one refused construct per row, with the place the message points at.
     @Test(arguments: [
         ("private(set) var total = 0.5", "This kind of expression is not in the subset.", "0.5"),

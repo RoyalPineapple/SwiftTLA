@@ -38,9 +38,15 @@ struct StmtReader {
     where Items.Element == CodeBlockItemSyntax {
         var block = Block()
         var progress = Progress(helpers: helpers)
-        for item in items {
+        let items = Array(items)
+        for (offset, item) in items.enumerated() {
             var reply: ReplyDispatch?
-            let read = try statement(item, &scope, reply: &reply)
+            let read: [Stmt]
+            if let exit = try earlyExit(item, then: items[(offset + 1)...], &scope, step: step) {
+                read = exit
+            } else {
+                read = try statement(item, &scope, reply: &reply)
+            }
             if step, let late = Self.lateWhen(read, &progress, choices: false) {
                 if scope.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
                 let at = expressions.span(item)
@@ -55,9 +61,50 @@ struct StmtReader {
             } else {
                 block.prefix += read
             }
+            if Self.exitsEarly(item) { break }
         }
         block.assigned = progress.assigned
         return block
+    }
+
+    /// `guard condition else { return }` and `if condition { return }` in a body that gives no value.
+    /// Swift runs the rest only when the guard holds, so the rest is the arm of a branch whose other
+    /// arm changes nothing. It is not a refusal: the call returns normally, as the app sees it.
+    static func exitsEarly(_ item: CodeBlockItemSyntax) -> Bool {
+        if let check = item.item.as(GuardStmtSyntax.self) { return onlyReturns(check.body.statements) }
+        let expression = item.item.as(ExpressionStmtSyntax.self)?.expression ?? item.item.as(ExprSyntax.self)
+        if let test = expression?.as(IfExprSyntax.self), test.elseBody == nil { return onlyReturns(test.body.statements) }
+        return false
+    }
+
+    private static func onlyReturns(_ statements: CodeBlockItemListSyntax) -> Bool {
+        guard statements.count == 1, let returned = statements.first?.item.as(ReturnStmtSyntax.self) else { return false }
+        return returned.expression == nil
+    }
+
+    private func earlyExit(
+        _ item: CodeBlockItemSyntax, then rest: ArraySlice<CodeBlockItemSyntax>, _ scope: inout Scope, step: Bool
+    ) throws(Refusal) -> [Stmt]? {
+        guard Self.exitsEarly(item) else { return nil }
+        let remaining = { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+            try statements(rest, &inner, step: step).followed(by: [])
+        }
+        if let check = item.item.as(GuardStmtSyntax.self) {
+            return try scope.block { (inner: inout Scope) throws(Refusal) in
+                try conditions(Array(check.conditions)[...], remaining, [], &inner)
+            }
+        }
+        // `if condition { return }`: the rest runs when the condition is false.
+        let expression = item.item.as(ExpressionStmtSyntax.self)?.expression ?? item.item.as(ExprSyntax.self)
+        guard let test = expression?.as(IfExprSyntax.self), test.conditions.count == 1,
+              case .expression(let condition) = test.conditions.first!.condition else {
+            throw expressions.refuse(item, "Write an early exit as `guard condition else { return }`.")
+        }
+        let at = expressions.span(item)
+        let read = try expressions.read(condition, &scope, expecting: .bool)
+        guard read.type == .bool else { throw expressions.refuse(condition, "A condition must give a Bool.") }
+        let then = try scope.block { (inner: inout Scope) throws(Refusal) in try remaining(&inner) }
+        return [.branch(read, then: [], else: then, at)]
     }
 
     /// `step` is set for the top of an action's body: every refusal there comes before the first write
@@ -711,7 +758,15 @@ struct StmtReader {
     private func conditions(
         _ tests: ArraySlice<ConditionElementSyntax>, _ body: CodeBlockItemListSyntax, _ otherwise: [Stmt], _ scope: inout Scope
     ) throws(Refusal) -> [Stmt] {
-        guard let only = tests.first else { return try read(body, &scope) }
+        try conditions(tests, { (inner: inout Scope) throws(Refusal) -> [Stmt] in try read(body, &inner) }, otherwise, &scope)
+    }
+
+    /// The same, with the true arm's statements read by `body` once every condition has bound its names.
+    private func conditions(
+        _ tests: ArraySlice<ConditionElementSyntax>, _ body: (inout Scope) throws(Refusal) -> [Stmt], _ otherwise: [Stmt],
+        _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt] {
+        guard let only = tests.first else { return try body(&scope) }
         let at = expressions.span(only)
         switch only.condition {
         case .expression(let condition):
