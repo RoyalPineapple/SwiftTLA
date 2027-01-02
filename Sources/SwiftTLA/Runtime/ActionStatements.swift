@@ -367,3 +367,21 @@ public func _anyMember<Elements: Collection>(
     script.label(next: label)
     return try _oneOf(elements, choices: script)
 }
+
+/// `first` on a stored field of a model whose fields the gate has not typed: a `Set` picks, as `_anyMember` does.
+@_documentation(visibility: internal)
+@inlinable
+public func _firstOfField<Element: Sendable>(
+    _ elements: Set<Element>, _ label: String, choices: ChoiceScript?
+) throws(Refusal) -> Element? {
+    try _anyMember(elements, label, choices: choices)
+}
+
+/// `first` on a stored field that is not a `Set`: its own first element.
+@_documentation(visibility: internal)
+@inlinable
+public func _firstOfField<Elements: Collection>(
+    _ elements: Elements, _: String, choices _: ChoiceScript?
+) throws(Refusal) -> Elements.Element? {
+    elements.first
+}
