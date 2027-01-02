@@ -68,15 +68,20 @@ enum CheckReportText {
         }
         if let reason = report.swapsUnavailable { sections.append(lines("Searched without swaps", [reason])) }
         if let actions = report.untranslatedActions, !actions.isEmpty {
-            sections.append(lines("Untranslated Swift", [
+            var untranslated = [
                 "Ran as compiled Swift, not translated to TLA+: " + list(actions),
                 "The purity scan checked that they reach only Swift whose source it walked or that is on its approved list",
                 "TLC does not check what these actions write: it trusts the results this check recorded. It checks the "
                     + "search, the claims and the guards"
-            ] + (report.untranslatedRuns.map {
-                ["Order sampled, not proven: \($0) runs with fresh hash seeds, and each state's actions again on "
-                    + "\(untranslatedRedos) copies with rebuilt Sets and Dictionaries, gave the same results"]
-            } ?? [])))
+            ]
+            if let reason = report.untranslatedTableIncomplete {
+                untranslated.append("The results table TLC reads is incomplete: " + reason)
+            }
+            if let runs = report.untranslatedRuns {
+                untranslated.append("Order sampled, not proven: \(runs) runs with fresh hash seeds, and each state's actions "
+                    + "again on \(untranslatedRedos) copies with rebuilt Sets and Dictionaries, gave the same results")
+            }
+            sections.append(lines("Untranslated Swift", untranslated))
         }
         if case .crashed(let crash) = report.outcome {
             var crashLines = ["While running: " + (crash.during ?? "not known: no complete site from the check")]

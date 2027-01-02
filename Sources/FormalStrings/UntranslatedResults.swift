@@ -17,14 +17,16 @@ public enum UntranslatedResults {
     ///
     /// The rows are a set, and the table a function built from it once: a chain of `@@` as long as a big table
     /// overflows TLC's stack.
-    public static func text(of module: String, rows: [String]) -> String {
+    /// `incomplete` says why the table lacks rows: TLC stops at each one it lacks.
+    public static func text(of module: String, rows: [String], incomplete: String? = nil) -> String {
         let set = rows.isEmpty ? "{}" : "{\n        " + rows.joined(separator: ",\n        ") + "\n    }"
+        let note = incomplete.map { "\\* INCOMPLETE: " + $0 + "\n" } ?? ""
         return """
         ---- MODULE \(Self.module(of: module)) ----
         EXTENDS Integers, Sequences, FiniteSets, TLC
         \\* What #check saw each untranslated action do: by the action, the state before it and its arguments, the
         \\* states it gave. Written by #check; an empty table means no check has run yet.
-        SwiftResultRows ==
+        \(note)SwiftResultRows ==
             \(set)
         \(Self.operator) == [entry \\in {row[1] : row \\in SwiftResultRows} |->
             UNION {row[2] : row \\in {other \\in SwiftResultRows : other[1] = entry}}]

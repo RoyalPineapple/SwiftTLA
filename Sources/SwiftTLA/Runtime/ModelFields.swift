@@ -22,7 +22,8 @@ public struct GeneratedModelFieldIdentity: Hashable, Sendable {
 public protocol GeneratedModelFields: Sendable {
     static var fieldIdentities: [PartialKeyPath<Self>: GeneratedModelFieldIdentity] { get }
     @_documentation(visibility: internal)
-    mutating func _swiftTLARebuildStorage(scale: Int)
+    /// Rebuilds the model's Sets and Dictionaries in new storage. False when some of them could not be rebuilt.
+    mutating func _swiftTLARebuildStorage(scale: Int) -> Bool
 }
 
 /// Supplies the typed configuration's values to a separate formal compiler client.
@@ -53,7 +54,7 @@ extension GeneratedModelFields {
     /// `#check` can run an action again where those collections list their elements in another order. Other models
     /// keep their storage.
     @_documentation(visibility: internal)
-    public mutating func _swiftTLARebuildStorage(scale: Int) {}
+    public mutating func _swiftTLARebuildStorage(scale: Int) -> Bool { true }
 }
 
 /// `value` with every Set and Dictionary in it, through arrays, optionals and other sets and dictionaries, copied into
@@ -65,6 +66,36 @@ public func _rebuiltStorage<Value>(_ value: Value, scale: Int) -> Value {
         return value
     }
     return rebuilt
+}
+
+/// Rebuilds a setting, a `let` the model keeps for the whole run, in a copy of the model. False when its place in
+/// the model is not known.
+@_documentation(visibility: internal)
+public func _rebuildSetting<Root, Value>(_ root: inout Root, _ path: KeyPath<Root, Value>, scale: Int) -> Bool {
+    guard let offset = MemoryLayout<Root>.offset(of: path) else { return false }
+    let rebuilt = _rebuiltStorage(root[keyPath: path], scale: scale)
+    withUnsafeMutableBytes(of: &root) { bytes in
+        guard let base = bytes.baseAddress else { return }
+        base.advanced(by: offset).assumingMemoryBound(to: Value.self).pointee = rebuilt
+    }
+    return true
+}
+
+/// Whether a value holds a Set or a Dictionary that `_rebuiltStorage` leaves in its old storage: inside a struct,
+/// an enum's payload or a tuple, which it cannot take apart.
+@_documentation(visibility: internal)
+public func _holdsUnrebuiltOrder(_ value: Any) -> Bool { unrebuiltOrder(value, rebuilt: true) }
+
+private func unrebuiltOrder(_ value: Any, rebuilt: Bool) -> Bool {
+    let mirror = Mirror(reflecting: value)
+    let rebuilds = value is any _StorageRebuilding
+    if !rebuilt, mirror.displayStyle == .set || mirror.displayStyle == .dictionary { return true }
+    return mirror.children.contains { child in
+        // A Dictionary's children are its key and value pairs, which it rebuilds one by one.
+        let pair = rebuilds && Mirror(reflecting: child.value).displayStyle == .tuple
+        return pair ? Mirror(reflecting: child.value).children.contains { unrebuiltOrder($0.value, rebuilt: true) }
+            : unrebuiltOrder(child.value, rebuilt: rebuilds)
+    }
 }
 
 protocol _StorageRebuilding {
@@ -89,6 +120,10 @@ extension Dictionary: _StorageRebuilding {
 
 extension Array: _StorageRebuilding {
     func _rebuilt(scale: Int) -> Self { map { _rebuiltStorage($0, scale: scale) } }
+}
+
+extension TotalMap: _StorageRebuilding {
+    func _rebuilt(scale: Int) -> Self { TotalMap(storage: _rebuiltStorage(storage, scale: scale)) }
 }
 
 extension Optional: _StorageRebuilding {

@@ -209,15 +209,17 @@ extension AssumptionModel {
 }
 
 /// The product result for a configured module with no state machine.
-/// Hears every event of the search a report runs. `finished` says whether that search went through every state the
-/// model itself reaches: it ran to the end, and kept each state as the model's own rather than as one of a family.
+/// Hears every event of the search a report runs. `began` says whether that search keeps each state as the model's own
+/// rather than as one of a family (a swap, a VIEW or a linked projection); `finished`, whether it ran to the end. A
+/// search that stops at its limit never finishes.
 package struct SearchWatch<Machine: StateMachine> {
-    package let began: () -> Void
+    package let began: (_ concrete: Bool) -> Void
     package let observe: (MachineValidationObservation<Machine>) throws -> Void
-    package let finished: (_ everyState: Bool) -> Void
+    package let finished: (_ exhausted: Bool) -> Void
 
-    package init(began: @escaping () -> Void, observe: @escaping (MachineValidationObservation<Machine>) throws -> Void,
-                 finished: @escaping (_ everyState: Bool) -> Void) {
+    package init(began: @escaping (_ concrete: Bool) -> Void,
+                 observe: @escaping (MachineValidationObservation<Machine>) throws -> Void,
+                 finished: @escaping (_ exhausted: Bool) -> Void) {
         self.began = began
         self.observe = observe
         self.finished = finished
@@ -400,12 +402,12 @@ extension ModelValidationScenario {
             let concrete = group == nil && !usesView && plan?.needsProjection != true
             let search = run
             run = { checking, stopOnViolation, stopOnReachability, fairness, retaining, observe in
-                watch.began()
+                watch.began(concrete)
                 let result = try search(checking, stopOnViolation, stopOnReachability, fairness, retaining) { event in
                     try watch.observe(event)
                     try observe(event)
                 }
-                watch.finished(concrete && result.summary.completion == .exhausted)
+                watch.finished(result.summary.completion == .exhausted)
                 return result
             }
         }

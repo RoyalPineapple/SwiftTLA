@@ -220,6 +220,8 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public internal(set) var untranslatedActions: [String]?
     /// How many separate runs, each with a fresh hash seed, gave the same results for those actions.
     public internal(set) var untranslatedRuns: Int?
+    /// Why the table of those actions' results lacks rows, when the search did not go through every state.
+    public internal(set) var untranslatedTableIncomplete: String?
     /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the
     /// check crashed.
     public let depth: Int?

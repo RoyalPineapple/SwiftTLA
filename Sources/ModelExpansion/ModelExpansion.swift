@@ -200,9 +200,20 @@ extension ModelExpansion {
             // Untranslated Swift may lean on a Set's order. `#check` runs it again on state rebuilt in new storage.
             if let checked = checked?.model, checked.actions.contains(where: { if case .untranslated? = $0.body.last { true } else { false } }) {
                 let visibility = model.modifiers.contains { ["public", "open"].contains($0.name.text) } ? "public " : ""
-                let stored = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting && !$0.isMember }
-                let rebuild = stored.map { "self.\($0.identifier.text) = SwiftTLA._rebuiltStorage(self.\($0.identifier.text), scale: scale)" }
-                lexical.append("\(raw: visibility)mutating func _swiftTLARebuildStorage(scale: Int) { \(raw: rebuild.joined(separator: "\n")) }")
+                let stored = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.isMember }
+                let rebuild = stored.map { field in
+                    let name = field.identifier.text
+                    let write = field.setting ? "SwiftTLA._rebuildSetting(&self, \\Self.\(name), scale: scale)"
+                        : "{ self.\(name) = SwiftTLA._rebuiltStorage(self.\(name), scale: scale); return true }()"
+                    return "rebuilt = \(write) && !SwiftTLA._holdsUnrebuiltOrder(self.\(name)) && rebuilt"
+                }
+                lexical.append("""
+                    \(raw: visibility)mutating func _swiftTLARebuildStorage(scale: Int) -> Bool {
+                        var rebuilt = true
+                        \(raw: rebuild.joined(separator: "\n"))
+                        return rebuilt
+                    }
+                    """)
             }
             if checked != nil {
                 // The turn order the model's last run left. Every run starts from it (`_TurnMemory`); it is not state.
