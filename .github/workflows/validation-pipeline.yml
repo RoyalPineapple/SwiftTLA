@@ -166,8 +166,9 @@ jobs:
           PROFILE_NATIVE: ${{ inputs.profile_native && 'true' || 'false' }}
         run: |
           native=$(.build/release/tlc-validate native list)
-          # A case is checked against its original when it has a folder of TLC wrappers.
-          original=$(find Examples/Verification/AgainstOriginal -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | jq -Rsc 'split("\n") | map(select(. != ""))')
+          # A case is checked against its original when it has a folder of TLC wrappers, unless the folder holds a
+          # WAITING.md that says what it waits for.
+          original=$(find Examples/Verification/AgainstOriginal -mindepth 1 -maxdepth 1 -type d '!' -exec test -e '{}/WAITING.md' ';' -printf '%f\n' | sort | jq -Rsc 'split("\n") | map(select(. != ""))')
           if [ -n "$BATCH_CASES" ]; then
             test -z "$FOCUSED_CASE"
             test "$PROFILE_NATIVE" != true
