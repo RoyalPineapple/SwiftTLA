@@ -169,9 +169,11 @@ Other client checks include the following.
   chapter's tests, one job per chapter.
 - `portable-clients`: every test of the demo models (`Demo/Models`), and the external Swift 6
   client under both isolation defaults, on Ubuntu.
-- `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
+- `apple-platform-examples` (shown as "macOS apps"): the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
   tests that need Apple's frameworks, and runs the whole `GeneratedMachineDocumentation` package, SwiftUI
-  views included, through `xcodebuild`. It runs on ready pull requests and pushes to main.
+  views included, through `xcodebuild`. It runs on ready pull requests and pushes to main. The required
+  `apple-platform-examples` check comes from `apple-platform-examples-status`, which also reports when the
+  macOS job is skipped for a draft, prose-only or supplement run.
 
 Each test leg fails if its filter selects no tests. The suites build the valid
 and invalid external-consumer targets that the tests exercise. The ordinary job then
@@ -335,7 +337,7 @@ formal export. `scripts/local-tlc-compare.sh` compares native Swift with TLC on
 SwiftTLA's generated TLA+ and CFG. A comparison with the published upstream
 module needs an upstream TLC run.
 
-`ci.yml` also runs `apple-platform-examples` as a separate job, and `build`, which compiles the products only so a compile error
+`ci.yml` also runs the macOS apps (`apple-platform-examples`) as a separate job, and `build`, which compiles the products only so a compile error
 shows early.
 
 No Swift test reads prose. `scripts/check-documentation.py` checks that each Swift

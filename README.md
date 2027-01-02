@@ -2,6 +2,8 @@
 
 **SwiftTLA brings the Temporal Logic of Actions to Swift.** Describe what your app can do and what must stay true, in ordinary Swift. We check our answers against TLA+, the industry standard.
 
+> **Pre-alpha.** SwiftTLA changes often and in big ways. Until 1.0 there is no backward compatibility: any commit can rename, change or remove what your models and tests use, with no deprecation period.
+
 Write a struct in a [defined subset of Swift](Documentation/ModelAuthoring.md#language-design-rules), give it actions, and say what must always be true and what must eventually happen. The checker explores the same Swift values and calls the same compiled methods as your app. Check a model in a Swift Testing test with one line, `let report = try await #check(Model.self)`. A check covers every state within the sizes you choose, such as how many buyers or messages. When a rule breaks, the test shows the sequence of actions that led there.
 
 The [`SwiftTLAGate` build plugin](Documentation/GettingStarted.md#try-it-in-swift) also writes each model as a TLA+ specification, so TLC, the standard TLA+ model checker, can check it independently.
