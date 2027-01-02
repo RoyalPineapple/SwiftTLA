@@ -372,16 +372,16 @@ public func _anyMember<Elements: Collection>(
 @_documentation(visibility: internal)
 @inlinable
 public func _firstOfField<Element: Sendable>(
-    _ elements: Set<Element>, _ label: String, choices: ChoiceScript?
+    _ elements: Set<Element>, _: KeyPath<Set<Element>, Element?>, _ label: String, choices: ChoiceScript?
 ) throws(Refusal) -> Element? {
     try _anyMember(elements, label, choices: choices)
 }
 
-/// `first` on a stored field that is not a `Set`: its own first element.
+/// `first` on a stored field that is not a `Set`: whatever its own `first` is.
 @_documentation(visibility: internal)
 @inlinable
-public func _firstOfField<Elements: Collection>(
-    _ elements: Elements, _: String, choices _: ChoiceScript?
-) throws(Refusal) -> Elements.Element? {
-    elements.first
+public func _firstOfField<Value, First>(
+    _ value: Value, _ first: KeyPath<Value, First>, _: String, choices _: ChoiceScript?
+) throws(Refusal) -> First {
+    value[keyPath: first]
 }

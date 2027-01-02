@@ -286,9 +286,10 @@ package enum AttemptMethods {
             }
             picks = true
             let label = StringLiteralExprSyntax(content: "\(base.trimmedDescription).first")
-            // Without the gate's answer, Swift's overloads decide: a `Set` picks, any other collection gives its `first`.
-            let function = plan.roles.unordered == nil ? "_firstOfField" : "_anyMember"
-            let pick: ExprSyntax = "(try SwiftTLA.\(raw: function)(self.\(raw: name), \(label), choices: _swiftTLAChoices))"
+            // Without the gate's answer, Swift's overloads decide: a `Set` picks, any other type gives its own `first`.
+            let pick: ExprSyntax = plan.roles.unordered == nil
+                ? "(try SwiftTLA._firstOfField(self.\(raw: name), \\.first, \(label), choices: _swiftTLAChoices))"
+                : "(try SwiftTLA._anyMember(self.\(raw: name), \(label), choices: _swiftTLAChoices))"
             return pick.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
         }
 
