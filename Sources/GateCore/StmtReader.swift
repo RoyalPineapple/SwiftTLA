@@ -42,6 +42,12 @@ struct StmtReader {
         for (offset, item) in items.enumerated() {
             var reply: ReplyDispatch?
             let read: [Stmt]
+            // A `return` inside an `if` or `switch` ends the whole call, so what follows that statement must not run
+            // on its path. Only the top-level forms below say so; refuse the rest rather than run what follows.
+            if offset + 1 < items.count, !Self.exitsEarly(item), let nested = Self.nestedReturn(in: Syntax(item)) {
+                throw expressions.refuse(nested, "This `return` ends the call from inside a nested block, with statements after "
+                    + "that block. Write it as `guard condition else { return }` at the top of the body.")
+            }
             if let exit = try earlyExit(item, then: items[(offset + 1)...], &scope, step: step) {
                 read = exit
             } else {
@@ -75,6 +81,14 @@ struct StmtReader {
         let expression = item.item.as(ExpressionStmtSyntax.self)?.expression ?? item.item.as(ExprSyntax.self)
         if let test = expression?.as(IfExprSyntax.self), test.elseBody == nil { return onlyReturns(test.body.statements) }
         return false
+    }
+
+    /// A bare `return` anywhere inside `node`, outside closures and nested functions.
+    static func nestedReturn(in node: Syntax) -> ReturnStmtSyntax? {
+        if node.is(ClosureExprSyntax.self) || node.is(FunctionDeclSyntax.self) { return nil }
+        if let returned = node.as(ReturnStmtSyntax.self), returned.expression == nil { return returned }
+        for child in node.children(viewMode: .sourceAccurate) { if let found = nestedReturn(in: child) { return found } }
+        return nil
     }
 
     private static func onlyReturns(_ statements: CodeBlockItemListSyntax) -> Bool {
@@ -720,6 +734,41 @@ struct StmtReader {
         return try nestedTakes(in: root, &scope)
     }
 
+    private static func rootName(_ base: ExprSyntax) -> String? {
+        var node = base
+        while true {
+            if let reference = node.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+            if let access = node.as(MemberAccessExprSyntax.self), let inner = access.base {
+                if inner.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) { return access.declName.baseName.text }
+                node = inner
+            } else if let keyed = node.as(SubscriptCallExprSyntax.self) {
+                node = keyed.calledExpression
+            } else if let unwrap = node.as(ForceUnwrapExprSyntax.self) {
+                node = unwrap.expression
+            } else { return nil }
+        }
+    }
+
+    /// Whether `name` is read in `statement` before `call` starts, other than as the receiver of an earlier removal.
+    private static func readsBefore(_ call: FunctionCallExprSyntax, name: String, in statement: Syntax) -> Bool {
+        statement.tokens(viewMode: .sourceAccurate).contains { token in
+            guard token.position < call.position, token.text == name, case .identifier = token.tokenKind else { return false }
+            var parent = token.parent
+            while let current = parent, current.position >= statement.position {
+                if let earlier = current.as(FunctionCallExprSyntax.self), takesEnd(earlier) != nil { return false }
+                if current.id == statement.id { break }
+                parent = current.parent
+            }
+            return true
+        }
+    }
+
+    private func item(of call: FunctionCallExprSyntax) -> Syntax {
+        var node = Syntax(call)
+        while let parent = node.parent, !parent.is(CodeBlockItemSyntax.self) { node = parent }
+        return node
+    }
+
     private static func takesEnd(_ call: FunctionCallExprSyntax) -> String? {
         guard call.arguments.isEmpty, call.trailingClosure == nil, let access = call.calledExpression.as(MemberAccessExprSyntax.self),
               access.base != nil else { return nil }
@@ -736,6 +785,12 @@ struct StmtReader {
         let target = try place(base, &scope)
         guard case .array(let element) = target.type else { return result }
         let at = expressions.span(call)
+        // Swift reads left to right: a read of the same property written before the removal sees it unshortened,
+        // but the removal is taken before the statement. Refuse that rather than read it after.
+        if let root = Self.rootName(base), Self.readsBefore(call, name: root, in: Syntax(item(of: call))) {
+            throw expressions.refuse(call, "This statement reads `\(root)` before `\(name)()` changes it. Read that value "
+                + "into a `let` on the line before.")
+        }
         let array = try expressions.read(base, &scope, expecting: target.type)
         do {
             let index = name == "removeFirst" ? Expr.int(0, at: at)

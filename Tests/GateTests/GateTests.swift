@@ -423,6 +423,13 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
         ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`.", "n: Int"),
+        ("private(set) var q = [1, 2]\n    private(set) var y = 0\n    @Action mutating func f() throws { try #when(!q.isEmpty); y = q.count + q.removeFirst() }",
+            "This statement reads `q` before `removeFirst()` changes it. Read that value into a `let` on the line before.",
+            "q.removeFirst()"),
+        ("private(set) var x = 0\n    private(set) var y = 0\n    @Action mutating func f() { if x > 1 { if x == 3 { return }; y += 10 }; y += 1 }",
+            "This `return` ends the call from inside a nested block, with statements after that block. "
+                + "Write it as `guard condition else { return }` at the top of the body.",
+            "return"),
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",
