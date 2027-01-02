@@ -159,8 +159,9 @@ struct LinkedStorageExpansionTests {
         // A client with a required link is checked inside its holder. It is registered as a
         // member, but has no standalone engine root. Its own door comes from the attached expansion.
         let checked = Gate.check(sources: [
-            ("Inventory.swift", inventory), ("Client.swift", source),
-            ("Store.swift", """
+            // A file is named by its module, as the macro's file ID names it, so both give the client one identity.
+            ("Fixtures/Inventory.swift", inventory), ("Fixtures/Client.swift", source),
+            ("Fixtures/Store.swift", """
             @TLAModel struct Store {
                 @Linked var stock = Inventory()
                 @Owned private(set) var client = Client(inventory: \\Self.$stock)
@@ -182,10 +183,9 @@ struct LinkedStorageExpansionTests {
         ])
         let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: imported.owner)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        // The plugin's machine for the client asks for the room its turn needs on the link by the target's demand name.
-        let plugin = try MacroExpansionHost.importedMembers([imported], module: "Fixtures",
-            libraries: checked.importedFiles, siblings: checked.siblingFiles)
-        #expect(plugin.contains(demand), "\(plugin)")
+        // With the target's effects in hand, the client's input carries the same room as the target's demand
+        // declaration, one slot on `inventory`, written as a number instead of the demand's name.
+        #expect(expanded.contains("return SwiftTLA.LinkSlots([0, 1])"), "\(expanded)")
         let generated = Parser.parse(source: expanded)
         try #require(!generated.hasError)
         let client = try #require(generated.statements.first?.item.as(StructDeclSyntax.self))

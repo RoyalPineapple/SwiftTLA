@@ -25,10 +25,12 @@ fallback.
 
 ## Planned public beta boundary
 
-This table describes the intended beta scope. Confirm the supported surfaces,
-toolchains and deployment targets in the release notes for the qualified tag.
-The platform demonstrations are a clean external SwiftPM client on macOS and
-Ubuntu and a clean external app on iOS.
+SwiftTLA is pre-alpha. Until 1.0 nothing is compatible from one commit to the
+next: any surface below can change or go away without a deprecation period.
+This table describes the scope a future beta is meant to cover. When a beta is
+tagged, its release notes will name the supported surfaces, toolchains and
+deployment targets. The platform demonstrations are a clean external SwiftPM
+client on macOS and Ubuntu and a clean external app on iOS.
 
 | Surface | Beta scope |
 | --- | --- |
@@ -36,7 +38,7 @@ Ubuntu and a clean external app on iOS.
 | Application | Generated machine construction, typed `send`, committed state and snapshots, and documented effect and delivery APIs. The application owns the external work, including cancellation, persistence and recovery. |
 | Checking | Documented native checking and typed reports with the selected starts, properties, scope and stopping reason, and a trace for each finding. |
 | Formal export | The documented compiler entry for a model source file, its resolved configuration and selected checks. The output is a TLA+ module bundle and TLC configuration for separate verification. |
-| Outside the beta compatibility scope | Compiler internals and the checked model, plugin implementation and generation hooks, private generated members, port and validation tooling, and evidence file formats. |
+| Outside the beta scope | Compiler internals and the checked model, plugin implementation and generation hooks, private generated members, port and validation tooling, and evidence file formats. |
 
 An exhausted search covers its selected graph. A projection can omit distinct
 snapshots, a sampled run covers the paths it took, and a reached cap leaves
