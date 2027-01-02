@@ -36,26 +36,6 @@ package struct ScenarioCheckCoverage: Codable, Equatable, Sendable {
         selectedViewOperator = scenario.selectedViewOperator
     }
 
-    package static func annotateUpstream<Scenario: ModelValidationScenario>(
-        _ scenario: Scenario, caseID: String, reportURL: URL
-    ) throws {
-        let report = try JSONDecoder().decode(UpstreamTLCParityReport.self,
-            from: Data(contentsOf: reportURL))
-        let coverage = try Self(scenario)
-        let reported = Set(report.generatedProperties.keys)
-        let unreported = Set(coverage.selectedProperties).subtracting(reported)
-        guard report.schema == "swifttla.upstream-tlc-parity", report.caseID == caseID,
-              report.deadlockSelected == coverage.checksDeadlock,
-              reported == Set(report.referenceProperties.keys),
-              reported.isSubset(of: Set(coverage.selectedProperties)),
-              // A published model checks authored assertions as PlusCal `Assert` in its transitions, not as
-              // named CFG properties, so a complete compared graph covers them on the reference side.
-              !report.graphCompared || unreported.allSatisfy(CompilerAssertionName.contains) else {
-            throw EvidenceFormatError.invalidField(record: caseID, field: "upstream check coverage")
-        }
-        try coverage.attach(to: reportURL)
-    }
-
     package func attach(to reportURL: URL) throws {
         guard var report = try JSONSerialization.jsonObject(with: Data(contentsOf: reportURL)) as? [String: Any] else {
             throw EvidenceFormatError.invalidField(record: reportURL.lastPathComponent, field: "comparison report")

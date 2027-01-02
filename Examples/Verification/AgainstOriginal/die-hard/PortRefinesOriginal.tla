@@ -5,7 +5,5 @@ O == INSTANCE DieHard
 OriginalSpec == O!Spec
 SameEnabled == (ENABLED Next) <=> (ENABLED O!Next)
 SameClaims == (TypeOK <=> O!TypeOK) /\ (NotSolved <=> O!NotSolved)
-SameActions == [][ /\ (FillSmallJug <=> O!FillSmallJug) /\ (FillBigJug <=> O!FillBigJug)
-                   /\ (EmptySmallJug <=> O!EmptySmallJug) /\ (EmptyBigJug <=> O!EmptyBigJug)
-                   /\ (SmallToBig <=> O!SmallToBig) /\ (BigToSmall <=> O!BigToSmall) ]_vars
+SameActions == [][(BigToSmall <=> O!BigToSmall) /\ (EmptyBigJug <=> O!EmptyBigJug) /\ (EmptySmallJug <=> O!EmptySmallJug) /\ (FillBigJug <=> O!FillBigJug) /\ (FillSmallJug <=> O!FillSmallJug) /\ (SmallToBig <=> O!SmallToBig)]_vars
 ====

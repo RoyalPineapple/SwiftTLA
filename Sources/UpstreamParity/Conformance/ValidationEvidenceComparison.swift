@@ -28,57 +28,6 @@ package enum ValidationEvidenceComparisonError: Error, Equatable {
 package enum ValidationEvidenceComparison {
     private static let stateBucketCount = 64
     private static let edgeBucketCount = 64
-    private static let unnamedActionLabel = "Next"
-
-    /// How the port's actions are labeled against a reference spec that names some or all of its steps only by
-    /// its next-state relation, which TLC reports as one unnamed `Next`.
-    private enum ActionNaming: Equatable {
-        /// Every action matches by name.
-        case named
-        /// The reference names no step: every port step but PlusCal's `Terminating` compares as `Next`.
-        case unnamed
-        /// The reference leaves the listed port actions unnamed: they compare as `Next`, every other action by name.
-        case merged(Set<String>)
-
-        /// The label an edge of this port action is compared by.
-        func label(_ action: RenderedAction) -> String {
-            switch self {
-            case .named: action.renderedName
-            case .unnamed: action.renderedName == terminatingActionLabel ? action.renderedName : unnamedActionLabel
-            case .merged(let names): names.contains(action.sourceName) ? unnamedActionLabel : action.renderedName
-            }
-        }
-
-        /// Whether the reference must not name this port action.
-        func merges(_ action: RenderedAction) -> Bool {
-            guard case .merged(let names) = self else { return false }
-            return names.contains(action.sourceName)
-        }
-    }
-
-    /// How the port catalog compares this case's action names with its reference spec's.
-    private static func referenceActionNaming(_ caseID: String) throws -> ActionNaming {
-        let catalog = PortCatalog.current
-        let merged = catalog.mergedReferenceActions[caseID]
-        if catalog.unnamedReferenceActions.contains(caseID) {
-            guard merged == nil else {
-                throw ValidationEvidenceComparisonError.invalidEvidence(
-                    "case \(caseID) listed both as unnamed and with merged actions")
-            }
-            return .unnamed
-        }
-        guard let merged else { return .named }
-        guard !merged.isEmpty else {
-            throw ValidationEvidenceComparisonError.invalidEvidence("case \(caseID) lists no merged actions")
-        }
-        return .merged(merged)
-    }
-
-    private static func reportNaming(_ caseID: String, _ naming: ActionNaming) {
-        guard case .merged(let names) = naming else { return }
-        FileHandle.standardError.write(Data(("comparison: \(caseID) is compared with some step names merged; "
-            + "the port actions \(names.sorted().joined(separator: ", ")) compare as the reference's unnamed Next\n").utf8))
-    }
 
     private static func measured<Result>(_ phase: String, _ body: () throws -> Result) rethrows -> Result {
         let started = DispatchTime.now().uptimeNanoseconds
@@ -88,38 +37,6 @@ package enum ValidationEvidenceComparison {
             FileHandle.standardError.write(Data("comparison phase \(phase): \(elapsed) s\n".utf8))
         }
         return try body()
-    }
-
-    /// The split of upstream's one program counter that the port catalog configures for this case.
-    private static func referenceCounter(_ caseID: String, position: PositionProjection?) throws -> CanonicalBinaryState.CounterSplit? {
-        guard let counter = PortCatalog.current.referenceCounters[caseID] else { return nil }
-        guard let position else {
-            throw ValidationEvidenceComparisonError.invalidEvidence("upstream \(counter.field) split without the port's process positions")
-        }
-        return try position.splitting(counter)
-    }
-
-    /// Compare an executable port against an independently captured complete upstream graph.
-    package static func compareNativeReferenceGraph(
-        caseID: String, native: URL, reference: URL, actions: [RenderedAction], position: PositionProjection? = nil,
-        in directory: URL
-    ) throws -> String? {
-        let fm = FileManager.default
-        let swiftRoot = directory.appendingPathComponent("native-spool")
-        let tlcRoot = directory.appendingPathComponent("reference-spool")
-        try fm.createDirectory(at: swiftRoot, withIntermediateDirectories: false)
-        defer { try? fm.removeItem(at: swiftRoot) }
-        try fm.createDirectory(at: tlcRoot, withIntermediateDirectories: false)
-        defer { try? fm.removeItem(at: tlcRoot) }
-        let naming = try referenceActionNaming(caseID)
-        reportNaming(caseID, naming)
-        let swift = try readNative(native.appendingPathComponent("machine.bin.gz"), caseID: caseID,
-            expectedComplete: true, actions: actions, naming: naming, in: swiftRoot)
-        let tlc = try readTLC(reference, caseID: caseID, actions: actions, includeSourceNames: true,
-            naming: naming, counter: referenceCounter(caseID, position: position), in: tlcRoot)
-        guard swift.stateCount > 0, swift.stateCount == tlc.stateCount else { return "complete state set" }
-        return try compareGraph(swiftGraph: swift, tlcGraph: tlc, swiftRoot: swiftRoot, tlcRoot: tlcRoot,
-            terminating: try terminatingLabel(actions, naming: naming))
     }
 
     /// One decoded, immutable generated trace shared by the two comparisons of a local batch.
@@ -151,7 +68,7 @@ package enum ValidationEvidenceComparison {
             graphSHA256 = try SHA256.hex(Data(contentsOf: input, options: .mappedIfSafe))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
             try measured("shared generated TLC spool") {
-                _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, kind: .native, position: position)
+                _ = try spoolTLC(input, caseID: caseID, actions: actions, in: directory, executable: executable, position: position)
             }
             try requireMatchingGraph()
         }
@@ -187,68 +104,45 @@ package enum ValidationEvidenceComparison {
         }
     }
 
-    package static func compareTLCGraphs(
-        caseID: String, generated: URL, reference: URL,
-        actions: [RenderedAction], in directory: URL, maximumGeneratedStates: Int,
-        spoolExecutable: URL? = nil, prepared: GeneratedSpool? = nil,
-        position: PositionProjection? = nil
+    /// The graph comparison alone, with no scenario around it: the checker's graph in `native` against a TLC graph.
+    package static func compareNativeTLCGraph(
+        caseID: String, native: URL, tlc: URL, actions: [RenderedAction], position: PositionProjection? = nil,
+        in directory: URL
     ) throws -> String? {
-        let generatedRoot = directory.appendingPathComponent("generated-graph-spool")
-        let referenceRoot = directory.appendingPathComponent("reference-graph-spool")
-        try FileManager.default.createDirectory(at: generatedRoot, withIntermediateDirectories: false)
-        try FileManager.default.createDirectory(at: referenceRoot, withIntermediateDirectories: false)
-        defer {
-            try? FileManager.default.removeItem(at: generatedRoot)
-            try? FileManager.default.removeItem(at: referenceRoot)
+        try compareSpools(in: directory) { left in
+            try readNative(native.appendingPathComponent("machine.bin.gz"), caseID: caseID,
+                expectedComplete: true, actions: actions, in: left)
+        } right: { right in
+            try readTLC(tlc, caseID: caseID, actions: actions, position: position, in: right)
         }
-        // A reference spec that names all or some steps only by its next-state relation is compared with those
-        // steps under one label.
-        let naming = try referenceActionNaming(caseID)
-        reportNaming(caseID, naming)
-        let merged = naming != .named
-        let generatedKind = SpoolKind(.upstream, mergedActions: merged)
-        let referenceSpoolKind = SpoolKind(.reference, mergedActions: merged)
-        let generatedGraph = try measured("generated TLC spool") {
-            try spoolTLC(generated, caseID: caseID, actions: actions,
-                in: generatedRoot, executable: spoolExecutable, kind: generatedKind, prepared: prepared, position: position)
+    }
+
+    /// Two TLC graphs of the same export, read the way the comparison reads TLC's side.
+    package static func compareTLCGraphs(
+        caseID: String, first: URL, second: URL, actions: [RenderedAction], position: PositionProjection? = nil,
+        in directory: URL
+    ) throws -> String? {
+        try compareSpools(in: directory) { left in
+            try readTLC(first, caseID: caseID, actions: actions, position: position, in: left)
+        } right: { right in
+            try readTLC(second, caseID: caseID, actions: actions, position: position, in: right)
         }
-        try requireGeneratedStateBudget(generatedGraph, maximumStates: maximumGeneratedStates)
-        let referenceGraph = try measured("reference TLC spool") {
-            try spoolTLC(reference, caseID: caseID, actions: actions,
-                in: referenceRoot, executable: spoolExecutable, kind: referenceSpoolKind, position: position)
-        }
-        var generatedRanks = [UInt32](repeating: .max, count: generatedGraph.stateCount)
-        var referenceRanks = [UInt32](repeating: .max, count: referenceGraph.stateCount)
-        let equalStates = try matchStates(
-            generatedGraph.states, referenceGraph.states,
-            expectedCount: generatedGraph.stateCount
-        ) { generatedID, referenceID, rank in
-            guard generatedID < UInt64(generatedRanks.count),
-                  referenceID < UInt64(referenceRanks.count),
-                  generatedRanks[Int(generatedID)] == .max,
-                  referenceRanks[Int(referenceID)] == .max,
-                  let value = UInt32(exactly: rank), value != .max else {
-                throw ValidationEvidenceComparisonError.invalidEvidence("duplicate state identity")
-            }
-            generatedRanks[Int(generatedID)] = value
-            referenceRanks[Int(referenceID)] = value
-        }
-        guard equalStates, generatedGraph.stateCount == referenceGraph.stateCount else {
-            return "complete state set"
-        }
-        try removeMatchedStateBuckets(generatedGraph.states, referenceGraph.states)
-        let generatedInitial = try rankInitials(generatedGraph.initial, ranks: generatedRanks, in: generatedRoot)
-        let referenceInitial = try rankInitials(referenceGraph.initial, ranks: referenceRanks, in: referenceRoot)
-        if try firstDifference(generatedInitial, referenceInitial) != nil { return "initial state set" }
-        let terminating = try terminatingLabel(actions, naming: naming)
-        guard let ended = try compareBinaryEdges(generatedGraph.edges, referenceGraph.edges,
-            stateCount: generatedGraph.stateCount,
-            leftEdgeCount: generatedGraph.edgeCount, rightEdgeCount: referenceGraph.edgeCount,
-            leftRank: { try Self.rank($0, in: generatedRanks) },
-            rightRank: { try Self.rank($0, in: referenceRanks) },
-            leftTerminating: terminating) else { return "complete labeled edge set" }
-        reportEnded(ended)
-        return nil
+    }
+
+    private static func compareSpools(
+        in directory: URL, left read: (URL) throws -> Spool, right readRight: (URL) throws -> Spool
+    ) throws -> String? {
+        let fm = FileManager.default
+        let leftRoot = directory.appendingPathComponent("left-spool")
+        let rightRoot = directory.appendingPathComponent("right-spool")
+        try fm.createDirectory(at: leftRoot, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: leftRoot) }
+        try fm.createDirectory(at: rightRoot, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: rightRoot) }
+        let left = try read(leftRoot)
+        let right = try readRight(rightRoot)
+        guard left.stateCount > 0, left.stateCount == right.stateCount else { return "complete state set" }
+        return try compareGraph(swiftGraph: left, tlcGraph: right, swiftRoot: leftRoot, tlcRoot: rightRoot)
     }
 
     package static func compare<Scenario: ModelValidationScenario>(
@@ -341,7 +235,7 @@ package enum ValidationEvidenceComparison {
                     try spoolTLC(
                         oracle.appendingPathComponent("tlc-graph/graph-events.bin.gz"),
                         caseID: caseID, actions: actions, in: tlcRoot,
-                        executable: spoolExecutable, kind: .native, prepared: prepared, position: supplied?.positionProjection)
+                        executable: spoolExecutable, prepared: prepared, position: supplied?.positionProjection)
                 }
                 try requireGeneratedStateBudget(tlcGraph, maximumStates: tlc.maximumStates)
                 difference = try measured("complete graph") {
@@ -380,7 +274,7 @@ package enum ValidationEvidenceComparison {
     }
 
     private static func compareGraph(
-        swiftGraph: Spool, tlcGraph: Spool, swiftRoot: URL, tlcRoot: URL, terminating: UInt32? = nil
+        swiftGraph: Spool, tlcGraph: Spool, swiftRoot: URL, tlcRoot: URL
     ) throws -> String? {
         guard swiftGraph.stateCount <= Int(UInt32.max) else {
             throw ValidationEvidenceComparisonError.invalidEvidence("native state count")
@@ -408,13 +302,11 @@ package enum ValidationEvidenceComparison {
         let swiftInitial = try rankInitials(swiftGraph.initial, ranks: swiftRanks, in: swiftRoot)
         let tlcInitial = try rankInitials(tlcGraph.initial, ranks: tlcRanks, in: tlcRoot)
         if try firstDifference(swiftInitial, tlcInitial) != nil { return "initial state set" }
-        guard let ended = try compareBinaryEdges(swiftGraph.edges, tlcGraph.edges,
+        guard try compareBinaryEdges(swiftGraph.edges, tlcGraph.edges,
             stateCount: swiftGraph.stateCount,
             leftEdgeCount: swiftGraph.edgeCount, rightEdgeCount: tlcGraph.edgeCount,
             leftRank: { try Self.rank($0, in: swiftRanks) },
-            rightRank: { try Self.rank($0, in: tlcRanks) },
-            leftTerminating: terminating) else { return "complete labeled edge set" }
-        reportEnded(ended)
+            rightRank: { try Self.rank($0, in: tlcRanks) }) else { return "complete labeled edge set" }
         return nil
     }
 
@@ -533,13 +425,9 @@ package enum ValidationEvidenceComparison {
     }
 
     package static func writeTLCSpool(
-        _ input: URL, caseID: String, actions: [RenderedAction], kind: SpoolKind = .upstream, position: PositionProjection? = nil, in directory: URL
+        _ input: URL, caseID: String, actions: [RenderedAction], position: PositionProjection? = nil, in directory: URL
     ) throws {
-        let reference = kind.source == .reference
-        let spool = try readTLC(input, caseID: caseID, actions: actions,
-            includeSourceNames: reference, naming: kind.mergedActions ? referenceActionNaming(caseID) : .named,
-            position: reference ? nil : position,
-            counter: reference ? referenceCounter(caseID, position: position) : nil, in: directory)
+        let spool = try readTLC(input, caseID: caseID, actions: actions, position: position, in: directory)
         try writeManifest(spool, in: directory)
     }
 
@@ -584,8 +472,7 @@ package enum ValidationEvidenceComparison {
 
     private static func readBinary(
         _ url: URL, caseID: String, actions: [RenderedAction], producer: UInt8, expectedComplete: Bool,
-        includeSourceNames: Bool = false, naming: ActionNaming = .named, position: PositionProjection? = nil,
-        counter: CanonicalBinaryState.CounterSplit? = nil, in directory: URL
+        position: PositionProjection? = nil, in directory: URL
     ) throws -> Spool {
         let states = stateBucketURLs(in: directory)
         let initial = directory.appendingPathComponent("initial.raw")
@@ -599,11 +486,6 @@ package enum ValidationEvidenceComparison {
             try? edgeOut.close()
         }
         let footerLength: UInt64 = 1 + 8 * 8 + 1 + 32
-        let referenceRecord = includeSourceNames ? PortCatalog.current.referenceRecords[caseID] : nil
-        let referenceTuples = includeSourceNames ? PortCatalog.current.referenceTuples[caseID] ?? [:] : [:]
-        let referenceConstants = includeSourceNames ? PortCatalog.current.referenceConstants[caseID] ?? [] : []
-        let referenceVariants = includeSourceNames ? PortCatalog.current.referenceVariants[caseID] ?? [:] : [:]
-        let referenceValues = includeSourceNames ? PortCatalog.current.referenceValues[caseID] ?? [:] : [:]
         var reader = try BinaryGraphEvidenceReader(url, checksumFooterLength: footerLength)
         defer { reader.close() }
         guard try reader.bytes(8) == Data("STLAGRF2".utf8),
@@ -621,18 +503,14 @@ package enum ValidationEvidenceComparison {
         var declaredTLC: [String: Set<String>] = [:]
         for action in actions {
             let arguments = action.arguments.map(\.description)
-            let names = includeSourceNames ? [action.emittedBaseName, action.sourceName] : [action.emittedBaseName]
-            for name in names {
-                let key = tlaInvocationLocationIdentity(action: name, arguments: arguments)
-                declaredTLC[key, default: []].insert(action.renderedName)
-            }
+            let key = tlaInvocationLocationIdentity(action: action.emittedBaseName, arguments: arguments)
+            declaredTLC[key, default: []].insert(action.renderedName)
         }
-        let labels = try comparisonLabels(actions, naming: naming)
+        let labels = try comparisonLabels(actions)
         let labelIDs = Dictionary(uniqueKeysWithValues: labels.enumerated().map {
             ($0.element, UInt32($0.offset))
         })
         let portActions = Dictionary(actions.map { ($0.renderedName, $0) }, uniquingKeysWith: { first, _ in first })
-        let referenceNext = tlaInvocationLocationIdentity(action: unnamedActionLabel, arguments: [])
         var actionIDs: [UInt32] = []
         // The port action each binary action resolves to, and whether an edge takes it.
         var resolvedActions: [RenderedAction?] = []
@@ -668,42 +546,16 @@ package enum ValidationEvidenceComparison {
                 }
                 let name = try reader.string()
                 let location = try reader.string()
-                // TLC names every step of a one-conjunct next-state relation after it: usually Next, HNext for HDiskSynod.
-                let nextName = PortCatalog.current.referenceNextNames[caseID] ?? unnamedActionLabel
-                let unnamedNext = name == nextName && (location.isEmpty || location.hasPrefix("<\(nextName) line "))
-                let resolved: String?
+                let resolved: String
                 if producer == 1 {
-                    if includeSourceNames, naming == .unnamed {
-                        guard unnamedNext else {
-                            throw ValidationEvidenceComparisonError.invalidEvidence(
-                                "named action \(name) in a reference listed as unnamed")
-                        }
-                        resolved = nil
-                    } else if includeSourceNames, unnamedNext, case .merged = naming {
-                        resolved = nil
-                    } else if includeSourceNames, unnamedNext, declaredTLC[referenceNext] == nil {
-                        throw ValidationEvidenceComparisonError.invalidEvidence(
-                            "unnamed TLC action Next in a reference whose case lists no merged actions")
-                    } else {
-                        resolved = try resolvedAction(name: name, location: location, declared: declaredTLC)
-                    }
+                    resolved = try resolvedAction(name: name, location: location, declared: declaredTLC)
                 } else {
                     guard location.isEmpty, let native = declaredNative[name] else {
                         throw ValidationEvidenceComparisonError.invalidEvidence("native action")
                     }
                     resolved = native
                 }
-                let action = try resolved.map { rendered in
-                    guard let action = portActions[rendered] else {
-                        throw ValidationEvidenceComparisonError.invalidEvidence("binary action label")
-                    }
-                    return action
-                }
-                if includeSourceNames, let action, naming.merges(action) {
-                    throw ValidationEvidenceComparisonError.invalidEvidence(
-                        "TLC names merged action \(action.sourceName) as \(name)")
-                }
-                guard let labelID = labelIDs[action.map(naming.label) ?? unnamedActionLabel] else {
+                guard let action = portActions[resolved], let labelID = labelIDs[action.renderedName] else {
                     throw ValidationEvidenceComparisonError.invalidEvidence("binary action label")
                 }
                 actionIDs.append(labelID)
@@ -730,20 +582,9 @@ package enum ValidationEvidenceComparison {
                 }
                 let input = try reader.bytes(Int(reader.uint32()))
                 let key: Data
-                var mapped: Data
                 do {
                     try CanonicalBinaryState.validate(input)
-                    mapped = try CanonicalBinaryState.mappingUpstreamValues(
-                        CanonicalBinaryState.mappingUpstreamTuples(input, layouts: referenceTuples),
-                        constants: referenceConstants, variants: referenceVariants, values: referenceValues)
-                } catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
-                if let counter { mapped = try CanonicalBinaryState.splittingCounter(mapped, counter) }
-                do {
-                    if let position {
-                        key = try CanonicalBinaryState.mappingPosition(mapped, position)
-                    } else {
-                        key = try referenceRecord.map { try CanonicalBinaryState.wrappingIndexedField(in: mapped, layout: $0) } ?? mapped
-                    }
+                    key = try position.map { try CanonicalBinaryState.mappingPosition(input, $0) } ?? input
                 } catch { throw ValidationEvidenceComparisonError.invalidEvidence("binary state key") }
                 pendingRepresentative = CanonicalBinaryState.isView(key) ? identity : nil
                 let digest = Crypto.SHA256.hash(data: key)
@@ -899,13 +740,6 @@ package enum ValidationEvidenceComparison {
                 if evaluationFailureSeen {
                     throw ValidationEvidenceComparisonError.invalidEvidence("unmatched native evaluation failure")
                 }
-                if !includeSourceNames, case .merged(let names) = naming {
-                    let taken = Set(zip(resolvedActions, actionTaken).compactMap { $1 ? $0?.sourceName : nil })
-                    if let missing = names.subtracting(taken).sorted().first {
-                        throw ValidationEvidenceComparisonError.invalidEvidence(
-                            "merged action \(missing) never occurs in the port graph")
-                    }
-                }
                 if producer == 2 && !expectedComplete {
                     guard let witness,
                           (completion == 1 && witness.kind != .reachability)
@@ -927,17 +761,17 @@ package enum ValidationEvidenceComparison {
 
     private static func spoolTLC(
         _ input: URL, caseID: String, actions: [RenderedAction],
-        in directory: URL, executable: URL?, kind: SpoolKind, prepared: GeneratedSpool? = nil, position: PositionProjection? = nil) throws -> Spool {
-        if let prepared, kind.source != .reference, !kind.mergedActions, prepared.input == input,
+        in directory: URL, executable: URL?, prepared: GeneratedSpool? = nil, position: PositionProjection? = nil) throws -> Spool {
+        if let prepared, prepared.input == input,
            prepared.caseID == caseID, prepared.actions == actions, prepared.position == position {
-            try prepared.materialize(in: directory, consuming: kind.source == .upstream)
+            try prepared.materialize(in: directory, consuming: false)
             return try readManifest(in: directory)
         }
         if let executable {
-            try runSpool(executable, arguments: ["compare", "spool-tlc", "--kind", kind.argument,
+            try runSpool(executable, arguments: ["compare", "spool-tlc",
                 "--case", caseID, "--input", input.path, "--output", directory.path])
         } else {
-            try writeTLCSpool(input, caseID: caseID, actions: actions, kind: kind, position: position, in: directory)
+            try writeTLCSpool(input, caseID: caseID, actions: actions, position: position, in: directory)
         }
         return try readManifest(in: directory)
     }
@@ -983,26 +817,24 @@ package enum ValidationEvidenceComparison {
 
     private static func readNative(
         _ url: URL, caseID: String, expectedComplete: Bool,
-        actions: [RenderedAction], naming: ActionNaming = .named, in directory: URL
+        actions: [RenderedAction], in directory: URL
     ) throws -> Spool {
         guard url.pathExtension == "bin" || url.lastPathComponent.hasSuffix(".bin.gz") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("native binary evidence required")
         }
         return try readBinary(url, caseID: caseID, actions: actions,
-            producer: 2, expectedComplete: expectedComplete, naming: naming, in: directory)
+            producer: 2, expectedComplete: expectedComplete, in: directory)
     }
 
     private static func readTLC(
         _ url: URL, caseID: String, actions: [RenderedAction],
-        includeSourceNames: Bool, naming: ActionNaming = .named, position: PositionProjection? = nil,
-        counter: CanonicalBinaryState.CounterSplit? = nil, in directory: URL
+        position: PositionProjection? = nil, in directory: URL
     ) throws -> Spool {
         guard url.pathExtension == "bin" || url.lastPathComponent.hasSuffix(".bin.gz") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("TLC binary evidence required")
         }
         return try readBinary(url, caseID: caseID, actions: actions,
-            producer: 1, expectedComplete: true, includeSourceNames: includeSourceNames,
-            naming: naming, position: position, counter: counter, in: directory)
+            producer: 1, expectedComplete: true, position: position, in: directory)
     }
     private static func resolvedAction(name: String, location: String,
         declared: [String: Set<String>]) throws -> String {
@@ -1082,42 +914,16 @@ package enum ValidationEvidenceComparison {
         let counts: [Int]
     }
 
-    private static let terminatingActionLabel = "Terminating"
-
-    /// The labels edges are compared by. Against a reference that names no actions, every port step is one `Next`,
-    /// except PlusCal's `Terminating`, which stays apart so the edge match can tell it from a real step. Against a
-    /// reference that leaves some steps unnamed, the listed actions are one `Next` and the others keep their names.
-    private static func comparisonLabels(_ actions: [RenderedAction], naming: ActionNaming) throws -> [String] {
-        if case .merged = naming,
-           actions.contains(where: { !naming.merges($0) && $0.renderedName == unnamedActionLabel }) {
-            throw ValidationEvidenceComparisonError.invalidEvidence("port action Next is not one of the merged actions")
-        }
-        return Set(actions.map(naming.label)).sorted()
+    /// The labels edges are compared by: each port action's rendered name.
+    private static func comparisonLabels(_ actions: [RenderedAction]) throws -> [String] {
+        Set(actions.map(\.renderedName)).sorted()
     }
 
-    /// The label of PlusCal's `Terminating` step, when the port has one.
-    private static func terminatingLabel(_ actions: [RenderedAction], naming: ActionNaming) throws -> UInt32? {
-        try comparisonLabels(actions, naming: naming).firstIndex(of: terminatingActionLabel).map(UInt32.init)
-    }
-
-    private static func reportEnded(_ count: Int) {
-        guard count > 0 else { return }
-        FileHandle.standardError.write(Data(
-            "comparison: \(count) final states end with Terminating where the reference stops\n".utf8))
-    }
-
-    /// Compares two ranked edge sets, and returns how many left edges were accepted as a finished behavior's end, or
-    /// nil when the sets differ.
-    ///
-    /// PlusCal ends a finished algorithm with `Terminating`, a step that changes nothing, so TLC does not report the
-    /// final state as a deadlock. A spec written without PlusCal simply stops there. In TLA, a behavior that stops
-    /// and one that stutters forever are the same behavior. So one left edge has no right twin and still matches:
-    /// a `Terminating` self-loop (`leftTerminating`) from a state where the right side has no step at all. Every other
-    /// edge, a `Terminating` that moves or one beside a right step included, must match exactly.
+    /// Whether two ranked edge sets are equal.
     private static func compareBinaryEdges(
         _ left: URL, _ right: URL, stateCount: Int, leftEdgeCount: Int, rightEdgeCount: Int,
-        leftRank: (UInt64) throws -> UInt32, rightRank: (UInt64) throws -> UInt32, leftTerminating: UInt32? = nil
-    ) throws -> Int? {
+        leftRank: (UInt64) throws -> UInt32, rightRank: (UInt64) throws -> UInt32
+    ) throws -> Bool {
         let lhs = try measured("left edge ranking") {
             try rankEdgeBuckets(left, stateCount: stateCount,
                 edgeCount: leftEdgeCount, rank: leftRank)
@@ -1129,7 +935,6 @@ package enum ValidationEvidenceComparison {
         }
         try FileManager.default.removeItem(at: right)
         return try measured("edge match") {
-            var ended = 0
             for bucket in 0..<edgeBucketCount {
                 let left = try rankedAdjacency(lhs.files[bucket], stateCount: stateCount,
                     bucket: bucket, edgeCount: lhs.counts[bucket])
@@ -1140,22 +945,16 @@ package enum ValidationEvidenceComparison {
                     var rightIndex = right.offsets[source]
                     let leftEnd = left.offsets[source + 1]
                     let rightEnd = right.offsets[source + 1]
-                    if let leftTerminating, rightIndex == rightEnd, leftIndex < leftEnd {
-                        let stutter = UInt64(leftTerminating) << 32 | UInt64(source * edgeBucketCount + bucket)
-                        guard left.pairs[leftIndex..<leftEnd].allSatisfy({ $0 == stutter }) else { return nil }
-                        ended += 1
-                        continue
-                    }
                     while leftIndex < leftEnd && rightIndex < rightEnd {
                         let pair = left.pairs[leftIndex]
-                        if pair != right.pairs[rightIndex] { return nil }
+                        if pair != right.pairs[rightIndex] { return false }
                         repeat { leftIndex += 1 } while leftIndex < leftEnd && left.pairs[leftIndex] == pair
                         repeat { rightIndex += 1 } while rightIndex < rightEnd && right.pairs[rightIndex] == pair
                     }
-                    if leftIndex != leftEnd || rightIndex != rightEnd { return nil }
+                    if leftIndex != leftEnd || rightIndex != rightEnd { return false }
                 }
             }
-            return ended
+            return true
         }
     }
 

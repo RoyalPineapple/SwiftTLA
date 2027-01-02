@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Writes the TLC check of one port against its original, for a port with the original's names and shapes.
+
+usage: scripts/write-against-original.py <case-id> <export-directory>
+
+<export-directory> holds the port's export for the case, as `tlc-validate oracle export` writes it. The script writes
+Examples/Verification/AgainstOriginal/<case-id>/ with two modules and their configurations:
+
+  PortRefinesOriginal  runs the port, checks the original's spec (or Init and Next), claims and steps agree
+  OriginalRefinesPort  runs the original with its own constants, checks the port's spec, claims and steps agree
+
+The files are meant to be read and checked in. This script only saves typing: TLC is the judge, and a mistake here
+shows up as a check TLC refuses or a check a reader can see is missing. Where the port keeps a value in another shape
+the script stops and names the variables; write those two modules by hand with a map (see spanning or
+disruptor-spmc).
+"""
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CASES = ROOT / "Verification/FiniteGraph/cases.json"
+FIXTURES = ROOT / "Verification/FiniteGraph/fixtures"
+KEYWORDS = ("SPECIFICATION", "INIT", "NEXT", "CONSTANT", "CONSTANTS", "CONSTRAINT", "CONSTRAINTS", "ACTION_CONSTRAINT",
+            "ACTION_CONSTRAINTS", "INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES", "SYMMETRY", "VIEW", "ALIAS",
+            "POSTCONDITION", "CHECK_DEADLOCK")
+
+
+def sections(cfg: str) -> list[tuple[str, str]]:
+    """The configuration's sections in order, as (keyword, body)."""
+    text = re.sub(r"\\\*.*", "", re.sub(r"\(\*.*?\*\)", "", cfg, flags=re.S))
+    pattern = re.compile(r"^\s*(" + "|".join(KEYWORDS) + r")\b", re.M)
+    found = list(pattern.finditer(text))
+    return [(m.group(1), text[m.end():(found[i + 1].start() if i + 1 < len(found) else len(text))].strip())
+            for i, m in enumerate(found)]
+
+
+def operators(tla: str) -> dict[str, int]:
+    """Top-level definitions and their number of parameters."""
+    result = {}
+    for m in re.finditer(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(\(([^)]*)\))?\s*==", tla, re.M):
+        result[m.group(1)] = len([p for p in (m.group(3) or "").split(",") if p.strip()])
+    return result
+
+
+def variables(tla: str) -> set[str]:
+    """Every name in a VARIABLE or VARIABLES declaration, which runs until the next definition or keyword."""
+    text = re.sub(r"\(\*.*?\*\)|\\\*[^\n]*", "", tla, flags=re.S)
+    names = set()
+    for m in re.finditer(r"^\s*VARIABLES?\b(.*?)(?=^\s*$|^\S.*==|^\s*(?:CONSTANTS?|ASSUME|VARIABLES?|INSTANCE|LOCAL|-{4,}|={4,})\b)",
+                         text, re.M | re.S):
+        names |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", m.group(1)))
+    return names
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print(__doc__, file=sys.stderr)
+        return 64
+    case_id, export = sys.argv[1], pathlib.Path(sys.argv[2])
+    entry = next(c for c in json.loads(CASES.read_text())["cases"] if c["id"] == case_id)
+    original_files = [FIXTURES / entry["module"]] + [FIXTURES / i for i in entry["imports"]]
+    original_text = "\n".join(p.read_text() for p in original_files)
+    original_root = pathlib.Path(entry["module"]).stem
+    original_cfg = sections((FIXTURES / entry["configuration"]).read_text())
+    port_tla = next(export.glob("*.tla"))
+    port_text = port_tla.read_text()
+    port_cfg = sections(port_tla.with_suffix(".cfg").read_text())
+
+    port_vars, original_vars = variables(port_text), variables(original_text)
+    if port_vars != original_vars:
+        print(f"{case_id}: the port and the original keep different variables; write the two modules by hand with a map.\n"
+              f"  only in the port: {sorted(port_vars - original_vars)}\n"
+              f"  only in the original: {sorted(original_vars - port_vars)}", file=sys.stderr)
+        return 1
+    port_ops, original_ops = operators(port_text), operators(original_text)
+
+    # The original's behaviour: its SPECIFICATION, or INIT and NEXT with no fairness.
+    spec = dict((k, v.split()[0]) for k, v in original_cfg if k in ("SPECIFICATION", "INIT", "NEXT"))
+    if "SPECIFICATION" in spec:
+        original_spec = f"O!{spec['SPECIFICATION']}"
+        original_side = f"{spec['SPECIFICATION']}"
+    else:
+        original_spec = f"O!{spec['INIT']} /\\ [][O!{spec['NEXT']}]_vars"
+        original_side = f"{spec['INIT']} /\\ [][{spec['NEXT']}]_P!vars"
+    original_next = spec.get("NEXT") or "Next"
+    port_claims = [n for k, v in port_cfg if k in ("INVARIANT", "INVARIANTS") for n in v.split()
+                   if not n.endswith("_defined") and n in original_ops and original_ops[n] == 0 and n != "TypeOK2"]
+    # A step with a parameter is compared for each value the port's Next quantifies it over.
+    domains = dict(re.findall(r"\\E\s+\w+\s+\\in\s+([^:]+?)\s*:\s*(\w+)\(\w+\)", port_text))
+    domains = {action: domain for domain, action in domains.items()}
+    names = json.loads(next(export.glob("*.names.json")).read_text())
+    shared = [a for a in sorted(names.get("actions", {})) if a in original_ops and port_ops.get(a) == original_ops[a]]
+
+    def step_agreement(port_prefix: str, original_prefix: str) -> str:
+        lines = []
+        for action in shared:
+            arity = port_ops[action]
+            if arity == 0:
+                lines.append(f"({port_prefix}{action} <=> {original_prefix}{action})")
+            elif arity == 1 and action in domains:
+                lines.append(f"(\\A p \\in {domains[action]} : {port_prefix}{action}(p) <=> {original_prefix}{action}(p))")
+        return " /\\ ".join(lines)
+
+    folder = ROOT / "Examples/Verification/AgainstOriginal" / case_id
+    folder.mkdir(parents=True, exist_ok=True)
+    port_steps, original_steps = step_agreement("", "O!"), step_agreement("P!", "")
+    claims_p = " /\\ ".join(f"({c} <=> O!{c})" for c in port_claims) or "TRUE"
+    claims_o = " /\\ ".join(f"(P!{c} <=> {c})" for c in port_claims) or "TRUE"
+    (folder / "PortRefinesOriginal.tla").write_text(f"""---- MODULE PortRefinesOriginal ----
+\\* Runs the Swift port's export; checks every behaviour is one of the original's. Same names and shapes: no map.
+EXTENDS Port
+O == INSTANCE {original_root}
+OriginalSpec == {original_spec}
+SameEnabled == (ENABLED Next) <=> (ENABLED O!{original_next})
+SameClaims == {claims_p}
+{f"SameActions == [][{port_steps}]_vars" if port_steps else ""}
+====
+""")
+    (folder / "OriginalRefinesPort.tla").write_text(f"""---- MODULE OriginalRefinesPort ----
+\\* Runs the original; checks every behaviour is one of the Swift port's. Same names and shapes: no map.
+EXTENDS {original_root}
+P == INSTANCE Port
+OriginalSpec == {original_side}
+PortSpec == P!Spec
+SameEnabled == (ENABLED P!Next) <=> (ENABLED {original_next})
+SameClaims == {claims_o}
+{f"SameActions == [][{original_steps}]_P!vars" if original_steps else ""}
+====
+""")
+    actions = " SameActions" if port_steps else ""
+    (folder / "PortRefinesOriginal.cfg").write_text(f"PROPERTY OriginalSpec{actions}\nINVARIANT SameEnabled SameClaims\n")
+    kept = [f"{k}\n    {v}" for k, v in original_cfg if k in ("CONSTANT", "CONSTANTS", "CONSTRAINT", "CONSTRAINTS", "CHECK_DEADLOCK")]
+    port_values = [f"CONSTANT {v}" for k, v in port_cfg if k == "CONSTANT" and re.fullmatch(r"(\w+) = \1", v)
+                   and v.split()[0] not in original_text]
+    (folder / "OriginalRefinesPort.cfg").write_text("\n".join(
+        kept + port_values + ["SPECIFICATION OriginalSpec", f"PROPERTY PortSpec{actions}", "INVARIANT SameEnabled SameClaims"]) + "\n")
+    print(f"{case_id}: wrote {folder.relative_to(ROOT)}; {len(shared)} steps and {len(port_claims)} claims compared by name")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

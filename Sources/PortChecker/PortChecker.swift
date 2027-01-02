@@ -13,21 +13,14 @@ public enum PortChecker {
                     print(String(decoding: try encoder.encode(CorpusRenderBatch().comparisonInputs()), as: UTF8.self))
                     exit(0)
                 } catch { writeDiagnostic("comparison-inputs: \(error)\n"); exit(2) }
-            case "reference":
-                do { try runReference(arguments: Array(arguments.dropFirst())); exit(0) } catch {
-                    writeDiagnostic("reference: \(error)\n"); exit(2)
-                }
             case "native": runNative(arguments: Array(arguments.dropFirst()))
             case "oracle": runOracle(arguments: Array(arguments.dropFirst()))
             case "compare": runCompare(arguments: Array(arguments.dropFirst()))
-            case "upstream": runUpstream(arguments: Array(arguments.dropFirst()))
             case "temporal-symmetry": runTemporalSymmetry(arguments: Array(arguments.dropFirst()))
             default:
                 writeDiagnostic("""
                 Usage: tlc-validate <command>
                   comparison-inputs
-                  reference capture|compare --case <id> --module <root.tla> --config <model.cfg> --output <new-directory>
-                    [--native <directory>] [Importer=path/to/Import.tla ...]
                   native list | run --case <id-or-all> --output <directory> --maximum-states <positive-integer>
                   native report --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64] [--all-starts]
                     [--require-exact [--require-property <formal-name> ...]]
@@ -35,7 +28,6 @@ public enum PortChecker {
                   oracle export --case <id> --output <new-directory>
                   oracle cache-key --case <id> --maximum-states <positive-integer>
                   compare run --case <id-or-all> --native <directory> --oracle <directory> --output <directory>
-                  upstream list | run --case <id-or-all> --output <directory> | cache-key --case <id>
                   temporal-symmetry run --output <directory>
                 """)
                 exit(1)
