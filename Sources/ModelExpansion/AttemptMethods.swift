@@ -36,8 +36,21 @@ package enum AttemptMethods {
         return "@_TLAAttempt"
     }
 
-    package static func members(in model: some DeclGroupSyntax, context: some MacroExpansionContext) -> [DeclSyntax] {
-        let plan = Plan(model)
+    /// The model's `Set` fields, as the gate resolved their types. `first` on one of them is a pick in the check's copy
+    /// of an action; the gate lowers the same `first` to TLA+'s `\E` by the same answer.
+    package static func setFields(_ checked: Gate.DeclarationResult?) -> Set<String>? {
+        guard let model = checked?.model else { return nil }
+        return Set(model.fields.compactMap { field in
+            // By the name SwiftSyntax looks up: `` `waiting` `` is `waiting`.
+            if case .set = field.type { field.name.unescapedSwift } else { nil }
+        })
+    }
+
+    package static func members(
+        in model: some DeclGroupSyntax, setFields: Set<String>?, context: some MacroExpansionContext
+    ) -> [DeclSyntax] {
+        var plan = Plan(model)
+        plan.roles.unordered = setFields
         let writer = Writer(plan: plan, context: context)
         return model.memberBlock.members.compactMap { item in
             if let method = item.decl.as(FunctionDeclSyntax.self),
@@ -68,9 +81,11 @@ package enum AttemptMethods {
     }
 
     package static func implicit(
-        _ method: FunctionDeclSyntax, in model: some DeclGroupSyntax, context: some MacroExpansionContext
+        _ method: FunctionDeclSyntax, in model: some DeclGroupSyntax, setFields: Set<String>?, context: some MacroExpansionContext
     ) -> FunctionDeclSyntax {
-        Writer(plan: Plan(model), context: context).implementation(method)
+        var plan = Plan(model)
+        plan.roles.unordered = setFields
+        return Writer(plan: plan, context: context).implementation(method)
     }
 
     private static func eligible(_ method: FunctionDeclSyntax) -> Bool {
@@ -96,12 +111,19 @@ package enum AttemptMethods {
         var copies = Set<String>()
         var services = Set<String>()
         var linked = Set<String>()
+        /// The model's `Set` fields, as the gate resolved them (`AttemptMethods.setFields`). `first` on one is a pick.
+        /// Nil when the gate read no model here: then every stored field's `first` goes through an overload that picks
+        /// when Swift's type is a `Set`.
+        var unordered: Set<String>? = []
+        /// The model's own stored fields, by the name SwiftSyntax looks up.
+        var stored = Set<String>()
 
         init(_ model: some DeclGroupSyntax) {
             owner = model.as(StructDeclSyntax.self)?.name.sourceIdentifierName
             for item in model.memberBlock.members {
                 guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
                 if let service = Gate.ServiceProperty(variable) { services.insert(service.name) }
+                if let field = Gate.StoredProperty(item), !field.isMember { stored.insert(field.identifier.sourceIdentifierName) }
                 guard let field = Gate.StoredProperty(item), field.isMember else { continue }
                 if variable.attributes.contains(where: {
                     $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "Owned"
@@ -150,7 +172,7 @@ package enum AttemptMethods {
     /// Only helpers reachable from an effectful operation by following calls
     /// backwards need an overload. A same-name family shares that decision.
     private struct Plan {
-        let roles: Roles
+        var roles: Roles
         let lifted: Set<String>
         let reads: Gate.EnabledReads
 
@@ -212,6 +234,8 @@ package enum AttemptMethods {
         let plan: Plan
         let context: Context
         private var readsService = false
+        /// Whether the body picks a member for `first` on a `Set`, which can throw the script's refusal.
+        private var picks = false
 
         init(plan: Plan, context: Context) {
             self.plan = plan
@@ -224,10 +248,15 @@ package enum AttemptMethods {
             result.attributes = []
             // Rewrite the original nodes while their assertion locations are still mapped.
             readsService = false
+            picks = false
             result.body = method.body.map { visit($0) }
             // Keep the rewritten block attached to its parameters during lexical lookup.
             if let body = result.body { result.body = plan.reads.rewriting(body).cast(CodeBlockSyntax.self) }
-            if readsService, method.signature.effectSpecifiers?.throwsClause == nil, let body = result.body {
+            let throwsRefusal = method.signature.effectSpecifiers?.throwsClause.map { clause in
+                clause.type.map { ["Refusal", "SwiftTLA.Refusal", "any Error", "Error"].contains($0.trimmedDescription) } ?? true
+            } ?? false
+            if readsService && method.signature.effectSpecifiers?.throwsClause == nil || picks && !throwsRefusal,
+               let body = result.body {
                 // A service action has no return value. A nonthrowing one can
                 // only be refused by the script, which records the rejection
                 // for the enclosing attempt. Stop before using a missing reply.
@@ -248,6 +277,37 @@ package enum AttemptMethods {
                 colon: .colonToken(trailingTrivia: .space), type: TypeSyntax("SwiftTLA._AuthoredAssertions?")))
             result.signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
             return result
+        }
+
+        /// `first` on a `Set` field names no first member: the check tries each member.
+        override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
+            guard node.declName.baseName.text == "first", let base = node.base, let name = unorderedField(base) else {
+                return super.visit(node)
+            }
+            picks = true
+            let label = StringLiteralExprSyntax(content: "\(base.trimmedDescription).first")
+            // Without the gate's answer, Swift's overloads decide: a `Set` picks, any other type gives its own `first`.
+            let pick: ExprSyntax = plan.roles.unordered == nil
+                ? "(try SwiftTLA._firstOfField(self.\(raw: name), \\.first, \(label), choices: _swiftTLAChoices))"
+                : "(try SwiftTLA._anyMember(self.\(raw: name), \(label), choices: _swiftTLAChoices))"
+            return pick.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
+        }
+
+        private func fieldPicks(_ name: String) -> Bool {
+            plan.roles.unordered.map { $0.contains(name) } ?? plan.roles.stored.contains(name)
+        }
+
+        private func unorderedField(_ base: ExprSyntax) -> String? {
+            if let reference = base.as(DeclReferenceExprSyntax.self), Gate.localBindingScope(reference.baseName) == nil {
+                let name = reference.baseName.sourceIdentifierName
+                return fieldPicks(name) ? name : nil
+            }
+            if let member = base.as(MemberAccessExprSyntax.self),
+               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+                let name = member.declName.baseName.sourceIdentifierName
+                return fieldPicks(name) ? name : nil
+            }
+            return nil
         }
 
         override func visit(_ node: MacroExpansionExprSyntax) -> ExprSyntax {

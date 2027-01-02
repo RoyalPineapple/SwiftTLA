@@ -20,6 +20,8 @@ public final class ChoiceScript: Sendable {
         @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
         /// With a picker: for each choice point, the shuffled order in which it takes its values.
         @usableFromInline var shuffles: [[Int]] = []
+        /// What the author wrote for a choice, by its position, where the step names it: `waiting.first`.
+        @usableFromInline var labels: [Int: String] = [:]
 
         @usableFromInline
         init() {}
@@ -34,6 +36,7 @@ public final class ChoiceScript: Sendable {
             shuffles.removeSubrange(min(script.count, shuffles.count)...)
             taken.removeAll(keepingCapacity: true)
             sizes.removeAll(keepingCapacity: true)
+            labels.removeAll(keepingCapacity: true)
         }
     }
 
@@ -197,6 +200,12 @@ public final class ChoiceScript: Sendable {
         fromKnown order: [Element], empty: StaticString = "A #oneOf has no value to choose"
     ) throws(Refusal) -> Element {
         order[try choose(among: order.count, empty: empty)]
+    }
+
+    /// Names the next choice as the author wrote it, for the report's trace.
+    @inlinable
+    func label(next text: String) {
+        run.withLock { $0.labels[$0.taken.count] = text }
     }
 
     /// Starts the run after the last one in odometer order, as `start` does; false when every combination has run.

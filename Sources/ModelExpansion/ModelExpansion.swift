@@ -195,7 +195,7 @@ extension ModelExpansion {
         // A separate target binding calls it through the model's typed accessors.
         var lexical: [DeclSyntax] = []
         if let model = declaration.as(StructDeclSyntax.self) {
-            lexical = AttemptMethods.members(in: model, context: context)
+            lexical = AttemptMethods.members(in: model, setFields: AttemptMethods.setFields(checked), context: context)
             lexical += try MacroExpansionHost.OwnedMacro.childAccess(in: model)
             if checked != nil {
                 // The turn order the model's last run left. Every run starts from it (`_TurnMemory`); it is not state.
@@ -241,7 +241,8 @@ extension ModelExpansion {
             let continuations = StructModelSyntax.continuationMethods(in: model, checked: checked,
                 memberSteps: system?.own?.memberSteps ?? [])
             for method in continuations ?? [] {
-                var turn = AttemptMethods.implicit(method, in: declaration, context: context)
+                var turn = AttemptMethods.implicit(method, in: declaration, setFields: AttemptMethods.setFields(checked),
+                                                   context: context)
                 turn.modifiers = turn.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) }
                 access.append(DeclSyntax(turn))
             }
@@ -823,7 +824,8 @@ extension ModelExpansion {
                record.name.text == model.surface.authoredHeader?.configuration { return nil }
             if let method = generated.as(FunctionDeclSyntax.self) {
                 if owner?.implicitSteps[method.name.text] != nil {
-                    return DeclSyntax(AttemptMethods.implicit(method, in: declaration, context: context))
+                    return DeclSyntax(AttemptMethods.implicit(method, in: declaration, setFields: AttemptMethods.setFields(owner),
+                                                              context: context))
                 }
                 return GeneratedProcessWords(viewMode: .sourceAccurate).rewrite(generated).as(DeclSyntax.self) ?? generated
             }
