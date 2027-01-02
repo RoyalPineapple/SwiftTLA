@@ -40,7 +40,8 @@ package enum AttemptMethods {
     /// of an action; the gate lowers the same `first` to TLA+'s `\E` by the same answer.
     package static func setFields(_ checked: Gate.DeclarationResult?) -> Set<String> {
         Set(checked?.model?.fields.compactMap { field in
-            if case .set = field.type { field.name.swift } else { nil }
+            // By the name SwiftSyntax looks up: `` `waiting` `` is `waiting`.
+            if case .set = field.type { field.name.unescapedSwift } else { nil }
         } ?? [])
     }
 
