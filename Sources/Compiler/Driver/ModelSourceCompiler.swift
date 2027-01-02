@@ -467,10 +467,33 @@ public struct CompiledModel: Sendable {
     private static func targetRead(
         of declaration: some DeclGroupSyntax, named name: String, fileName: String, linked: [any TLALinked.Type]
     ) -> TargetRead? {
-        guard let model = declaration.as(StructDeclSyntax.self), let file = declaration.root.as(SourceFileSyntax.self),
-              case let texts = LinkedDeclarations(linked).gateSourceTexts,
+        guard let model = declaration.as(StructDeclSyntax.self), let file = declaration.root.as(SourceFileSyntax.self)
+        else { return nil }
+        // The model's calls of a library function, `Library.function(...)`, with the library's name.
+        let libraryCalls = model.tokens(viewMode: .sourceAccurate).compactMap { token -> (String, FunctionCallExprSyntax)? in
+            guard let receiver = token.parent?.as(DeclReferenceExprSyntax.self),
+                  let callee = receiver.parent?.as(MemberAccessExprSyntax.self), callee.base?.id == receiver.id,
+                  let call = callee.parent?.as(FunctionCallExprSyntax.self) else { return nil }
+            return (receiver.baseName.text, call)
+        }
+        // Two linked libraries of one name give the gate neither, so say which call is ambiguous.
+        let links = LinkedDeclarations(linked)
+        for (name, call) in libraryCalls {
+            guard case .ambiguous(let names)? = links.librarySources[name] else { continue }
+            return .refused(SourceParseDiagnostic(
+                message: "Ambiguous linked Swift library '\(name)'.", source: call,
+                expected: "one linked library named '\(name)'", actual: names.joined(separator: ", "),
+                nextSafeAction: "Link only the intended library or give the libraries distinct Swift names."))
+        }
+        guard case let texts = links.gateSourceTexts,
               Gate.check(declaration: model.detached, shared: Gate.declarations(texts)).needsTargetNames,
               case let target = Gate.checkedDeclaration(named: name, in: file, file: fileName, linked: texts) else { return nil }
+        if let first = target.diagnostics.first, first.span.file != fileName,
+           let library = Gate.libraryName(in: first.span.file, linked: texts),
+           let call = libraryCalls.first(where: { $0.0 == library })?.1 {
+            // A refusal inside a linked library is reported at the model's call of it.
+            return .refused(SourceParseDiagnostic(message: "In the linked library `\(library)`: " + first.message, source: call))
+        }
         if let first = target.diagnostics.first,
            let token = file.token(at: AbsolutePosition(utf8Offset: first.span.utf8.lowerBound)) {
             // The refusal names a span; report the widest node that starts there and fits in it.

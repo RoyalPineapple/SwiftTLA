@@ -179,7 +179,7 @@ struct StructFairnessTests {
             #expect(tla.contains(#"\A participant \in BOOLEAN : WF_counter(progress(participant))"#))
         } else {
             let argument = "@In(\(domain)) number: Int"
-            let reason = "fixed domain for `number`"
+            let reason = "A fairness promise is made for a fixed set of values of `number`."
             #expect(!result.models.contains { $0.name.swift == "Owner" })
             let error = try #require(result.diagnostics.first { $0.message.contains(reason) }, "\(result.diagnostics)")
             #expect(String(decoding: Array((child + owner).utf8)[error.span.utf8], as: UTF8.self) == argument)

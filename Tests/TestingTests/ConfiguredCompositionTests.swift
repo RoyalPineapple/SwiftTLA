@@ -101,14 +101,12 @@ struct ConfiguredCompositionTests {
             #expect(exported["lamp"] == model.lamp._linkedFormal)
             #expect(exported["service"] != nil && exported["factor"] == nil)
             #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
-            for (name, value) in fields where name.hasPrefix("process_") {
-                // A kept local is its saved value, or `None` before the process saves one.
-                let key = String(name.dropFirst("process_".count))
-                #expect(exported[key] == value)
-                #expect(local.value(named: key) == value)
-                #expect(exported[name] == nil && local.value(named: name) == nil)
-                retained.insert(value)
-            }
+            // The value the process keeps across its await is exported under its own name: the value, or `None`
+            // before the process saves one.
+            let kept = try #require(fields["received"])
+            #expect(exported["received"] == kept)
+            #expect(local.value(named: "received") == kept)
+            retained.insert(kept)
         }
         let first = ConfiguredMeterProcess(factor: factor)
         let other = ConfiguredMeterProcess(factor: factor + 1)

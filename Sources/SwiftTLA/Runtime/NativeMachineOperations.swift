@@ -106,6 +106,15 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
 }
 
 /// A generated action failed while evaluating a successor, before committing state.
+/// A failure of a step, whatever its action type: what the step's failure was.
+protocol _ActionEvaluationFailure: Error {
+    var evaluationReason: NativeMachineEvaluationError { get }
+}
+
+extension MachineActionEvaluationFailure: _ActionEvaluationFailure {
+    var evaluationReason: NativeMachineEvaluationError { reason }
+}
+
 public struct MachineActionEvaluationFailure<Action: Hashable & Sendable>: Error, Equatable, Sendable {
     public let action: Action
     public let reason: NativeMachineEvaluationError

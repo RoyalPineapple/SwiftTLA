@@ -12,7 +12,7 @@ struct UnjudgedModelTests {
     func missingWholeTargetValidation() throws {
         let result = try buildExternalConsumer("InvalidUncheckedHolders")
         try #require(result.status != 0)
-        for owner in ["UnrecordedLamp", "UnrecordedHolder", "UnrecordedCopiesHolder", "Overnight"] {
+        for owner in ["UnrecordedLamp", "UnrecordedHolder", "UnrecordedCopiesHolder"] {
             #expect(result.output.contains(owner), "\(result.output)")
         }
         let missing = "'resolving' is unavailable: This model needs whole-target validation. Add the SwiftTLAGate plugin to its target."
@@ -20,6 +20,15 @@ struct UnjudgedModelTests {
         // The self-contained leaf can still run without the plugin, but cannot supply a checking proof.
         let ungated = "'_requireGate' is unavailable: Add the SwiftTLAGate plugin to the target that declares the model before using #check."
         #expect(result.output.contains("error: " + ungated), "\(result.output)")
+    }
+
+    @Test("A fileprivate model with a member is refused: no read can check it")
+    func privateHolderIsRefused() throws {
+        let result = try buildExternalConsumer("InvalidPrivateHolder")
+        try #require(result.status != 0)
+        // The refusal is at the member, where the holder names a model it cannot check.
+        #expect(result.output.contains("main.swift:14:40: error: What failed: `PublicLamp` is not a `@TLAModel` the gate accepted"),
+            "\(result.output)")
     }
 
     private static func members(_ source: String, module: String = "Fixtures") throws -> String {

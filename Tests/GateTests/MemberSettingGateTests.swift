@@ -85,11 +85,15 @@ struct MemberSettingGateTests {
         }
         for (result, reason) in [
             (read("Owned", "private", "meter.empty"), "`Meter` has no stored property `empty`."),
-            (read("Linked", "public", "meter.empty"), "`meter` is not a property, parameter or `let` of this model."),
             (read("Owned", "public", "let meter = 0; return meter.empty"), "`.empty` on int is not in the subset.")
         ] {
             #expect(result.diagnostics.contains { $0.message == reason }, "\(result.diagnostics)")
             #expect(!result.models.contains { $0.name.swift == "Panel" })
         }
+        // A linked member runs on its own, so even its public getter is out of reach, and the refusal says so.
+        let linked = read("Linked", "public", "meter.empty")
+        #expect(linked.diagnostics.map(\.rule) == [.linkedRead], "\(linked.diagnostics)")
+        #expect(linked.diagnostics.map(\.line) == [10])
+        #expect(!linked.models.contains { $0.name.swift == "Panel" })
     }
 }

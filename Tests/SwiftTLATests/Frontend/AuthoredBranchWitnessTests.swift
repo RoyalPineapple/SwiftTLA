@@ -7,7 +7,6 @@ struct AuthoredBranchWitnessTests {
     @Test("Reports keep portable authored invariant locations that follow the source when it moves")
     func portableLocationsSurviveMovingTheBuildRoot() throws {
         let client = #"""
-        import Foundation
         @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
 
@@ -62,7 +61,6 @@ struct AuthoredBranchWitnessTests {
     @Test("checking retains each yield while dispatch distinguishes complete snapshots")
     func equalYields() throws {
         let client = try runExternalGeneratedConsumer(#"""
-        import Foundation
         @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
         @TLAModel
@@ -168,7 +166,6 @@ struct AuthoredBranchWitnessTests {
         #expect(brokenBundle.configuration == movedBundle.configuration)
         let declarations = [broken, moved, clock].joined(separator: "\n")
         let client = try runExternalGeneratedConsumer([declarations, #"""
-        import Foundation
         @_spi(Checking) import SwiftTLA
         @main struct Client {
             static func main() throws {

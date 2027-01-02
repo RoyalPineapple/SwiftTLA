@@ -98,7 +98,7 @@ struct ModelPropertyDiagnosticTests {
             if i + 1 == population {
                 let position = try #require(visit.firstIndex(of: "@"))
                 let column = visit.distance(from: visit.startIndex, to: position) + 1
-                #expect(atSite.contains { $0.contains(":\(column): error:") && $0.contains(populationReason) })
+                #expect(atSite.contains { $0.contains(":\(column): error:") && $0.contains(populationReason) }, "\(atSite)")
             } else if let reason = cases[i + 1] {
                 #expect(atSite.contains { $0.contains(reason) }, "\(line) expected \(reason), got \(atSite)")
             } else {

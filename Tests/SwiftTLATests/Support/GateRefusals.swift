@@ -26,7 +26,11 @@ func gateRefusals(in source: String, shared: [String] = []) throws -> [GateRefus
     let checked = Gate.check(declaration: model, shared: Gate.declarations(shared))
     let lines = SourceLocationConverter(fileName: "Model.swift", tree: file)
     // A refusal a sibling file might resolve is still a refusal when the model is read alone.
-    return try (checked.diagnostics + checked.unresolved).map { diagnostic in
+    // `unresolved` lists every refusal of the read, the definite ones too.
+    let rest = checked.unresolved.filter { issue in
+        !checked.diagnostics.contains { $0.position == issue.position && $0.message == issue.message }
+    }
+    return try (checked.diagnostics + rest).map { diagnostic in
         let id = diagnostic.diagMessage.diagnosticID
         let rule = try #require(GateRule.allCases.first { $0.messageID == id }, "The gate reported an id no rule has: \(id)")
         return GateRefusal(rule, line: diagnostic.location(converter: lines).line)

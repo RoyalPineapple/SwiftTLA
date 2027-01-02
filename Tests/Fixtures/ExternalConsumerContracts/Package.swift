@@ -13,6 +13,7 @@ let package = Package(
   dependencies: [.package(name: "SwiftTLA", path: "../../..")],
   targets: [
     .executableTarget(name: "InvalidUncheckedHolders", dependencies: generatedMachineDependencies),
+    .executableTarget(name: "InvalidPrivateHolder", dependencies: generatedMachineDependencies),
     .executableTarget(name: "InvalidEffectRegistration", dependencies: generatedMachineDependencies),
     .executableTarget(
       name: "EffectDelegateConsumer",
@@ -56,7 +57,8 @@ let package = Package(
     ),
     .executableTarget(
       name: "InvalidObservedModelState",
-      dependencies: generatedMachineDependencies
+      dependencies: generatedMachineDependencies,
+      plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
     .executableTarget(
       name: "InvalidGeneratedRefinementMapping",

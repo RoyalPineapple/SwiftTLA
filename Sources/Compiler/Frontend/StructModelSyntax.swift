@@ -366,6 +366,39 @@ package struct StructModelSyntax {
     ///
     /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
     /// it does where the author wrote it.
+    /// The computed properties and plain helper methods that `root` reads, and what they read in turn, as local
+    /// declarations of a static method: each comes after what it reads, a property as its own value. A fixed domain runs
+    /// before any state exists, and the gate has checked that it reads only settings and constants.
+    private func fixedLocals(reachedFrom root: Syntax) -> [String] {
+        let helpers = Dictionary(model.memberBlock.members.compactMap { item -> (String, FunctionDeclSyntax)? in
+            guard let function = item.decl.as(FunctionDeclSyntax.self), function.attributes.isEmpty, function.body != nil,
+                  !function.modifiers.contains(where: { ["static", "mutating"].contains($0.name.text) }) else { return nil }
+            return (function.name.sourceIdentifierName, function)
+        }, uniquingKeysWith: { first, _ in first })
+        let properties = Dictionary(derived.map { ($0.name.sourceIdentifierName, $0.body) }, uniquingKeysWith: { first, _ in first })
+        var emitted: Set<String> = [], declarations: [String] = []
+        func visit(_ node: Syntax) {
+            for reference in node.tokens(viewMode: .sourceAccurate).compactMap({ $0.parent?.as(DeclReferenceExprSyntax.self) }) {
+                // `x.name` names a member of `x`, except `self.name`.
+                if let access = reference.parent?.as(MemberAccessExprSyntax.self), access.declName == reference,
+                   access.base?.trimmedDescription != "self" { continue }
+                let name = reference.baseName.sourceIdentifierName
+                guard !emitted.contains(name) else { continue }
+                if let body = properties[name] {
+                    emitted.insert(name)
+                    visit(Syntax(body))
+                    declarations.append("let `\(name)` = { \(body.trimmedDescription) }()")
+                } else if let function = helpers[name] {
+                    emitted.insert(name)
+                    visit(Syntax(function))
+                    declarations.append(function.with(\.modifiers, []).with(\.leadingTrivia, []).trimmedDescription)
+                }
+            }
+        }
+        visit(root)
+        return declarations
+    }
+
     package var domainFunctions: [String] {
         let constantNames = Set(constants.compactMap {
             $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
@@ -414,9 +447,14 @@ package struct StructModelSyntax {
                 return "{ \(body.trimmedDescription) }()"
             }
             let values = property ?? constant ?? domain.trimmedDescription
+            // What the domain reads: the property's body, or the expression as written.
+            let read = Gate.modelPropertyName(in: domain, model: typeName).flatMap { name in
+                derived.first { $0.name.text == name.text }.map { Syntax($0.body) }
+            } ?? Syntax(domain)
+            let locals = fixedLocals(reachedFrom: read).map { "\($0)\n" }.joined()
             return ["""
             static func \(Self.fixedDomainFunctionName(name))(\(settingParameters)) -> [\(parameter.type.trimmedDescription)] {
-                SwiftTLA._authoredDomain(\(values))
+                \(locals)return SwiftTLA._authoredDomain(\(values))
             }
             """]
         }

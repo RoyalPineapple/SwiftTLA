@@ -67,7 +67,7 @@ extension EnumReader {
                     return access.declName.baseName.text
                 }
                 guard listed == cases.map({ Optional($0.name) }) else {
-                    throw expressions.refuse(binding, "List every case once in declaration order or use `allCases`.")
+                    throw expressions.refuse(binding, .checked(.finiteValuesList, "List every case once in declaration order or use `allCases`."))
                 }
             case "tlaValue" where raw && !isStatic:
                 guard binding.typeAnnotation?.type.trimmedDescription == "TLAValue", let body, let result = Self.only(body) else { throw refusal }
