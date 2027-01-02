@@ -36,8 +36,19 @@ package enum AttemptMethods {
         return "@_TLAAttempt"
     }
 
-    package static func members(in model: some DeclGroupSyntax, context: some MacroExpansionContext) -> [DeclSyntax] {
-        let plan = Plan(model)
+    /// The model's `Set` fields, as the gate resolved their types. `first` on one of them is a pick in the check's copy
+    /// of an action; the gate lowers the same `first` to TLA+'s `\E` by the same answer.
+    package static func setFields(_ checked: Gate.DeclarationResult?) -> Set<String> {
+        Set(checked?.model?.fields.compactMap { field in
+            if case .set = field.type { field.name.swift } else { nil }
+        } ?? [])
+    }
+
+    package static func members(
+        in model: some DeclGroupSyntax, setFields: Set<String>, context: some MacroExpansionContext
+    ) -> [DeclSyntax] {
+        var plan = Plan(model)
+        plan.roles.unordered = setFields
         let writer = Writer(plan: plan, context: context)
         return model.memberBlock.members.compactMap { item in
             if let method = item.decl.as(FunctionDeclSyntax.self),
@@ -68,9 +79,11 @@ package enum AttemptMethods {
     }
 
     package static func implicit(
-        _ method: FunctionDeclSyntax, in model: some DeclGroupSyntax, context: some MacroExpansionContext
+        _ method: FunctionDeclSyntax, in model: some DeclGroupSyntax, setFields: Set<String>, context: some MacroExpansionContext
     ) -> FunctionDeclSyntax {
-        Writer(plan: Plan(model), context: context).implementation(method)
+        var plan = Plan(model)
+        plan.roles.unordered = setFields
+        return Writer(plan: plan, context: context).implementation(method)
     }
 
     private static func eligible(_ method: FunctionDeclSyntax) -> Bool {
@@ -96,7 +109,7 @@ package enum AttemptMethods {
         var copies = Set<String>()
         var services = Set<String>()
         var linked = Set<String>()
-        /// Stored fields whose values have no order: a `Set` or a `Dictionary`. `first` on one is a pick.
+        /// The model's `Set` fields, as the gate resolved them (`AttemptMethods.setFields`). `first` on one is a pick.
         var unordered = Set<String>()
 
         init(_ model: some DeclGroupSyntax) {
@@ -104,11 +117,6 @@ package enum AttemptMethods {
             for item in model.memberBlock.members {
                 guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
                 if let service = Gate.ServiceProperty(variable) { services.insert(service.name) }
-                if let field = Gate.StoredProperty(item), !field.isMember,
-                   let type = field.binding.typeAnnotation?.type.trimmedDescription,
-                   type.hasPrefix("Set<") || type.hasPrefix("Dictionary<") || type.wholeMatch(of: /\[[^\[\]:]+:[^\[\]]+\]/) != nil {
-                    unordered.insert(field.name)
-                }
                 guard let field = Gate.StoredProperty(item), field.isMember else { continue }
                 if variable.attributes.contains(where: {
                     $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "Owned"
@@ -157,7 +165,7 @@ package enum AttemptMethods {
     /// Only helpers reachable from an effectful operation by following calls
     /// backwards need an overload. A same-name family shares that decision.
     private struct Plan {
-        let roles: Roles
+        var roles: Roles
         let lifted: Set<String>
         let reads: Gate.EnabledReads
 
@@ -257,7 +265,7 @@ package enum AttemptMethods {
             return result
         }
 
-        /// `first` on a `Set` or a `Dictionary` field names no first member: the check tries each member.
+        /// `first` on a `Set` field names no first member: the check tries each member.
         override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
             guard node.declName.baseName.text == "first", let base = node.base, let name = unorderedField(base) else {
                 return super.visit(node)

@@ -3,13 +3,14 @@ import SwiftTLAGateCore
 import Testing
 
 /// A `Set` has no first member, so `first` on a set field is a pick: the check tries each member, and TLA+ says the same
-/// with `\E`. Other shapes of `first` on a set keep the gate's refusal and run as untranslated Swift, which makes the
-/// same pick.
+/// with `\E`. The gate decides which fields are sets; the macro's copy of the action picks for the same fields.
+/// Other shapes of `first` on a set keep the gate's refusal and become untranslated Swift: `first!` on a set field
+/// picks there too, and `first` on a copy or a Dictionary is refused by the purity scan when `#check` runs.
 struct SetFirstPickTests {
-    private func model(_ action: String) throws -> (body: String, tla: String, untranslated: [String]) {
+    private func model(_ action: String, field: String = "private(set) var waiting: Set<Int> = [3, 5, 8]") throws -> (body: String, tla: String, untranslated: [String]) {
         let source = """
             @TLAModel struct Queue {
-                private(set) var waiting: Set<Int> = [3, 5, 8]
+                \(field)
                 private(set) var served = 0
                 @Action mutating func serve() throws {
                     try #when(served == 0)
@@ -40,8 +41,19 @@ struct SetFirstPickTests {
         "served = waiting.first!",
         "let copy = waiting\n        if let next = copy.first { served = next }",
     ])
-    func otherShapesRunAsUntranslatedSwift(action: String) throws {
+    func otherShapesBecomeUntranslatedSwift(action: String) throws {
         let made = try model(action)
         #expect(made.untranslated == ["serve"], "\(made.body)")
+    }
+
+    /// The gate resolves the field's type however it is spelled.
+    @Test(arguments: [
+        "private(set) var waiting = Set<Int>([3, 5, 8])",
+        "private(set) var waiting: Swift.Set<Int> = [3, 5, 8]",
+    ])
+    func anySpellingOfASetFieldIsAPick(field: String) throws {
+        let made = try model("if let next = waiting.first { served = next }", field: field)
+        #expect(made.untranslated.isEmpty, "\(made.body)")
+        #expect(made.tla.contains("\\E next \\in waiting"), "\(made.tla)")
     }
 }
