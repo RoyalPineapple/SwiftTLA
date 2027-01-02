@@ -54,7 +54,8 @@ extension GeneratedModelFields {
     /// `#check` can run an action again where those collections list their elements in another order. Other models
     /// keep their storage.
     @_documentation(visibility: internal)
-    public mutating func _swiftTLARebuildStorage(scale: Int) -> Bool { true }
+    /// A model whose macro wrote no rebuild has nothing rebuilt.
+    public mutating func _swiftTLARebuildStorage(scale: Int) -> Bool { false }
 }
 
 /// `value` with every Set and Dictionary in it, through arrays, optionals and other sets and dictionaries, copied into
