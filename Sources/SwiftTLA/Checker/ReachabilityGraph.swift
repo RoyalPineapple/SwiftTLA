@@ -287,7 +287,33 @@ extension CheckableModel {
     public static var _boundReduction: _ModelReduction<Self>? { nil }
     public static var _swiftTLAValueSymmetry: ValueSymmetryRecord? { _boundReduction?.symmetry }
     package static var _comparisonInput: (path: String, digest: String)? { _boundReduction?.comparison }
+    package static var _untranslatedSwift: _UntranslatedSwift? { _boundReduction?.untranslated }
     public static var _swiftTLASentByHolder: String? { nil }
+}
+
+/// What `#check` needs for a model whose actions run Swift the export cannot translate: where to write what that Swift
+/// did (the results module beside the exported TLA+, `UntranslatedResults`), those actions' TLA+ names and Swift
+/// methods, and the model's module as its build compiled it, for the purity scan.
+@_documentation(visibility: internal)
+public struct _UntranslatedSwift: Sendable {
+    package let results: String
+    package let actions: [String]
+    /// `Model.method`, as Swift names them in the module.
+    package let methods: [String]
+    package let module: String
+    package let sources: [String]
+    /// The public header folders of the C modules the module's dependencies bring.
+    package let includes: [String]
+
+    public init(results: String, actions: [String], methods: [String], module: String, sources: [String],
+                includes: [String]) {
+        self.results = results
+        self.actions = actions
+        self.methods = methods
+        self.module = module
+        self.sources = sources
+        self.includes = includes
+    }
 }
 
 /// The checked declaration and its value-reduction proof travel together.
@@ -299,9 +325,13 @@ public struct _ModelReduction<Owner>: Sendable {
     public let symmetry: ValueSymmetryRecord?
 
     package let comparison: (path: String, digest: String)?
+    /// What `#check` needs when some actions run Swift the export cannot translate.
+    package let untranslated: _UntranslatedSwift?
 
-    public init(name: String, digest: String, symmetry: ValueSymmetryRecord?, comparison: (path: String, digest: String)? = nil) {
+    public init(name: String, digest: String, symmetry: ValueSymmetryRecord?, comparison: (path: String, digest: String)? = nil,
+                untranslated: _UntranslatedSwift? = nil) {
         self.comparison = comparison
+        self.untranslated = untranslated
         self.declaration = (name, digest)
         self.symmetry = symmetry
     }

@@ -16,6 +16,12 @@ public struct ExportedModule: Sendable, Equatable {
     /// The Swift name behind each TLA+ variable and action, as JSON: what a tool comparing
     /// TLC's states with the Swift checker's reads, so that names are decided here only.
     public var names: String { identifiers.json }
+    /// The empty results module when an action runs untranslated Swift (`UntranslatedResults`); `#check` fills it in.
+    public var results: String?
+    /// The TLA+ names of the actions whose writes come from the results module.
+    public var untranslatedActions: [String] = []
+    /// The Swift names of those actions' methods.
+    public var untranslatedMethods: [String] = []
     /// Whether the module declares the model value `None`, which a module that instantiates it
     /// must then declare too.
     let declaresNone: Bool
@@ -566,7 +572,9 @@ extension Model {
         if translate.usesNone { declarations.insert(.constants([names.none]), at: 0) }
         var modules = translate.modules
         if !symmetries.isEmpty || !freeze.isEmpty { modules.insert(.tlc) }
-        let extending = modules.sorted().map { TLAName(known: $0.rawValue) }
+        if runsUntranslatedSwift { modules.insert(.tlc) }
+        var extending = modules.sorted().map { TLAName(known: $0.rawValue) }
+        if runsUntranslatedSwift { extending.append(TLAName(known: UntranslatedResults.module(of: names.module.text))) }
         if translate.usesNone { checks.constants.append(.init(name: names.none, value: names.none.text)) }
         for (text, token) in names.modelValueSymbols.sorted(by: { $0.key < $1.key }) {
             checks.constants.append(.init(name: token, value: text))
@@ -602,8 +610,15 @@ extension Model {
             throw ExportDefect("Cannot write the 64-bit integer operators: \(error)")
         }
         let source = FormalStringEncoding.declare(in: module.text, configuration: checks.configuration)
-        return (module, ExportedModule(tla: source, checks: checks, identifiers: ExportedNames(names, self),
-            imports: imports, declaresNone: translate.usesNone))
+        var exported = ExportedModule(tla: source, checks: checks, identifiers: ExportedNames(names, self),
+            imports: imports, declaresNone: translate.usesNone)
+        if runsUntranslatedSwift {
+            exported.results = UntranslatedResults.text(of: names.module.text, rows: [])
+            let untranslated = actions.indices.filter { actions[$0].runsUntranslatedSwift }
+            exported.untranslatedActions = untranslated.map { names.actions[$0].text }
+            exported.untranslatedMethods = untranslated.map { actions[$0].name.swift }
+        }
+        return (module, exported)
     }
 
     /// One formula for a step: its guards, the new value of each assigned field, and the rest
@@ -633,6 +648,20 @@ extension Model {
             conjuncts.append(.quantified(.exists, name, in: .set([value]), formula(rest, names, linked, bulleted: false)))
         case .branch(let condition, let yes, let no):
             conjuncts.append(.ifThenElse(condition, formula(yes, names, linked, bulleted: false), formula(no, names, linked, bulleted: false)))
+        case .results(let action, let key):
+            // What the check saw: each state and argument the action ran from, and the states it gave. A state TLC
+            // reaches that the check never ran the action from stops TLC, so the two searches cannot quietly differ.
+            let entry = TLA.tuple([.string(action), key])
+            let table = TLA.name(TLAName(known: UntranslatedResults.operator))
+            conjuncts.append(.call(TLAName(known: "Assert"), [
+                .infix(.isIn, entry, .prefix(.domain, table)),
+                .string("TLC reached a state that #check never ran \(action) from")]))
+            let result = TLAName(known: "swift_result")
+            let writes = UntranslatedResults.fieldOrder(names.fields).enumerated().map { position, index in
+                TLA.infix(.equal, .prime(.name(names.fields[index])), .apply(.name(result), [.int(position + 1)]))
+            }
+            let all = writes.dropFirst().reduce(writes.first ?? .bool(true)) { TLA.infix(.and, $0, $1) }
+            conjuncts.append(.quantified(.exists, result, in: .apply(table, [entry]), all))
         case .update(let assigned):
             for index in fields.indices {
                 if let value = assigned[index] {

@@ -215,6 +215,13 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public internal(set) var viewFingerprintCollisionOdds: Double?
     /// The transitions between them that the search kept. Nil when the check crashed.
     public let transitions: Int?
+    /// The actions that ran Swift the export cannot translate. TLC trusts the results this check recorded for them: it
+    /// checks the search, the claims and the guards, but takes those actions' writes from the check.
+    public internal(set) var untranslatedActions: [String]?
+    /// How many separate runs, each with a fresh hash seed, gave the same results for those actions.
+    public internal(set) var untranslatedRuns: Int?
+    /// Why the table of those actions' results lacks rows, when the search did not go through every state.
+    public internal(set) var untranslatedTableIncomplete: String?
     /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the
     /// check crashed.
     public let depth: Int?

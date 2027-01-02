@@ -164,6 +164,10 @@ extension Gate {
                             case .assertion: asserts = true
                             case .when(let condition, _): refuses = refuses || !onlyPosition(condition)
                             case .local: break
+                            case .untranslated(let rest):
+                                // It writes only stored state: the gate falls back to it in no other model.
+                                if !rest.writes.isEmpty { still = false }
+                                for field in rest.writes { writes.insert(model.fields[field].name.unescapedSwift) }
                             }
                         }
                     }

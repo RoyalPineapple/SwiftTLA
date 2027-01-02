@@ -47,6 +47,7 @@ struct IndependentMemberCheckTests {
             case .send: "send"
             case .local: "let"
             case .branch: "if"
+            case .untranslated: "swift"
             }
         }
         #expect(kinds == ["when", "when", "assign", "when", "assign"], "\(press.body)")

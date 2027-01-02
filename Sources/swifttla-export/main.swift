@@ -5,6 +5,7 @@ import enum SwiftTLACompiler.ModelSourceCompiler
 import enum SwiftTLACompiler.SwiftBackend
 import SwiftTLACompilerSupport
 import SwiftTLAExport
+import SwiftTLAFormalStrings
 import SwiftTLAGateCore
 import SwiftTLAModelExpansion
 
@@ -48,6 +49,8 @@ var copies: [String: Int] = [:]
 var bindings: URL?
 var comparisonRoot: URL?
 var module: String?
+/// The public header folders of the C modules the target's dependencies bring, for `#check`'s purity scan.
+var cIncludes: [String] = []
 while !arguments.isEmpty {
     let argument = arguments.removeFirst()
     switch argument {
@@ -66,6 +69,9 @@ while !arguments.isEmpty {
     case "--comparison-root":
         guard !arguments.isEmpty else { fail("--comparison-root needs the consuming project directory") }
         comparisonRoot = URL(fileURLWithPath: arguments.removeFirst(), isDirectory: true)
+    case "--c-include":
+        guard !arguments.isEmpty else { fail("--c-include needs a folder") }
+        cIncludes.append(arguments.removeFirst())
     case "--library-source":
         guard arguments.count >= 2 else { fail("--library-source needs a module and a Swift file") }
         libraryInputs.append((arguments.removeFirst(), arguments.removeFirst()))
@@ -187,6 +193,7 @@ if refused == 0 {
 // Keep them in separate plugin folders. A refinement needs an unambiguous module beside it.
 let groups = Dictionary(grouping: result.declarations) { $0.model.name.tla ?? $0.model.name.swift }
 let required = Set(result.models.flatMap { $0.refinements.map { $0.target.name.tla ?? $0.target.name.swift } })
+var resultsModules: [String: (path: String, actions: [String], methods: [String])] = [:]
 for (model, identity) in result.declarations {
     let source = URL(fileURLWithPath: model.span.file)
     let name = model.name.tla ?? model.name.swift
@@ -204,7 +211,14 @@ for (model, identity) in result.declarations {
         refused += 1
         continue
     }
-    let main = [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)]
+    var main = [("\(name).tla", exported.tla), ("\(name).cfg", exported.configuration), ("\(name).names.json", exported.names)]
+    if let results = exported.results {
+        let file = "\(UntranslatedResults.module(of: name)).tla"
+        main.append((file, results))
+        // `#check` fills the table in beside the module that reads it.
+        resultsModules[identity.key] = (folder.appendingPathComponent(file).standardizedFileURL.path, exported.untranslatedActions,
+                                        exported.untranslatedMethods)
+    }
     let searches = exported.reachability.sorted { $0.key < $1.key }.map { ("\(name).reach.\($0.key).cfg", $0.value) }
     for (file, content) in main + searches {
         let data = Data(content.utf8)
@@ -260,9 +274,16 @@ if let bindings, let module {
     let reductions = owners.sorted { $0.key < $1.key }.map { owner in
         let symmetry = models[owner.key].map(Gate.symmetrySource) ?? "nil"
         let comparison = comparisons[owner.key] ?? ""
+        let results = resultsModules[owner.key].map { entry in
+            let methods = entry.methods.map { "\(owner.name).\($0)" }
+            let sources = (sources + [bindings]).map(\.standardizedFileURL.path)
+            return ", untranslated: .init(results: \(String(reflecting: entry.path)), actions: \(entry.actions), methods: \(methods), "
+                + "module: \(String(reflecting: module)), sources: \(sources), includes: \(cIncludes))"
+        } ?? ""
         return """
             nonisolated static func resolving(_ signature: \(owner.signature(module: module, parameter: true))) -> Self {
-                Self(name: \(String(reflecting: owner.name)), digest: \(String(reflecting: owner.digest)), symmetry: \(symmetry)\(comparison))
+                Self(name: \(String(reflecting: owner.name)), digest: \(String(reflecting: owner.digest)), \
+                     symmetry: \(symmetry)\(comparison)\(results))
             }
             """
     }.joined(separator: "\n")

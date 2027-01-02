@@ -41,17 +41,27 @@ struct StmtReader {
         let items = Array(items)
         for (offset, item) in items.enumerated() {
             var reply: ReplyDispatch?
-            let read: [Stmt]
-            // A `return` inside an `if` or `switch` ends the whole call, so what follows that statement must not run
-            // on its path. Only the top-level forms below say so; refuse the rest rather than run what follows.
-            if offset + 1 < items.count, !Self.exitsEarly(item), let nested = Self.nestedReturn(in: Syntax(item)) {
-                throw expressions.refuse(nested, "This `return` ends the call from inside a nested block, with statements after "
-                    + "that block. Write it as `guard condition else { return }` at the top of the body.")
-            }
-            if let exit = try earlyExit(item, then: items[(offset + 1)...], &scope, step: step) {
-                read = exit
-            } else {
-                read = try statement(item, &scope, reply: &reply)
+            var read: [Stmt]
+            var attempt = scope
+            do throws(Refusal) {
+                // A `return` inside an `if` or `switch` ends the whole call, so what follows that statement must not
+                // run on its path. Only the top-level forms below say so; refuse the rest rather than run what follows.
+                if offset + 1 < items.count, !Self.exitsEarly(item), let nested = Self.nestedReturn(in: Syntax(item)) {
+                    throw expressions.refuse(nested, "This `return` ends the call from inside a nested block, with "
+                        + "statements after that block. Write it as `guard condition else { return }` at the top of the body.")
+                }
+                if let exit = try earlyExit(item, then: items[(offset + 1)...], &attempt, step: step) {
+                    read = exit
+                } else {
+                    read = try statement(item, &attempt, reply: &reply)
+                }
+                scope = attempt
+            } catch {
+                // Translate first. Only what the gate cannot translate, in the action's own body, runs untranslated.
+                guard step, !error.saysTheSwiftIsWrong,
+                      let rest = untranslated(items[offset...], scope) else { throw error }
+                read = [rest]
+                reply = nil
             }
             if step, let late = Self.lateWhen(read, &progress, choices: false) {
                 if scope.roomWaits.contains(late.span) { throw Refusal(message: Self.sendAfterAssignment, span: late.span) }
@@ -68,6 +78,7 @@ struct StmtReader {
                 block.prefix += read
             }
             if Self.exitsEarly(item) { break }
+            if case .untranslated? = read.last { break }
         }
         block.assigned = progress.assigned
         return block
@@ -274,6 +285,7 @@ struct StmtReader {
             switch statement {
             case .assign(let field, let value, _): written.insert(Self.assignment(field, value).0)
             case .branch(_, let then, let otherwise, _): (then + otherwise).forEach { write($0) }
+            case .untranslated(let rest): rest.writes.forEach { written.insert([$0]) }
             case .when, .assertion, .local, .pick, .send, .request: break
             }
         }
@@ -332,7 +344,7 @@ struct StmtReader {
                 if !progress.assigned { progress.tested.append(test); continue }
                 if progress.asked { return refusalAfterRequest(in: [.request(nil, nil, at), statement]) }
                 if !progress.proves(test) { return Refusal(whenAfterAssignment, span: at, evidence: .writeOrder) }
-            case .assign, .send:
+            case .assign, .send, .untranslated:
                 progress.assigned = true
                 progress.write(statement)
             case .request:
@@ -384,7 +396,7 @@ struct StmtReader {
                 var inNo = asked
                 if let found = refusalAfterRequest(yes, &inYes) ?? refusalAfterRequest(no, &inNo) { return found }
                 asked = inYes || inNo
-            case .when, .pick, .assign, .send, .local, .assertion: break
+            case .when, .pick, .assign, .send, .local, .assertion, .untranslated: break
             }
         }
         return nil

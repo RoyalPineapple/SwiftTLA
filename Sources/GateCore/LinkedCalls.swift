@@ -217,6 +217,8 @@ private extension Stmt {
         case .request(let local, let value, let at): .request(local, value?.moved(move), at)
         case .branch(let test, let yes, let no, let at):
             .branch(test.moved(move), then: yes.map { $0.movingExpressions(move) }, else: no.map { $0.movingExpressions(move) }, at)
+        // A member never runs untranslated Swift: the gate falls back to it only in a model with no members.
+        case .untranslated: self
         }
     }
 }

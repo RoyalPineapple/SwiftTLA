@@ -6,6 +6,7 @@ import Musl
 import Darwin
 #endif
 import SwiftTLA
+import SwiftTLAPurity
 import Testing
 
 /// Checks every state the model can reach and returns everything the check found.
@@ -128,6 +129,20 @@ public func _checkModel<Owner>(
         Issue.record("Rebuild the complete target for \(model) with SwiftTLAGate before checking it.", sourceLocation: location)
         throw CheckReportUnavailable(model: model)
     }
+    // Swift the export could not translate runs only once the purity scan accepts everything it can reach.
+    if let untranslated = reduction.untranslated {
+        let refusals: [PurityScan.Refusal]
+        do { refusals = try UntranslatedSwiftScan.refusals(untranslated) } catch {
+            Issue.record(Comment(rawValue: "\(model) runs Swift the export cannot translate, and the purity scan that must "
+                + "accept it first could not run: \(error.description)"), sourceLocation: location)
+            throw CheckReportUnavailable(model: model)
+        }
+        if !refusals.isEmpty {
+            Issue.record(Comment(rawValue: "\(model) runs Swift the export cannot translate, and the purity scan refuses "
+                + "what it reaches:\n" + refusals.map { "  " + $0.description }.joined(separator: "\n")), sourceLocation: location)
+            throw CheckReportUnavailable(model: model)
+        }
+    }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
     guard var checked = await checking() else { throw CheckReportUnavailable(model: model) }
     var site = CheckSite(from: ChildOutput(checked.standardErrorContent).text)
@@ -171,6 +186,10 @@ public func _checkModel<Owner>(
         Issue.record(Comment(rawValue: "The check of \(model) ended with \(checked.exitStatus).\n"
             + ChildOutput(checked.standardErrorContent).text), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
+    }
+    if let untranslated = reduction.untranslated, report.untranslatedActions != nil {
+        report.untranslatedRuns = try await sampleOrder(untranslated, model: model, first: report, location: location,
+                                                        checking: checking)
     }
     if let defect = report.checkerDefect {
         Issue.record(Comment(rawValue: defect + "\n\n" + report.description), sourceLocation: location)

@@ -7,8 +7,7 @@ struct CollectionCaptureTests {
         "let pick = try #oneOf([1].map { [n = 7] item in n + item })",
         "let pick = try #oneOf([1].filter { [n = 7] item in n > item })",
         "let pick = try #oneOf([1].flatMap { [n = 7] item in [n, item] })",
-        "let pick = #choose(from: [1]) { [n = 7] item in n > item }",
-        "let values = Dictionary(uniqueKeysWithValues: (1...2).map { [n = 7] item in (item, n) })"
+        "let pick = #choose(from: [1]) { [n = 7] item in n > item }"
     ])
     func aClosureCannotReadAFieldInPlaceOfAnExplicitCapture(statement: String) throws {
         let source = """

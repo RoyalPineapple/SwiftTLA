@@ -29,6 +29,10 @@ import PackagePlugin
                 arguments += ["--library-source", source.moduleName, file.url.path]
             }
         }
+        // `#check` compiles the target's SIL for its purity scan, which needs the C modules its dependencies bring.
+        for case let clang as ClangSourceModuleTarget in module.recursiveTargetDependencies {
+            if let headers = clang.publicHeadersDirectoryURL { arguments += ["--c-include", headers.path] }
+        }
         let output = context.pluginWorkDirectoryURL.appending(path: "Exported")
         // Publish the typed operations and reductions only after every input passes.
         // Swift requires distinct source basenames within a module, even across directories.

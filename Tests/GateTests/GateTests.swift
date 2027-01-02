@@ -447,29 +447,19 @@ import Testing
         ("private(set) var names: (Int, Int) = (1, 2)", "The type `(Int, Int)` is not in the subset.", "(Int, Int)"),
         ("private(set) var twice: Int??", "An optional of an optional is not in the subset.", "Int??"),
         ("private(set) var count: Int", "Give the property its starting value here or in `init`.", "private(set) var count: Int"),
-        ("private(set) var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
+        ("private(set) var a = 0\n    var h: Int { a ^ 1 }", "The operator `^` is not in the subset.", "^"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
-        ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`.", "n: Int"),
-        ("private(set) var q = [1, 2]\n    private(set) var y = 0\n    @Action mutating func f() throws { try #when(!q.isEmpty); y = q.count + q.removeFirst() }",
-            "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
-                + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first.",
-            "q.removeFirst()"),
-        ("private(set) var q = [1, 2]\n    private(set) var y = 0\n    var size: Int { q.count }\n"
-            + "    @Action mutating func f() throws { try #when(!q.isEmpty); y = size + q.removeFirst() }",
-            "A value taken with `removeFirst()` or `removeLast()` is the whole value of `let x = a.removeFirst()`, "
-                + "`x = a.removeFirst()` or `b.append(a.removeFirst())`. Take it on its own line first.",
-            "q.removeFirst()"),
         ("private(set) var x = 0\n    private(set) var y = 0\n    @Action mutating func f() { if x > 1 { if x == 3 { return }; y += 10 }; y += 1 }",
             "This `return` ends the call from inside a nested block, with statements after that block. "
                 + "Write it as `guard condition else { return }` at the top of the body.",
             "return"),
-        ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
+        ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`.", "n: Int"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",
             "throw CancellationError()"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
         ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
-        ("private(set) var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",
+        ("private(set) var s: Set<Int> = Set(1...3)\n    var t: Set<Int> { s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",
             "unsupported"),
         ("private(set) var d: [Int: Int] = [:]\n    var n: Int { d.values.sorted().count }",
             "`.values` is asked which values it holds, or how many keys hold a passing one: `Set(d.values)`, `.contains(v)`, "
@@ -477,7 +467,7 @@ import Testing
         ("enum E { case a }\n    private(set) var e: E = .b", "`E` has no case `b`.", ".b"),
         ("enum E: String { case a }\n    private(set) var e = E.a\n    @Action mutating func f(x: E) { e = x }",
             "Say which values `x` can take with `@In(...)`.", "x: E"),
-        ("private(set) var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
+        ("private(set) var a = 0\n    var h: Int { [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
         ("private(set) var a = 0\n    var twice: Int { if a > 0 { return 1 } }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.",
             "var twice: Int { if a > 0 { return 1 } }"),
         ("private(set) var a = 0\n    var twice: Int { for _ in 0..<a { }; return 1 }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.", "for _ in 0..<a { }"),
@@ -498,7 +488,6 @@ import Testing
         ("private(set) var s: Set<Int> = []\n    var b: [Int] { Array(s.prefix(1)) }", "`Array(....prefix(...))` takes an array in the subset.", "prefix"),
         ("private(set) var a = 0\n    @Assumption var still: Bool { a == 0 }",
             "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.", "a == 0"),
-        ("private(set) var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
         ("private(set) var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
             "Use a temporal operator such as `.eventually(p)`, `.eventuallyIfEver(p, q)` or `.all([first, second])`.",
             ".sometimes(a == 0)"),
@@ -559,9 +548,57 @@ import Testing
         #expect(String(decoding: bytes, as: UTF8.self) == place)
     }
 
+    /// Swift the gate cannot translate still runs: that statement of an action, and the rest of the action after it,
+    /// become untranslated Swift. The check runs it as compiled, and the export reads what it wrote from the check's
+    /// results. The statements before it, here the `#when`, stay TLA+.
+    @Test(arguments: [
+        ("private(set) var a = 0", "while a < 3 { a += 1 }", ["a"]),
+        ("private(set) var a = 0", "a = a ^ 1", ["a"]),
+        ("private(set) var a = 0\n    private(set) var s: [Int] = [1]", "a = a ^ s.max()!", ["a", "s"]),  // a method on `s` may change it
+        ("private(set) var a = 0", "a = (1 << 40) == 0 ? a : a ^ Int.max.bitWidth", ["a"]),
+        ("private(set) var s: Set<Int> = []", "s.removeAll()", ["s"]),
+        ("private(set) var a = 0\n    private(set) var b = 0", "var t = a\n        t += 1\n        b = t", ["b"]),
+        ("private(set) var values: [Int: Int] = [:]", "values = Dictionary(uniqueKeysWithValues: (1...2).map { [n = 7] item in (item, n) })",
+            ["values"]),
+        ("private(set) var values = TotalMap(keys: [1], repeating: 0)", "values = values.mapValues { [n = 7] item in n + item }",
+            ["values"]),
+        ("private(set) var q = [1, 2]\n    private(set) var y = 0", "y = q.count + q.removeFirst()", ["q", "y"]),
+    ] as [(String, String, [String])])
+    func swiftTheGateCannotTranslateRunsUntranslated(fields: String, rest: String, written: [String]) throws {
+        let source = "@TLAModel struct M {\n    \(fields)\n    @Action mutating func f() throws {\n        try #when(true)\n        \(rest)\n    }\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first)
+        let body = try #require(model.actions.first?.body)
+        guard body.count == 2, case .when = body[0], case .untranslated(let swift) = body[1] else {
+            Issue.record("expected a #when then untranslated Swift: \(body)")
+            return
+        }
+        #expect(swift.source == rest.replacingOccurrences(of: "\n        ", with: "\n"))
+        #expect(Set(swift.writes.map { model.fields[$0].name.swift }) == Set(written))
+        let exported = try model.exported()
+        #expect(exported.untranslatedActions == ["f"])
+        #expect(exported.tla.contains("SwiftResults"), "\(exported.tla)")
+    }
+
+    /// A model keeps the gate's refusal where untranslated Swift could not run faithfully: a model word the check must
+    /// read, Swift the gate found wrong, or a model with services.
+    @Test(arguments: [
+        ("private(set) var a = 0", "a = a ^ 1\n        assert(a == 1)"),
+        ("private(set) var a = 0", "while a < 3 { a += 1 }\n        try #when(a == 3)"),
+        ("private(set) var a = 0", "a = b"),
+        ("private(set) var a = 0", "#if DEBUG\n        a = a ^ 1\n        #else\n        a = a ^ 2\n        #endif"),
+        ("private(set) var a = 0", "a = a ^ MemoryLayout<Int>.size"),
+    ] as [(String, String)])
+    func untranslatedSwiftKeepsTheGatesRefusal(fields: String, rest: String) {
+        let source = "@TLAModel struct M {\n    \(fields)\n    @Action mutating func f() throws {\n        \(rest)\n    }\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        #expect(!result.diagnostics.isEmpty)
+    }
+
     /// The same, for refusals with a rule of their own: the rule, and the place it points at.
     @Test(arguments: [
-        ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", GateRule.loopInStep, "while a < 3 { a += 1 }"),
         ("private(set) var a = 0\n    var twice: Int { var b = a; return b * 2 }", GateRule.localShape, "var b = a"),
         ("struct P: Hashable { var x: Int }\n    private(set) var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
             GateRule.unknownMember, "y"),
