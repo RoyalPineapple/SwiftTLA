@@ -804,6 +804,33 @@ struct RetainedClaims {
                     SwiftTLA._systemParameter("scope", self.`scope`),
                     SwiftTLA._systemParameter("fairnessUnavailable", self.`fairnessUnavailable`)])
         }
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            guard let _read0 = SwiftTLA._restoredSetting(projection, "initialAllowed", as: ([Bool]).self) else {
+                return nil
+            }
+            guard let _read1 = SwiftTLA._restoredSetting(projection, "offsets", as: ([Int]).self) else {
+                return nil
+            }
+            guard let _read2 = SwiftTLA._restoredSetting(projection, "targets", as: ([Int]).self) else {
+                return nil
+            }
+            guard let _read3 = SwiftTLA._restoredSetting(projection, "redirects", as: (Set<Int>).self) else {
+                return nil
+            }
+            guard let _read4 = SwiftTLA._restoredSetting(projection, "projections", as: ([Int]).self) else {
+                return nil
+            }
+            guard let _read5 = SwiftTLA._restoredSetting(projection, "fairnessCount", as: (Int).self) else {
+                return nil
+            }
+            guard let _read6 = SwiftTLA._restoredSetting(projection, "scope", as: (ProjectionScope).self) else {
+                return nil
+            }
+            guard let _read7 = SwiftTLA._restoredSetting(projection, "fairnessUnavailable", as: (Bool).self) else {
+                return nil
+            }
+            return try SwiftTLA._restoredConfiguration(Self(`initialAllowed`: _read0, `offsets`: _read1, `targets`: _read2, `redirects`: _read3, `projections`: _read4, `fairnessCount`: _read5, `scope`: _read6, `fairnessUnavailable`: _read7))
+        }
     }
 
     private mutating func _swiftTLATakeOutputs_review(
@@ -1406,7 +1433,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("79fa549d47f2859875166790042d4ed9a74e5bbd4462f2ea8c9c886a8062d4cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("5b8f33b83b4cb3d05697b1aa2688e018f8714296e07feceb730244bedb6bd8ac", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

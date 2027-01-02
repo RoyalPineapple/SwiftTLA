@@ -265,6 +265,15 @@ package struct OutcomeDispatch {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try OutcomeDispatch._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = OutcomeDispatch._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.alternatives]?.formalName, as: (Int).self)
+            guard let `alternatives` = _read0 else {
+                return nil
+            }
+            return Self(`alternatives`: `alternatives`)
+        }
     }
 
     package enum Action: Hashable, Sendable {

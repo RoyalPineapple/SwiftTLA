@@ -572,6 +572,18 @@ package struct CheckVerdict {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try CheckVerdict._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = CheckVerdict._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.maximumRequirements]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.claims]?.formalName, as: ([Claim]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.deadlock]?.formalName, as: (Deadlock).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.stateLimit]?.formalName, as: (Bool).self)
+            guard let `maximumRequirements` = _read0, let `claims` = _read1, let `deadlock` = _read2, let `stateLimit` = _read3 else {
+                return nil
+            }
+            return Self(`maximumRequirements`: `maximumRequirements`, `claims`: `claims`, `deadlock`: `deadlock`, `stateLimit`: `stateLimit`)
+        }
     }
 
     package enum Action: Hashable, Sendable {

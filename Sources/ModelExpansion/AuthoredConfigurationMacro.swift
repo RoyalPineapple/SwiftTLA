@@ -17,12 +17,27 @@ extension AuthoredConfigurationExpansion {
         let arguments = fields.map { "`\($0.name)`: \($0.type)" }.joined(separator: ", ")
         let assignments = fields.map { "self.`\($0.name)` = `\($0.name)`" }.joined(separator: "\n")
         let names = fields.map { "\\\(config.name.text).\($0.identifier.text): \(String(reflecting: $0.displayLabel ?? $0.name))" }.joined(separator: ", ")
+        // Each field read back from its formal value, by the formal name the owner gives it.
+        let restoredFields = fields.enumerated().map { index, field in
+            "let _read\(index) = SwiftTLA._restoredSetting(projection, _formal[\\Self.\(field.identifier.text)]?.formalName, as: (\(field.type)).self)"
+        }
+        let restoredCheck = fields.isEmpty ? "" : "guard " + fields.indices.map { "let `\(fields[$0].name)` = _read\($0)" }.joined(separator: ", ") + " else { return nil }"
+        let restoredArguments = fields.map { "`\($0.name)`: `\($0.name)`" }.joined(separator: ", ")
+        let restored = """
+            public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+                \(fields.isEmpty ? "" : "let _formal = \(owner)._configurationFields")
+                \(restoredFields.joined(separator: "\n"))
+                \(restoredCheck)
+                return \(constrained ? "try " : "")Self(\(restoredArguments))
+            }
+            """
         return [
             "public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] { [\(raw: names.isEmpty ? ":" : names)] }",
             "public init(\(raw: arguments)) \(raw: constrained ? "throws" : "") { \(raw: assignments)\n\(raw: check) }",
             "public static var modelCompilationIdentity: String? { \(owner)._configurationIdentity }",
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { \(owner)._configurationFields }",
-            "public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try \(owner)._projectConfiguration(self) }"
+            "public func formalParameters() throws -> SwiftTLA.TLAStateProjection { try \(owner)._projectConfiguration(self) }",
+            "\(raw: restored)"
         ] + IdentityMembers.record(fields: fields.map(\.name), formalFields: IdentityMembers.fields(in: node))
     }
 

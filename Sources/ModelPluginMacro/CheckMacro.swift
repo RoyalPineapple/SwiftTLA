@@ -22,10 +22,11 @@ public struct CheckMacro: ExpressionMacro {
         }
         let model = base.trimmedDescription
         var configuration: String?
+        var configurationExpression: ExprSyntax?
+        var copiesExpression: String?
         var inputs: [ExprSyntax] = []
         #if compiler(>=6.3)
         var dynamicLimit = false
-        var replayInputs: [ExprSyntax] = []
         #endif
         var copies: String?
         var claims: [String] = []
@@ -41,10 +42,8 @@ public struct CheckMacro: ExpressionMacro {
             switch label {
             case "configuration":
                 configuration = "configuration: " + argument.expression.trimmedDescription
+                configurationExpression = argument.expression
                 inputs.append(argument.expression)
-                #if compiler(>=6.3)
-                replayInputs.append(argument.expression)
-                #endif
             case "claims": claims.append(try claimName(argument.expression, model: model))
             case "failing": failing.append(try claimName(argument.expression, model: model))
             case "fairness":
@@ -55,7 +54,8 @@ public struct CheckMacro: ExpressionMacro {
                 dynamicLimit = !argument.expression.is(IntegerLiteralExprSyntax.self)
                 #endif
             case "copies":
-                copies = "copies: " + (try copyBounds(argument.expression))
+                copiesExpression = try copyBounds(argument.expression)
+                copies = "copies: " + copiesExpression!
                 inputs.append(argument.expression)
             default:
                 throw CheckMacroError("`#check` takes the model, then `configuration:`, `copies:`, `claims:`, `failing:`, "
@@ -65,23 +65,42 @@ public struct CheckMacro: ExpressionMacro {
         func literals(_ names: [String]) -> String {
             "[" + names.map { StringLiteralExprSyntax(content: $0).description }.joined(separator: ", ") + "]"
         }
-        let setup = [configuration, copies].compactMap { $0 }.joined(separator: ", ")
         // A leading $ in a closure parameter denotes a projected property wrapper.
         func parameter(_ name: String) -> String {
             String(context.makeUniqueName(name).text.map { $0 == "$" ? "_" : $0 })
         }
-        let captures = try Self.captures(for: inputs, in: context)
         #if compiler(>=6.3)
-        var checkCaptures = captures
+        // The test's own code runs here, in the test's process: the configuration and the copies' bounds are built
+        // before the check's process starts, and reach it as plain values. The check's process runs only the library
+        // and the checked model, so nothing the test file declares can write a report there.
+        var captures: [String] = []
         var preparation = ""
+        var wireName: String?
+        if let configurationExpression {
+            let wire = parameter("configuration")
+            preparation += "let \(wire): String = SwiftTLATesting._configurationWire { try \(model)._checkerSubject._configurationValue(\(configurationExpression.trimmedDescription)) }\n"
+            captures.append("\(wire) = \(wire) as String")
+            configuration = "configuration: \(model)._checkerSubject._configuration(fromWire: \(wire))"
+            wireName = wire
+        }
+        if let copiesExpression {
+            let bounds = parameter("copies")
+            preparation += "let \(bounds): [String: Int] = \(copiesExpression)\n"
+            captures.append("\(bounds) = \(bounds) as [String: Int]")
+            copies = "copies: \(bounds)"
+        }
+        let setup = [configuration, copies].compactMap { $0 }.joined(separator: ", ")
+        var checkCaptures = captures
         if dynamicLimit {
             let maximum = parameter("maximumStates")
-            preparation = "let \(maximum): Int = \(limit)"
+            preparation += "let \(maximum): Int = \(limit)\n"
             limit = maximum
             checkCaptures.append("\(maximum) = \(maximum) as Int")
         }
         let childParameters = signature(checkCaptures)
         #else
+        let setup = [configuration, copies].compactMap { $0 }.joined(separator: ", ")
+        let captures = try Self.captures(for: inputs, in: context)
         let childParameters = signature(captures)
         let preparation = ""
         #endif
@@ -103,8 +122,8 @@ public struct CheckMacro: ExpressionMacro {
         let admission = "owner: \(model).self, reduction: ._requireGate(\(model)._swiftTLAReduction), "
             + "sentByHolder: \(model)._swiftTLASentByHolder"
         #if compiler(>=6.3)
-        // A copy bound expression belongs to startup only. Replay consumes the actual resolved counts.
-        let replayCaptures = copies == nil ? captures : try Self.captures(for: replayInputs, in: context)
+        // A copy bound belongs to startup only. Replay consumes the actual resolved counts.
+        let replayCaptures = wireName.map { ["\($0) = \($0) as String"] } ?? []
         let replayParameters = signature(["\(receipt) = \(receipt) as String"] + replayCaptures)
         let replay = """
         return await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) {\(replayParameters)
@@ -256,9 +275,23 @@ public struct AssumptionCheckMacro: ExpressionMacro {
             throw CheckMacroError("Name the model as `Model.self`: the child process can name a type but not a value.")
         }
         let model = base.trimmedDescription
-        let configuration = node.arguments.dropFirst().first.map { "configuration: " + $0.expression.trimmedDescription } ?? ""
         let name = StringLiteralExprSyntax(content: model).description
+        #if compiler(>=6.3)
+        // As in `#check`: the configuration is built in the test's process and reaches the child as its formal values.
+        var configuration = ""
+        var preparation = ""
+        var captures: [String] = []
+        if let expression = node.arguments.dropFirst().first?.expression {
+            let wire = String(context.makeUniqueName("configuration").text.map { $0 == "$" ? "_" : $0 })
+            preparation = "let \(wire): String = SwiftTLATesting._configurationWire { try \(model)._assumedConfigurationValue(\(expression.trimmedDescription)) }"
+            captures.append("\(wire) = \(wire) as String")
+            configuration = "configuration: \(model)._assumedConfiguration(fromWire: \(wire))"
+        }
+        #else
+        let configuration = node.arguments.dropFirst().first.map { "configuration: " + $0.expression.trimmedDescription } ?? ""
         let captures = try CheckMacro.captures(for: node.arguments.dropFirst().map(\.expression), in: context)
+        let preparation = ""
+        #endif
         let childParameters = CheckMacro.signature(captures)
         let place = CheckMacro.location(of: node, in: context)
         let child = "SwiftTLATesting._runAssumptionsInChild(named: \(name), assumptions: \(model)._assumptionNames) "
@@ -266,6 +299,7 @@ public struct AssumptionCheckMacro: ExpressionMacro {
         let source = """
             SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
+                \(preparation)
                 return try await SwiftTLATesting._checkModel(named: \(name), failing: [], maximumStates: 0, location: .init(\(place)),
                     owner: \(model).self, reduction: ._requireGate(\(model)._swiftTLAReduction), sentByHolder: nil, checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {\(childParameters)

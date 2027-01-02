@@ -545,6 +545,22 @@ package struct ProjectionReview {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ProjectionReview._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = ProjectionReview._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.initialAllowed]?.formalName, as: ([Bool]).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.offsets]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.targets]?.formalName, as: ([Int]).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.redirects]?.formalName, as: (Set<Int>).self)
+            let _read4 = SwiftTLA._restoredSetting(projection, _formal[\Self.projections]?.formalName, as: ([Int]).self)
+            let _read5 = SwiftTLA._restoredSetting(projection, _formal[\Self.fairnessCount]?.formalName, as: (Int).self)
+            let _read6 = SwiftTLA._restoredSetting(projection, _formal[\Self.scope]?.formalName, as: (ProjectionScope).self)
+            let _read7 = SwiftTLA._restoredSetting(projection, _formal[\Self.fairnessUnavailable]?.formalName, as: (Bool).self)
+            guard let `initialAllowed` = _read0, let `offsets` = _read1, let `targets` = _read2, let `redirects` = _read3, let `projections` = _read4, let `fairnessCount` = _read5, let `scope` = _read6, let `fairnessUnavailable` = _read7 else {
+                return nil
+            }
+            return Self(`initialAllowed`: `initialAllowed`, `offsets`: `offsets`, `targets`: `targets`, `redirects`: `redirects`, `projections`: `projections`, `fairnessCount`: `fairnessCount`, `scope`: `scope`, `fairnessUnavailable`: `fairnessUnavailable`)
+        }
     }
 
     package enum Action: Hashable, Sendable {

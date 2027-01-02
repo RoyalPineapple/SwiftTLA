@@ -142,6 +142,27 @@ struct ClosedWorld {
         for (attribute, owner, member) in implements.found {
             refuse(attribute, .handWrittenIdentity(owner: owner, member: member, throughImplements: true))
         }
+        // These put code or data where the loader or the linker finds it by name, so it runs without being called or
+        // replaces a function Swift would call. It runs in a check's own process as much as in the app's.
+        let linkage = LinkageAttributes(viewMode: .sourceAccurate)
+        linkage.walk(tree)
+        for (attribute, name) in linkage.found {
+            refuse(attribute, .checked(.unsafeConstruct, "`@\(name)` places this declaration where the loader or the "
+                + "linker finds it by name, so it can run without being called, in the check's process too, and do what "
+                + "the checker never saw. Call the code from the model instead."))
+        }
+    }
+
+    static let linkageAttributes: Set<String> = [
+        "section", "_section", "used", "_used", "cdecl", "_cdecl", "_silgen_name", "_extern", "_expose"
+    ]
+
+    private final class LinkageAttributes: SyntaxVisitor {
+        var found: [(AttributeSyntax, String)] = []
+        override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
+            if let name = attributeName(node), ClosedWorld.linkageAttributes.contains(name) { found.append((node, name)) }
+            return .visitChildren
+        }
     }
 
     static let hidingAssertMessage = "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it."

@@ -351,6 +351,18 @@ struct BipartiteMatching {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try BipartiteMatching._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = BipartiteMatching._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.leftCount]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.rightCount]?.formalName, as: (Int).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.offsets]?.formalName, as: ([Int]).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.targets]?.formalName, as: ([Int]).self)
+            guard let `leftCount` = _read0, let `rightCount` = _read1, let `offsets` = _read2, let `targets` = _read3 else {
+                return nil
+            }
+            return Self(`leftCount`: `leftCount`, `rightCount`: `rightCount`, `offsets`: `offsets`, `targets`: `targets`)
+        }
     }
 
     enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

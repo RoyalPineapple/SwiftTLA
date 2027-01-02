@@ -719,6 +719,20 @@ struct SystemScheduling {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try SystemScheduling._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = SystemScheduling._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.boxes]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.senders]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.receivers]?.formalName, as: ([Int]).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.processes]?.formalName, as: (Int).self)
+            let _read4 = SwiftTLA._restoredSetting(projection, _formal[\Self.capacities]?.formalName, as: ([Int]).self)
+            let _read5 = SwiftTLA._restoredSetting(projection, _formal[\Self.oldestFirst]?.formalName, as: (Bool).self)
+            guard let `boxes` = _read0, let `senders` = _read1, let `receivers` = _read2, let `processes` = _read3, let `capacities` = _read4, let `oldestFirst` = _read5 else {
+                return nil
+            }
+            return Self(`boxes`: `boxes`, `senders`: `senders`, `receivers`: `receivers`, `processes`: `processes`, `capacities`: `capacities`, `oldestFirst`: `oldestFirst`)
+        }
     }
 
     enum Action: Hashable, Sendable {

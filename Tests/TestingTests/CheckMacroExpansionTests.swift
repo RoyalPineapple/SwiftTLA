@@ -45,23 +45,37 @@ struct CheckMacroExpansionTests {
         #expect(!Parser.parse(source: "let _ = " + expanded).hasError)
     }
 
-    @Test("a configuration and a state limit are copied into the check and discovery recovery")
-    func arguments() throws {
-        let expanded = try expand("#check(DraftSave.self, configuration: .init(acknowledgeEveryEdit: false), maximumStates: 64)")
-        let child = #"named: "DraftSave", claims: [], failing: [], fairness: nil, maximumStates: 64, "#
-            + "{ try DraftSave._checkerSubject.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
-        #expect(expanded.ranges(of: child).count == 2)
-        #expect(expanded.contains("for: DraftSave._checkerSubject)") && expanded.contains("._recordedInitial("))
+    /// The test's code before the first child: everything the test file runs, it runs in the test's own process.
+    private func parentPart(_ expanded: String) throws -> Substring {
+        let first = try #require(expanded.firstRange(of: "await #expect(processExitsWith:"))
+        return expanded[..<first.lowerBound]
     }
 
-    @Test("a configuration and copies are passed together to the check and discovery recovery")
+    @Test("a configuration is built in the test's process and reaches every child as its formal values")
+    func arguments() throws {
+        let expanded = try expand("#check(DraftSave.self, configuration: .init(acknowledgeEveryEdit: false), maximumStates: 64)")
+        // The author's expression appears once, before any child, in the test's own process.
+        #expect(expanded.ranges(of: ".init(acknowledgeEveryEdit: false)").count == 1)
+        #expect(try parentPart(expanded).contains(
+            "SwiftTLATesting._configurationWire { try DraftSave._checkerSubject._configurationValue(.init(acknowledgeEveryEdit: false)) }"))
+        let child = #"named: "DraftSave", claims: [], failing: [], fairness: nil, maximumStates: 64, "#
+            + "{ try DraftSave._checkerSubject.initialMachines(configuration: DraftSave._checkerSubject._configuration(fromWire: "
+        #expect(expanded.ranges(of: child).count == 2)
+        #expect(expanded.contains("for: DraftSave._checkerSubject)") && expanded.contains("._recordedInitial("))
+        #expect(expanded.ranges(of: "._configuration(fromWire: ").count == 3)
+        #expect(!Parser.parse(source: "let _ = " + expanded).hasError)
+    }
+
+    @Test("a configuration and copies are built in the test's process and passed together to the children")
     func configurationAndCopies() throws {
         let expanded = try expand(#"#check(Street.self, configuration: .init(menu: [.reuben]), copies: [\.customers: 2])"#)
-        let setup = #"{ try Street._checkerSubject.initialMachines(configuration: .init(menu: [.reuben]), copies: ["customers": 2]) }"#
-        #expect(expanded.ranges(of: setup).count == 2)
+        #expect(expanded.ranges(of: ".init(menu: [.reuben])").count == 1)
+        #expect(expanded.ranges(of: #"["customers": 2]"#).count == 1)
+        let parent = try parentPart(expanded)
+        #expect(parent.contains(".init(menu: [.reuben])") && parent.contains(#"["customers": 2]"#))
+        #expect(expanded.ranges(of: "Street._checkerSubject.initialMachines(configuration: Street._checkerSubject._configuration(fromWire: ").count == 2)
         #expect(expanded.contains("for: Street._checkerSubject)") && expanded.contains("._recordedInitial("))
-        #expect(expanded.ranges(of: "configuration: .init(menu: [.reuben]), copies:").count == 3)
-        #expect(expanded.ranges(of: #"["customers": 2]"#).count == 2)
+        #expect(!Parser.parse(source: "let _ = " + expanded).hasError)
     }
 
     @Test("without maximumStates: the expansion passes defaultCheckStateLimit")

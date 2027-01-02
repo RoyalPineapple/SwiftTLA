@@ -149,6 +149,15 @@ package struct OrderedSelection {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try OrderedSelection._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = OrderedSelection._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.matches]?.formalName, as: ([Bool]).self)
+            guard let `matches` = _read0 else {
+                return nil
+            }
+            return Self(`matches`: `matches`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {

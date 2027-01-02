@@ -497,6 +497,19 @@ package struct ShortestTraceSearch {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ShortestTraceSearch._projectConfiguration(self)
         }
+
+        public static func _restored(from projection: SwiftTLA.TLAStateProjection) throws -> Self? {
+            let _formal = ShortestTraceSearch._configurationFields
+            let _read0 = SwiftTLA._restoredSetting(projection, _formal[\Self.stateCount]?.formalName, as: (Int).self)
+            let _read1 = SwiftTLA._restoredSetting(projection, _formal[\Self.offsets]?.formalName, as: ([Int]).self)
+            let _read2 = SwiftTLA._restoredSetting(projection, _formal[\Self.targets]?.formalName, as: ([Int]).self)
+            let _read3 = SwiftTLA._restoredSetting(projection, _formal[\Self.initial]?.formalName, as: ([Int]).self)
+            let _read4 = SwiftTLA._restoredSetting(projection, _formal[\Self.goal]?.formalName, as: (Int).self)
+            guard let `stateCount` = _read0, let `offsets` = _read1, let `targets` = _read2, let `initial` = _read3, let `goal` = _read4 else {
+                return nil
+            }
+            return Self(`stateCount`: `stateCount`, `offsets`: `offsets`, `targets`: `targets`, `initial`: `initial`, `goal`: `goal`)
+        }
     }
 
     package enum Action: SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable {
