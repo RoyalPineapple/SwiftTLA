@@ -1373,6 +1373,38 @@ struct ModelReader {
 
         // A computed property can inspect the process's current position. Its signature
         // is already available to the process domain, but its body needs the position field.
+        // An enum's computed properties and methods: helpers that take the enum value first, as `self`.
+        for enumeration in enums {
+            do throws(Refusal) {
+                let named = TypeSyntax(IdentifierTypeSyntax(name: .identifier(enumeration.name.text)))
+                guard case .enumeration = try types.read(named) else { continue }
+                let own = try types.read(named)
+                for member in enumeration.memberBlock.members where EnumReader.isHelper(member.decl) {
+                    let name = enumeration.name.text + "."
+                    if let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
+                       let property = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                       case .getter(let body)? = binding.accessorBlock?.accessors, let annotation = binding.typeAnnotation {
+                        signatures[helpers.count] = [("self", own)]
+                        try declare(name + property, nil, [("self", own)], try types.read(annotation.type), body, variable, variable.attributes)
+                    } else if let function = member.decl.as(FunctionDeclSyntax.self), let body = function.body,
+                              let result = function.signature.returnClause?.type {
+                        var parameters: [(name: String, type: ModelType)] = [("self", own)]
+                        var labels: [String?] = []
+                        for parameter in function.signature.parameterClause.parameters {
+                            labels.append(parameter.firstName.text == "_" ? nil : parameter.firstName.text)
+                            parameters.append(((parameter.secondName ?? parameter.firstName).text, try types.read(parameter.type)))
+                        }
+                        signatures[helpers.count] = parameters
+                        try declare(name + function.name.text, labels, parameters, try types.read(result), body.statements,
+                                    function.name, function.attributes)
+                    }
+                    if pending.last?.tla == nil, let last = pending.indices.last {
+                        pending[last].tla = DeclarationNames.tlaDeclarationStem(scope.helpers[pending[last].index].name
+                            .split(separator: ".").joined(separator: "_"))
+                    }
+                }
+            } catch { refusals.append(error) }
+        }
         var checked = pending.map { ($0.index, $0.node) }
         for (index, body, node, tla) in pending {
             do throws(Refusal) {

@@ -329,6 +329,54 @@ import Testing
         #expect(tla.contains("small == IF ~winner = None THEN LET winner2 == winner IN winner2 < 3 ELSE TRUE"), "\(tla)")
     }
 
+    /// `x = a.removeFirst()` takes the first value, then shortens the array, as Swift does.
+    @Test func removeFirstGivesTheValueItTook() throws {
+        let source = """
+            @TLAModel struct Queue {
+                private(set) var waiting = [1, 2]
+                private(set) var served: [Int] = []
+                private(set) var last = 0
+
+                @Action mutating func serve() throws {
+                    try #when(!waiting.isEmpty)
+                    served.append(waiting.removeFirst())
+                }
+
+                @Action mutating func undo() throws {
+                    try #when(!served.isEmpty)
+                    last = served.removeLast()
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("LET taken == waiting[0 + 1] IN waiting' = Tail(waiting) /\\ served' = Append(served, taken)"), "\(tla)")
+        #expect(tla.contains("LET taken2 == served[Len(served) - 1 + 1] IN served' = SubSeq(served, 1, Len(served) - 1) /\\ last' = taken2"), "\(tla)")
+    }
+
+    /// A computed property or method on a state enum reads as a helper that takes the value as `self`.
+    @Test func enumComputedPropertyIsAHelper() throws {
+        let source = """
+            @TLAModel struct Turns {
+                enum Mark: Hashable, Sendable {
+                    case x, o
+                    var other: Mark { self == .x ? .o : .x }
+                    func beats(_ rival: Mark) -> Bool { self == .x && rival == .o }
+                }
+                private(set) var turn = Mark.x
+                private(set) var won = false
+
+                @Action mutating func play() throws {
+                    won = turn.beats(turn.other)
+                    turn = turn.other
+                }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("Mark_other(self) == IF self = x THEN o ELSE x"), "\(tla)")
+        #expect(tla.contains("Mark_beats(self, rival) =="), "\(tla)")
+        #expect(tla.contains("turn' = Mark_other(turn)"), "\(tla)")
+    }
+
     /// The negative table: one refused construct per row, with the place the message points at.
     @Test(arguments: [
         ("private(set) var total = 0.5", "This kind of expression is not in the subset.", "0.5"),

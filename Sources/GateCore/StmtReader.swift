@@ -443,6 +443,8 @@ struct StmtReader {
             let picks = try nestedChoices(in: Syntax(expression), &scope)
             if !picks.isEmpty { return picks + (try statement(item, &scope)) }
         }
+        // `x = queue.removeFirst()` and `let x = ...`: take the value first, then shorten the array, as Swift does.
+        if let taken = try takenValues(item, &scope), !taken.isEmpty { return taken + (try statement(item, &scope)) }
         if let declaration = item.item.as(VariableDeclSyntax.self) {
             guard declaration.bindingSpecifier.tokenKind == .keyword(.let), declaration.bindings.count == 1, let binding = declaration.bindings.first,
                 let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let value = binding.initializer?.value
@@ -707,6 +709,52 @@ struct StmtReader {
         }
         if let token = node.as(BinaryOperatorExprSyntax.self)?.operator.text, ["&&", "||", "??"].contains(token) { return true }
         return node.children(viewMode: .sourceAccurate).contains { decidesWhatRuns($0) }
+    }
+
+    /// The value-giving `a.removeFirst()` and `a.removeLast()` calls inside a statement, outside closures and parts
+    /// that run only on some paths. Each reads the end it takes into a local, then shortens the array. The
+    /// statement then reads that local where the call was. On an empty array both the read and Swift trap.
+    private func takenValues(_ item: CodeBlockItemSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt]? {
+        let root: Syntax
+        if let expression = item.item.as(ExprSyntax.self) {
+            // A bare `a.removeFirst()` statement is a change with no value, read as before.
+            if let call = expression.as(FunctionCallExprSyntax.self), Self.takesEnd(call) != nil { return nil }
+            root = Syntax(expression)
+        } else if let declaration = item.item.as(VariableDeclSyntax.self), let value = declaration.bindings.first?.initializer?.value {
+            root = Syntax(value)
+        } else { return nil }
+        if Self.decidesWhatRuns(root) { return nil }
+        return try nestedTakes(in: root, &scope)
+    }
+
+    private static func takesEnd(_ call: FunctionCallExprSyntax) -> String? {
+        guard call.arguments.isEmpty, call.trailingClosure == nil, let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+              access.base != nil else { return nil }
+        let name = access.declName.baseName.text
+        return ["removeFirst", "removeLast"].contains(name) ? name : nil
+    }
+
+    private func nestedTakes(in node: Syntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        if node.is(ClosureExprSyntax.self) { return [] }
+        var result: [Stmt] = []
+        for child in node.children(viewMode: .sourceAccurate) { result += try nestedTakes(in: child, &scope) }
+        guard let call = node.as(FunctionCallExprSyntax.self), scope.picked[call.id] == nil, let name = Self.takesEnd(call),
+              let base = call.calledExpression.as(MemberAccessExprSyntax.self)?.base else { return result }
+        let target = try place(base, &scope)
+        guard case .array(let element) = target.type else { return result }
+        let at = expressions.span(call)
+        let array = try expressions.read(base, &scope, expecting: target.type)
+        do {
+            let index = name == "removeFirst" ? Expr.int(0, at: at)
+                : try Expr.apply(.intSubtract, [try Expr.apply(.arrayCount, [array], at: at), .int(1, at: at)], at: at)
+            let value = try Expr.apply(.arraySubscript, [array, index], at: at)
+            let id = scope.bind("taken", element, at: at)
+            scope.picked[call.id] = .local(id, element, at: at)
+            let shorten = try change(target, name == "removeFirst" ? .arrayRemovingFirst : .arrayRemovingLast, [], call, at)
+            return result + [.local(id, value, at), shorten]
+        } catch let error as Expr.Malformed {
+            throw expressions.refuse(call, .typeMismatch(error.description))
+        } catch let error as Refusal { throw error } catch { throw expressions.refuse(call, "This call is not in the subset.") }
     }
 
     /// The picks of the `#oneOf`s written in `node`, in the order written, outside closures, each read once.
