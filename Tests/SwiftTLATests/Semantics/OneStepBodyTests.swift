@@ -426,7 +426,8 @@ struct OneStepBodyTests {
         _ = try? expand(early, claim: "EngineGraphs.firstEdge(of: 1, in: graph) == 1", in: stale)
         // The target's library has no `firstEdge`, so the gate refuses the claim at the call.
         #expect(stale.diagnostics.map(\.node.trimmedDescription) == ["firstEdge"])
-        #expect(stale.diagnostics.map(\.message) == ["`EngineGraphs` has no function `firstEdge`."])
+        #expect(stale.diagnostics.count == 1)
+        #expect(stale.diagnostics.first?.message.hasPrefix("What failed: `EngineGraphs` has no function `firstEdge`.") == true)
     }
 
     @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
