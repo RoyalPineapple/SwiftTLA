@@ -174,9 +174,8 @@ struct NativeCodeGenerationTests {
         #expect(generated.contains("let _model = NativeUnion()"))
         #expect(generated.contains("SwiftTLA._appendNativeOutcome(&result, _model)"))
         let restore = try #require(generated.split(separator: "\n").first { $0.contains("guard let _decoded0 = _saved._restoringField(") })
-        // The field decodes as the declared union of both alternatives, however the emitter qualifies their names.
-        #expect(restore.contains("OneOf<") && restore.contains("Left") && restore.contains("Right>.self) else { return nil }"),
-            "\(restore)")
+        // The field decodes as the type the author declared for it, the alias of the union of both alternatives.
+        #expect(restore.hasSuffix("as: Value.self) else { return nil }"), "\(restore)")
         #expect(generated.contains("return try Self(validating: Self(_swiftTLAFields: (), value: _decoded0))"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
