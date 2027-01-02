@@ -16,7 +16,7 @@ extension ModelParser {
                 linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState,
                 structModel: model,
-                armLocation: input.armLocation, invariantLocation: input.invariantLocation)
+                armLocation: input.armLocation)
         }
         let authoredState: ParserSession.AuthoredStateBinding
         do {
@@ -33,32 +33,7 @@ extension ModelParser {
             ?? parser.linkedLibraryDiagnostic
             ?? specification.diagnostics.first { throw diagnostic }
         specification.moduleInstances += try parser.linkedLibraryInstances()
-        return ParsedSource(specification: specification,
-            configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields,
-            branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations,
-            reachedLibrarySources: reachedLibrarySources(of: specification, from: input.linked.librarySources, checked: model.libraryBodies))
-    }
-
-    /// Swift getters and process turns call the checked methods directly. Other calls can also
-    /// introduce implicit formal instances; both contribute to the generated implementation.
-    private static func reachedLibrarySources(of specification: TLASpec, from sources: [String: LinkedDeclarations.LibrarySource],
-                                              checked: [String: String])
-        -> [String: String]? {
-        let builtInImports: Set<String> = [FunctionsModule.module.name, ZSequences.module.name]
-        var reached = checked
-        var pending = [specification]
-        while let module = pending.popLast() {
-            guard module.imports.allSatisfy({ builtInImports.contains($0.name) }) else { return nil }
-            for instance in module.moduleInstances {
-                guard instance.name == instance.module.name, instance.arguments.isEmpty,
-                      case .declaration(let source, formalModule: nil) = sources[instance.name] else { return nil }
-                reached[instance.name] = source
-                pending.append(instance.module)
-            }
-        }
-        return reached
+        return ParsedSource(specification: specification, declarationLocations: parser.declarationLocations)
     }
 }
 
@@ -423,7 +398,6 @@ extension ParserSession {
                 declarationLocations.properties["reachabilityProperties.\(name)", default: []].append(offset)
             } else {
                 components.invariants.append(predicate)
-                invariantLocations[name] = invariantLocation?(Syntax(property.declaration))
                 declarationLocations.properties["invariants.\(name)", default: []].append(offset)
             }
         }

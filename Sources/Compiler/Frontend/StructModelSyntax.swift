@@ -45,6 +45,21 @@ package struct StructModelSyntax {
         var displayLabel: String? { check.name.displayLabel }
         let resultType: TypeSyntax
         let body: CodeBlockItemListSyntax
+
+        /// The author's method name of a `@Temporal` method, whose parameters the claim is made for.
+        var temporalMethod: String? {
+            guard role == .temporal else { return nil }
+            return declaration.as(FunctionDeclSyntax.self)?.name.text
+        }
+
+        /// The key type and the ids of a claim per id written `TotalMap(keys: ids) { ... }`: ids fixed by the author.
+        var perIdKeys: (key: TypeSyntax, ids: ExprSyntax)? {
+            guard role.temporalWord != nil, case .fixed(let key)? = Gate.PerIdClaim.Result(resultType),
+                  body.count == 1, let item = body.first?.item else { return nil }
+            let expression = item.as(ExprSyntax.self) ?? item.as(ReturnStmtSyntax.self)?.expression
+            guard let ids = expression.flatMap(Gate.PerIdClaim.init(totalMap:))?.ids else { return nil }
+            return (key, ids)
+        }
     }
 
     package let model: StructDeclSyntax
@@ -116,7 +131,8 @@ package struct StructModelSyntax {
                         return (name, .authored(Self.domainFunctionName(method: action.swiftName, parameter: $0)))
                     }
                     return (name, parameter.isMemberID ? .copyID(parameter.type.trimmedDescription) : nil)
-                }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
+                }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription,
+                parameterTypes: action.parameters.map(\.type.trimmedDescription)))
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))
@@ -188,6 +204,15 @@ package struct StructModelSyntax {
         for property in properties where property.role == .temporal {
             if let method = property.temporalMove(in: model) {
                 facts.temporalMoves[property.name] = method.name
+            }
+        }
+        for property in properties {
+            if let method = property.temporalMethod {
+                facts.temporalDomains[property.name] = property.parameters.indices.map {
+                    property.parameters[$0].domain == nil ? nil : Self.domainFunctionName(method: method, parameter: $0)
+                }
+            } else if property.perIdKeys != nil {
+                facts.temporalDomains[property.name] = [Self.domainFunctionName(method: property.check.name.unescapedSwift, parameter: 0)]
             }
         }
         let entry = layoutMembers.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
@@ -306,6 +331,22 @@ package struct StructModelSyntax {
         for process in processes {
             guard let parameter = process.parameter else { continue }
             functions += function(GeneratedSurface.AuthoredStruct.processDomainFunctionName + process.position.suffix, parameter)
+        }
+        // A `@Temporal` method is one claim for each value of its `@In` parameters.
+        for property in properties {
+            guard let method = property.temporalMethod else { continue }
+            functions += property.parameters.indices.flatMap {
+                function(Self.domainFunctionName(method: method, parameter: $0), property.parameters[$0])
+            }
+        }
+        // A claim per id over `TotalMap(keys: ids)` is one claim for each of the author's ids.
+        for property in properties {
+            guard let keys = property.perIdKeys else { continue }
+            functions.append("""
+            private func \(Self.domainFunctionName(method: property.check.name.unescapedSwift, parameter: 0))() -> [\(keys.key.trimmedDescription)] {
+                SwiftTLA._authoredDomain(\(keys.ids.trimmedDescription))
+            }
+            """)
         }
         return functions
     }

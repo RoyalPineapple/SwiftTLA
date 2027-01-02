@@ -1,23 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Formal action names that are not Swift identifiers, one that collides with another once sanitized, and one named
-/// like the compiler's terminal action. The formal export renames each to a distinct TLA+ name.
+/// An action named like the compiler's terminal action.
 @TLAModel
-struct SanitizedActionModel {
+struct TerminatingNamedActionModel {
     private(set) var value: Int = 0
-
-    @TLAName("procedure.work.enter") @Action mutating func procedure_work_enter() {
-        value = 1
-    }
-
-    @TLAName("procedure_work_enter") @Action mutating func procedure_work_enter_2() {
-        value = 2
-    }
-
-    @TLAName("step-2") @Action mutating func step_2() {
-        value = 3
-    }
 
     // swiftlint:disable:next identifier_name
     @Action mutating func Terminating() {

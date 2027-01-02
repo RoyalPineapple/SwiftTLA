@@ -198,7 +198,18 @@ package struct OrderedSelection {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "matches")!, value: try OrderedSelection._nativeFormalValue0(input.`matches`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "matches")!, input.`matches`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
     }
 
     public var configuration: Configuration {
@@ -369,19 +380,25 @@ package struct OrderedSelection {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.finished
-            }, OrderedSelection._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.position
-            }, OrderedSelection._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.selected
-            }, OrderedSelection._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -757,12 +774,6 @@ package struct OrderedSelection {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-    }
-
     public typealias SystemModel = OrderedSelection
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -837,20 +848,6 @@ package struct OrderedSelection {
             _ = try _performStep(_request, choices: _choices, assertions: _assertions)
             return true
         } == true
-    }
-
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
     }
 
     @_documentation(visibility: internal)
@@ -1081,6 +1078,21 @@ package struct OrderedSelection {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = Configuration(matches: _sampled.matches)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.matches == _sampled.matches else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), position: _mapped.position, selected: _mapped.selected, finished: _mapped.finished, configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1089,7 +1101,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("2e8144e44139edaa18d38c60baf356204bd6772ade8e7b5fb1f5ff4604067a59", _build, [])
+        return ("0d87628479cce4b732a98a51efa385ec4137ec718b3af02b41c1fcb91657290d", _build, [])
     }
 
     @_documentation(visibility: internal)

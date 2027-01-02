@@ -2,6 +2,7 @@ import SwiftTLAExport
 @testable import UpstreamParity
 @_spi(Checking) import SwiftTLA
 import SwiftTLACompiler
+import enum SwiftTLAGateCore.GateRule
 import Testing
 
 @Suite("@In on a configuration field states its values as @In on a parameter does")
@@ -86,25 +87,31 @@ struct ConfigurationInDomainTests {
         )) { _ = try InLeaderElection.Configuration(nodes: [1, 2], leader: 3) }
     }
 
-    @Test("the reader names what is wrong with @In on a model field", arguments: [
-        ("@In([\"a\"]) let route: Int", "The values in `@In` on 'route' are a finite collection of the field's type."),
-        ("@In(\\Self.later) let route: Int\n    let later: Set<Int>", "names an earlier configuration field"),
-        ("let route: Int\n    @In(0...2) private(set) var extra = 0", "A state `var` starts at its value")
-    ])
-    func rejectsMisplacedOrMistypedDomain(fields: String, message: String) {
+    @Test("@In values of another type than the field are refused at the @In")
+    func rejectsMistypedDomain() throws {
         let source = """
             @TLAModel
             struct Misdeclared {
-                \(fields)
+                @In(["a"]) let route: Int
                 private(set) var value = 0
                 @Action mutating func stay() throws { try #when(value == 0) }
             }
             """
-        do {
-            _ = try CompiledModel(fixtureSource: source, declarationNamed: "Misdeclared")
-            Issue.record("A model with a misdeclared @In compiled")
-        } catch {
-            #expect(String(describing: error).contains(message), "\(error)")
-        }
+        #expect(try gateRefusals(in: source) == [GateRefusal(.domainType, line: 3)])
+    }
+
+    @Test("@In on a model field names only a value declared before it")
+    func rejectsLaterDomainField() {
+        let source = """
+            @TLAModel
+            struct Misdeclared {
+                @In(\\Self.later) let route: Int
+                let later: Set<Int>
+                private(set) var value = 0
+                @Action mutating func stay() throws { try #when(value == 0) }
+            }
+            """
+        // The key path on line 3 names `later`, declared on line 4.
+        #expect(targetRefusals(in: source) == [GateRefusal(.domainField, line: 3)])
     }
 }

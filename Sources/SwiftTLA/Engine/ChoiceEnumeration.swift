@@ -377,8 +377,23 @@ package struct ChoiceEnumeration {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offered")!, value: try ChoiceEnumeration._nativeFormalValue0(input.`offered`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "first")!, value: try ChoiceEnumeration._nativeFormalValue0(input.`first`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "offered")!, input.`offered`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "first")!, input.`first`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
     }
 
     public var configuration: Configuration {
@@ -609,49 +624,75 @@ package struct ChoiceEnumeration {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.ended
-            }, ChoiceEnumeration._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.node
-            }, ChoiceEnumeration._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.orderCount
-            }, ChoiceEnumeration._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.orderNodes
-            }, ChoiceEnumeration._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.phase
-            }, ChoiceEnumeration._nativeFormalVisit6)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.script
-            }, ChoiceEnumeration._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.sizes
-            }, ChoiceEnumeration._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.taken
-            }, ChoiceEnumeration._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
@@ -1091,13 +1132,6 @@ package struct ChoiceEnumeration {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-    }
-
     public typealias SystemModel = ChoiceEnumeration
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1194,27 +1228,6 @@ package struct ChoiceEnumeration {
                 return SwiftTLA._nativeFormalString("running")
             }
         }()
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, ChoiceEnumeration._nativeFormalVisit2)
-    }
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
-
-    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`done`:
-            try out.literal(ChoiceEnumeration._nativeFormalLiteral4)
-        case .`running`:
-            try out.literal(ChoiceEnumeration._nativeFormalLiteral5)
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1507,6 +1520,21 @@ package struct ChoiceEnumeration {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = Configuration(offered: _sampled.offered, first: _sampled.first)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.offered == _sampled.offered && _mapped.first == _sampled.first else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), script: _mapped.script, taken: _mapped.taken, sizes: _mapped.sizes, orderCount: _mapped.orderCount, orderNodes: _mapped.orderNodes, node: _mapped.node, ended: _mapped.ended, phase: _mapped.phase, configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1515,7 +1543,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("34c38712fa23bdbb081a951dfb0408f6e4d15f5a9223f4920aab446d31e94653", _build, [])
+        return ("f5a8cd626f01ab0e3fd415de05ddff68549612f6a7fcea2e423186e0064f1f0c", _build, [])
     }
 
     @_documentation(visibility: internal)

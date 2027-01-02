@@ -429,9 +429,26 @@ package struct CandidateIndex {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "hashes")!, value: try CandidateIndex._nativeFormalValue0(input.`hashes`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "identities")!, value: try CandidateIndex._nativeFormalValue0(input.`identities`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "linearLimit")!, value: SwiftTLA._nativeFormalInt(input.`linearLimit`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "hashes")!, input.`hashes`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "identities")!, input.`identities`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "linearLimit")!, input.`linearLimit`, { value, out in
+                try out.integer(value)
+            })
     }
 
     public var configuration: Configuration {
@@ -518,10 +535,10 @@ package struct CandidateIndex {
     }
 
     private static func __swifttlaInteractionProjection(_ state: Self) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try CandidateIndex._nativeFormalValue1(state.phase)),
+        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try CandidateIndex._nativeFormalValue0(state.phase)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "consumed")!, value: SwiftTLA._nativeFormalInt(state.consumed)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "kept")!, value: try CandidateIndex._nativeFormalValue0(state.kept)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "slots")!, value: try CandidateIndex._nativeFormalValue0(state.slots)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "kept")!, value: try CandidateIndex._nativeFormalValue1(state.kept)),
+                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "slots")!, value: try CandidateIndex._nativeFormalValue1(state.slots)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: SwiftTLA._nativeFormalInt(state.position)),
                 .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rebuilding")!, value: SwiftTLA._nativeFormalInt(state.rebuilding))])
     }
@@ -657,37 +674,53 @@ package struct CandidateIndex {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.consumed
-            }, CandidateIndex._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.kept
-            }, CandidateIndex._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, CandidateIndex._nativeFormalVisit11)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.position
-            }, CandidateIndex._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.rebuilding
-            }, CandidateIndex._nativeFormalVisit2)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.slots
-            }, CandidateIndex._nativeFormalVisit3)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
@@ -1244,17 +1277,6 @@ package struct CandidateIndex {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-        case location5 = 5
-        case location6 = 6
-    }
-
     public typealias SystemModel = CandidateIndex
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1333,13 +1355,7 @@ package struct CandidateIndex {
         } == true
     }
 
-    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA._nativeFormalInt(element)
-            })
-    }
-
-    private static func _nativeFormalValue1(_ value: Phase) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`append`:
@@ -1360,45 +1376,10 @@ package struct CandidateIndex {
         }()
     }
 
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, CandidateIndex._nativeFormalVisit2)
-    }
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("append"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("place"))
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("probe"))
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("rebuild"))
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("start"))
-
-    private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`append`:
-            try out.literal(CandidateIndex._nativeFormalLiteral4)
-        case .`done`:
-            try out.literal(CandidateIndex._nativeFormalLiteral5)
-        case .`place`:
-            try out.literal(CandidateIndex._nativeFormalLiteral6)
-        case .`probe`:
-            try out.literal(CandidateIndex._nativeFormalLiteral7)
-        case .`rebuild`:
-            try out.literal(CandidateIndex._nativeFormalLiteral8)
-        case .`scan`:
-            try out.literal(CandidateIndex._nativeFormalLiteral9)
-        case .`start`:
-            try out.literal(CandidateIndex._nativeFormalLiteral10)
-        }
+    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
+                SwiftTLA._nativeFormalInt(element)
+            })
     }
 
     @_documentation(visibility: internal)
@@ -1747,6 +1728,21 @@ package struct CandidateIndex {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = Configuration(hashes: _sampled.hashes, identities: _sampled.identities, linearLimit: _sampled.linearLimit)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.hashes == _sampled.hashes && _mapped.identities == _sampled.identities && _mapped.linearLimit == _sampled.linearLimit else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), phase: _mapped.phase, consumed: _mapped.consumed, kept: _mapped.kept, slots: _mapped.slots, position: _mapped.position, rebuilding: _mapped.rebuilding, configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1755,7 +1751,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("1f277dd95b6b2a569bd193b2dfca662925e49907da49c41111978da5174db034", _build, [])
+        return ("8d3431959564b9f216c66e92f7f29a7436029c2bfce2ebe1bec62fde7af43806", _build, [])
     }
 
     @_documentation(visibility: internal)

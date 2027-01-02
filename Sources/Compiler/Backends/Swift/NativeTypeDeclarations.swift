@@ -106,16 +106,12 @@ package struct NativeTypeDeclarations: Sendable {
         pending.append(contentsOf: program.layout.parameters.compactMap { program.behavior.parameterDomains[$0.binder] })
         pending.append(contentsOf: program.behavior.namedViews.map(\.expression))
         pending.append(contentsOf: program.behavior.actions.flatMap { $0.bindings.map(\.domain) })
-        pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.expression.predicates.map(\.expression) })
         pending.append(contentsOf: program.behavior.temporalProperties.flatMap { $0.bindings.map(\.domain) })
         pending.append(contentsOf: program.behavior.fairness.compactMap(\.projection))
         pending.append(contentsOf: program.generatedRefinements.flatMap {
             $0.state.map { $0.value.expression }
         })
         pending.append(contentsOf: program.behavior.invariants.compactMap { $0.loweredQuery?.expression })
-        pending.append(contentsOf: program.behavior.reachabilityProperties.compactMap { $0.loweredQuery?.expression })
-        let clauses = program.behavior.constraints + program.behavior.actionConstraints + program.behavior.assumptions
-        pending.append(contentsOf: clauses.compactMap { $0.loweredQuery?.expression })
         var actions = program.behavior.actions.map(\.body)
         while let action = actions.popLast() {
             switch action {

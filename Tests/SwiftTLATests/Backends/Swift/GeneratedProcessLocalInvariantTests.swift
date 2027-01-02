@@ -1,10 +1,9 @@
 import Testing
-@testable import SwiftTLACompiler
 
 struct GeneratedProcessLocalInvariantTests {
-    @Test("compilation preserves process-local invariants")
-    func compilationPreservesProcessLocalInvariant() throws {
-        let program = try compiledFixture(GeneratedProcessLocalInvariant.self, in: "GeneratedStateMachineFixtures.swift").program
-        #expect(program.behavior.invariants.map(\.name) == ["LocalCount", "ControlLocation"])
+    @Test("the checked model keeps process-local invariants")
+    func checkedModelKeepsProcessLocalInvariants() throws {
+        let checked = try CheckedTurn(model: GeneratedProcessLocalInvariant.self, in: "GeneratedStateMachineFixtures.swift").checked
+        #expect(checked.claims.filter { $0.role == .invariant }.map { $0.name.tla ?? $0.name.swift } == ["LocalCount", "ControlLocation"])
     }
 }

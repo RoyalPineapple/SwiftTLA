@@ -21,10 +21,12 @@ struct ConfiguredProcessExportTests {
 
     @Test("configured process visits initialize state for every member and update only the acting member")
     func visitedGraph() throws {
-        let model = try compiledFixture(RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift")
-        let visited = try #require(model.program.layout.variables.first { $0.formalName == "visited" })
-        #expect(visited.exposesPublicState)
-        #expect(model.program.variableTypes[visited.id] == .dictionary(.int, .bool))
+        // The gate's checked model, read without exporting it: the export needs the configured members to split the
+        // conditional temporal properties, and the state's shape doesn't.
+        let file = testSourceFile("../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift")
+        let checked = try checkedModel(source: String(contentsOf: file, encoding: .utf8), declaration: "RecurringPopulation")
+        let visited = try #require(checked.fields.first { ($0.name.tla ?? $0.name.swift) == "visited" })
+        #expect(visited.type == .dictionary(.int, .bool))
 
         let token = try #require(TLAStateProjection.Token(validating: "visited"))
         for scenario in try RecurringPopulation.scenarios() {

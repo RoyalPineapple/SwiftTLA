@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
+import SwiftTLACheckedModel
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -61,13 +62,17 @@ enum RunToCompletionSupport {
     case unavailable(MachineExecutionReport.Unavailable)
 }
 
-/// The step the algorithm takes at each control location.
+/// The step the algorithm takes at each place it can stand: each case of the process's `Position`, or of the `pc` enum
+/// of a model that keeps one in State.
 struct RunToCompletionPlan {
+    /// The field that says where the algorithm stands.
     let counter: VariableID
-    /// The location of the terminating action.
-    let end: CompiledValue
-    let steps: [CompiledValue: GeneratedMachineAPI.Action]
-    let locations: [(value: CompiledValue, pattern: String, label: String)]
+    /// The case of the place where the algorithm has ended.
+    let end: Int
+    /// The action taken at each case.
+    let steps: [Int: GeneratedMachineAPI.Action]
+    /// Each case, with its pattern and the label errors name it by.
+    let locations: [(index: Int, pattern: String, label: String)]
 }
 
 extension SwiftEmitter {
@@ -87,99 +92,76 @@ extension SwiftEmitter {
         }
     }
 
-    private func actionName(_ id: ActionID) -> String { program[id].declaration.name }
+    private func actionName(_ id: SwiftTLA.ActionID) -> String { program[id].declaration.name }
 
-    /// Each step must start with a test of exactly one location. The terminating
-    /// step may only frame state after that test, since the runner returns there.
-    private func controlEntry(of action: CompiledAction, counter: VariableID, terminal: Bool) -> CompiledValue? {
-        var node = action.body
-        while case .and(let first, let rest) = node {
-            if terminal {
-                var pending = [rest]
-                while let item = pending.popLast() {
-                    switch item {
-                    case .unchanged: break
-                    // AlgorithmLowerer seeds the conjunction of terminal writes with TRUE,
-                    // including the empty conjunction of a guard-only stutter.
-                    case .guard_(let guardValue) where guardValue.operation == .value(.boolean(true)): break
-                    case .and(let left, let right): pending += [left, right]
-                    default: return nil
-                    }
-                }
-            }
-            node = first
-        }
-        guard case .guard_(let entry) = node, entry.operation == .equal, entry.children.count == 2,
-              entry.children[0].operation == .stateVariable(counter) else { return nil }
-        switch entry.children[1].operation {
-        case .controlLocation(let location): return .controlLocation(location)
-        case .value(let value): return value
-        default: return nil
-        }
+    /// The case of `pc` that `action` starts at: its first statement is `try #when(pc == .place)`. The action that ends
+    /// the algorithm is that test alone.
+    private func controlEntry(of action: SwiftTLACheckedModel.Model.Action, counter: FieldID, terminal: Bool) -> Int? {
+        guard case .when(let test, _)? = action.body.first, !terminal || action.body.count == 1,
+              case .apply(.equal, let operands) = test.kind, operands.count == 2,
+              case .field(let field) = operands[0].kind, field == counter,
+              case .enumCase(let index, let payload) = operands[1].kind, payload.isEmpty else { return nil }
+        return index
     }
 
-    /// The legacy algorithm counter and a Swift enum guarding a complete set
-    /// of methods share one dispatch plan. No case spelling determines an edge.
+    /// One process, or a `pc` enum in State whose every action starts by testing it, has one next step at each place.
     func runToCompletionSupport() -> RunToCompletionSupport {
-        let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
         let counter: VariableID
-        let locations: [(value: CompiledValue, pattern: String, label: String)]
-        if let hidden = counters.first {
-            guard counters.count == 1, program.variableTypes[hidden.id] == .controlLocation else {
-                return .unavailable(.controlLocationPerProcess)
-            }
-            counter = hidden.id
-            locations = program.layout.controlLocations.map {
-                (.controlLocation($0.id), ".location\($0.id.ordinal)", $0.renderedName)
+        let locations: [(index: Int, pattern: String, label: String)]
+        var entries: [SwiftTLA.ActionID: Int] = [:]
+        var end: Int?
+        func pattern(_ name: String) -> String { ".`\(Name.unescaped(name))`" }
+        if let process = authoredProcesses.first {
+            guard authoredProcesses.count == 1, process.family == nil else { return .unavailable(.controlLocationPerProcess) }
+            guard let position = self.counter(of: 0) else { return .unavailable(.noControlLocation) }
+            counter = position.id
+            let cases = process.positions.cases
+            locations = cases.indices.map { ($0, pattern(cases[$0].name), cases[$0].text) }
+            // A checked turn names its own case. Never infer one for an independent input from its body.
+            for (index, turn) in model.processTurnActions[0].enumerated() { entries[turn.compiledAction] = index }
+            for action in model.api.actions where program[action.compiledAction].isTermination {
+                entries[action.compiledAction] = cases.count - 1
+                end = end == nil ? cases.count - 1 : -1
             }
         } else {
-            guard authoredProcesses.isEmpty,
-                  let field = program.layout.variables.first(where: { $0.declaration.name == "pc" }),
-                  case .named(let type) = program.variableTypes[field.id],
-                  let cases = program.enums.cases[type], !cases.isEmpty,
-                  Set(cases.map(\.value)).count == cases.count else { return .unavailable(.noControlLocation) }
-            counter = field.id
-            locations = cases.map { ($0.value, "." + enumMember($0.name, of: type), $0.name) }
-        }
-        var end: CompiledValue?
-        var steps: [CompiledValue: GeneratedMachineAPI.Action] = [:]
-        var owners: [CompiledValue: String] = [:]
-        for action in program.behavior.actions {
-            let name = actionName(action.id)
-            let terminal = action.isTermination
-                || (counters.isEmpty && name == CompilerControlSymbol.terminatingAction.rawValue)
-            let position: CompiledValue?
-            if authoredProcesses.first?.plan != nil {
-                // A checked turn already names its entry. Never infer one for
-                // an independent input from the conditions in its body.
-                if terminal {
-                    position = model.finishedLocations.first.flatMap { $0 }.map { .controlLocation($0.id) }
-                } else if let turn = authoredMethod(of: action.id)?.turn, let id = try? location(ofTurn: turn) {
-                    position = .controlLocation(id)
-                } else {
-                    position = nil
-                }
-            } else {
-                position = controlEntry(of: action, counter: counter, terminal: terminal && counters.isEmpty)
+            guard let index = checked.fields.firstIndex(where: { $0.storage == .state && $0.name.unescapedSwift == "pc" }),
+                  case .enumeration(let type) = checked.fields[index].type, !type.cases.isEmpty,
+                  type.cases.allSatisfy({ $0.fields.isEmpty }), Set(type.cases.map(\.text)).count == type.cases.count,
+                  let field = model.api.variables.first(where: { $0.argumentLabel == "pc" }) else {
+                return .unavailable(.noControlLocation)
             }
-            guard let location = position,
-                  let entry = locations.first(where: { $0.value == location }),
-                  let api = model.api.actions.first(where: { $0.compiledAction == action.id }) else {
+            counter = field.id
+            locations = type.cases.indices.map { ($0, pattern(type.cases[$0].name), Name.unescaped(type.cases[$0].name)) }
+            for action in checked.actions {
+                let method = Name.unescaped(action.name.swift)
+                // The end of the algorithm is the action the export names `Terminating`, whatever its Swift name.
+                let terminal = (action.name.tla ?? method) == CompilerControlSymbol.terminatingAction.rawValue
+                guard let api = model.api.actions.first(where: { authoredMethod(of: $0.compiledAction)?.name == method }) else {
+                    continue
+                }
+                guard let entry = controlEntry(of: action, counter: FieldID(index), terminal: terminal) else {
+                    return .unavailable(.actionOutsideControl(actionName(api.compiledAction)))
+                }
+                entries[api.compiledAction] = entry
+                if terminal { end = end == nil ? entry : -1 }
+            }
+        }
+        var steps: [Int: GeneratedMachineAPI.Action] = [:]
+        var owners: [Int: String] = [:]
+        for api in model.api.actions {
+            let name = actionName(api.compiledAction)
+            guard let location = entries[api.compiledAction], let entry = locations.first(where: { $0.index == location }) else {
                 return .unavailable(.actionOutsideControl(name))
             }
             if let owner = owners[location] {
                 return .unavailable(.sharedControlLocation(location: entry.label, actions: [owner, name]))
             }
             owners[location] = name
-            guard action.bindings.isEmpty else { return .unavailable(.actionTakesPayload(name)) }
-            if terminal {
-                guard end == nil else { return .unavailable(.actionOutsideControl(name)) }
-                end = location
-            } else {
-                steps[location] = api
-            }
+            guard program[api.compiledAction].bindings.isEmpty else { return .unavailable(.actionTakesPayload(name)) }
+            if location != end { steps[location] = api }
         }
         guard let end else { return .unavailable(.noTermination) }
+        guard end >= 0 else { return .unavailable(.actionOutsideControl(CompilerControlSymbol.terminatingAction.rawValue)) }
         return .plan(.init(counter: counter, end: end, steps: steps, locations: locations))
     }
 
@@ -194,11 +176,11 @@ extension SwiftEmitter {
         for location in plan.locations {
             let label = String(reflecting: location.label)
             let pattern = "case \(location.pattern):"
-            if location.value == plan.end {
+            if location.index == plan.end {
                 cases.append("\(pattern) return steps")
                 continue
             }
-            guard let action = plan.steps[location.value] else {
+            guard let action = plan.steps[location.index] else {
                 cases.append("\(pattern) throw SwiftTLA.RunToCompletionError.deadlock(location: \(label))")
                 continue
             }
@@ -308,11 +290,11 @@ extension SwiftEmitter {
         for location in plan.locations {
             let label = String(reflecting: location.label)
             let pattern = "case \(location.pattern):"
-            if location.value == plan.end {
+            if location.index == plan.end {
                 cases.append("\(pattern) return steps")
                 continue
             }
-            guard let action = plan.steps[location.value] else {
+            guard let action = plan.steps[location.index] else {
                 cases.append("\(pattern) throw SwiftTLA.RunToCompletionError.deadlock(location: \(label))")
                 continue
             }
@@ -343,7 +325,7 @@ extension SwiftEmitter {
             }
             var saved: [VariableID: String] = [:]
             let turn = try checkedTurn(checked.turns[place.index], process: place.process, binding: nil,
-                here: self.location(ofTurn: place), on: "_model", storage: [:], services: "nil",
+                here: place.index, on: "_model", storage: [:], services: "nil",
                 choices: choices, assertions: "nil", kept: &saved)
             guard saved.isEmpty else { throw unsupported("a standalone in-place turn with suspended locals") }
             let call = selected(turn.call)
@@ -354,7 +336,7 @@ extension SwiftEmitter {
                 try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { \(call) }
                 \(turn.destination)
                 _at = _to
-                _model._swiftTLAPosition = \(positionOwner)._authoredPosition(_at)
+                _model._swiftTLAPosition = _at
             """)
         }
         let setup = ["var _model = self", hidden ? "var _at = \(position)" : "",

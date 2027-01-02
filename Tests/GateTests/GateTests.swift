@@ -285,7 +285,6 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
         ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`.", "n: Int"),
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
-        ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",
             "throw CancellationError()"),
@@ -302,13 +301,10 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
         ("private(set) var a = 0\n    var twice: Int { if a > 0 { return 1 } }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.",
             "var twice: Int { if a > 0 { return 1 } }"),
-        ("private(set) var a = 0\n    var twice: Int { var b = a; return b * 2 }", "A local is `let name = value` in the subset.", "var b = a"),
         ("private(set) var a = 0\n    var twice: Int { for _ in 0..<a { }; return 1 }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.", "for _ in 0..<a { }"),
         ("private(set) var a = 0\n    func twice() -> Int { a * 2 }\n    var b: Int { twice(a) }", "`twice` is called as `twice()`.", "twice(a)"),
         ("private(set) var a = 0\n    private mutating func bump() -> Int { a += 1; return a }",
             "Write a mutating helper as a private method with no result or generic parameters.", "bump"),
-        ("struct P: Hashable { var x: Int }\n    private(set) var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
-            "A step changes only the model's own stored properties, written `name = value`.", "p.y"),
         ("struct P: Hashable { var x: Int }\n    private(set) var p = P(0)", "Write `P(x:)`, every property in order.", "P(0)"),
         ("struct P: Hashable { var x = 0 }\n    private(set) var a = 0", "A struct of values holds only stored properties, written `var name: Type`.", "var x = 0"),
         ("private(set) var d: [Int: Int] = [1: 2, 1: 3]", "This key is in the literal twice; Swift stops the program there.", "1"),
@@ -340,6 +336,19 @@ import Testing
         ("private(set) var a = 0\n    private func `assert`(_ c: Bool) -> Bool { true }\n    @Action mutating func f() { _ = assert(a == 0) }",
             "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
+        ("private(set) var count: Int = true", "`count` is int, not bool.", "true"),
+        ("private(set) var value: TLAValue = 0", "The type `TLAValue` is not in the subset.", "TLAValue"),
+        ("private(set) var items = []", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
+        ("struct Node: Hashable { var value: Int; var children: [Node] }\n    private(set) var root: Node = Node(value: 0, children: [])",
+            "The type `Node` is not in the subset.", "Node"),
+        ("enum Phase: Int, CaseIterable { case waiting = true }\n    private(set) var count = 0",
+            "An integer enum is `Int, CaseIterable` with decimal case values.", "Phase"),
+        ("enum Phase: String, TLAValueType { case first }\n    private(set) var count = 0",
+            "An enum is plain, `Int` or `String` here, and may be `CaseIterable`.", "TLAValueType"),
+        ("enum Phase: String, CaseIterable { case first = \"same\", second = \"same\" }\n    private(set) var count = 0",
+            "Two cases of `Phase` are written `same` outside Swift.", "second = \"same\""),
+        ("enum Phase: String, CaseIterable { case first; case first }\n    private(set) var count = 0",
+            "Two cases of `Phase` are written `first` outside Swift.", "first"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
         let source = "@TLAModel struct M {\n    \(member)\n}\n"
@@ -347,6 +356,25 @@ import Testing
         #expect(result.models.isEmpty)
         let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
         #expect(diagnostic.message == message)
+        let bytes = Array(source.utf8)[diagnostic.span.utf8]
+        #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    /// The same, for refusals with a rule of their own: the rule, and the place it points at.
+    @Test(arguments: [
+        ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", GateRule.loopInStep, "while a < 3 { a += 1 }"),
+        ("private(set) var a = 0\n    var twice: Int { var b = a; return b * 2 }", GateRule.localShape, "var b = a"),
+        ("struct P: Hashable { var x: Int }\n    private(set) var p = P(x: 0)\n    @Action mutating func f() { p.y = 1 }",
+            GateRule.unknownMember, "y"),
+        ("private(set) var count: Int = 0\n    static var initial: Self { .init(count: 1, count: 2) }",
+            GateRule.preferredStartRepeatedField, "count: 2"),
+    ] as [(String, GateRule, String)])
+    func aRuledRefusalPointsWhereItIsWritten(member: String, rule: GateRule, place: String) throws {
+        let source = "@TLAModel struct M {\n    \(member)\n}\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.rule == rule)
         let bytes = Array(source.utf8)[diagnostic.span.utf8]
         #expect(String(decoding: bytes, as: UTF8.self) == place)
     }

@@ -51,42 +51,6 @@ struct FunctionSpaceMembershipTests {
         #expect(colliding.sourceIssue != nil)
     }
 
-    @Test("Membership agrees with enumeration for empty, missing, extra, and invalid entries")
-    func agreesWithEnumeration() throws {
-        let domains: [Set<Int>] = [[], [0], [0, 1]]
-        let ranges: [Set<Int>] = [[], [0], [0, 1]]
-        let candidates: [[Int: Int]] = [[:], [0: 0], [0: 1], [0: 2], [1: 0], [0: 0, 1: 1], [0: 0, 1: 1, 2: 0]]
-        for domain in domains {
-            for range in ranges {
-                let enumerated = try _NativeMachineOperations.functionSet(domain, range)
-                let space = StateExpr.functionSet(.setLiteral(domain.sorted().map { .int($0) }),
-                    .setLiteral(range.sorted().map { .int($0) }))
-                for candidate in candidates {
-                    let value = TLAValue.function(Dictionary(uniqueKeysWithValues: candidate.map {
-                        (TLAValue.int($0.key), TLAValue.int($0.value))
-                    }))
-                    #expect(try compiledValue(.in(.value(value), space)) == .bool(enumerated.contains(candidate)))
-                }
-            }
-        }
-    }
-
-    @Test("Formal export checks function keys and values without enumerating a symbolic codomain")
-    func symbolicCodomain() throws {
-        let keys = StateExpr.setLiteral([.int(1)])
-        let space = StateExpr.functionSet(keys, .integerSet)
-        #expect(try compiledValue(.in(.value(.function([.int(1): .int(7)])), space)) == .bool(true))
-        #expect(try compiledValue(.in(.value(.function([.int(2): .int(7)])), space)) == .bool(false))
-    }
-
-    @Test("Membership does not require a representable function-space cardinality")
-    func largeSpace() throws {
-        let domain = StateExpr.integerRange(0, 99)
-        let member = StateExpr.functionLiteral(domain, "key", 0)
-        let membership = StateExpr.in(member, .functionSet(domain, .setLiteral([0, 1])))
-        #expect(try compiledValue(membership) == .bool(true))
-    }
-
     @Test("Generated membership accepts a member of a function space")
     func generatedMembershipAccepts() throws {
         var machine = try FunctionSpaceMembershipModel(configuredWith: .init())

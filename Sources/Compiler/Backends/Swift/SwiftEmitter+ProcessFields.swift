@@ -1,0 +1,153 @@
+import SwiftTLA
+import SwiftTLACheckedModel
+import enum SwiftTLAGateCore.Gate
+
+/// What a field the machine keeps beside the author's State holds for a process, read from the gate's process plan.
+enum ProcessField {
+    /// Where process `process` stands: the author's `Position`, or one for each member of a family.
+    case position(process: Int)
+    /// A value the process keeps between its turns.
+    case kept(process: Int, local: SwiftTLACheckedModel.Model.Process.Plan.Local)
+    /// Whether the process waits for a linked member's answer.
+    case waiting(process: Int)
+
+    var process: Int {
+        switch self {
+        case .position(let process), .kept(let process, _), .waiting(let process): process
+        }
+    }
+}
+
+extension SwiftEmitter {
+    /// The lowered program still keys the machine's fields by `VariableID`: pair each field it keeps for a process with
+    /// the process and its plan. One process has one counter; several each name theirs after their position field.
+    static func processFields(
+        program: IRProgram, processes: [SwiftTLACheckedModel.Model.Process]
+    ) -> [VariableID: ProcessField] {
+        var fields: [VariableID: ProcessField] = [:]
+        let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
+        func named(_ name: String) -> VariableID? {
+            program.layout.variables.first { $0.declaration.name == name }?.id
+        }
+        for (ordinal, process) in processes.enumerated() {
+            let counter = processes.count > 1
+                ? counters.first { $0.declaration.name == AlgorithmLowerer.counterName(ofProcess: process.formalName) }
+                : counters.first
+            if let counter { fields[counter.id] = .position(process: ordinal) }
+            guard let plan = process.plan else { continue }
+            for local in plan.locals {
+                if let id = named(local.storageName) { fields[id] = .kept(process: ordinal, local: local) }
+            }
+            if let name = plan.waitingStorageName, let id = named(name) { fields[id] = .waiting(process: ordinal) }
+        }
+        return fields
+    }
+
+    /// The machine's name for a process field, from the plan: `_position`, `_kept_<local>` and `_waiting`, each ending
+    /// with the process's suffix when the model has several processes.
+    static func processFieldName(_ field: ProcessField, processes: [SwiftTLACheckedModel.Model.Process]) -> String {
+        let suffix = Gate.NativeStorage.Position.suffix(of: processes[field.process].name.swift, several: processes.count > 1)
+        switch field {
+        case .position: return "_position" + suffix
+        case .kept(_, let local): return "_kept" + suffix + "_" + Name.unescaped(local.name)
+        case .waiting: return "_waiting" + suffix
+        }
+    }
+
+    /// The author's `Position` enum of process `ordinal`.
+    func positionType(of ordinal: Int) -> String {
+        "\(model.surface.typeName).\(authoredProcesses[ordinal].positions.name)"
+    }
+
+    /// The case of process `ordinal`'s `Position` where its turn `index` waits; `nil`, or an index past its turns, is
+    /// `.finished`.
+    func position(_ index: Int?, of ordinal: Int) -> String {
+        let cases = authoredProcesses[ordinal].positions.cases
+        let name = index.flatMap { cases.indices.contains($0) ? cases[$0].name : nil } ?? "finished"
+        return positionType(of: ordinal) + ".`" + Name.unescaped(name) + "`"
+    }
+
+    /// Where process `process` stands, when the machine keeps it.
+    func counter(of process: Int) -> CompiledVariableLayout? {
+        program.layout.variables.first { variable in
+            guard case .position(let owner)? = processFields[variable.id] else { return false }
+            return owner == process
+        }
+    }
+
+    /// The Swift type of a field the machine keeps for a process, as the author's struct stores it: the author's
+    /// `Position`, a kept value in the author's spelling (an empty or one-value sequence until the step that gives it, a
+    /// loop counter itself), or the waiting flag; one for each member of a family. `nil` for any other field.
+    func processFieldType(_ id: VariableID) throws -> String? {
+        guard let field = processFields[id] else { return nil }
+        let value: String
+        switch field {
+        case .position(let process): value = positionType(of: process)
+        case .kept(_, let local):
+            guard let spelled = local.swiftType else { return nil }
+            value = local.start != nil ? spelled : "[\(spelled)]"
+        case .waiting: value = nativeBoolType
+        }
+        guard authoredProcesses[field.process].family != nil else { return value }
+        guard case .dictionary(let key, _)? = program.variableTypes[id] else {
+            throw unsupported("a process family field without its member key")
+        }
+        return "[\(try swiftType(key)): \(value)]"
+    }
+
+    /// The Swift type of a field the machine keeps beside the author's State.
+    func hiddenFieldType(_ field: CompiledVariableLayout) throws -> String {
+        if field.declaration.name == TransitionEffectCall.root { return "[SwiftTLA.TransitionEffectObservation]" }
+        if let type = try processFieldType(field.id) { return type }
+        guard let type = program.variableTypes[field.id] else { throw unsupported("a hidden field without a type") }
+        return try swiftType(type)
+    }
+
+    /// The start of a field the machine keeps for one process outside a family, from the plan: where the process
+    /// enters, a loop's lower bound, an empty sequence, or not waiting. `nil` for a family or any other field.
+    func processFieldStart(_ id: VariableID) -> String? {
+        guard let field = processFields[id], authoredProcesses[field.process].family == nil else { return nil }
+        switch field {
+        case .position(let process): return position(authoredProcesses[process].plan?.entry, of: process)
+        case .kept(_, let local): return local.start.map(String.init) ?? "[]"
+        case .waiting: return "false"
+        }
+    }
+
+    /// A process location in an expression of the lowered program, as the case of the author's `Position` it names.
+    /// The processes share one terminal location: with several, `.finished` takes its type from the other operand.
+    func positionLiteral(_ id: ControlLocationID) throws -> String {
+        guard let location = program.layout.controlLocations.first(where: { $0.id == id }) else {
+            throw unsupported("a control location outside the layout")
+        }
+        if location.isTerminal {
+            guard authoredProcesses.count == 1 else { return ".finished" }
+            return position(nil, of: 0)
+        }
+        let turns = authoredProcesses.indices.flatMap { ordinal in
+            authoredProcesses[ordinal].turns.indices.compactMap { index in
+                authoredProcesses[ordinal].turns[index].action == location.renderedName ? (ordinal, index) : nil
+            }
+        }
+        guard turns.count == 1, let (ordinal, index) = turns.first else {
+            throw unsupported("a control location that is no single step of a process")
+        }
+        return position(index, of: ordinal)
+    }
+
+    /// A label read back into process `ordinal`'s `Position`, or a projection error.
+    func positionDecoder(of ordinal: Int) -> String {
+        positionDecoder(type: positionType(of: ordinal))
+    }
+
+    func positionDecoder(type: String) -> String {
+        """
+        { (_label: \(nativeStringType)) throws -> \(type) in
+            guard let _position = \(type)(rawValue: _label) else {
+                throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
+            }
+            return _position
+        }
+        """
+    }
+}

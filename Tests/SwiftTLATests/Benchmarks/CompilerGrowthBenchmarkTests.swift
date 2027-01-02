@@ -4,7 +4,7 @@ import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLA
 import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
+import SwiftTLAGateCore
 
 private enum GrowthAxis: String, Sendable {
     case actions, writes, forks, depth
@@ -182,43 +182,6 @@ func sendGrowthActions(_ actions: [GrowthMachine.Action], through machines: inou
 }
 """#
 
-private struct LoweredGrowth: Sendable {
-    var actionNodes = 0
-    var expressionNodes = 0
-    var definitions = 0
-    var conditionals = 0
-
-    init(_ actions: CompiledActionCatalog) {
-        var pendingActions = actions.map(\.body)
-        var pendingExpressions: [IRExpr] = []
-        while let action = pendingActions.popLast() {
-            actionNodes += 1
-            switch action {
-            case .assign(_, let value), .guard_(let value):
-                pendingExpressions.append(value)
-            case .authoredTurn, .unchanged: break
-            case .define(_, let value, let child):
-                definitions += 1
-                pendingExpressions.append(value)
-                pendingActions.append(child)
-            case .ifElse(let condition, let yes, let no):
-                conditionals += 1
-                pendingExpressions.append(condition)
-                pendingActions.append(contentsOf: [yes, no])
-            case .existsAction(_, let domain, let child):
-                pendingExpressions.append(domain)
-                pendingActions.append(child)
-            case .and(let left, let right), .or(let left, let right):
-                pendingActions.append(contentsOf: [left, right])
-            }
-        }
-        while let expression = pendingExpressions.popLast() {
-            expressionNodes += 1
-            pendingExpressions.append(contentsOf: expression.children)
-        }
-    }
-}
-
 struct CompilerGrowthBenchmarkTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SWIFTTLA_COMPILER_GROWTH_AXIS"] != nil))
     func sample() async throws {
@@ -228,23 +191,21 @@ struct CompilerGrowthBenchmarkTests {
         let size = try #require(env["SWIFTTLA_COMPILER_GROWTH_SIZE"].flatMap(Int.init))
         try #require(axis.sampleSizes.contains(size), "Allowed sizes for \(axis.rawValue): \(axis.sampleSizes)")
         let stage = env["SWIFTTLA_COMPILER_GROWTH_STAGE"] ?? "client"
-        try #require(["lowered", "expansion", "client"].contains(stage))
+        try #require(["checked", "expansion", "client"].contains(stage))
         let sample = GrowthSample(axis: axis, size: size)
         print("compiler-growth-start \(sample.label) stage=\(stage)")
         let source = sample.source
-        let (measuredLowering, lowerWall) = await onGeneratorStack {
+        let (checked, checkWall) = await onGeneratorStack {
             let start = ContinuousClock.now
-            let result = Result {
-                try LoweredGrowth(CompiledModel(source: source, declarationNamed: "GrowthMachine")
-                    .specification.semantics.behavior.actions)
-            }
+            let result = Gate.check(source: source, file: "GrowthMachine.swift")
             return (result, ContinuousClock.now - start)
         }
-        let lowered = try measuredLowering.get()
-        print("compiler-growth-lowered \(sample.label) actionNodes=\(lowered.actionNodes)"
-            + " expressionNodes=\(lowered.expressionNodes) definitions=\(lowered.definitions)"
-            + " conditionals=\(lowered.conditionals) compileModelWall=\(lowerWall)")
-        guard stage != "lowered" else { return }
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let model = try #require(checked.models.first)
+        print("compiler-growth-checked \(sample.label) actions=\(model.actions.count)"
+            + " statements=\(model.actions.map(\.body.count).reduce(0, +))"
+            + " processes=\(model.processes.count) gateWall=\(checkWall)")
+        guard stage != "checked" else { return }
 
         let (expansion, diagnostics, expansionTime) = await onGeneratorStack {
             let start = ContinuousClock.now

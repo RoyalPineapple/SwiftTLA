@@ -11,7 +11,7 @@ struct ScheduledItems {
         items.remove(at: index)
     }
 
-    @TLAName("Append") @Action mutating func append() throws {
+    @TLAName("AppendBatch") @Action mutating func append() throws {
         try #when(items.count <= 3)
         items.append(contentsOf: batch)
     }

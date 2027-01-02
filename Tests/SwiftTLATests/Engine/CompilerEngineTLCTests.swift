@@ -34,16 +34,6 @@ struct CompilerEngineTLCTests {
         try compareEngineWithTLC(scenario, declaration: "PostOrderClosure", id: "post-order-closure")
     }
 
-    @Test("TLC agrees with value numbering of shared expressions, uses, and costs", .enabled(if: pinnedTLCIsInstalled))
-    func checksValueNumbering() throws {
-        typealias Model = SwiftTLAEngineModels.ValueNumbering
-        // Expressions 2 and 3 share the same ordered child classes; root 2 reuses its class. Node 5 is unreachable.
-        let configuration = Model.Configuration(code: [1, 1, 1, 2, 0], children: [[2, 3], [4, 4], [4, 4], [], []], roots: [1, 2])
-        let scenario = CheckRequest<Model>("shared expressions", configuration: configuration,
-            checking: Set(Model.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "ValueNumbering", id: "value-numbering")
-    }
-
     @Test("TLC agrees with visible symbol folding and the first qualified-name clash", .enabled(if: pinnedTLCIsInstalled))
     func checksVisibleSymbols() throws {
         typealias Model = SwiftTLAEngineModels.VisibleSymbols

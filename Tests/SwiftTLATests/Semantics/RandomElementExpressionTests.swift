@@ -3,14 +3,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct RandomElementExpressionTests {
-    @Test("random selection returns a member and rejects an empty domain")
-    func finiteDomain() throws {
-        #expect(try evaluateClosed(.randomElement(.setLiteral([.int(7)]))) == .int(7))
-        #expect(throws: NativeMachineEvaluationError.emptyRandomElementDomain) {
-            try _NativeMachineOperations.randomElement(from: Set<Int>())
-        }
-    }
-
     @Test("Every member of the second choice is tried for every earlier choice")
     func authoredChoices() throws {
         let machine = try AuthoredPairChoiceModel(configuredWith: .init())

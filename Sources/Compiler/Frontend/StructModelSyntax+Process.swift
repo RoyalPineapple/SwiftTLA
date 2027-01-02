@@ -93,8 +93,15 @@ extension StructModelSyntax {
         /// Preserve the source prefix and append the resolved call's request in
         /// its lexical scope, so a candidate evaluates its inputs once, after
         /// the prefix's own writes. The ordinary authored-step runner collects it.
+        /// Each step whose arguments the machine cannot pass as they are comes with its entry, which the gate wrote.
         func executableImplicitMethods() throws -> [FunctionDeclSyntax] {
-            try plan.turns.enumerated().compactMap { index, turn in
+            let entries = try plan.turns.compactMap(\.entry).map { entry in
+                guard let method = implicitSteps[entry.name] else {
+                    throw SourceParseDiagnostic(message: "Missing the checked call '\(entry.name)'.", source: function)
+                }
+                return method
+            }
+            return try entries + plan.turns.enumerated().compactMap { index, turn in
                 guard turn.isImplicit else { return nil }
                 if let service = serviceSteps[turn.method.swift] { return service }
                 guard var method = implicitSteps[turn.method.swift], var body = method.body else {
@@ -152,13 +159,11 @@ extension StructModelSyntax {
             // labels shared by steps inside different procedures.
             let positions = checked.positions.cases
             let start = plan.entry.map { positions[$0].name } ?? "finished"
-            let cases = positions.map { step in
-                "case " + step.name + (mapsPosition ? " = " + String(reflecting: step.text) : "")
-            }.joined(separator: "\n")
-            let raw = mapsPosition ? "SwiftTLA.TLAValue.StringLiteralType, " : ""
+            // Each case's raw value is its formal label: the machine stores this enum and writes the label.
+            let cases = positions.map { step in "case " + step.name + " = " + String(reflecting: step.text) }.joined(separator: "\n")
             // Only a refinement initializer exposes Position in its signature.
             source += """
-            \(mapsPosition ? access : "")enum \(position.type): \(raw)Hashable, Sendable, CaseIterable {
+            \(mapsPosition ? access : "")enum \(position.type): SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
                 \(cases)
             }
 
@@ -194,6 +199,18 @@ extension StructModelSyntax {
             source += "var \(position.storage): \(position.storedType) = \(parameter == nil ? "." + start : "[:]")\n"
             return source
         }
+    }
+
+    /// The turns the machine runs between a process's awaits, as the gate read them from the author's process: the
+    /// author's statements and, after a `@Linked` await, the request it records. They write the author's private state, so
+    /// the model's own file declares them even when the gate plugin writes the rest of the machine. Nil when the gate's
+    /// reading of the declaration alone has no plan for a process; the plugin then writes them with the whole module's.
+    package static func continuationMethods(
+        in model: StructDeclSyntax, checked: Gate.DeclarationResult, memberSteps: Set<String> = []
+    ) -> [FunctionDeclSyntax]? {
+        guard let header = checked.header, !header.processes.isEmpty else { return [] }
+        return try? processMethods(header, in: model, checked: checked, memberSteps: memberSteps)
+            .flatMap { try $0.executableImplicitMethods() }
     }
 
     static func processMethods(

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import enum SwiftTLAGateCore.GateRule
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -101,48 +102,46 @@ struct RecursiveHelperContractTests {
         "static func twice(_ value: Int) -> Int { value <= 0 ? 0 : half(value) }\n"
             + "static func half(_ value: Int) -> Int { twice(value - 1) + 2 }",
     ])
-    func recursionCompiles(helper: String) throws {
-        #expect(try HelperFunctionContractTests.diagnostic(helper: helper) == nil)
+    func recursionCompiles(helper: String) {
+        #expect(HelperFunctionContractTests.refusals(helper: helper).isEmpty)
     }
 
+    // The first helper is on line 3 and the second on line 4.
     @Test("a recursive helper with a closure parameter is rejected")
-    func closureParameterRule() throws {
-        let diagnostic = try #require(try HelperFunctionContractTests.diagnostic(helper: """
+    func closureParameterRule() {
+        let refusals = HelperFunctionContractTests.refusals(helper: """
             static func twice(_ value: Int) -> Int { apply(value) { $0 } }
             static func apply(_ value: Int, _ step: (Int) -> Int) -> Int { value <= 0 ? 0 : apply(step(value) - 1, step) }
-            """))
-        #expect(diagnostic.message.contains("Helper function 'apply' recurses through a closure (apply -> apply)"))
-        #expect(diagnostic.message.contains("it takes the closure parameter 'step'"))
-        #expect(diagnostic.message.contains("native specialization exceeds the compiler limit"))
+            """)
+        #expect(refusals == [GateRefusal(.genericHelperCycle, line: 4)])
     }
 
     @Test("a helper that passes itself as a callback is rejected")
-    func callbackRule() throws {
-        let diagnostic = try #require(try HelperFunctionContractTests.diagnostic(helper: """
+    func callbackRule() {
+        let refusals = HelperFunctionContractTests.refusals(helper: """
             static func twice(_ value: Int) -> Int { value <= 0 ? 0 : apply(value - 1, twice) }
             static func apply(_ value: Int, _ step: (Int) -> Int) -> Int { step(value) }
-            """))
-        #expect(diagnostic.message.contains("Helper function 'twice' recurses through a closure"))
-        #expect(diagnostic.message.contains("it passes 'twice' as a callback"))
-        #expect(diagnostic.message.contains("native specialization exceeds the compiler limit"))
+            """)
+        #expect(refusals.first == GateRefusal(.helperCycle, line: 3))
+        #expect(refusals.allSatisfy { $0.rule == .helperCycle })
     }
 
     @Test("a helper that calls itself inside a closure is rejected")
-    func closureCallRule() throws {
-        let diagnostic = try #require(try HelperFunctionContractTests.diagnostic(helper: """
+    func closureCallRule() {
+        let refusals = HelperFunctionContractTests.refusals(helper: """
             static func twice(_ value: Int) -> Int { value <= 0 ? 0 : apply(value) { twice($0 - 1) } }
             static func apply(_ value: Int, _ step: (Int) -> Int) -> Int { step(value) }
-            """))
-        #expect(diagnostic.message.contains("Helper function 'twice' recurses through a closure"))
-        #expect(diagnostic.message.contains("it calls 'twice' inside a closure"))
+            """)
+        #expect(refusals.first == GateRefusal(.helperCycle, line: 3))
+        #expect(refusals.allSatisfy { $0.rule == .helperCycle })
     }
 
     @Test("a helper without a declared result type is rejected")
-    func resultTypeRule() throws {
-        let diagnostic = try #require(try HelperFunctionContractTests.diagnostic(helper: """
+    func resultTypeRule() {
+        let refusals = HelperFunctionContractTests.refusals(helper: """
             static func twice(_ value: Int) -> Int { half(value) }
             static func half(_ value: Int) { half(value) }
-            """))
-        #expect(diagnostic.message.contains("Helper function 'half' must declare its result type"))
+            """)
+        #expect(refusals.first == GateRefusal(.helperResult, line: 4))
     }
 }

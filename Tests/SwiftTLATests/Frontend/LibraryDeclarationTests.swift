@@ -93,7 +93,7 @@ struct LibraryDeclarationTests {
 
         func bundle(parameters: TLAStateProjection? = nil) throws -> TLAModuleBundle {
             try CheckedGraphSpecification(result: result, declaration: name, selection: [], deadlock: false,
-                validation: (name, compiled.program.identity), settings: parameters).tlaBundle
+                validation: (name, try generatedIdentity(of: compiled)), settings: parameters).tlaBundle
         }
     }
 
@@ -106,8 +106,8 @@ struct LibraryDeclarationTests {
         typealias Model = ConfiguredLibraryModel
         let (original, changedLink) = try Self.configuredLibraryModels()
         let configuration = Model.Configuration(amount: 3)
-        #expect(Model.Configuration.modelCompilationIdentity == original.compiled.program.identity.value)
-        #expect(changedLink.compiled.program.identity != original.compiled.program.identity)
+        #expect(try Model.Configuration.modelCompilationIdentity == generatedIdentity(of: original.compiled).value)
+        #expect(try generatedIdentity(of: changedLink.compiled) != generatedIdentity(of: original.compiled))
 
         var machine = try Model(configuredWith: configuration)
         #expect(machine.count == 0)
@@ -220,7 +220,7 @@ struct LibraryDeclarationTests {
         let input = linked.isEmpty ? source : "import SharedTypeFixtures\n" + source
         let result = try LinkedModel.check(source: input, linked: linked)
         return try CheckedGraphSpecification(result: result, declaration: "LibraryCounter",
-            validation: ("Counter", compiled.program.identity)).tlaBundle
+            validation: ("Counter", try generatedIdentity(of: compiled))).tlaBundle
     }
 
     @Test("the imported library reaches just the definitions used by the typed call")
@@ -235,12 +235,8 @@ struct LibraryDeclarationTests {
         #expect(unimported.declarations.isEmpty)
         let missing = try LinkedModel.check(source: source, linked: [])
         #expect(!missing.diagnostics.isEmpty)
-        do {
-            _ = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter")
-            Issue.record("Expected an unlinked library call to fail")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.source.contains("CounterLibrary.advance(count)"))
-        }
+        // Without the library, `CounterLibrary` in the call on line 3 names nothing.
+        #expect(targetRefusals(in: source) == [GateRefusal(.unknownName, line: 3)])
     }
 
     private static let row = "struct EdgeRow: Hashable, Sendable { let targets: [Int] }"
@@ -280,7 +276,7 @@ struct LibraryDeclarationTests {
         ])
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         let bundle = try CheckedGraphSpecification(result: checked, declaration: "RowClient",
-            validation: ("RowClient", compiled.program.identity)).tlaBundle
+            validation: ("RowClient", try generatedIdentity(of: compiled))).tlaBundle
         try bundle.validateDeclaredClosure()
         #expect(bundle.tla.contains("RowLookup_matches("))
         // A formal may be renamed to avoid shadowing the client's row variable.
@@ -344,7 +340,7 @@ struct LibraryDeclarationTests {
         let source = """
             @TLAModel struct ReadingClient {
                 \(declaration)
-                var count: Int = 0
+                private(set) var count: Int = 0
                 @Action mutating func advance() { count = ReadingLibrary.advance(count) }
             }
             """
@@ -354,6 +350,10 @@ struct LibraryDeclarationTests {
             Issue.record("Compiled a library enum that the model does not declare")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.actual.contains(reason), "\(diagnostic)")
+        } catch let refusal as SourceParseDiagnostic {
+            // The gate reads the library with the model and refuses its `Reading`, which only the library declares.
+            #expect(refusal.message.contains("`Reading`"), "\(refusal)")
+            if declaration.isEmpty { #expect(refusal.source == "ReadingLibrary.advance(count)", "\(refusal)") }
         }
     }
 
@@ -405,7 +405,7 @@ struct LibraryDeclarationTests {
             """
         let first = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.first])
         let second = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.second])
-        #expect(first.program.identity != second.program.identity)
+        #expect(try generatedIdentity(of: first) != generatedIdentity(of: second))
     }
 
     @Test("one linked declaration resolves its own body, including a repeated link")

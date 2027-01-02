@@ -801,31 +801,41 @@ struct ArrivalReview {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.decision
-            }, ArrivalReview._nativeFormalVisit6)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.excluded
-            }, ArrivalReview._nativeFormalVisit7)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.initial
-            }, ArrivalReview._nativeFormalVisit7)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, ArrivalReview._nativeFormalVisit15)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.redirected
-            }, ArrivalReview._nativeFormalVisit7)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
@@ -841,7 +851,9 @@ struct ArrivalReview {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ArrivalReview.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.seenState
-            }, ArrivalReview._nativeFormalVisit16)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -1124,18 +1136,6 @@ struct ArrivalReview {
         return result
     }
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-        case location5 = 5
-        case location6 = 6
-        case location7 = 7
-    }
-
     struct Tuple0: Hashable, Sendable {
 
         init() {
@@ -1144,76 +1144,6 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public mutating func _swiftTLAStartCopy() {
-    }
-
-    private static let _nativeFormalLiteral0: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admit"))
-
-    private static let _nativeFormalLiteral1: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("goal"))
-
-    private static let _nativeFormalLiteral2: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("none"))
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("retain"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("skip"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violation"))
-
-    private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Decision, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`admit`:
-            try out.literal(ArrivalReview._nativeFormalLiteral0)
-        case .`goal`:
-            try out.literal(ArrivalReview._nativeFormalLiteral1)
-        case .`none`:
-            try out.literal(ArrivalReview._nativeFormalLiteral2)
-        case .`retain`:
-            try out.literal(ArrivalReview._nativeFormalLiteral3)
-        case .`skip`:
-            try out.literal(ArrivalReview._nativeFormalLiteral4)
-        case .`violation`:
-            try out.literal(ArrivalReview._nativeFormalLiteral5)
-        }
-    }
-
-    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admission"))
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("boundary"))
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("claims"))
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("identity"))
-
-    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
-
-    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("move"))
-
-    private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("probing"))
-
-    private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`admission`:
-            try out.literal(ArrivalReview._nativeFormalLiteral8)
-        case .`boundary`:
-            try out.literal(ArrivalReview._nativeFormalLiteral9)
-        case .`claims`:
-            try out.literal(ArrivalReview._nativeFormalLiteral10)
-        case .`identity`:
-            try out.literal(ArrivalReview._nativeFormalLiteral11)
-        case .`idle`:
-            try out.literal(ArrivalReview._nativeFormalLiteral12)
-        case .`move`:
-            try out.literal(ArrivalReview._nativeFormalLiteral13)
-        case .`probing`:
-            try out.literal(ArrivalReview._nativeFormalLiteral14)
-        }
-    }
-
-    private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -1458,7 +1388,7 @@ struct ArrivalReview {
 
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            [(name: "decision", value: SwiftTLA._reportValue(_model.decision)), (name: "excluded", value: SwiftTLA._reportValue(_model.excluded)), (name: "initial", value: SwiftTLA._reportValue(_model.initial)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "redirected", value: SwiftTLA._reportValue(_model.redirected)), (name: "seenState", value: SwiftTLA._reportValue(_model.seenState))]
+            [(name: "decision", value: SwiftTLA._reportValue(_model.`decision`)), (name: "excluded", value: SwiftTLA._reportValue(_model.`excluded`)), (name: "initial", value: SwiftTLA._reportValue(_model.`initial`)), (name: "phase", value: SwiftTLA._reportValue(_model.`phase`)), (name: "redirected", value: SwiftTLA._reportValue(_model.`redirected`)), (name: "seenState", value: SwiftTLA._reportValue(_model.`seenState`))]
         }
         public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -1480,25 +1410,25 @@ struct ArrivalReview {
         public static var beginInitial: Self {
             ._input(.beginInitial)
         }
-        public static func arrive(frozen _a0: SwiftTLA.TLAValue.BooleanLiteralType, permitted _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func arrive(frozen _a0: Bool, permitted _a1: Bool) -> Self {
             ._input(.arrive(frozen: _a0, permitted: _a1))
         }
-        public static func constraint(holds _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func constraint(holds _a0: Bool) -> Self {
             ._input(.constraint(holds: _a0))
         }
-        public static func identity(state _a0: SwiftTLA.TLAValue.IntegerLiteralType, moved _a1: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func identity(state _a0: Int, moved _a1: Bool) -> Self {
             ._input(.identity(state: _a0, moved: _a1))
         }
-        public static func reviewMove(state _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Self {
+        public static func reviewMove(state _a0: Int) -> Self {
             ._input(.reviewMove(state: _a0))
         }
-        public static func probed(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func probed(violation _a0: Bool) -> Self {
             ._input(.probed(violation: _a0))
         }
-        public static func observedGoal(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func observedGoal(found _a0: Bool) -> Self {
             ._input(.observedGoal(found: _a0))
         }
-        public static func safety(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func safety(violation _a0: Bool) -> Self {
             ._input(.safety(violation: _a0))
         }
 
@@ -1987,7 +1917,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("f6388282bb6729acbd0c0da07e0ca3df4a9bbc7f4b09a2e54a03525ff059b6e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("991e97b66ce0ab1fa0a40cfc89c3743682fd5f86e0ccedef7088125933449555", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     @_documentation(visibility: internal)

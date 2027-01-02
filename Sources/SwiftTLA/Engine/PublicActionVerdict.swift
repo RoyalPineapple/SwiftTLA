@@ -436,31 +436,41 @@ package struct PublicActionVerdict {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.evaluated
-            }, PublicActionVerdict._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.expectedKind
-            }, PublicActionVerdict._nativeFormalVisit8)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.observedKind
-            }, PublicActionVerdict._nativeFormalVisit8)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.payloadMatches
-            }, PublicActionVerdict._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.verdict
-            }, PublicActionVerdict._nativeFormalVisit12)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
     }
 
     public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
@@ -849,12 +859,6 @@ package struct PublicActionVerdict {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-    }
-
     public typealias SystemModel = PublicActionVerdict
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -961,54 +965,6 @@ package struct PublicActionVerdict {
                 return SwiftTLA._nativeFormalString("pending")
             }
         }()
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("evaluationFailure"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("invalidStart"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noSuccessor"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("state"))
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("unsupported"))
-
-    private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Kind, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`evaluationFailure`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral3)
-        case .`invalidStart`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral4)
-        case .`noSuccessor`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral5)
-        case .`state`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral6)
-        case .`unsupported`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral7)
-        }
-    }
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("failed"))
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("passed"))
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("pending"))
-
-    private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Verdict, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`failed`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral9)
-        case .`invalidStart`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral4)
-        case .`passed`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral10)
-        case .`pending`:
-            try out.literal(PublicActionVerdict._nativeFormalLiteral11)
-        }
     }
 
     @_documentation(visibility: internal)
@@ -1298,6 +1254,18 @@ package struct PublicActionVerdict {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+
+        return try check(Self.initialMachines()) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+
+            return Self(_swiftTLAFields: (), expectedKind: _mapped.expectedKind, observedKind: _mapped.observedKind, payloadMatches: _mapped.payloadMatches, evaluated: _mapped.evaluated, verdict: _mapped.verdict)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1306,7 +1274,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("0f8e2d47555be75c3d0ceb92c52ccfc220feea1e92f02536015d3bee1dc9d1ae", _build, [])
+        return ("f757b554d205c1c067554ee085695ef6883cbd9e8e69b3a8f37e03cadd3f882b", _build, [])
     }
 
     @_documentation(visibility: internal)

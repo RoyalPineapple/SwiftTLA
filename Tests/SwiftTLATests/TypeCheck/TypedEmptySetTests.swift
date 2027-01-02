@@ -22,9 +22,6 @@ struct TypedEmptySetTests {
 
     @Test("An empty Set constructor retains its concrete element type in each specialization")
     func preservesExplicitElementType() throws {
-        let model = try CompiledModel(fixtureSource: Self.source(), declarationNamed: Self.declaration)
-        let parameterTypes = Set(model.program.functions.flatMap { $0.parameters.map(\.type) })
-        #expect(parameterTypes == [.set(.int), .set(.bool)])
         let checked = try checkedModel(source: Self.source(), declaration: Self.declaration)
         #expect(Set(checked.helpers.flatMap { $0.parameters.map(\.type) }) == [.set(.int), .set(.bool)])
         #expect(try checked.exported().tla.contains("Cardinality"))
@@ -34,8 +31,5 @@ struct TypedEmptySetTests {
     func requiresAnElementTypeForAnUnconstrainedSet() {
         let refused = Gate.check(source: Self.source(integerArgument: "Set()"), file: "Untyped.swift")
         #expect(!refused.diagnostics.isEmpty)
-        #expect(throws: CompilationDiagnostic.self) {
-            try CompiledModel(fixtureSource: Self.source(integerArgument: "Set()"), declarationNamed: Self.declaration)
-        }
     }
 }

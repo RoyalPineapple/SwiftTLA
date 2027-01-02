@@ -98,6 +98,8 @@ struct ProcessReader {
         var absent: Next?
         /// Which of the process's kept values this site sets.
         var local: Int?
+        /// The method the machine calls in place of the step, when the step's arguments are more than `passesAsIs` allows.
+        var entry: Entry?
         /// `let path = try await paths.find(...)`, `paths` an `@Owned` member: the region is the call, and the process keeps
         /// the one output the member says, of this type.
         var answer: Answer?
@@ -271,6 +273,9 @@ struct ProcessReader {
             bindRegion(&sites[index], locals: locals, process: process, family: family)
         }
         consumeImmediateDecisions(&sites, locals: &locals, ranges: ranges)
+        for index in sites.indices {
+            try writeEntry(&sites[index], locals: locals, process: process, family: family)
+        }
         let first: Int?
         switch try moved(entry).first {
         case .site(let index): first = index
@@ -630,7 +635,7 @@ struct ProcessReader {
         case (.wholeType, _), (.sentByHolder, _):
             // A check supplies a pool for action inputs. The running machine needs
             // to create the process positions before any such input can arrive.
-            throw Refusal(message: "A process family needs a fixed population. Give it a domain with `@In(...)`.", span: at)
+            throw Refusal(.processFamilyDomain, span: at)
         }
     }
 
@@ -865,6 +870,7 @@ struct ProcessReader {
             var bindings: [Stmt] = []
             var inputs: [Model.Process.Plan.Input] = []
             var frame: Model.Process.Plan.Frame?
+            var keptReads: [Int: LocalID] = [:]
             let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt]? in
                 let waiting = try built(at) { () throws(Expr.Malformed) -> Expr in
                     let now = shape.family == nil ? held : try .apply(.dictValue, [held, here], at: at)
@@ -879,7 +885,8 @@ struct ProcessReader {
                     }
                     result.append(.when(pending, at))
                 }
-                (bindings, inputs, frame) = try bind(site, shape.locals, read, statements.helpers, &inner)
+                let bound = try bind(site, shape.locals, read, statements.helpers, &inner)
+                (bindings, inputs, frame, keptReads) = (bound.statements, bound.inputs, bound.frame, bound.kept)
                 result += bindings
                 // A step may refer to a linked library unavailable to an attached
                 // macro. Finish checking the call sites, but fail the whole action list.
@@ -953,11 +960,22 @@ struct ProcessReader {
             } else {
                 resultKind = site.result.signature.kind
             }
+            let entry = try site.entry.map { entry throws(Refusal) in
+                var arguments: [Expr] = []
+                for local in entry.locals {
+                    guard let binding = keptReads[local] else {
+                        throw expressions.refuse(step.name, "The gate lost a kept value that this step's arguments read.")
+                    }
+                    arguments.append(.local(binding, shape.locals[local].wrapped, at: at))
+                }
+                if entry.family { arguments.append(here) }
+                return Model.Process.Plan.Entry(name: entry.method.name.text, isStatic: entry.isStatic, arguments: arguments)
+            }
             turns.append(.init(method: label, inputs: inputs, resultKind: resultKind,
                 payload: site.caught == nil
                     ? (site.linked?.source.returnTypeSyntax ?? site.result.signature.payload)?.trimmedDescription
                     : caughtPayload(site),
-                fairness: fairness, frame: frame, bindings: bindings,
+                fairness: fairness, frame: frame, entry: entry, bindings: bindings,
                 result: site.linked == nil ? site.local.map { kept($0).field } : nil,
                 caught: site.caughtLocal.map { kept($0).field },
                 conditional: site.kept?.conditional == true,
@@ -1007,7 +1025,8 @@ struct ProcessReader {
         }
         let locals = shape.locals.enumerated().map { index, local in
             Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.storage, type: local.wrapped,
-                start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil)
+                start: shape.ranges.indices.contains(index) ? shape.ranges[index].lower : nil,
+                swiftType: local.typeSyntax.trimmedDescription)
         }
         let plan = Model.Process.Plan(entry: shape.entry, canOmitPosition: canOmitPosition(shape, turns: turns),
             locals: locals, turns: turns, waitingStorageName: shape.waitingStorageName)
@@ -1020,11 +1039,12 @@ struct ProcessReader {
     private func bind(
         _ site: Site, _ locals: [Local], _ read: (Int) throws(Refusal) -> Expr,
         _ helpers: [HelperFacts], _ scope: inout Scope
-    ) throws(Refusal) -> ([Stmt], [Model.Process.Plan.Input], Model.Process.Plan.Frame?) {
+    ) throws(Refusal) -> Bound {
         var bound: [Stmt] = []
         var inputs: [Model.Process.Plan.Input] = []
         var passed: [String: Expr]?
         var frame: Model.Process.Plan.Frame?
+        var kept: [Int: LocalID] = [:]
         for (index, arguments) in site.calls.enumerated() {
             let isStep = index == site.calls.count - 1
             let values = try scope.called(with: passed) { (caller: inout Scope) throws(Refusal) -> [Expr] in
@@ -1033,7 +1053,10 @@ struct ProcessReader {
                     guard references.contains(where: {
                         $0.text == local.name && local.visible.contains($0.positionAfterSkippingLeadingTrivia.utf8Offset)
                     }) else { continue }
-                    bound.append(.local(caller.bind(local.name, local.wrapped, at: local.span), try read(id), local.span))
+                    let binding = caller.bind(local.name, local.wrapped, at: local.span)
+                    // Only the process's own arguments can name a kept value: a procedure is a separate Swift scope.
+                    if index == 0 { kept[id] = binding }
+                    bound.append(.local(binding, try read(id), local.span))
                 }
                 var values: [Expr] = []
                 for argument in arguments {
@@ -1056,7 +1079,7 @@ struct ProcessReader {
                 // member taking it. Its arguments must be fixed by those facts.
                 for (argument, value) in zip(arguments, values) {
                     guard [.bool, .int, .string].contains(value.type) else {
-                        throw expressions.refuse(argument.parameter, "Use an Int, Bool or String procedure parameter without a domain.")
+                        throw expressions.refuse(argument.parameter, .procedureParameter)
                     }
                     switch value.kind {
                     case .parameter, .int, .bool, .string: break
@@ -1079,7 +1102,16 @@ struct ProcessReader {
                 }
             }
         }
-        return (bound, inputs, frame)
+        return Bound(statements: bound, inputs: inputs, frame: frame, kept: kept)
+    }
+
+    /// What `bind` reads for a turn: the statements that read the kept values and arguments, the step's inputs, the
+    /// procedure frame, and the binding each kept value the process's arguments read is read into, by its place.
+    struct Bound {
+        let statements: [Stmt]
+        let inputs: [Model.Process.Plan.Input]
+        let frame: Model.Process.Plan.Frame?
+        let kept: [Int: LocalID]
     }
 
     private func stable(_ value: Expr, _ helpers: [HelperFacts]) -> Bool {

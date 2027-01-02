@@ -7,31 +7,15 @@ extension SwiftEmitter {
         if hidden.isEmpty {
             return try nativeDeclarations("public typealias Configuration = SwiftTLA.EmptyModelConfiguration")
         }
-        guard hidden.count == 1, let pc = hidden.first, pc.declaration.origin == .programCounter,
-              case .dictionary(let processType, .controlLocation) = program.variableTypes[pc.id] else {
+        // The machine stores the family's positions as the author's struct does, so the target takes them as given.
+        guard hidden.count == 1, let pc = hidden.first, case .position(let ordinal)? = processFields[pc.id],
+              authoredProcesses[ordinal].family != nil, let type = try processFieldType(pc.id) else {
             throw unsupported("refinement target requires a mapping for every hidden variable")
         }
-        let locations = program.layout.controlLocations.map {
-            "case \(String(reflecting: $0.formalName)): return .location\($0.id.ordinal)"
-        }
-        // A returned Swift process stands at Position.finished. Its PlusCal location
-        // is the generated Done label, which need not have that Swift spelling.
-        let done = model.finishedLocations.first.flatMap { $0 }
-        let finished = done.map { "if $0 == .finished { return _ControlLocation.location\($0.id.ordinal) }" } ?? ""
         return try nativeDeclarations("""
         public typealias Configuration = SwiftTLA.EmptyModelConfiguration
-        private static func _location(_ label: \(nativeStringType)) throws -> _ControlLocation {
-            switch label {
-            \(locations.joined(separator: "\n"))
-            default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: \(String(reflecting: pc.formalName)))
-            }
-        }
-        static func _machineForRefinement(_ state: Self, position: [\(try swiftType(processType)): Position]) throws -> Self {
-            let places = try position.mapValues {
-                \(finished)
-                return try _location($0.rawValue)
-            }
-            return Self._binding(_value: state, \(variable(pc.id)): places)
+        static func _machineForRefinement(_ state: Self, position: \(type)) throws -> Self {
+            Self._binding(_value: state, \(variable(pc.id)): position)
         }
         """)
     }
@@ -148,12 +132,26 @@ extension SwiftEmitter {
         var checks: [String] = []
         for refinement in program.generatedRefinements {
             let property = propertyCases[refinement.id]!
+            let storage = model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }" : "{ (_: Self) in () }"
+            // The author's getter builds the target: call it on each state instead of compiling its body again.
+            if let getter = model.surface.refinementGetters[refinement.name],
+               !refinement.state.contains(where: { $0.projected || $0.fieldName == "position" }) {
+                checks.append("""
+                if checking.contains(.\(property)) {
+                    try \(refinement.target)._swiftTLAProjectAuthored(\(storage), { (state: Self) in state.\(getter) }, from: self,
+                        { initial, mapping in
+                            try visitor.visit(.\(property), initialMachines: initial,
+                                abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
+                        })
+                }
+                """)
+                continue
+            }
             let inputs = try refinement.state.map { binding in
                 let value = try generatedRefinementValue(binding, state: "state.")
                 return "\(binding.fieldName): { state in \(value) }"
             }.joined(separator: ", ")
             let arguments = inputs.isEmpty ? "" : ", " + inputs
-            let storage = model.carriesStorage ? "{ (source: Self) in source._swiftTLACarried }" : "{ (_: Self) in () }"
             // A trailing closure can bind to an omitted field. Keep the checker inside the
             // argument list so Swift diagnoses the missing field by its label.
             checks.append("""

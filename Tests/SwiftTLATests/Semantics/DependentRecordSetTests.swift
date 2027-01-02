@@ -50,14 +50,4 @@ struct DependentRecordSetTests {
             try CompiledModel(source: foreign, declarationNamed: "DependentRecordSetModel")
         }
     }
-
-    @Test("Set flattening retains empty and duplicate set semantics")
-    func flattenedValues() throws {
-        // UNION { 0..value : value \in low..high }
-        func flattened(_ low: Int, _ high: Int) -> StateExpr {
-            .unionAll(.setMap(.integerRange(.int(0), .variable("value")), "value", .integerRange(.int(low), .int(high))))
-        }
-        #expect(try compiledValue(flattened(1, 0)) == .set([]))
-        #expect(try compiledValue(flattened(0, 3)) == .set([.int(0), .int(1), .int(2), .int(3)]))
-    }
 }

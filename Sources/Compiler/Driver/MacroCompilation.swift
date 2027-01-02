@@ -5,13 +5,18 @@ import SwiftTLACompilerSupport
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import struct SwiftTLACheckedModel.SourceSpan
+import struct SwiftTLAExport.FormalNames
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
 /// storage choices, the registered header and the diagnostic locations.
 ///
-/// It is computed from the parse in one place (`ModelSourceCompiler.surface`); nothing is read from syntax after that.
+/// It is computed in one place (`ModelSourceCompiler.surface`) from the author's syntax and the gate's checked result;
+/// nothing is read from syntax after that.
 package struct GeneratedSurface: Sendable {
     package var typeName: String
+    /// The gate's checked model of the declaration (`Gate.DeclarationResult.model`). The machine takes its fields, settings
+    /// and their types from here. For the own part of a model with members it is the whole model's.
+    package var checked: SwiftTLACheckedModel.Model?
     package var implementationDependencies: [String: String]?
     /// The model is an enum namespace whose generated machine is the nested `Machine`.
     package var namespace = false
@@ -41,12 +46,17 @@ package struct GeneratedSurface: Sendable {
     package var emitsValueStep = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
-    /// The source location of each process assertion's call, its opening parenthesis, as the model's `assert` reports it.
+    /// The source location of each assertion's call, its opening parenthesis, as the model's `assert` reports it.
     package var assertionLocations: [SourceSpan: String] = [:]
+    /// The assertions each action reaches, by the action's Swift name, in the order its body reaches them (an
+    /// inlined helper's at each call). The check runs the author's method to test one of them.
+    package var actionAssertions: [String: [SourceSpan]] = [:]
     /// The Swift method of each action or process turn.
     package var actionLocations: [String: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.
     package var invariantLocations: [String: String] = [:]
+    /// The author's property behind each refinement, by the refinement's formal name. The generated check calls it.
+    package var refinementGetters: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
     /// The checked operations belong to the value that holds the children.
@@ -79,6 +89,8 @@ package struct GeneratedSurface: Sendable {
             package var sentByHolder: Set<Int> = []
             package var resultType: String?
             package var presentType: String?
+            /// The Swift type the author wrote for each parameter, in order: the payload of its `Action` case.
+            package var parameterTypes: [String] = []
         }
 
         /// Actions and turns that can refuse only before their first write and never make a choice.
@@ -140,6 +152,10 @@ package struct GeneratedSurface: Sendable {
         /// Bound two-endpoint readers for declarations containing a selected step.
         package var temporalMoves: [String: String] = [:]
         package var temporalLabels: [String: [String?]] = [:]
+        /// For each claim made once per value, by formal name: the method of the author's struct that gives the values of
+        /// each parameter (`StructModelSyntax.domainFunctions`), or `nil` for a parameter whose values are every value of
+        /// its type.
+        package var temporalDomains: [String: [String?]] = [:]
         /// The claims marked with a temporal word, by formal name. The property is the formula's Bool leaf: the machine
         /// reads it as `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(source, p)`.
         package var temporalMarks: [String: TemporalMark] = [:]
@@ -196,15 +212,9 @@ package final class MacroCompilation: Sendable {
     let processTurnActions: [[GeneratedMachineAPI.Action]]
     /// Each process's turns in reading order, then the processes in reading order: the machine's inside steps.
     package var insideTurnActions: [GeneratedMachineAPI.Action] { processTurnActions.flatMap { $0 } }
-    /// Where each turn of each process waits.
-    let turnLocations: [[ControlLocationID?]]
-    /// Where each process stands once it has returned.
-    let finishedLocations: [CompiledControlLocation?]
     typealias Input = (action: GeneratedMachineAPI.Action, method: Method)
     let inputActions: [Input]
     package let terminalActionName: String?
-    /// Only reachable calls require a reply wire. Swift also checks unreachable source.
-    package let calledOperations: [String: Set<String>]
 
     /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, both, or
     /// neither (the own part of a model whose only own steps are `@Outputs` methods),
@@ -261,24 +271,33 @@ package final class MacroCompilation: Sendable {
         return ids
     }
 
+    /// The gate's checked model of the declaration, which the machine reads in place of the lowered program's layout.
+    package let checked: SwiftTLACheckedModel.Model
+    /// The export's name for each declaration of `checked` (`MacroCompilation+FormalNames.swift`).
+    package let formalNames: FormalNames
+
     package init(program: IRProgram, surface: GeneratedSurface) throws {
+        guard let checked = surface.checked else {
+            throw CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation,
+                path: "model.\(surface.typeName)", expected: "the gate's checked model of the declaration",
+                actual: "the gate read no model from \(surface.typeName)",
+                nextSafeAction: "Fix the gate's diagnostics for \(surface.typeName). If it names a type declared in another file, "
+                    + "build the target with the SwiftTLAGate plugin.")
+        }
+        self.checked = checked
+        do {
+            formalNames = try FormalNames(checked)
+        } catch {
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .validation,
+                path: "model.\(surface.typeName)", expected: "a model the TLA+ export can name",
+                actual: String(describing: error), nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
+        }
         self.program = program
         self.surface = surface
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             actionCases: surface.actionCases)
         let authored = surface.authoredStruct
         let processes = authored?.processes ?? []
-        let locations = program.layout.controlLocations
-        // The processes share the one terminal location.
-        let end = locations.first(where: \.isTerminal)
-        finishedLocations = processes.map { _ in end }
-        let positions = Dictionary(grouping: locations.filter { !$0.isTerminal }, by: \.renderedName)
-        turnLocations = processes.map { process in
-            process.turns.map { turn in
-                guard let matches = positions[turn.action], matches.count == 1 else { return nil }
-                return matches[0].id
-            }
-        }
         var indices: [String: ProcessTurn] = [:]
         for (ordinal, process) in processes.enumerated() {
             for index in process.turns.indices { indices[process.turns[index].action] = .init(process: ordinal, index: index) }
@@ -286,7 +305,6 @@ package final class MacroCompilation: Sendable {
         var ordered = processes.map { [GeneratedMachineAPI.Action?](repeating: nil, count: $0.turns.count) }
         var inputs: [Input] = []
         var methods: [ActionID: Method] = [:]
-        var calls: [String: Set<String>] = [:]
         var terminal: String?
         for entry in api.actions {
             let id = entry.compiledAction
@@ -317,7 +335,6 @@ package final class MacroCompilation: Sendable {
                 let turn = processes[place.process].turns[place.index]
                 ordered[place.process][place.index] = entry
                 methods[id] = (turn.name, turn.inputs.map(\.label), place)
-                if let call = turn.call { calls[call.role, default: []].insert(call.sourceOperation) }
             } else if action.isTermination {
                 terminal = entry.swiftIdentifier
                 if !processes.isEmpty { methods[id] = ("_swiftTLATerminating", [], nil) }
@@ -334,7 +351,6 @@ package final class MacroCompilation: Sendable {
         inputActions = inputs
         terminalActionName = terminal
         processTurnActions = ordered.map { $0.compactMap { $0 } }
-        calledOperations = calls
         try Self.requireAuthoredSteps(program: program, surface: surface)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
@@ -638,11 +654,11 @@ package final class MacroCompilation: Sendable {
         }
     }
 
-    /// The TLA+ name the compiler gave each State field whose name differs from its Swift name, such as `Init__2` for
+    /// The TLA+ name the export gives each State field whose name differs from its Swift name, such as `Init__2` for
     /// a field `Init`. The state record writes these into `fieldIdentities`, so the export and the State agree.
     package var authoredStateFormalNames: [(field: String, formal: String)] {
         api.variables.compactMap { field in
-            let formal = program.layout.variables[field.id.ordinal].formalName
+            let formal = formalName(of: field.id)
             return formal == field.argumentLabel ? nil : (field: field.argumentLabel, formal: formal)
         }
     }
@@ -672,13 +688,14 @@ package enum SwiftBackend {
     /// members: the request, the answer's type, an optional answer's present value, and the operation the request
     /// names, spelled as TLA+ spells the action.
     package static func answerMembers(for compilation: MacroCompilation, holder: Bool) throws -> [DeclSyntax] {
-        let types = compilation.api.actions.flatMap { api -> [DeclSyntax] in
+        let types = try compilation.api.actions.flatMap { api -> [DeclSyntax] in
             let action = compilation.program[api.compiledAction]
             guard let method = compilation.methods[action.id]?.name,
                   let answer = compilation.surface.authoredStruct?.actions[method], let type = answer.resultType else { return [] }
+            let operation = try compilation.formalName(of: action)
             return ["public typealias _LinkedResult_\(raw: method) = \(raw: type)"]
                 + (answer.presentType.map { ["public typealias _LinkedPresent_\(raw: method) = \(raw: $0)"] } ?? [])
-                + ["public static var _LinkedOperation_\(raw: method): String { \(literal: action.renderedName) }"]
+                + ["public static var _LinkedOperation_\(raw: method): String { \(literal: operation) }"]
         }
         return try SwiftEmitter(model: compilation).linkedRequestMembers(holder: holder).map { DeclSyntax(stringLiteral: $0) } + types
     }

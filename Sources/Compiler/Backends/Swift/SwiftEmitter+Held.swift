@@ -16,11 +16,8 @@ extension SwiftEmitter {
             guard model.effectsType != nil else { return "[SwiftTLA.TransitionEffectObservation]()" }
             return arriving ? "\(value)._swiftTLAArriving ?? []" : "SwiftTLA._heldOutputs(\(value)._swiftTLAOutputs)"
         }
-        if let ordinal = authoredProcesses.indices.first(where: { field.id == counter(of: $0)?.id }), locatesPosition {
-            let suffix = positionSuffix(of: ordinal)
-            let place = "\(value)._swiftTLAPosition\(suffix)"
-            return authoredProcesses[ordinal].family == nil ? "\(positionOwner)._authoredLocation\(suffix)(\(place))"
-                : "\(positionOwner)._storedPositions\(suffix)(\(place))"
+        if case .position(let ordinal)? = processFields[field.id] {
+            return storedPositions(of: ordinal, on: value)
         }
         return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\(localPath)\($0.property)" }
     }
@@ -37,6 +34,18 @@ extension SwiftEmitter {
         /// One member's initial value. The map itself starts empty until the population is bound.
         let start: String
         let indexed: Bool
+    }
+
+    /// Where process `ordinal` stands, read from the author's struct `value`. A family whose members the machine keys
+    /// by another value than the member itself, such as an enum's raw value, rekeys the struct's map.
+    func storedPositions(of ordinal: Int, on value: String) -> String? {
+        let place = "\(value)._swiftTLAPosition\(positionSuffix(of: ordinal))"
+        guard authoredProcesses[ordinal].family != nil else { return place }
+        guard let pc = counter(of: ordinal), let action = model.processTurnActions[ordinal].first,
+              let binding = action.bindings.first?.binder, let key = try? processKey(binding, for: pc.id),
+              let type = try? processFieldType(pc.id) else { return nil }
+        guard key != binder(binding) else { return place }
+        return "SwiftTLA._nativeDictionary(\(place).map { \(binder(binding)), position in (\(key), position) }, as: \(type).self)"
     }
 
     /// Each process has separate storage. A family indexes a saved local by the same member
@@ -58,7 +67,7 @@ extension SwiftEmitter {
         var fields: [KeptField] = []
         for local in plan.locals {
             guard let variable = program.layout.variables.first(where: { $0.declaration.name == local.storageName }),
-                  let compiled = program.variableTypes[variable.id], let type = try? swiftType(compiled) else { return nil }
+                  let compiled = program.variableTypes[variable.id], let type = try? hiddenFieldType(variable) else { return nil }
             let start: String
             if let lower = local.start {
                 start = String(lower)
@@ -214,8 +223,7 @@ extension SwiftEmitter {
             let turn = plan.turns[place.index]
             let suffix = positionSuffix(of: place.process)
             let slot = "_swiftTLAPosition" + suffix
-            let location = try location(ofTurn: place)
-            let here = "_ControlLocation.location\(location.ordinal)"
+            let here = position(place.index, of: place.process)
             let binding = action.bindings.first?.binder
             let key = binding.map { "[\(binder($0))]" } ?? ""
             let bind = binding.map { "(\(action.bindings[0].argumentPrefix)let \(binder($0)))" } ?? ""
@@ -232,7 +240,7 @@ extension SwiftEmitter {
             let target = isolated ? "_candidate" : "_model"
             let tentative = isolated ? "var _candidate = _model\n" : ""
             let commit = isolated ? "_model = _candidate\n" : ""
-            let step = try checkedTurn(turn, process: place.process, binding: binding, here: location,
+            let step = try checkedTurn(turn, process: place.process, binding: binding, here: place.index,
                 on: target, storage: storage, services: "_services", kept: &writes)
             let save = fields.compactMap { field in
                 writes[field.variable].map { "\(target).\(localPath)\(field.property) = \($0)" }
@@ -276,16 +284,16 @@ extension SwiftEmitter {
                 \(tentative)\(step.entry)
                 \(step.call)
                 \(step.destination)
-                \(target)._swiftTLAPosition\(suffix)\(key) = \(positionOwner)._authoredPosition\(suffix)(_to)
+                \(target)._swiftTLAPosition\(suffix)\(key) = _to
                 \(save)
                 \(unchanged)
                 \(commit)return true
                 """
             let take = needsPicker ? "return try SwiftTLA._pickInPlace(choices: _choices) { _choices in\n\(attempt)\n}" : attempt
-            let position = "\(slot)\(key) == \(positionOwner)._authoredPosition\(suffix)(\(here))"
-            return ("case \(pattern): return self.\(position)", take: """
+            let standing = "\(slot)\(key) == \(here)"
+            return ("case \(pattern): return self.\(standing)", take: """
             case \(pattern):
-                guard _model.\(position) else { return false }
+                guard _model.\(standing) else { return false }
                 \(before)\(take)
             """, refuses: turn.isServiceReply || authored?.refusingSteps.contains(method) != false)
         }
@@ -332,17 +340,8 @@ extension SwiftEmitter {
             """
     }
 
-    /// Whether each place the one process can stand at is one case of its `Position`, so the struct says where it stands.
-    var locatesPosition: Bool {
-        guard !authoredProcesses.isEmpty else { return false }
-        return authoredProcesses.enumerated().allSatisfy { ordinal, process in
-            guard let positions = try? process.turns.indices.map({ index in
-                (try location(ofTurn: .init(process: ordinal, index: index)).ordinal, process.turns[index].name)
-            }) else { return false }
-            let all = positions + (model.finishedLocations[ordinal].map { [($0.id.ordinal, "finished")] } ?? [])
-            return Set(all.map(\.1)).count == all.count
-        }
-    }
+    /// Whether the model has a process, whose struct says where it stands: the gate gives each place one `Position` case.
+    var locatesPosition: Bool { !authoredProcesses.isEmpty }
 
     /// The scheduling site is fixed even when no family member is currently bound.
     /// Both a held leaf and a holder dispatch the chosen binding on the authored value.

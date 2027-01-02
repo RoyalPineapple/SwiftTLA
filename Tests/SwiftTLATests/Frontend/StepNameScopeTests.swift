@@ -50,10 +50,18 @@ struct StepNameScopeTests {
         #expect(module.diagnostics.map(\.message).contains(message))
     }
 
-    @Test("An action that reads a global is refused by the macro")
+    /// An action may call helpers the macro reads only with the whole target, so the build plugin's module check
+    /// refuses the global, at the read.
+    @Test("An action that reads a global is refused by the module check")
     func actionGlobal() throws {
-        let source = Self.model("@Action mutating func read() { value = probeGlobal }")
-        #expect(try !Self.macroDiagnostics(source).isEmpty)
+        let source = "var probeGlobal = 0\n" + Self.model("@Action mutating func read() { value = probeGlobal }")
+        let read = try #require(source.range(of: "probeGlobal }"))
+        let offset = source[..<read.lowerBound].utf8.count
+        let module = Gate.check(source: source, file: "M.swift")
+        #expect(module.diagnostics.contains {
+            $0.message == "`probeGlobal` is not a property, parameter or `let` of this model." && $0.span.utf8.contains(offset)
+        }, "\(module.diagnostics)")
+        #expect(module.models.isEmpty)
     }
 
     @Test("A step that calls a free function is left to the module check, which refuses it")

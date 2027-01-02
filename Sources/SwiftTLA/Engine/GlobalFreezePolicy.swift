@@ -179,10 +179,31 @@ package struct GlobalFreezePolicy {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "firstHits")!, value: try GlobalFreezePolicy._nativeFormalValue0(input.`firstHits`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "successorLevel")!, value: SwiftTLA._nativeFormalInt(input.`successorLevel`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "changed")!, value: try GlobalFreezePolicy._nativeFormalValue1(input.`changed`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "containsGoal")!, value: try GlobalFreezePolicy._nativeFormalValue1(input.`containsGoal`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "firstHits")!, input.`firstHits`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "successorLevel")!, input.`successorLevel`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "changed")!, input.`changed`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "containsGoal")!, input.`containsGoal`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.boolean(value1)
+                    })
+            })
     }
 
     public var configuration: Configuration {
@@ -368,19 +389,27 @@ package struct GlobalFreezePolicy {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.admitted
-            }, GlobalFreezePolicy._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.finished
-            }, GlobalFreezePolicy._nativeFormalVisit2)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.result
-            }, GlobalFreezePolicy._nativeFormalVisit4)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
@@ -776,11 +805,6 @@ package struct GlobalFreezePolicy {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-    }
-
     public typealias SystemModel = GlobalFreezePolicy
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -862,24 +886,6 @@ package struct GlobalFreezePolicy {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             })
-    }
-
-    private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
-        return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
-                SwiftTLA.TLAValue.bool(element)
-            })
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, GlobalFreezePolicy._nativeFormalVisit3)
     }
 
     @_documentation(visibility: internal)
@@ -1140,6 +1146,21 @@ package struct GlobalFreezePolicy {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = Configuration(firstHits: _sampled.firstHits, successorLevel: _sampled.successorLevel, changed: _sampled.changed, containsGoal: _sampled.containsGoal)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.firstHits == _sampled.firstHits && _mapped.successorLevel == _sampled.successorLevel && _mapped.changed == _sampled.changed && _mapped.containsGoal == _sampled.containsGoal else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), admitted: _mapped.admitted, result: _mapped.result, finished: _mapped.finished, configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -1148,7 +1169,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("420d6fdda59e304365042fce504df363fe18f7462142b774dcaf6e4aba8b0747", _build, [])
+        return ("7605628f1267f40ffc4254236a083f61470799e74136e438cd569127a0664e6c", _build, [])
     }
 
     @_documentation(visibility: internal)

@@ -29,17 +29,4 @@ struct UnboundedSequenceTests {
         }
         #expect(bundle.tla.contains("Seq({1, 2})"))
     }
-
-    @Test("Sequence membership does not enumerate the sequence universe")
-    func membershipAndEnumeration() throws {
-        let domain = StateExpr.sequenceSet(.setLiteral([.int(1), .int(2)]))
-        for input in [[], [1, 2], Array(repeating: 1, count: 100)] {
-            #expect(try evaluateClosed(.in(.value(input.tlaValue), domain)) == .bool(true))
-        }
-        #expect(try evaluateClosed(.in(.value([3].tlaValue), domain)) == .bool(false))
-        #expect(throws: EvalError.nonEnumerableSequenceDomain) {
-            try evaluateClosed(domain)
-        }
-        #expect(try evaluateClosed(.sequenceSet(.setLiteral([]))) == .set([.tuple([])]))
-    }
 }

@@ -22,7 +22,7 @@ struct ModelPropertyDiagnosticTests {
             @Action mutating func stay() {}
         }
         """
-        let label = "A property label requires one nonempty string literal without interpolation"
+        let label = "Use a nonempty literal display label"
         let boolean = "cannot be used as a boolean"
         let expressions = [
             ("let foreign: First.Property = Second.Property.Safe",
@@ -35,14 +35,12 @@ struct ModelPropertyDiagnosticTests {
             ("let guardType: TemporalProperty = .conditional(1, then: .always(true), else: .always(false))", boolean),
             ("let branch: TemporalProperty = .conditional(true, then: .eventually(1), else: .always(false))", boolean),
             ("let arity: TemporalProperty = .conditional(true, then: .always(true), else: .always(false), .always(true))",
-             "extra argument"),
-            ("let raw: TemporalProperty = TemporalCondition<StateExpr>.always(.bool(true))",
-             "cannot assign value of type 'TemporalCondition<StateExpr>'")
+             "extra argument")
         ]
         let members = [
             (#"@TLAName("Undefined") @Temporal private(set) var temporal: TemporalProperty"#,
              "@Temporal requires an instance"),
-            (#"@TLAName("WrongType") @Reachable var reachable: Bool { 1 }"#, "Incompatible shapes Bool and Int"),
+            (#"@TLAName("WrongType") @Reachable var reachable: Bool { 1 }"#, boolean),
             (#"@TLAName("Undefined") @Reachable private(set) var reachable: Bool"#, "@Reachable requires an instance"),
             (#"@TLAName(label: "") @TLAName("Empty") @Invariant var empty: Bool { true }"#, label),
             (#"@TLAName(label: "Goal \(1)") @TLAName("Interpolated") @Reachable var interpolated: Bool { true }"#, label),
@@ -68,7 +66,7 @@ struct ModelPropertyDiagnosticTests {
         for field in ["let count: Int", "private(set) var count = 0"] {
             lines.append("@TLAModel struct InvalidDisplay\(lines.count) {")
             lines.append("    @TLAName(label: \"\") " + field)
-            cases[lines.count] = "Use a nonempty literal display label."
+            cases[lines.count] = label
             lines.append("    private(set) var value = 0")
             lines.append("    @Action mutating func step() { value = count }")
             lines.append("}")
@@ -93,7 +91,7 @@ struct ModelPropertyDiagnosticTests {
             if i + 1 == population {
                 let position = try #require(visit.firstIndex(of: "@"))
                 let column = visit.distance(from: visit.startIndex, to: position) + 1
-                #expect(atSite.contains { $0.contains(":\(column): error:") && $0.contains(populationReason) })
+                #expect(atSite.contains { $0.contains(":\(column): error:") && $0.contains(populationReason) }, "\(atSite)")
             } else if let reason = cases[i + 1] {
                 #expect(atSite.contains { $0.contains(reason) }, "\(line) expected \(reason), got \(atSite)")
             } else {

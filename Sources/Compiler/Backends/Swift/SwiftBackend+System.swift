@@ -4,6 +4,7 @@ import struct SwiftTLACheckedModel.OperationEffects
 import struct SwiftTLACheckedModel.Model
 import struct SwiftTLACheckedModel.Name
 import enum SwiftTLACheckedModel.Stmt
+import struct SwiftTLAExport.FormalNames
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -50,7 +51,7 @@ extension SwiftBackend {
             throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
         }
         let queries = try SystemQueries(system, host: host, model: model, own: own)
-        let calls = own?.calledOperations ?? [:]
+        let calls = system.own?.calledOperations ?? [:]
         // Use the same authored processes as the held turn's parameter type.
         let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
         let memberSettings = try settingsForRoles(system, receipt: receipt)
@@ -365,8 +366,9 @@ extension SwiftBackend {
             }
             projection.append("\(role): .init(\(inputs.joined(separator: ", ")))")
         }
+        let formalNames = try FormalNames(model)
         let formal = model.settings.enumerated().map { index, setting in
-            (name: setting.name.tla ?? setting.name.unescapedSwift, path: binding.settingPaths[index] ?? [setting.name.unescapedSwift])
+            (name: formalNames.settings[index].text, path: binding.settingPaths[index] ?? [setting.name.unescapedSwift])
         }
         guard Set(formal.map(\.path)) == paths, formal.count == paths.count,
               binding.suppliedRoles.keys.allSatisfy({ role in fields.contains { $0.name == role } }) else {
@@ -656,8 +658,8 @@ extension SwiftBackend {
                                           actionCount: Int) throws -> String {
         let emitter = SwiftEmitter(model: compiled)
         var cases: [String] = []
-        let inputs = compiled.inputActions.map { api, method in
-            let formal = compiled.program[api.compiledAction].renderedName
+        let inputs = try compiled.inputActions.map { api, method in
+            let formal = try compiled.formalName(of: compiled.program[api.compiledAction])
             return "\(String(reflecting: formal)): \(String(reflecting: method.name))"
         }
         let lift = emitter.usesActionAsStepInput ? "" : "._ownerAction"
@@ -677,8 +679,8 @@ extension SwiftBackend {
                 }
             """)
         }
-        let fields = compiled.api.variables.sorted { $0.argumentLabel < $1.argumentLabel }.map {
-            "(name: \(String(reflecting: $0.argumentLabel)), value: SwiftTLA._reportValue(_model.\($0.swiftIdentifier)))"
+        let fields = (system.own?.stateNames ?? []).sorted().map {
+            "(name: \(String(reflecting: $0)), value: SwiftTLA._reportValue(_model.`\($0)`))"
         }.joined(separator: ", ")
         let location = compiled.surface.actionLocations.isEmpty ? "" : """
             public static func _ownerLocation(_ name: String) -> SwiftTLA.AuthoredBranchLocation? {
@@ -736,6 +738,7 @@ extension SwiftBackend {
             }
             """
         let positions = system.own.map { Gate.NativeStorage($0.declaration, checked: $0.checked).positions } ?? []
+        let turnCount = system.own?.processes.reduce(0) { $0 + ($1.plan?.turns.count ?? 0) } ?? 0
         let finished = positions.map { position in
             position.family != nil ? "model.\(position.storage).values.allSatisfy { $0 == .finished }"
                 : "model.\(position.storage) == .finished"
@@ -747,8 +750,8 @@ extension SwiftBackend {
             \(visit)
             \(completion)
             public static var _ownerInputs: [String: String] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
-            public static var _ownerTurnCount: Int { \(compiled.insideTurnActions.count) }
-            public static var _ownerChecksDeadlock: \(nativeBoolType) { \(compiled.program.behavior.checkDeadlock) }
+            public static var _ownerTurnCount: Int { \(turnCount) }
+            public static var _ownerChecksDeadlock: \(nativeBoolType) { \(system.own?.checksDeadlock ?? true) }
             \(call)
             \(location)
             \(reply)
@@ -1019,18 +1022,37 @@ extension SwiftBackend {
             """
         }
         func read(_ getter: String) -> String {
-            system.reads.expression(getter, on: "_model", query: "_query")
+            system.reads.contains(getter) ? system.reads.expression(getter, on: "_model", query: "_query")
+                : claimRead(getter, on: "_model", in: system)
         }
-        let actionConstraints = system.actionConstraints.map { constraint in
+        // A claim's name in reports and comparisons is the exported operator's, which the export chooses. A generic
+        // holder (a template) has no checked model and no exported module: its claims keep their authored names.
+        let checkedModel = system.own?.checked.model
+        let exported = try checkedModel.map { try FormalNames($0) }
+        func formalClaim(_ swiftName: String, authored: String) throws -> String {
+            guard let checkedModel, let exported else { return authored }
+            guard let index = checkedModel.claims.firstIndex(where: { $0.name.unescapedSwift == swiftName }) else {
+                throw SourceParseDiagnostic(message: "The claim '\(swiftName)' needs its checked declaration.", source: host)
+            }
+            return exported.claims[index].text
+        }
+        func formalRefinement(_ swiftName: String, authored: String) throws -> String {
+            guard let checkedModel, let exported else { return authored }
+            guard let index = checkedModel.refinements.firstIndex(where: { $0.name.unescapedSwift == swiftName }) else {
+                throw SourceParseDiagnostic(message: "The refinement '\(swiftName)' needs its checked declaration.", source: host)
+            }
+            return exported.refinements[index].text
+        }
+        let actionConstraints = try system.actionConstraints.map { constraint in
             let method = constraint.check.name.unescapedSwift
-            let label = constraint.check.name.tla ?? method
+            let label = try formalClaim(method, authored: constraint.check.name.tla ?? method)
             let check = system.reads.expression(method, on: "_model", query: "_query", arguments: "next: _next")
             return "(name: \(String(reflecting: label)), observesSystem: .\(constraint.observesSystem.rawValue), "
                 + "allows: { _model, _next, _query in \(check) })"
         }
         var assumptions: [String] = []
         var constraints: [String] = []
-        let claims = system.claims.enumerated().compactMap { index, claim -> String? in
+        let claims = try system.claims.enumerated().compactMap { index, claim -> String? in
             let readsEnabledness: Bool
             if case .marked(_, let source?) = claim.kind {
                 readsEnabledness = system.reads.contains(claim.name) || system.reads.contains(Name.unescaped(source))
@@ -1040,21 +1062,27 @@ extension SwiftBackend {
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: .\(claim.observesSystem.rawValue)"
                 + (readsEnabledness ? ", readsEnabledness: true" : "")
+            // A temporal claim keeps its Swift name in the system's table; the others are exported operators.
+            let formal: String
+            switch claim.kind {
+            case .assumption, .constraint, .invariant, .move: formal = try formalClaim(claim.name, authored: claim.formalName)
+            default: formal = claim.name
+            }
             switch claim.kind {
             case .assumption:
-                assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { $0.\(name(claim.name)) })")
+                assumptions.append("(name: \(String(reflecting: formal)), holds: { \(claimRead(claim.name, on: "$0", in: system)) })")
                 return nil
             case .constraint:
-                constraints.append("(name: \(String(reflecting: claim.formalName)), observesSystem: .\(claim.observesSystem.rawValue), "
+                constraints.append("(name: \(String(reflecting: formal)), observesSystem: .\(claim.observesSystem.rawValue), "
                     + "holds: { _model, _query in \(read(claim.name)) })")
                 return nil
             case .invariant:
                 let check = system.reads.contains(claim.name) ? read(claim.name) : "Self._readInvariant\(index)(_model)"
-                return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
+                return ".invariant(.\(name(claim.name)), name: \(String(reflecting: formal)), "
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
                     + "{ _model, _query in \(check) }"
             case .move:
-                return ".move(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
+                return ".move(.\(name(claim.name)), name: \(String(reflecting: formal)), "
                     + "swiftName: \(String(reflecting: claim.name)), observesSystem: .\(claim.observesSystem.rawValue)) "
                     + "{ $1._swiftTLAPrevious_\(claim.name)($0, reading: $2) }"
             case .reachable:
@@ -1079,9 +1107,10 @@ extension SwiftBackend {
             case .refinement(let target, let behavior, let roles, let formalName):
                 let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
-                return ".refinement(.\(name(formalName)), name: \(String(reflecting: formalName)), swiftName: \(String(reflecting: claim.name)), "
+                let exportedName = try formalRefinement(claim.name, authored: formalName)
+                return ".refinement(.\(name(formalName)), name: \(String(reflecting: exportedName)), swiftName: \(String(reflecting: claim.name)), "
                     + "target: \(target)._checkerSubject, "
-                    + "behavior: .\(behavior.rawValue), roles: \(dictionary)) { $0.\(name(claim.name)) }"
+                    + "behavior: .\(behavior.rawValue), roles: \(dictionary)) { \(claimRead(claim.name, on: "$0", in: system)) }"
             }
         }
         func list(_ entries: [String]) -> String { entries.isEmpty ? "" : "\n" + entries.joined(separator: ",\n") + "\n" }
@@ -1140,10 +1169,12 @@ extension SwiftBackend {
                 + ".\(name(storage(member.handle))))"
         }
         let effectFamily = system.own == nil ? "SwiftTLA.NoWiredEffects" : "Model.SystemEffects"
+        // The own part's requests are the `@Outputs` enum's, as the gate read the holder's header.
+        let requests = system.own?.checked.header?.output.map { $0.name + "Requests" }
         let outputDeclaration = """
-            public typealias Output = \(compiled?.effectsType.map { $0 + ".Declaration" } ?? "Never")
+            public typealias Output = \(requests.map { $0 + ".Declaration" } ?? "Never")
             public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-                \(compiled?.effectsType.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
+                \(requests.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
             }
             """
         let accessors = try system.targetBinding ? "" : lexicalAccessors(system, sites: sites.handlers)
@@ -1325,6 +1356,31 @@ extension SwiftBackend {
             """
     }
 
+    /// The getters the plugin's target binding reads in another file, so the model's own file forwards them: each
+    /// private or fileprivate claim, and each marked claim's `from:` source, with the Swift type to forward it as.
+    package static func forwardedReads(_ system: WiredSystemSyntax.System) -> [(name: String, type: String)] {
+        var reads: [String: String] = [:]
+        for claim in system.claims {
+            if case .marked(_, let source?) = claim.kind, !system.reads.contains(Name.unescaped(source)) {
+                reads[Name.unescaped(source)] = "Swift.Bool"
+            }
+            guard claim.declaration.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }),
+                  let type = claim.declaration.bindings.first?.typeAnnotation?.type.trimmedDescription else { continue }
+            reads[claim.name] = type
+        }
+        return reads.keys.sorted().map { ($0, reads[$0]!) }
+    }
+
+    package static func forwardedRead(_ name: String) -> String { "_swiftTLARead_claim_" + name }
+
+    /// How generated code reads a claim's getter on `receiver`: in the target binding, through the model file's forwarder.
+    static func claimRead(_ name: String, on receiver: String, in system: WiredSystemSyntax.System) -> String {
+        guard system.targetBinding, forwardedReads(system).contains(where: { $0.name == name }) else {
+            return receiver + ".`" + name + "`"
+        }
+        return receiver + "." + forwardedRead(name)
+    }
+
     private static func observedMembers(typeName: String, wires: [WireSource], targetBinding: Bool)
         -> (declarations: String, loads: String) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -1457,9 +1513,8 @@ extension SwiftBackend {
 
     /// The export's names of the turns of the holder’s own process: each its `@Step`'s.
     /// Its own part is box 0, and the holder numbers the turns from 1.
-    static func ownTurnNames(_ compiled: MacroCompilation?) -> String {
-        guard let turns = compiled?.surface.authoredStruct?.processes.flatMap({ $0.plan?.turns ?? [] }),
-              !turns.isEmpty else { return "" }
+    static func ownTurnNames(_ system: WiredSystemSyntax.System) -> String {
+        guard let turns = system.own?.processes.flatMap({ $0.plan?.turns ?? [] }), !turns.isEmpty else { return "" }
         let cases = turns.enumerated().map { "case \($0.offset + 1): return \(String(reflecting: $0.element.method.tla ?? $0.element.name))" }
         return "if _turn.box == 0 {\nswitch _turn.turn {\n\((cases + ["default: break"]).joined(separator: "\n"))\n}\n}\nreturn "
     }
@@ -1833,7 +1888,7 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-                \(ownTurnNames(compiled))\(memberTurnNames(system))
+                \(ownTurnNames(system))\(memberTurnNames(system))
             }
             \(outputs)
             """

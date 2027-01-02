@@ -440,11 +440,11 @@ package struct PostOrderClosure {
         SwiftTLA._unavailableProcessCall()
     }
 
-    enum Position: Hashable, Sendable, CaseIterable {
-        case walk
-        case stoppedAtCycle
-        case copy
-        case finished
+    enum Position: SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
+        case walk = "walk"
+        case stoppedAtCycle = "stoppedAtCycle"
+        case copy = "copy"
+        case finished = "Done"
     }
 
     var _swiftTLAPosition: Position = .walk
@@ -522,10 +522,31 @@ package struct PostOrderClosure {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "count")!, value: SwiftTLA._nativeFormalInt(input.`count`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try PostOrderClosure._nativeFormalValue0(input.`offsets`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try PostOrderClosure._nativeFormalValue0(input.`targets`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, value: try PostOrderClosure._nativeFormalValue0(input.`roots`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "count")!, input.`count`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, input.`offsets`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, input.`targets`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, input.`roots`, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
     }
 
     public var configuration: Configuration {
@@ -648,32 +669,20 @@ package struct PostOrderClosure {
         true
     }
 
-    var _value_pc_13: _ControlLocation {
-        Self._authoredLocation(self._swiftTLAPosition)
+    var _position: PostOrderClosure.Position {
+        self._swiftTLAPosition
     }
 
     typealias _Carried = (identity: (), stored_pc: SwiftTLA.TLAValue.StringLiteralType)
 
     var _swiftTLACarried: _Carried {
-        func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch value {
-        case .location0:
-            return "walk"
-        case .location1:
-            return "stoppedAtCycle"
-        case .location2:
-            return "copy"
-        case .location3:
-            return "Done"
-        }
-        }
-        return (identity: (), stored_pc: label(_value_pc_13))
+        (identity: (), stored_pc: _position.rawValue)
     }
 
-    private static func _binding(_value: Self, _value_pc_13: _ControlLocation) -> Self {
+    private static func _binding(_value: Self, _position: PostOrderClosure.Position) -> Self {
         var _subject = _value
 
-        _subject._swiftTLAPosition = Self._authoredPosition(_value_pc_13)
+        _subject._swiftTLAPosition = _position
         return _subject
     }
 
@@ -718,7 +727,7 @@ package struct PostOrderClosure {
         guard lhs.cycle == rhs.cycle else {
             return false
         }
-        guard (lhs.`_value_pc_13` == rhs.`_value_pc_13`) else {
+        guard (lhs.`_position` == rhs.`_position`) else {
             return false
         }
         return true
@@ -739,25 +748,16 @@ package struct PostOrderClosure {
         hasher.combine(self.candidate)
         hasher.combine(self.copied)
         hasher.combine(self.cycle)
-        hasher.combine(self.`_value_pc_13`)
+        hasher.combine(self.`_position`)
     }
 
     static func _machineForRefinement(_ state: Self, carrying carried: _Carried, configuration: Configuration) throws -> Self {
-        func location(_ label: SwiftTLA.TLAValue.StringLiteralType) throws -> _ControlLocation {
-        switch label {
-        case "walk":
-            return .location0
-        case "stoppedAtCycle":
-            return .location1
-        case "copy":
-            return .location2
-        case "Done":
-            return .location3
-        default:
+        return Self._binding(_value: state, _position: try ({ (_label: SwiftTLA.TLAValue.StringLiteralType) throws -> PostOrderClosure.Position in
+        guard let _position = PostOrderClosure.Position(rawValue: _label) else {
             throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
         }
-        }
-        return Self._binding(_value: state, _value_pc_13: try location(carried.stored_pc))
+        return _position
+                })(carried.stored_pc))
     }
 
     public func describeForReport(_ snapshot: Self) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -877,85 +877,129 @@ package struct PostOrderClosure {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), { model in
                 model.candidate
-            }, PostOrderClosure._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), { model in
                 model.copied
-            }, PostOrderClosure._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.cursor
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), { model in
                 model.cycle
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.depth
-            }, PostOrderClosure._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.discovered
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.edges
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.foundBy
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.onStack
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.order
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), { model in
-                model._value_pc_13
-            }, PostOrderClosure._nativeFormalVisit7)
+                model._position
+            }, PostOrderClosure._nativeFormalVisit1)
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.preorder
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), { model in
                 model.rootsRead
-            }, PostOrderClosure._nativeFormalVisit1)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.stack
-            }, PostOrderClosure._nativeFormalVisit2)
+            }, { value, out in
+                try out.sequence(value, { value1, out1 in
+                        try out1.integer(value1)
+                    })
+            })
         if visitor.finished {
             return
         }
@@ -997,12 +1041,12 @@ package struct PostOrderClosure {
             if let _selectedInitial, !Self._sameFields(_selectedInitial, _model) {
                 continue
             }
-            let _value_pc_13: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
+            let _position: PostOrderClosure.Position = try SwiftTLA._checkedInitialValue(at: 13, projectingBefore: {
                     try SwiftTLA._nativeFormalProjection([])
                 }) {
-                _ControlLocation.location0
+                PostOrderClosure.Position.`walk`
             }
-            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _value_pc_13: _value_pc_13))
+            SwiftTLA._appendNativeOutcome(&result, Self._binding(_value: _model, _position: _position))
 
         } while _choices.advance()
         return result
@@ -1098,7 +1142,7 @@ package struct PostOrderClosure {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
+        guard SwiftTLA._nativeEqual(state._position, PostOrderClosure.Position.`walk`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -1107,13 +1151,13 @@ package struct PostOrderClosure {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location0
+            _to = PostOrderClosure.Position.`walk`
         } else {
-            _to = _ControlLocation.location1
+            _to = PostOrderClosure.Position.`stoppedAtCycle`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_13: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -1122,7 +1166,7 @@ package struct PostOrderClosure {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
+        guard SwiftTLA._nativeEqual(state._position, PostOrderClosure.Position.`stoppedAtCycle`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -1131,13 +1175,13 @@ package struct PostOrderClosure {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`stoppedAtCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location2
+            _to = PostOrderClosure.Position.`copy`
         } else {
-            _to = _ControlLocation.location3
+            _to = PostOrderClosure.Position.`finished`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_13: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -1146,7 +1190,7 @@ package struct PostOrderClosure {
         from state: Self, configuration: Configuration, resuming _cursor: SwiftTLA._AuthoredCursor?,
         _ visit: (Self, SwiftTLA.TransitionEffectObservation?, SwiftTLA.ChoiceScript) throws -> Void
     ) throws {
-        guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
+        guard SwiftTLA._nativeEqual(state._position, PostOrderClosure.Position.`copy`) else {
         _cursor?.refusals?.record("The process is not at this step")
         return
         }
@@ -1155,13 +1199,13 @@ package struct PostOrderClosure {
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, resuming: _cursor, { _attempt, _choices, _assertions in
             _turn = .some(try SwiftTLA._authoredResult(_attempt.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
             }) { _next, _choices in
-            let _to: _ControlLocation
+            let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location2
+            _to = PostOrderClosure.Position.`copy`
         } else {
-            _to = _ControlLocation.location3
+            _to = PostOrderClosure.Position.`finished`
         }
-            let candidate = Self._binding(_value: _next, _value_pc_13: _to)
+            let candidate = Self._binding(_value: _next, _position: _to)
             try visit(candidate, nil, _choices)
         }
     }
@@ -1176,36 +1220,8 @@ package struct PostOrderClosure {
             try SwiftTLA._authoredStep(_attempt.`_swiftTLATerminating`())
             }) { _next, _choices in
 
-            let candidate = Self._binding(_value: _next, _value_pc_13: state._value_pc_13)
+            let candidate = Self._binding(_value: _next, _position: state._position)
             try visit(candidate, nil, _choices)
-        }
-    }
-
-    private static func _authoredPosition(_ location: _ControlLocation) -> PostOrderClosure.Position {
-        switch location {
-        case .location0:
-            return .`walk`
-        case .location1:
-            return .`stoppedAtCycle`
-        case .location2:
-            return .`copy`
-        case .location3:
-            return .finished
-        }
-    }
-
-    private static func _authoredLocation(_ position: PostOrderClosure.Position)
-        -> _ControlLocation {
-        switch position {
-        case .`walk`:
-            return .location0
-        case .`stoppedAtCycle`:
-            return .location1
-        case .`copy`:
-            return .location2
-        case .finished:
-            return .location3
-
         }
     }
 
@@ -1397,7 +1413,7 @@ package struct PostOrderClosure {
     @discardableResult
     public mutating func runToCompletion(maximumSteps: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType {
         var _model = self
-        var _at = self._value_pc_13
+        var _at = self._position
         self.discovered = []
         self.onStack = []
         self.cursor = []
@@ -1408,54 +1424,54 @@ package struct PostOrderClosure {
         self.edges = []
         self.cycle = []
         defer {
-            self = Self._binding(_value: _model, _value_pc_13: _at)
+            self = Self._binding(_value: _model, _position: _at)
         }
         var steps: SwiftTLA.TLAValue.IntegerLiteralType = 0
         while true {
             switch _at {
-            case .location0:
+            case .`walk`:
         try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
         var _turn: (Bool)?
         try SwiftTLA._RunToCompletion.takeInPlace(at: "walk") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-        let _to: _ControlLocation
+        let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location0
+            _to = PostOrderClosure.Position.`walk`
         } else {
-            _to = _ControlLocation.location1
+            _to = PostOrderClosure.Position.`stoppedAtCycle`
         }
         _at = _to
-        _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location1:
+        _model._swiftTLAPosition = _at
+            case .`stoppedAtCycle`:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "stoppedAtCycle")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "stoppedAtCycle") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-                let _to: _ControlLocation
+                let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location2
+            _to = PostOrderClosure.Position.`copy`
         } else {
-            _to = _ControlLocation.location3
+            _to = PostOrderClosure.Position.`finished`
         }
                 _at = _to
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location2:
+                _model._swiftTLAPosition = _at
+            case .`copy`:
                 try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "copy")
                 var _turn: (Bool)?
                 try SwiftTLA._RunToCompletion.takeInPlace(at: "copy") {
             _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: nil, _swiftTLAAssertions: nil)))
         }
-                let _to: _ControlLocation
+                let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location2
+            _to = PostOrderClosure.Position.`copy`
         } else {
-            _to = _ControlLocation.location3
+            _to = PostOrderClosure.Position.`finished`
         }
                 _at = _to
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-            case .location3:
+                _model._swiftTLAPosition = _at
+            case .`finished`:
                 return steps
             }
             steps += 1
@@ -1496,7 +1512,7 @@ package struct PostOrderClosure {
 
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-        self._value_pc_13 != _ControlLocation.location3
+        self._position != PostOrderClosure.Position.`finished`
     }
 
     public func satisfiesStateConstraint(reading query: SwiftTLA._AuthoredCursor.Query = .observation) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1641,14 +1657,6 @@ package struct PostOrderClosure {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-    }
-
     public typealias SystemModel = PostOrderClosure
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -1688,11 +1696,11 @@ package struct PostOrderClosure {
                                      _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
         switch number {
         case 1:
-            return try _visitSystemTurn(of: .walk, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location0), visit)
+            return try _visitSystemTurn(of: .walk, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, PostOrderClosure.Position.`walk`), visit)
         case 2:
-            return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location1), visit)
+            return try _visitSystemTurn(of: .stoppedAtCycle, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, PostOrderClosure.Position.`stoppedAtCycle`), visit)
         case 3:
-            return try _visitSystemTurn(of: .copy, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._value_pc_13, _ControlLocation.location2), visit)
+            return try _visitSystemTurn(of: .copy, for: selected, resuming: _cursor, room: room, current: SwiftTLA._nativeEqual(self._position, PostOrderClosure.Position.`copy`), visit)
         default:
             return
         }
@@ -1726,11 +1734,11 @@ package struct PostOrderClosure {
     public func _turnIsCurrent(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _turn.turn {
         case 1:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0)
+            return self._swiftTLAPosition == PostOrderClosure.Position.`walk`
         case 2:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1)
+            return self._swiftTLAPosition == PostOrderClosure.Position.`stoppedAtCycle`
         case 3:
-            return self._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2)
+            return self._swiftTLAPosition == PostOrderClosure.Position.`copy`
         default:
             return false
         }
@@ -1754,56 +1762,56 @@ package struct PostOrderClosure {
         do {
         switch _turn {
         case 1:
-        guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location0) else {
+        guard _model._swiftTLAPosition == PostOrderClosure.Position.`walk` else {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`walk`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location0
+            _to = PostOrderClosure.Position.`walk`
         } else {
-            _to = _ControlLocation.location1
+            _to = PostOrderClosure.Position.`stoppedAtCycle`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+        if !_includeStutters, _to == PostOrderClosure.Position.`walk`, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
             return false
         }
         return true
         case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location1) else {
+            guard _model._swiftTLAPosition == PostOrderClosure.Position.`stoppedAtCycle` else {
             return false
         }
             var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`stoppedAtCycle`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location2
+            _to = PostOrderClosure.Position.`copy`
         } else {
-            _to = _ControlLocation.location3
+            _to = PostOrderClosure.Position.`finished`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
 
         return true
         case 3:
-            guard _model._swiftTLAPosition == Self._authoredPosition(_ControlLocation.location2) else {
+            guard _model._swiftTLAPosition == PostOrderClosure.Position.`copy` else {
             return false
         }
             let _before = _includeStutters ? nil : SwiftTLA._HeldKey<Self>(_model)
         var _turn: (Bool)?
         _turn = .some(try SwiftTLA._authoredResult(_model.`copy`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions)))
-        let _to: _ControlLocation
+        let _to: PostOrderClosure.Position
         if SwiftTLA._handedValue(_turn) {
-            _to = _ControlLocation.location2
+            _to = PostOrderClosure.Position.`copy`
         } else {
-            _to = _ControlLocation.location3
+            _to = PostOrderClosure.Position.`finished`
         }
-        _model._swiftTLAPosition = Self._authoredPosition(_to)
+        _model._swiftTLAPosition = _to
 
-        if !_includeStutters, _to == _ControlLocation.location2, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
+        if !_includeStutters, _to == PostOrderClosure.Position.`copy`, let _before, _before == SwiftTLA._HeldKey<Self>(_model) {
             return false
         }
         return true
@@ -1828,33 +1836,10 @@ package struct PostOrderClosure {
             })
     }
 
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.sequence(value, PostOrderClosure._nativeFormalVisit1)
-    }
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walk"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stoppedAtCycle"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("copy"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-
-    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .location0:
-            try out.literal(PostOrderClosure._nativeFormalLiteral3)
-        case .location1:
-            try out.literal(PostOrderClosure._nativeFormalLiteral4)
-        case .location2:
-            try out.literal(PostOrderClosure._nativeFormalLiteral5)
-        case .location3:
-            try out.literal(PostOrderClosure._nativeFormalLiteral6)
-        }
+    private static func _nativeFormalVisit1<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+        _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
+        where _Position.RawValue == SwiftTLA.TLAValue.StringLiteralType {
+        try out.string(value.rawValue)
     }
 
     @_documentation(visibility: internal)
@@ -2170,6 +2155,21 @@ package struct PostOrderClosure {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result>(
+        _ _carry: @escaping (_Source) -> Self._Carried, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = Configuration(count: _sampled.count, offsets: _sampled.offsets, targets: _sampled.targets, roots: _sampled.roots)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.count == _sampled.count && _mapped.offsets == _sampled.offsets && _mapped.targets == _sampled.targets && _mapped.roots == _sampled.roots else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return try Self._machineForRefinement(Self(_swiftTLAFields: (), discovered: _mapped.discovered, onStack: _mapped.onStack, cursor: _mapped.cursor, foundBy: _mapped.foundBy, stack: _mapped.stack, depth: _mapped.depth, preorder: _mapped.preorder, order: _mapped.order, edges: _mapped.edges, rootsRead: _mapped.rootsRead, candidate: _mapped.candidate, copied: _mapped.copied, cycle: _mapped.cycle, configuration: _configuration), carrying: _carry(_snapshot), configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -2178,7 +2178,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("5e745b86469bd335baafab7c7889901428e65a704f1a3e0d6f24bede7e94f096", _build, [])
+        return ("83aae2e74a8c28a5fd79b26fa692062af9b336fd183e8b597ab7240ee9950ac2", _build, [])
     }
 
     @_documentation(visibility: internal)

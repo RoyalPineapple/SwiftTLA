@@ -34,8 +34,8 @@ struct AuthoredRunToCompletionTests {
                 @TLAModel
                 struct ExplicitControl {
                     enum Location: String, CaseIterable, Sendable { case start, done }
-                    var pc: Location = .start
-                    var value: Int = 0
+                    private(set) var pc: Location = .start
+                    private(set) var value: Int = 0
 
                     @TLAName("Finish") @Action mutating func finish() throws {
                         try #when(pc == .start)

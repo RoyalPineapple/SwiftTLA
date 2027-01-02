@@ -5,32 +5,20 @@ import Testing
 
 @Suite("Struct model module names")
 struct StructModuleNameTests {
-    @Test("The macro and source compiler both evaluate the complete initializer RHS")
+    @Test("The generated machine evaluates the complete initializer RHS")
     func compoundInitializer() throws {
         let machine = try NamedCounter(configuredWith: .init(start: 3))
         #expect(machine.count == 2)
-        let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
-        let parameter = try #require(model.program.layout.parameters.first)
-        let entry = try #require(model.program.behavior.initializations.first)
-        guard case .value(let expression) = entry.initialization else {
-            Issue.record("Expected a deterministic count initializer")
-            return
-        }
-        let bindings = CompiledBindings().binding(.integer(3), to: parameter.binder)
-        let evaluator = IREvaluator(variableValues: [:], operators: model.specification.semantics.operators, bindings: bindings)
-        #expect(try evaluator.evaluate(expression) == .integer(2))
     }
 
     @Test("The published module name and Swift declaration name belong to the same compiled model")
     func publishedModule() throws {
         let configuration = NamedCounter.Configuration(start: 6)
         let scenario = CheckRequest<NamedCounter>("Named", configuration: configuration, checking: [])
-        let model = try compiledFixture(NamedCounter.self, in: "StructModuleNameFixtures.swift")
         let module = try checkedScenario(scenario, in: "StructModuleNameFixtures.swift").tlaBundle.root
         #expect(module.name == "PublishedNamedCounter")
         #expect(module.tla.contains("MODULE PublishedNamedCounter "))
         #expect(CheckRequest<NamedCounter>.modelDeclarationName == "NamedCounter")
-        #expect(model.program.identity.value == scenario.compilationIdentity)
 
         var machine = try NamedCounter(configuredWith: configuration)
         #expect(machine.count == 5)

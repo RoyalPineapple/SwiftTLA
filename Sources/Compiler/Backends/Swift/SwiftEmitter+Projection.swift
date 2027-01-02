@@ -15,7 +15,7 @@ extension SwiftEmitter {
     /// structural identity. A standalone refinement writes directly to the sink.
     func formalProjectionDeclarations(domains: inout [DeclSyntax]) throws -> [DeclSyntax] {
         let fields = try program.layout.variables.map { variable in
-            let name = variable.formalName
+            let name = model.formalName(of: variable.id)
             guard TLAStateProjection.Token(validating: name) != nil else {
                 throw unsupported("invalid formal state identifier: \(name)")
             }
@@ -40,7 +40,20 @@ extension SwiftEmitter {
             let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
             let variable = program.layout.variables[field.id.ordinal]
             let effects = variable.declaration.name == TransitionEffectCall.root
-            var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
+            // A stored property of the author's struct is written from the author's value by its checked type. The
+            // slots the machine adds (where a process stands, its stack and kept values) keep their lowered types until
+            // they store the author's `Position` and locals (NOTES-types.md).
+            let authored = try (effects ? nil : stateMemberNames[field.id]).map { property in
+                (property: property, type: try checkedStateField(named: variable.declaration.name).type)
+            }
+            var write = effects ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }"
+                : try authored.map { formalWrite($0.type) } ?? formalVisit(field.type)
+            if let authored {
+                calls.append(member
+                    ? "try visitor.field(\(token), { model in model.\(authored.property) }, \(write))"
+                    : "try sink.field(\(token), snapshot.\(authored.property), \(write))")
+                continue
+            }
             if member {
                 let read: String
                 var prepare = ""
@@ -114,10 +127,8 @@ extension SwiftEmitter {
         // A caller can supply a stored string that is not composed. An enum's raw value keeps its exact spelling.
         case .string: return "SwiftTLA._nativeFormalString(SwiftTLA._nativeSwiftString(\(value)))"
         case .modelValue: return "SwiftTLA.TLAValue.constant(\(value).rawValue)"
-        case .controlLocation:
-            return switching(program.layout.controlLocations.map {
-                "case .location\($0.id.ordinal): return SwiftTLA._nativeFormalString(\(String(reflecting: $0.formalName)))"
-            })
+        // A process position's raw value is its formal label.
+        case .controlLocation: return "SwiftTLA._nativeFormalString(\(value).rawValue)"
         case .named(let name) where program.enums.variants[name] != nil:
             // The enum's own conformance writes its tagged records, recursively.
             return "\(value).tlaValue"
@@ -317,9 +328,7 @@ extension SwiftEmitter {
         case .parameter: return .mixed
         case .int: return .integers
         case .string: return .strings { "SwiftTLA._nativeSwiftString(\($0))" }
-        case .controlLocation:
-            let locations = program.layout.controlLocations
-            return classify(locations.map { .string($0.formalName) }, cases: locations.map { "location\($0.id.ordinal)" })
+        case .controlLocation: return .strings { "\($0).rawValue" }
         case .bool, .modelValue, .set, .array, .tuple, .record, .nominalRecord, .dictionary: return .mapping
         case .named(let name) where program.enums.variants[name] != nil: return .mapping
         case .named(let name):
@@ -363,10 +372,7 @@ extension SwiftEmitter {
                 return "switch value {\n" + cases.map {
                     "case .\($0.value): \(formalLiteralVisit(.constant($0.key)))"
                 }.joined(separator: "\n") + "\n}"
-            case .controlLocation:
-                return "switch value {\n" + program.layout.controlLocations.map {
-                    "case .location\($0.id.ordinal): \(formalLiteralVisit(.string($0.formalName)))"
-                }.joined(separator: "\n") + "\n}"
+            case .controlLocation: return "try out.string(value.rawValue)"
             case .named(let name) where program.enums.variants[name] != nil:
                 return "try out.projected(value.tlaValue)"
             case .named(let name):

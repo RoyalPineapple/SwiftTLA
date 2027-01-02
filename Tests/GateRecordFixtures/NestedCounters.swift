@@ -26,10 +26,20 @@ package struct RightCounter {
 }
 
 package enum CounterScope {
+    // A private holder is read alone, in its own file, so it declares the model it owns.
     @TLAModel
     fileprivate struct Overnight {
-        @Owned private(set) var counter = RecordedCounter()
-        @Action mutating func advance() throws { try counter.advance() }
+        @TLAModel
+        struct Shift {
+            private(set) var value = 0
+            @Action mutating func advance() throws {
+                try #when(value == 0)
+                value = 1
+            }
+        }
+
+        @Owned private(set) var shift = Shift()
+        @Action mutating func advance() throws { try shift.advance() }
     }
 
     @TLAModel

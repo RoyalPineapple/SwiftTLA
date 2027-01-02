@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 import SwiftTLAGateCore
 import SwiftTLAExport
@@ -14,15 +15,13 @@ struct InitialBranchFailureTests {
     @Test("A later initial overflow remains visible after an earlier checked addition")
     func preservesFailureAfterFallibleInitialPrefix() throws {
         let file = "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift"
-        let program = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: file).program
         let sourceFile = testSourceFile(file).standardizedFileURL
         let source = try String(contentsOf: sourceFile, encoding: .utf8)
-        let intNames = Set(program.layout.variables.filter {
-            $0.resolvedValueType.map { $0 == .int } ?? ($0.generatedSwiftType == "Int")
-        }.map { $0.declaration.name })
-        #expect(intNames == ["first", "second", "last"])
         let checked = Gate.check(source: source, file: sourceFile.path)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let model = try #require(checked.models.first)
+        let intNames = Set(model.fields.filter { $0.type == .int }.map(\.name.swift))
+        #expect(intNames == ["first", "second", "last"])
         let exported = try #require(checked.models.first).exportedForComparison()
         let recording = try #require(exported.initialProbe(capturingRecord: true))
         #expect(recording.tla.contains("PrintT(__SwiftTLASelectedInitialFailureRecord)"))
@@ -58,8 +57,8 @@ struct InitialBranchFailureTests {
         #expect(aggregate.contains("THEN LET initial_second"))
         #expect(aggregate.contains("__SwiftIntCanAdd(initial_second"))
         #expect(!rendered.contains("ASSUME ~\(aggregateName)"))
-        let last = try #require(program.layout.variables.first { $0.declaration.name == "last" })
-        #expect(record.components(separatedBy: "site |-> \(last.id.ordinal)").count == 2)
+        let last = try #require(model.fields.firstIndex { $0.name.swift == "last" })
+        #expect(record.components(separatedBy: "site |-> \(last)").count == 2)
     }
 
     #if os(macOS) || os(Linux)
@@ -79,29 +78,17 @@ struct InitialBranchFailureTests {
             }
         }
         let count = Int.bitWidth - 1
-        let domain = StateExpr.setLiteral((0..<count).map { .int($0) })
-        let cases: [(native: NativeMachineEvaluationError, compiled: EvalError,
-                     expression: StateExpr, operation: () throws -> Void)] = [
+        let cases: [(native: NativeMachineEvaluationError, operation: () throws -> Void)] = [
             (.powerSetTooLarge(actualCount: count, maximumCount: Int.bitWidth - 2),
-             .powerSetTooLarge(actualCount: count, maximumCount: Int.bitWidth - 2),
-             .powerSet(domain), { _ = try _NativeMachineOperations.powerSet(Set(0..<count)) }),
+             { _ = try _NativeMachineOperations.powerSet(Set(0..<count)) }),
             (.collectionCardinalityOverflow(.integerRange, operands: [0, Int.max]),
-             .collectionCardinalityOverflow(.integerRange, operands: [0, Int.max]),
-             .integerRange(.int(0), .int(Int.max)),
              { _ = try _NativeMachineOperations.integerRange(0, Int.max) }),
             (.collectionCardinalityOverflow(.functionSet, operands: [count, 2]),
-             .collectionCardinalityOverflow(.functionSet, operands: [count, 2]),
-             .functionSet(domain, .setLiteral([.int(0), .int(1)])),
              { _ = try _NativeMachineOperations.functionSet(Set(0..<count), Set([0, 1])) })
         ]
         for entry in cases {
             #expect(throws: entry.native) {
                 try _checkedInitialValue(at: 0, projectingBefore: { try _nativeFormalProjection([]) }, entry.operation)
-            }
-            #expect(throws: entry.compiled) {
-                try _checkedInitialValue(at: 0, projectingBefore: { try _nativeFormalProjection([]) }) {
-                    _ = try compiledValue(entry.expression)
-                }
             }
         }
     }

@@ -82,8 +82,12 @@ let package = Package(
             .embedInCode("../EngineModels/Continuations.swift"),
             .embedInCode("../EngineModels/LeasePool.swift"),
         ], swiftSettings: settings),
-        .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
+        .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel", "GateModelFixtures"],
             path: "Tests/GateTests", exclude: ["Models", "LateRefusalCases", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
+        // The gate tests' model sources, compiled through @TLAModel as an author's target would.
+        // Links to models in Tests/GateTests/Models, which the gate tests read as text.
+        .target(name: "GateModelFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"], path: "Tests/GateModelFixtures",
+            swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAModelExpansion", "SwiftTLACompiler", "SwiftTLAGateCore", "SwiftTLACompilerSupport", "SwiftTLAExport", "SwiftTLACheckedModel", crypto], swiftSettings: settings),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
@@ -131,6 +135,7 @@ let package = Package(
             "SwiftTLACompilerSupport",
             "SwiftTLACheckedModel",
             "SwiftTLAGateCore",
+            "SwiftTLAExport",
             "SwiftTLAStandardLibraries",
             .product(name: "SwiftBasicFormat", package: "swift-syntax"),
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),

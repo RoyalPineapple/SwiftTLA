@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
+import struct SwiftTLAExport.FormalNames
 import enum SwiftTLAGateCore.Gate
 
 extension SwiftBackend {
@@ -20,6 +21,7 @@ extension SwiftBackend {
                 source: binding.declaration)
         }
 
+        let formalNames = try FormalNames(model)
         var rows: [String] = []
         for claim in model.claimDependencies {
             func unsupported() -> SourceParseDiagnostic {
@@ -51,7 +53,7 @@ extension SwiftBackend {
             guard claim.role == .invariant, !claim.requirements.needsMachine, !claim.requirements.needsSnapshot else {
                 throw unsupported()
             }
-            let formal = String(reflecting: claim.name.tla ?? spelling)
+            let formal = String(reflecting: formalNames.claims[claim.index].text)
             rows.append(".invariant(\(property), name: \(formal), swiftName: \(String(reflecting: spelling)), "
                 + "observesSystem: .fields) { _model, _ in \(getter) }")
         }

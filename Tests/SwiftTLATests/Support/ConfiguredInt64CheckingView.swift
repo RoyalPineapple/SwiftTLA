@@ -233,7 +233,10 @@ extension ConfiguredInt64 {
     }
 
     static func invalidCheckingView() -> CompilationDiagnostic {
-        CompiledValueType.diagnostic("rendering.configuredInt64",
-            "expected canonical configured integer literals and calls with a matching emitted helper definition")
+        .init(code: .unsupportedGeneratedValueShape, stage: .lowering,
+              path: "nativeMachine.rendering.configuredInt64",
+              expected: "a statically resolved native Swift value shape",
+              actual: "expected canonical configured integer literals and calls with a matching emitted helper definition",
+              nextSafeAction: "Use a concrete typed value and an operation supported by native machine generation.")
     }
 }

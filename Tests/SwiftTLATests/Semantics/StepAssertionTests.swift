@@ -56,6 +56,7 @@ struct StepAssertionTests {
 
     private static let switched = """
         @TLAModel struct SwitchedAssertion {
+            enum Pick: String, CaseIterable, Sendable { case one, two }
             private(set) var value = 0
 
             @Process private static func run() async throws {
@@ -63,11 +64,11 @@ struct StepAssertionTests {
             }
 
             @Step private mutating func pick() throws {
-                let picked = try #oneOf([1, 2])
-                value = picked
+                let picked = try #oneOf(Pick.allCases)
+                value = picked == .one ? 1 : 2
                 switch picked {
-                case 1: assert(value == 1)
-                default: assert(value == 1)
+                case .one: assert(value == 1)
+                case .two: assert(value == 1)
                 }
             }
         }
@@ -92,9 +93,10 @@ struct StepAssertionTests {
         #expect(diagnostics.isEmpty, "\(diagnostics.prefix(3).map { "\($0.message) at \($0.node.trimmedDescription.prefix(160))" })")
     }
 
+    /// A helper may name a sibling the macro cannot see, so the build plugin's module check refuses the cycle.
     @Test("A statement helper that calls itself is refused at the call")
     func recursiveHelperRefused() throws {
-        let file = Parser.parse(source: """
+        let source = """
             @TLAModel struct RecursiveAssertion {
                 private(set) var value = 0
 
@@ -115,13 +117,12 @@ struct StepAssertionTests {
                     }
                 }
             }
-            """)
-        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        let mark = try #require(model.attributes.first?.as(AttributeSyntax.self))
-        let context = BasicMacroExpansionContext()
-        _ = try MacroExpansionHost.ModelMacro.expansion(of: mark, providingMembersOf: model, conformingTo: [], in: context)
-        let messages = context.diagnostics.map(\.message)
-        #expect(messages.contains { $0.contains("The helper `check` calls itself, directly or through another helper") }, "\(messages)")
+            """
+        let call = try #require(source.range(of: "check(depth: depth - 1)")).lowerBound
+        let line = source[..<call].split(separator: "\n", omittingEmptySubsequences: false).count
+        #expect(Gate.check(source: source, file: "RecursiveAssertion.swift").models.isEmpty)
+        // The refusal is at the recursive call, under the helper-cycle rule.
+        #expect(targetRefusals(in: source).contains(GateRefusal(.helperCycle, line: line)))
     }
 
     @Test("An assertion takes one unlabeled condition, and a model uses its own `assert`", arguments: [

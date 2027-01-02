@@ -278,7 +278,7 @@ struct AuthoringRestrictionTests {
         let source = Self.worker.replacingOccurrences(of: "    @Action mutating func submit", with: "    \(member)\n    @Action mutating func submit")
         let found = try diagnostics(source)
         let marks = found.compactMap { $0.diagMessage as? Gate.AuthoringMessage }
-            .filter { [Gate.AuthoringRule.stepPlacement, .unawaitedStep].contains($0.rule) }
+            .filter { [GateRule.stepPlacement, .unawaitedStep].contains($0.rule) }
         #expect(marks.map(\.rule.rawValue) == [rule])
         #expect(marks.first?.message.hasPrefix(message) == true)
     }

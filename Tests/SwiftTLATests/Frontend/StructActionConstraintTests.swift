@@ -1,4 +1,5 @@
 import Testing
+import enum SwiftTLAGateCore.GateRule
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -50,29 +51,25 @@ struct StructActionConstraintTests {
 
     @Test("An action constraint has one form: a nonmutating method that takes the state after the step", arguments: [
         (#"@ActionConstraint(on: \Self.count) func allows(_ before: Int, _ after: Int) -> Bool { true }"#,
-         "func allowed(next: Self) -> Bool"),
-        (#"@ActionConstraint func allows(after: Self) -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
-        (#"@ActionConstraint func allows(next: Int) -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
-        (#"@ActionConstraint func allows(next: Self) throws -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
-        (#"@ActionConstraint mutating func allows(next: Self) -> Bool { true }"#, "func allowed(next: Self) -> Bool"),
-        (#"@ActionConstraint var allows: Bool { true }"#, "func allowed(next: Self) -> Bool"),
+         GateRule.checkingShape),
+        (#"@ActionConstraint func allows(after: Self) -> Bool { true }"#, GateRule.checkingShape),
+        (#"@ActionConstraint func allows(next: Int) -> Bool { true }"#, GateRule.checkingShape),
+        (#"@ActionConstraint func allows(next: Self) throws -> Bool { true }"#, GateRule.checkingShape),
+        (#"@ActionConstraint mutating func allows(next: Self) -> Bool { true }"#, GateRule.checkingShape),
+        (#"@ActionConstraint var allows: Bool { true }"#, GateRule.checkingShape),
         (#"@ActionConstraint func allows(next: Self) -> Bool { next.count > 0 && next.doubled > 0 }"#,
-         "only through its stored properties, as `next.name`")
+         GateRule.nextReadsStoredProperty)
     ])
-    func rejectsUnsupportedDeclaration(_ member: String, _ diagnostic: String) {
+    func rejectsUnsupportedDeclaration(_ member: String, _ rule: GateRule) {
         let source = """
         @TLAModel struct InvalidTransitionConstraint {
-            var count = 0
+            private(set) var count = 0
             var doubled: Int { count * 2 }
             @TLAName("Advance") @Action mutating func advance() { count += 1 }
             \(member)
         }
         """
-        do {
-            _ = try CompiledModel(source: source, declarationNamed: "InvalidTransitionConstraint")
-            Issue.record("Expected the invalid action constraint to fail")
-        } catch {
-            #expect(String(describing: error).contains(diagnostic))
-        }
+        // The constraint is on line 5.
+        #expect(targetRefusals(in: source) == [GateRefusal(rule, line: 5)])
     }
 }

@@ -62,19 +62,19 @@ struct HiddenInputDeclarationTests {
 
     @Test("A hidden input is refused wherever a turn or an action runs it", arguments: inputs, Placement.allCases)
     func refused(input: HiddenInput, placement: Placement) throws {
-        let found = try Self.messages(Self.source(input.body, at: placement))
-        guard input.name == "static var" else {
-            #expect(!found.isEmpty, "\(input.name) in the \(placement.rawValue) was accepted")
-            return
+        // The macro refuses what it can judge from the model alone. A global, another type's static or a read in
+        // a helper or action may name a sibling it cannot see, so it leaves those to the build plugin's module check.
+        if ["random", "Date", "UUID", "unsafe pointer"].contains(input.name) {
+            let found = try Self.messages(Self.source(input.body, at: placement))
+            #expect(!found.isEmpty, "\(input.name) in the \(placement.rawValue) was accepted by the macro")
         }
-        // The macro cannot tell another type from a sibling it cannot see, so the build plugin's module check refuses this.
-        #expect(found.isEmpty)
-        let sibling = "enum ProbeShared { static var counter = 0 }\n"
+        let sibling = "var probeGlobal = 0\nenum ProbeShared { static var counter = 0 }\n"
         let source = sibling + Self.source(input.body, at: placement)
-        let read = try #require(source.range(of: "ProbeShared.counter"))
-        let offset = source[..<read.lowerBound].utf8.count
+        let read = try #require(source.range(of: input.body))
+        let body = source[..<read.lowerBound].utf8.count..<source[..<read.upperBound].utf8.count
         let module = Gate.check(source: source, file: "Probe.swift")
-        #expect(module.diagnostics.contains { $0.severity == .error && $0.span.utf8.contains(offset) })
+        #expect(module.diagnostics.contains { $0.severity == .error && $0.span.utf8.overlaps(body) },
+                "\(input.name) in the \(placement.rawValue): \(module.diagnostics.map(\.message))")
         #expect(module.models.isEmpty)
     }
 }

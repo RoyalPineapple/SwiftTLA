@@ -197,9 +197,9 @@ struct RetainedClaims {
         SwiftTLA._unavailableProcessCall()
     }
 
-    enum Position: Hashable, Sendable, CaseIterable {
-        case advance
-        case finished
+    enum Position: SwiftTLA.TLAValue.StringLiteralType, Hashable, Sendable, CaseIterable {
+        case advance = "advance"
+        case finished = "Done"
     }
 
     var _swiftTLAPosition: Position = .advance
@@ -411,7 +411,9 @@ struct RetainedClaims {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(RetainedClaims.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.published
-            }, RetainedClaims._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
@@ -637,40 +639,9 @@ struct RetainedClaims {
         return result
     }
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-    }
-
     struct Tuple0: Hashable, Sendable {
 
         init() {
-        }
-    }
-
-    private static func _authoredPosition(_ location: _ControlLocation) -> RetainedClaims.Position {
-        switch location {
-        case .location0:
-            return .`advance`
-        case .location1:
-            return .finished
-        default:
-            Swift.preconditionFailure("The process stands at a location that is no step of its function.")
-        }
-    }
-
-    private static func _authoredLocation(_ position: RetainedClaims.Position)
-        -> _ControlLocation {
-        switch position {
-        case .`advance`:
-            return .location0
-        case .finished:
-            return .location1
-
         }
     }
 
@@ -682,7 +653,7 @@ struct RetainedClaims {
     public func _currentOwnTurn(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _turn.turn {
         case 1:
-            return self._swiftTLAPosition == RetainedClaims._authoredPosition(_ControlLocation.location0)
+            return self._swiftTLAPosition == RetainedClaims.Position.`advance`
         default:
             return false
         }
@@ -713,18 +684,18 @@ struct RetainedClaims {
         do {
         switch _turn {
         case 1:
-        guard _model._swiftTLAPosition == RetainedClaims._authoredPosition(_ControlLocation.location0) else {
+        guard _model._swiftTLAPosition == RetainedClaims.Position.`advance` else {
             return false
         }
         let _before = _includeStutters ? nil : SwiftTLA._HeldKey<RetainedClaims>(_model)
         let _count = _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0)
 
         try SwiftTLA._authoredStep(_model.`advance`(_swiftTLAChoices: _choices, _swiftTLAAssertions: _assertions))
-        let _to: _ControlLocation
-        _to = _ControlLocation.location0
-        _model._swiftTLAPosition = RetainedClaims._authoredPosition(_to)
+        let _to: RetainedClaims.Position
+        _to = RetainedClaims.Position.`advance`
+        _model._swiftTLAPosition = _to
 
-        if !_includeStutters, _to == _ControlLocation.location0, let _before, _before == SwiftTLA._HeldKey<RetainedClaims>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
+        if !_includeStutters, _to == RetainedClaims.Position.`advance`, let _before, _before == SwiftTLA._HeldKey<RetainedClaims>(_model), _count == _model._swiftTLAOutputs._said.count + (_model._swiftTLARequests?.count ?? 0) {
             return false
         }
         return true
@@ -757,10 +728,6 @@ struct RetainedClaims {
     static let _domain_answerCondition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
 
     static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
-
-    private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
 
     private enum _EnabledStep: Sendable {
         case action(Action)
@@ -997,7 +964,7 @@ struct RetainedClaims {
         }
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            [(name: "published", value: SwiftTLA._reportValue(_model.published))]
+            [(name: "published", value: SwiftTLA._reportValue(_model.`published`))]
         }
         public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -1016,13 +983,13 @@ struct RetainedClaims {
         case `_inside_self`(RetainedClaims.Action)
         case `_inside_review`(SwiftTLA._CheckedSubject<ProjectionReview>.Action)
         case _input(Model.StepInput)
-        public static func answerTransition(allowed _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func answerTransition(allowed _a0: Bool) -> Self {
             ._input(.answerTransition(allowed: _a0))
         }
-        public static func answerCondition(holds _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func answerCondition(holds _a0: Bool) -> Self {
             ._input(.answerCondition(holds: _a0))
         }
-        public static func answerBehavior(exists _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func answerBehavior(exists _a0: Bool) -> Self {
             ._input(.answerBehavior(exists: _a0))
         }
 
@@ -1440,7 +1407,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("ed398f1beed9d143314ef346ba9a727603f0811b34f6d0462c6038e9fc47ba29", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("66ecef58472635cffb51b6b77bc499e85f4ea759cd5715da35e108aa085c94c5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     @_documentation(visibility: internal)

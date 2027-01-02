@@ -1,24 +1,13 @@
 import SwiftTLACompilerSupport
 import SwiftTLAExport
 import UpstreamParity
-@testable import SwiftTLAModelExpansion
-@testable import SwiftTLACompiler
-@testable import SwiftTLA
 import Testing
 
 struct TypedFiniteConstantTests {
     @Test(arguments: ["Value", "WF_Value", "SF_Value", "_1", "TRUE", "FALSE", "BOOLEAN", "STRING", "Len", "Int", "Nat",
                       "_", "Init", "Next", "Spec", "vars", "Cardinality", "IsFiniteSet"])
-    func builderRetainsAndExportsAClosedTypedFiniteSet(_ name: String) throws {
+    func exportsAClosedFiniteSetSettingUnderALegalName(_ name: String) throws {
         let sibling = ["WF_Value": "_WF_Value", "SF_Value": "_SF_Value", "_1": "v_1"][name] ?? "Sibling"
-        var spec = TLASpec(name: "TypedFiniteConstant", variables: [NamedVar(name: "count",
-            initialization: .expression(.cardinality(.variable(name))), generatedSwiftType: "Int", origin: .source)],
-            actions: [], invariants: [])
-        spec.constants = [ConstantDecl(name, .set([.int(1), .int(2)])), ConstantDecl(sibling, .set([.int(3)]))]
-        let compilation = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        #expect(program.moduleName == "TypedFiniteConstant")
-
         let swift = name == "_" ? "`_`" : name
         let source = """
             @TLAModel struct TypedFiniteConstant {
@@ -36,9 +25,6 @@ struct TypedFiniteConstantTests {
             $0.hasPrefix("CONSTANT ") && $0.hasSuffix(" = {1, 2}")
         })
         let formalName = String(binding.dropFirst("CONSTANT ".count).prefix { !$0.isWhitespace })
-        #expect(program.moduleMetadata.constants == [
-            ConstantDecl(formalName, .set([.int(1), .int(2)])), ConstantDecl(sibling, .set([.int(3)]))
-        ])
         #expect(formalName.utf8.contains { (65...90).contains($0) || (97...122).contains($0) })
         #expect(!formalName.hasPrefix("WF_") && !formalName.hasPrefix("SF_"))
         #expect(!["TRUE", "FALSE", "BOOLEAN", "STRING", "Len", "Int", "Nat"].contains(formalName))

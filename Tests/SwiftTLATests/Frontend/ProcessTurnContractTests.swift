@@ -48,15 +48,11 @@ struct ProcessTurnContractTests {
             @TLAName("Increment") @Action mutating func increment() { value += 1 }
         }
         """
-        let message = "The process step `once` calls the @Action `increment`, so one step of the shipped machine is two steps of the checked one. "
-            + "Move the shared work into a private method that is not an @Action, and call that."
         let rejected = Gate.check(source: source, file: "AwaitedAction.swift")
         #expect(rejected.models.isEmpty)
-        #expect(rejected.diagnostics.map(\.message) == [message])
-        let diagnostic = try #require(throws: SourceParseDiagnostic.self) {
-            _ = try CompiledModel(source: source, declarationNamed: "AwaitedAction")
-        }
-        #expect(diagnostic.message == message)
+        // The process on line 3 awaits the @Action.
+        #expect(rejected.diagnostics.map { GateRefusal($0.rule, line: $0.line) } == [GateRefusal(.actionCallsAction, line: 3)])
+        #expect(throws: SourceParseDiagnostic.self) { try CompiledModel(source: source, declarationNamed: "AwaitedAction") }
 
         let valid = source.replacingOccurrences(of: "@Action mutating", with: "@Step private mutating")
         let accepted = Gate.check(source: valid, file: "AwaitedAction.swift")

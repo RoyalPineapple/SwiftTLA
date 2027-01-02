@@ -78,6 +78,10 @@ struct LeafSource<Machine: StateMachine>: CollectedEnabledness {
             let run = script.run.withLock { $0 }
             bindings.withLock { $0[action]?.continuation = run }
             return true
+        } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+            // Asking about the step ran it, and it failed another way, such as an assert no claim knows: the failure
+            // is the step's, and the check names its action, as it does when it takes the step.
+            throw MachineActionEvaluationFailure(action: action, reason: reason)
         }
     }
 
@@ -286,8 +290,9 @@ public struct _AuthoredCursor: Sendable {
             do {
                 return try evaluate()
             } catch {
-                guard let assertions,
-                      let failure = error as? NativeMachineEvaluationError, case .assertionFailed = failure else {
+                // The step asked about fails with its own reason, named for its action or bare.
+                let reason = (error as? any _ActionEvaluationFailure)?.evaluationReason ?? error as? NativeMachineEvaluationError
+                guard let assertions, let failure = reason, case .assertionFailed = failure else {
                     preconditionFailure("isEnabled(_:) failed: \(error)")
                 }
                 assertions.record(.failure(failure))

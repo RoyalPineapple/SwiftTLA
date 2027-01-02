@@ -21,27 +21,12 @@ extension SwiftEmitter {
         Gate.NativeStorage.Position.suffix(of: authoredProcesses[process].name.swift, several: authoredProcesses.count > 1)
     }
 
-    /// Where process `process` stands, when the machine keeps it: one counter for each process, in reading order.
-    func counter(of process: Int) -> CompiledVariableLayout? {
-        let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
-        guard authoredProcesses.count > 1 else { return counters.first }
-        // With several processes each counter is named after its process's position field.
-        let name = AlgorithmLowerer.counterName(ofProcess: authoredProcesses[process].formalName)
-        return counters.first { $0.declaration.name == name }
-    }
-
-    /// The ordinary machine and the in-place loop select the same physical label.
-    private func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> ControlLocationID {
-        guard let plan = authoredProcesses[process].plan, case .enumCase(let index, _) = value.kind else {
+    /// The case of the author's `Position` a turn moves the process to: a turn's index, or the last case, `.finished`.
+    private func checkedDestination(_ value: SwiftTLACheckedModel.Expr, process: Int) throws -> Int {
+        guard case .enumCase(let index, _) = value.kind, authoredProcesses[process].positions.cases.indices.contains(index) else {
             throw unsupported("a process destination")
         }
-        if index == plan.turns.count {
-            guard let done = model.finishedLocations[process] else {
-                throw unsupported("a process return without a finished position")
-            }
-            return done.id
-        }
-        return try location(ofTurn: .init(process: process, index: index))
+        return index
     }
 
     /// One family member indexes every per-process field. A position can
@@ -67,7 +52,9 @@ extension SwiftEmitter {
         }
     }
 
-    /// One value the process passes to a step or tests after it. `field` reads a saved local.
+    /// One value the process passes to a step or tests after it: a literal, the process identifier, a saved local as
+    /// `field` reads it, or a loop counter's test and step. Any other argument runs in the step's entry, the gate's method
+    /// that calls the step with the author's argument text.
     private func processValue(
         _ value: SwiftTLACheckedModel.Expr, bound: [LocalID: String]?, slots: [FieldID: VariableID], binding: BinderID?,
         field read: (FieldID) throws -> String
@@ -98,9 +85,6 @@ extension SwiftEmitter {
             case .arraySubscript: return "(try SwiftTLA._nativeSequenceElement(\(parts[0]), at: \(parts[1])))"
             case .intLess: return "(\(parts[0]) < \(parts[1]))"
             case .intAdd: return "(\(parts[0]) + \(parts[1]))"
-            case .intSubtract: return "(\(parts[0]) - \(parts[1]))"
-            case .intMultiply: return "(\(parts[0]) * \(parts[1]))"
-            case .equal: return "(\(parts[0]) == \(parts[1]))"
             default: throw unsupported("process argument \(operation)")
             }
         default: throw unsupported("a process argument")
@@ -112,7 +96,7 @@ extension SwiftEmitter {
         (values + ["_swiftTLAChoices: \(choices)", "_swiftTLAAssertions: \(assertions)"]).joined(separator: ", ")
     }
 
-    /// The arguments of a turn, read from the state the turn starts in.
+    /// The arguments of a turn, read from the state the turn starts in: the step's, or what its entry takes.
     private func turnArguments(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, slots: [FieldID: VariableID], binding: BinderID?,
         services: String, read: (VariableID) throws -> String
@@ -124,7 +108,7 @@ extension SwiftEmitter {
             }
         }
         guard let arguments else { throw unsupported("a process turn missing a checked argument") }
-        var values = arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }
+        var values = arguments.map { label, value in label.map { "\($0): \(value)" } ?? value }
         if call.isServiceReply { values.append("_swiftTLACalls: " + services) }
         return values
     }
@@ -149,41 +133,63 @@ extension SwiftEmitter {
         let slots = try processSlots(plan)
         var waits: [String] = []
         if let counter = counter(of: process) {
-            let here = try location(ofTurn: .init(process: process, index: index))
-            waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), _ControlLocation.location\(here.ordinal))")
+            waits.append("SwiftTLA._nativeEqual(\(try value(counter.id)), \(position(index, of: process)))")
         }
         if let waiting = turn.call.flatMap({ slots[$0.waiting] }) { waits.append("!\(try value(waiting))") }
         let at = assertionLocation(plan, turn: index, site: site).map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
-        let argument = binding.flatMap { value in
-            let parameter = api[value.binder]
-            return parameter.isPublic ? "(\(parameter.argumentPrefix)\(binder(value.binder)))" : nil
-        } ?? ""
+        return try assertionCheck(function, at: at, of: api, waits: waits, configurationParameters: configurationParameters)
+    }
+
+    /// An `assert` in an `@Action`, named as the export numbers it (`CompilerAssertionName.step`). The check runs the
+    /// author's method for each value of its parameters and asks whether that `assert` failed on a way through it.
+    func stepAssertion(named name: String, function: String, configurationParameters: String) throws -> String? {
+        for api in model.api.actions {
+            let action = program[api.compiledAction]
+            let prefix = String(CompilerAssertionName.step(label: action.declaration.name, ordinal: 0).dropLast())
+            guard name.hasPrefix(prefix), let ordinal = Int(name.dropFirst(prefix.count)),
+                  let method = authoredMethod(of: api.compiledAction), method.turn == nil else { continue }
+            // Each assertion the body reaches has its own claim, in the same order. A count that differs places none.
+            let sites = model.surface.actionAssertions[method.name] ?? []
+            let claims = program.behavior.invariants.filter { $0.name.hasPrefix(prefix) && Int($0.name.dropFirst(prefix.count)) != nil }
+            let site = sites.count == claims.count && sites.indices.contains(ordinal) ? sites[ordinal] : nil
+            let at = site.flatMap { model.surface.assertionLocations[$0] }.map { "SwiftTLA.AuthoredBranchLocation" + $0 } ?? "nil"
+            return try assertionCheck(function, at: at, of: api, waits: [], configurationParameters: configurationParameters)
+        }
+        return nil
+    }
+
+    /// `function`, which runs the author's method of `api` for each value of its parameters, in a state where `waits`
+    /// hold, and answers whether the `assert` at `at` (any, for `nil`) held on every way through it.
+    private func assertionCheck(
+        _ function: String, at: String, of api: GeneratedMachineAPI.Action, waits: [String], configurationParameters: String
+    ) throws -> String {
+        let action = program[api.compiledAction]
+        let arguments = api.bindings.filter(\.isPublic).map { "\($0.argumentPrefix)\(binder($0.binder))" }
         let request = hasServiceReplies ? ", requesting: { _ in nil }" : ""
         let answer = """
-        try SwiftTLA._AuthoredCursor.holds(at: \(at), on: state, for: .\(api.swiftIdentifier)\(argument),
-                                          query: query) { action, cursor, accept in
+        try SwiftTLA._AuthoredCursor.holds(at: \(at), on: state, for: .\(api.swiftIdentifier)\(
+            arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")"), query: query) { action, cursor, accept in
             try state._visitOutcomes(for: action\(request), resuming: cursor, accept)
         }
         """
-        let waiting = waits.joined(separator: ", ")
-        let signature = "private static func \(function)(in state: Self\(configurationParameters), "
-            + "reading query: SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType)"
-        guard let binding else {
-            return """
-            \(signature) {
-                \(waits.isEmpty ? "" : "guard \(waiting) else { return true }")
-                return \(answer)
-            }
-            """
+        guard !action.bindings.isEmpty else {
+            let waiting = waits.isEmpty ? "" : "guard \(waits.joined(separator: ", ")) else { return true }\n"
+            return assertionFunction(function, configurationParameters: configurationParameters, body: waiting + "return " + answer)
         }
-        return """
-        \(signature) {
-            for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "state").values) {
-                \(waits.isEmpty ? "" : "guard \(waiting) else { continue }")
-                let _holds = \(answer)
-                guard _holds else { return false }
-            }
-            return true
+        // One loop for each parameter, the first outermost. The first value whose way through fails answers.
+        var body = (waits.isEmpty ? "" : "guard \(waits.joined(separator: ", ")) else { continue }\n")
+            + "let _holds = \(answer)\nguard _holds else { return false }"
+        for binding in action.bindings.reversed() {
+            body = "for \(binder(binding.binder)) in \(try authoredDomain(binding, of: action, loaded: "state").values) {\n\(body)\n}"
+        }
+        return assertionFunction(function, configurationParameters: configurationParameters, body: body + "\nreturn true")
+    }
+
+    private func assertionFunction(_ function: String, configurationParameters: String, body: String) -> String {
+        """
+        private static func \(function)(in state: Self\(configurationParameters), \
+        reading query: SwiftTLA._AuthoredCursor.Query) throws -> \(nativeBoolType) {
+            \(body)
         }
         """
     }
@@ -222,12 +228,20 @@ extension SwiftEmitter {
         return model.surface.targetBinding && !turn.isImplicit ? Gate.Record.stepAccess(name) : name
     }
 
+    /// The call of `turn`'s method on `receiver`: the author's step, or the entry the gate wrote to call it with the
+    /// author's argument text. A static process's entry is static and takes the model `inout`.
+    private func turnInvocation(_ turn: SwiftTLACheckedModel.Model.Process.Plan.Turn, on receiver: String, _ inputs: String) -> String {
+        guard let entry = turn.entry else { return "\(receiver).`\(localTurnName(turn))`(\(inputs))" }
+        guard entry.isStatic else { return "\(receiver).`\(entry.name)`(\(inputs))" }
+        return "\(positionOwner).`\(entry.name)`(&\(receiver), \(inputs))"
+    }
+
     /// The author's method of turn `place`, called on the current candidate with the turn's arguments.
     func turnCall(turn place: MacroCompilation.ProcessTurn, binding: BinderID?, result: String) throws -> String {
         guard let plan = authoredProcesses[place.process].plan else { throw unsupported("a turn outside a process") }
         let turn = plan.turns[place.index]
         let arguments = try turnArguments(turn, slots: try processSlots(plan), binding: binding, services: "nil") { try stateValue($0) }
-        let step = "_attempt.`\(localTurnName(turn))`(\(Self.attemptArguments(arguments)))"
+        let step = turnInvocation(turn, on: "_attempt", Self.attemptArguments(arguments))
         return runsAsStep(turn) ? "try SwiftTLA._authoredStep(\(step))" : "\(result) = try SwiftTLA._authoredResult(\(step))"
     }
 
@@ -236,13 +250,13 @@ extension SwiftEmitter {
     /// use its actual return to continue from this snapshot.
     func checkedTurn(
         _ call: SwiftTLACheckedModel.Model.Process.Plan.Turn, process ordinal: Int,
-        binding: BinderID?, here location: ControlLocationID, receiving: Bool = false, on receiver: String = "_attempt",
+        binding: BinderID?, here location: Int, receiving: Bool = false, on receiver: String = "_attempt",
         storage: [VariableID: String]? = nil, services: String, choices: String = "_choices", assertions: String = "_assertions",
         kept: inout [VariableID: String]
     ) throws -> CheckedTurn {
         let process = authoredProcesses[ordinal]
         guard let plan = process.plan else { throw unsupported("a process turn with no checked call") }
-        let here = "_ControlLocation.location\(location.ordinal)"
+        let here = position(location, of: ordinal)
         var returnsToEntry = false
         var written: Set<FieldID> = []
         let locals = plan.locals
@@ -274,7 +288,7 @@ extension SwiftEmitter {
                     if field != process.position { return try write(field, read(value)) }
                     let next = try checkedDestination(value, process: ordinal)
                     if next == location { returnsToEntry = true }
-                    return "_to = _ControlLocation.location\(next.ordinal)"
+                    return "_to = \(position(next, of: ordinal))"
                 case .branch(let test, let yes, let no, _):
                     return "if \(try read(test)) {\n\(try move(yes))\n} else {\n\(try move(no))\n}"
                 default: throw unsupported("a process continuation")
@@ -285,7 +299,7 @@ extension SwiftEmitter {
         if !receiving {
             let arguments = try turnArguments(call, slots: slots, binding: binding, services: services, read: initial)
             let inputs = Self.attemptArguments(arguments, choices: choices, assertions: assertions)
-            invoke = "\(receiver).`\(localTurnName(call))`(\(inputs))"
+            invoke = turnInvocation(call, on: receiver, inputs)
         }
         let saved = (call.call?.result ?? call.result).flatMap { plan.forwarded[$0] == nil ? $0 : nil }
         let capturesLocals = !receiving && !call.captures.isEmpty
@@ -370,7 +384,7 @@ extension SwiftEmitter {
             body = try write(invocation.waiting, "false") + "\n" + body
         }
         body = capturedWrites + body
-        var destination = "let _to: _ControlLocation\n"
+        var destination = "let _to: \(positionType(of: ordinal))\n"
         for field in locals.map(\.field) + (plan.waiting.map { [$0] } ?? []) where written.contains(field) {
             let name = try slot(field, before: false)
             destination += "var \(name) = \(try slot(field, before: true))\n"
@@ -428,7 +442,6 @@ extension SwiftEmitter {
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 """
             }
-            let here = try location(ofTurn: .init(process: 0, index: index))
             let position = "_model._swiftTLAPosition" + suffix + (binding.map { "[\(binder($0))]" } ?? "")
             let waitingKey = try processKey(binding, for: waiting.id)
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
@@ -436,20 +449,20 @@ extension SwiftEmitter {
             if let slots = process.procedureSlots {
                 kept = try procedureVariables(slots, process: 0, destination: "_to", binding: binding, storage: storage)
             }
-            let decision = try checkedTurn(turn, process: 0, binding: binding, here: here, receiving: true,
+            let decision = try checkedTurn(turn, process: 0, binding: binding, here: index, receiving: true,
                                            storage: storage, services: "nil", kept: &kept)
             let updates = fields.compactMap { field in
                 kept[field.variable].map { ("_model." + localPath + field.property, $0) }
             }
             let targets = ([position] + updates.map { $0.0 }).joined(separator: ", ")
-            let values = (["\(positionOwner)._authoredPosition\(suffix)(_to)"] + updates.map { $0.1 }).joined(separator: ", ")
+            let values = (["_to"] + updates.map { $0.1 }).joined(separator: ", ")
             cases.append("""
             case \(index):
                 \(family)
                 guard address.service == \(String(reflecting: invocation.role)),
                       address.operation == \(reply.receiver)._LinkedOperation_\(reply.method),
                       let _reply = response as? \(reply.receiver).StepReply, case .`\(reply.method)`(let _received) = _reply,
-                      \(position) == \(positionOwner)._authoredPosition\(suffix)(_ControlLocation.location\(here.ordinal)), \(pending)
+                      \(position) == \(self.position(index, of: 0)), \(pending)
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 \(decision.destination)
                 (\(targets)) = (\(values))

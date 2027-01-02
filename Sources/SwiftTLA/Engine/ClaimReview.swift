@@ -390,13 +390,17 @@ struct ClaimReview {
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.stopOnReachability
-            }, ClaimReview._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(ClaimReview.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.stopOnViolation
-            }, ClaimReview._nativeFormalVisit0)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
@@ -598,14 +602,6 @@ struct ClaimReview {
         return result
     }
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-    }
-
     struct Tuple0: Hashable, Sendable {
 
         init() {
@@ -614,10 +610,6 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public mutating func _swiftTLAStartCopy() {
-    }
-
-    private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
     }
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -814,7 +806,7 @@ struct ClaimReview {
 
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            [(name: "stopOnReachability", value: SwiftTLA._reportValue(_model.stopOnReachability)), (name: "stopOnViolation", value: SwiftTLA._reportValue(_model.stopOnViolation))]
+            [(name: "stopOnReachability", value: SwiftTLA._reportValue(_model.`stopOnReachability`)), (name: "stopOnViolation", value: SwiftTLA._reportValue(_model.`stopOnViolation`))]
         }
         public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -833,16 +825,16 @@ struct ClaimReview {
         case `_inside_self`(ClaimReview.Action)
         case `_inside_inspection`(SwiftTLA._CheckedSubject<ClaimInspection>.Action)
         case _input(Model.StepInput)
-        public static func begin(excluded _a0: SwiftTLA.TLAValue.BooleanLiteralType, redirected _a1: SwiftTLA.TLAValue.BooleanLiteralType, violations _a2: SwiftTLA.TLAValue.BooleanLiteralType, goals _a3: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func begin(excluded _a0: Bool, redirected _a1: Bool, violations _a2: Bool, goals _a3: Bool) -> Self {
             ._input(.begin(excluded: _a0, redirected: _a1, violations: _a2, goals: _a3))
         }
-        public static func observedGoal(found _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func observedGoal(found _a0: Bool) -> Self {
             ._input(.observedGoal(found: _a0))
         }
-        public static func safety(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func safety(violation _a0: Bool) -> Self {
             ._input(.safety(violation: _a0))
         }
-        public static func probed(violation _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func probed(violation _a0: Bool) -> Self {
             ._input(.probed(violation: _a0))
         }
 
@@ -1258,7 +1250,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("b91474c7708f12fe17d762bcc6fbdb9d2aba7f5e04fa7a848e9482909c1397b7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("e3bcb769724b580028a6f925e22523f31c143524b58448c6798d441701e4ad44", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     @_documentation(visibility: internal)

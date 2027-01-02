@@ -4,45 +4,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct ActionDeclarationBindingTests {
-    @Test("Action definitions bind by their originating declaration and appear in authored order")
-    func definitionOrder() throws {
-        let source = ["putFirst", "putSecond", "reset"].map { name in
-            NamedAction(name: name, body: .unchanged(.named("value")))
-        }
-        let declarations = SourceActionDeclarations(source, controlLocations: [])
-        let foreign = SourceActionDeclarations(source, controlLocations: [])
-        let variable = VariableID(ordinal: 0)
-        let definitions = declarations.entries.enumerated().map { index, declaration in
-            declaration.definition(bindings: [], body: .assign(variable, .value(.integer(index + 1))))
-        }
-        let outside = foreign.entries[1].definition(bindings: [], body: .assign(variable, .value(.integer(2))))
-        let ordered = try declarations.resolve([definitions[2], definitions[0], definitions[1]])
-        #expect(ordered.map(\.declaration.name) == ["putFirst", "putSecond", "reset"])
-        #expect(ordered.map(\.id.ordinal) == [0, 1, 2])
-        for (index, action) in ordered.enumerated() {
-            guard case .assign(let target, let value) = action.body else {
-                Issue.record("Expected the bound assignment")
-                continue
-            }
-            #expect(target == variable)
-            #expect(value.operation == .value(.integer(index + 1)))
-        }
-        for (invalid, detail) in [
-            ([definitions[0], definitions[2]], "no definition"),
-            ([definitions[0], definitions[1], definitions[1], definitions[2]], "more than one definition"),
-            ([definitions[0], outside, definitions[2]], "foreign action declaration scope")
-        ] {
-            do {
-                _ = try declarations.resolve(invalid)
-                Issue.record("Expected a definition-binding diagnostic for \(detail)")
-            } catch let diagnostic as CompilationDiagnostic {
-                #expect(diagnostic.code == .compilationIdentityMismatch)
-                #expect(diagnostic.path == "actions.putSecond")
-                #expect(diagnostic.actual.contains(detail))
-            }
-        }
-    }
-
     @Test("Public send, successor visits, formal labels and fairness read the same action declaration")
     func consumers() throws {
         let original = try ActionDeclarationBindingModel(configuredWith: .init())
@@ -55,16 +16,11 @@ struct ActionDeclarationBindingTests {
             #expect(sent.snapshot == successor.machine.snapshot)
         }
         #expect(try successors.map { try original.formalCall(for: $0.action).name } == ["putFirst", "putSecond", "reset"])
-        let model = try compiledFixture(ActionDeclarationBindingModel.self, in: "ActionDeclarationBindingFixtures.swift")
-        let behavior = model.program.behavior
-        let fairness = try #require(behavior.fairness.first)
-        guard case .action(let id) = fairness.scope else {
-            Issue.record("Expected fairness on the second action")
-            return
-        }
-        #expect(behavior.fairness.count == 1)
-        #expect(!fairness.isStrong)
-        #expect(model.program[id].declaration.name == "putSecond")
+        let turn = try CheckedTurn(machine: ActionDeclarationBindingModel.self, in: "ActionDeclarationBindingFixtures.swift")
+        #expect(turn.checked.actions.map(\.name.swift) == ["putFirst", "putSecond", "reset"])
+        #expect(turn.checked.actions.map(\.fairness) == [.none, .weak, .none])
+        #expect(turn.bundle.tla.contains("WF_value(putSecond)"))
+        #expect(!turn.bundle.tla.contains("SF_vars("))
     }
 
     @Test("Configured TLC rejects a swap of equal-signature action definitions",

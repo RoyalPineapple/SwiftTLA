@@ -181,7 +181,7 @@ extension ModelExpansion {
                        !Gate.Record.namesMachine(model) || !host.lexicalContext.allSatisfy({ Gate.Record.namesMachine($0) }) {
                         throw SourceParseDiagnostic(message: "An inherited isEnabled query across files requires the SwiftTLAGate "
                             + "plugin to name this holder. Give the holder and enclosing types internal or wider access "
-                            + "and no unbound generic parameters, or declare the owned roles inside this model.", source: model.name)
+                            + "and only TLAKey type parameters, or declare the owned roles inside this model.", source: model.name)
                     }
                 } catch let diagnostic as SourceParseDiagnostic {
                     context.diagnose(parserDiagnostic(diagnostic, in: declaration))
@@ -225,7 +225,8 @@ extension ModelExpansion {
             lexical.append("var _swiftTLATransport: SwiftTLA._InstalledTransport?")
         }
         if let model = declaration.as(StructDeclSyntax.self), let checked, checked.needsTargetNames,
-           let header = checked.header, prepared == nil, Gate.Record.namesMachine(model) {
+           let header = checked.header, prepared == nil, Gate.Record.namesMachine(model),
+           host.lexicalContext.allSatisfy({ Gate.Record.namesMachine($0) }) {
             // A model that refines another can itself be the target of a mapping.
             // Its sole process family accepts explicitly translated positions.
             let positions = Gate.NativeStorage(model, checked: checked).positions
@@ -235,9 +236,19 @@ extension ModelExpansion {
                 executable: system == nil, positionType: positionType, carriesStorage: positionType != nil, targetBinding: true)
             var access = try storage + StructModelSyntax.templateSignatures(in: model, header: header)
                 + bindingAccess(in: model, header: header, withinModule: true)
+            // The turns between a process's awaits write the author's private state: this file declares them, and the
+            // plugin's machine calls them.
+            let continuations = StructModelSyntax.continuationMethods(in: model, checked: checked,
+                memberSteps: system?.own?.memberSteps ?? [])
+            for method in continuations ?? [] {
+                var turn = AttemptMethods.implicit(method, in: declaration, context: context)
+                turn.modifiers = turn.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) }
+                access.append(DeclSyntax(turn))
+            }
             if var system {
                 system.targetBinding = true
                 access += services(of: model, system: system)
+                access += serviceInterfaces(system, for: checked.witnessServices)
                 access += linkedStorage(system, targetBinding: true)
                 // Owned handlers run inside the lexical accessor. Only wire deliveries
                 // call a handler from the generated extension in a different file.
@@ -267,6 +278,10 @@ extension ModelExpansion {
                     }
                 }
                 access += try SwiftBackend.ownedAccessors(system, sites: outputSites(system, in: context))
+                // A claim can be private to this file; the binding in the plugin's file reads it here.
+                for (name, type) in SwiftBackend.forwardedReads(system) {
+                    access.append("var \(raw: SwiftBackend.forwardedRead(name)): \(raw: type) { self.`\(raw: name)` }")
+                }
                 access.append("var _swiftTLAIsIdle = false")
                 if system.members.contains(where: \.isLinked) {
                     access.append("var _swiftTLAPendingDeliveries: [Delivery] = []")
@@ -275,7 +290,9 @@ extension ModelExpansion {
             }
             if let output = header.output {
                 let requests = output.name + "Requests"
-                access.append("var _swiftTLAOutputs = \(raw: requests)._ModelBinding()")
+                // It witnesses the public `_SaysOutputs`, so it has the model's access.
+                let visibility = model.modifiers.contains { ["public", "open"].contains($0.name.text) } ? "public " : ""
+                access.append("\(raw: visibility)var _swiftTLAOutputs = \(raw: requests)._ModelBinding()")
                 access.append("var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?")
                 access.append("""
                     private var outputs: \(raw: requests)._ModelBinding {
@@ -599,7 +616,8 @@ extension ModelExpansion {
                     try (targetBinding ? [] : linkedStorage(system) + services(of: host, system: system)) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                             effects: checked?.effects, receipt: receipt, own: model, sites: sites)
-                        + serviceInterfaces(system, for: checked?.witnessServices ?? [])
+                        // A process body names these in the author's file; the lexical expansion declares them.
+                        + (targetBinding ? [] : serviceInterfaces(system, for: checked?.witnessServices ?? []))
                 }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))
@@ -727,6 +745,15 @@ extension ModelExpansion {
             endLine: endLine, endColumn: endColumn, fileID: fileID)
     }
 
+    /// The gate's reading of a declaration alone, as the attached macro reads it.
+    private static func attachedCheck(of model: StructDeclSyntax) throws -> Gate.DeclarationResult {
+        let nested = sequence(first: Syntax(model), next: \.parent).dropFirst().contains { node in
+            node.as(StructDeclSyntax.self).map { Gate.modelAttribute(in: $0) != nil } ?? false
+        }
+        return Gate.check(declaration: try AuthoredSwiftSource.complete(model), nestedInModel: nested,
+            shared: ModelSourceCompiler.standardImports)
+    }
+
     private static func compiledMembers(
         declaration: some DeclGroupSyntax, links: LinkedDeclarations, separateSurface: (([DeclSyntax]) -> Void)?,
         system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
@@ -742,12 +769,18 @@ extension ModelExpansion {
             var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart,
                 in: declaration, owner: surfaceOwner, context: context)
             if targetBinding {
+                // The model's own file declares the continuation turns when the gate's reading of it alone has their plan.
+                let lexical = try declaration.as(StructDeclSyntax.self).map { model in
+                    try StructModelSyntax.continuationMethods(in: model, checked: attachedCheck(of: model)) != nil
+                } ?? false
                 surface.removeAll { item in
                     if let variable = item.as(VariableDeclSyntax.self) {
                         return variable.bindings.first?.accessorBlock == nil
                             || variable.bindings.first?.pattern.trimmedDescription == "outputs"
                     }
-                    return item.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil
+                    guard let function = item.as(FunctionDeclSyntax.self) else { return false }
+                    return function.signature.effectSpecifiers?.asyncSpecifier != nil
+                        || lexical && surfaceOwner?.implicitSteps[function.name.text] != nil
                 }
                 guard let checked, let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
                 let positions = Gate.NativeStorage(model, checked: checked).positions

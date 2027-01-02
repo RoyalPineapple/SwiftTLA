@@ -6,14 +6,23 @@ import TLAPlusParser
 
 extension Gate {
     package struct HeaderError: Error, DiagnosticMessage {
+        package let rule: GateRule
         package let message: String
         package let source: Syntax
-        package var diagnosticID: MessageID { .init(domain: "SwiftTLA", id: "model-header") }
+        let reason: Refusal.Reason
+        package var diagnosticID: MessageID { .init(domain: "SwiftTLA", id: rule.rawValue) }
         package var severity: DiagnosticSeverity { .error }
 
-        init(message: String, source: some SyntaxProtocol) {
-            self.message = message
+        init(_ reason: Refusal.Reason, source: some SyntaxProtocol) {
+            self.reason = reason
+            rule = reason.rule
+            message = reason.message
             self.source = Syntax(source)
+        }
+
+        /// A refusal whose rule has no case of its own yet.
+        init(message: String, source: some SyntaxProtocol) {
+            self.init(.unsorted(message), source: source)
         }
     }
 
@@ -185,7 +194,7 @@ extension Gate {
                 guard let attribute = entry.as(AttributeSyntax.self), attributeName(attribute) == nil,
                       let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.identifier?.name,
                       CheckingRole(rawValue: name) != nil else { continue }
-                throw HeaderError(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
+                throw HeaderError(.foreignModelWord(name), source: attribute)
             }
             if !member.decl.is(FunctionDeclSyntax.self) { nonMethods.append(attributes) }
         }
@@ -193,8 +202,7 @@ extension Gate {
             for entry in attributes {
                 guard let attribute = entry.as(AttributeSyntax.self), let name = attributeName(attribute),
                       [Vocabulary.action, Vocabulary.process, Vocabulary.step].contains(name) else { continue }
-                let kind = name == Vocabulary.process ? "async" : "instance"
-                throw HeaderError(message: "Put @\(name) on an \(kind) method of a @TLAModel struct.", source: attribute)
+                throw HeaderError(.markerPlacement(mark: name, async: name == Vocabulary.process), source: attribute)
             }
         }
         let marks = model.attributes.compactMap { $0.as(AttributeSyntax.self) }.filter { attributeName($0) == Vocabulary.rename }
@@ -228,12 +236,12 @@ extension Gate {
             if argument?.label?.text == "label" {
                 guard acceptsLabel else { throw HeaderError(message: "A display label belongs on a property.", source: mark) }
                 guard label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
-                    throw HeaderError(message: "A property label requires one nonempty string literal without interpolation.", source: mark)
+                    throw HeaderError(.displayLabelShape, source: mark)
                 }
                 label = text
             } else {
                 guard formal == nil, argument?.label == nil, mark.argumentList?.count == 1, let text, !text.isEmpty else {
-                    throw HeaderError(message: "Give one formal name with one @TLAName(\"Name\").", source: mark)
+                    throw HeaderError(.formalNameShape, source: mark)
                 }
                 formal = text
             }

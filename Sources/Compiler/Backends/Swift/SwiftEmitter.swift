@@ -29,12 +29,15 @@ struct SwiftEmitter {
     let enabledActionIDs: Set<ActionID>
     let propertyCases: [PropertyID: String]
     private let variableNames: [VariableID: String]
+    /// The fields the machine keeps for each process, paired with the gate's process plan.
+    let processFields: [VariableID: ProcessField]
+    /// The process whose field's start is being written: a location in it is a case of that process's `Position`.
+    var startingProcess: Int?
     private var expressionValues: [IRExpr: String] = [:]
     private var stateProjectionScopes: [StateProjectionScope] = []
     private var successorBindings: [BinderID: (value: IRExpr, substitutions: [BinderID: String])] = [:]
     var nativeBinderTypes: [BinderID: CompiledValueType] = [:]
     var expressionFragments: NativeExpressionFragments?
-    private var outlineParameters: [CompiledOperation: String]?
     private var expressionOrdinals: [IRExpr: Int] = [:]
     private struct ComparedTypes: Hashable {
         let left: CompiledValueType
@@ -53,7 +56,6 @@ struct SwiftEmitter {
         var inputs: [ResolvedFunctionID: OperatorInputs] = [:]
         var projections: [CompiledValueType: String] = [:]
         var formalVisits: [CompiledValueType: String] = [:]
-        var outlines: [Int: String] = [:]
         var usesDepth = false
         var comparators: [ComparedTypes: String] = [:]
     }
@@ -106,8 +108,14 @@ struct SwiftEmitter {
             project = prior
         } else {
             let body = try formalValueExpression("value", type: type)
-            project = try sharedFunctionName("_nativeFormalValue", signature:
-                "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }", writer: true)
+            // A process family's positions are its own `Position`: one projection reads any of them.
+            let signature = if case .dictionary(let key, .controlLocation) = type {
+                "<_Position: Swift.RawRepresentable & Swift.Sendable>(_ value: [\(try swiftType(key)): _Position]) throws -> SwiftTLA.TLAValue "
+                    + "where _Position.RawValue == \(nativeStringType) { return \(body) }"
+            } else {
+                "(_ value: \(try swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }"
+            }
+            project = sharedFunctionName("_nativeFormalValue", signature: signature, writer: true)
             shared.projections[type] = project
         }
         return "try \(writerHome).\(project)(\(value))"
@@ -125,11 +133,33 @@ struct SwiftEmitter {
     func sharedFormalVisit(_ type: CompiledValueType, body: () throws -> String) throws -> String {
         if let prior = shared.formalVisits[type] { return "\(writerHome).\(prior)" }
         let content = try body()
+        let name = "_nativeFormalVisit\(shared.declarationCount)"
+        shared.formalVisits[type] = name
+        // Each process has its own `Position`: one visit writes the label of any of them.
+        guard type != .controlLocation else {
+            appendWriter("""
+            private static func \(name)<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+                _ value: _Position, _ out: inout __SwiftTLAProjectionSink) throws
+                where _Position.RawValue == \(nativeStringType) {
+            \(content)
+            }
+            """)
+            return "\(writerHome).\(name)"
+        }
+        // A process family stores where each member stands: its own `Position` for each id.
+        if case .dictionary(let key, .controlLocation) = type {
+            appendWriter("""
+            private static func \(name)<_Position: Swift.RawRepresentable & Swift.Sendable, __SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
+                _ value: [\(try swiftType(key)): _Position], _ out: inout __SwiftTLAProjectionSink) throws
+                where _Position.RawValue == \(nativeStringType) {
+            \(content)
+            }
+            """)
+            return "\(writerHome).\(name)"
+        }
         let input = try swiftType(type)
         var sink = "__SwiftTLAProjectionSink"
         while input.contains(sink) { sink += "_" }
-        let name = "_nativeFormalVisit\(shared.declarationCount)"
-        shared.formalVisits[type] = name
         appendWriter("""
         private static func \(name)<\(sink): SwiftTLA._NativeProjectionSink>(_ value: \(input), _ out: inout \(sink)) throws {
         \(content)
@@ -192,7 +222,10 @@ struct SwiftEmitter {
         enabledActionIDs = model.nativeEnabledActionIDs
         let types = sharedTypes ?? NativeTypeDeclarations(model: model)
         typeDeclarations = types
-        variableNames = nativeVariableSlots(program.layout)
+        let processes = model.surface.authoredStruct?.processes ?? []
+        processFields = Self.processFields(program: program, processes: processes)
+        variableNames = nativeVariableSlots(program.layout).merging(
+            processFields.mapValues { Self.processFieldName($0, processes: processes) }) { $1 }
         // A stored zero-based sequence is checked for offsets 0..<count when written.
         zeroBasedStateFields = Set(model.api.variables.compactMap { field -> VariableID? in
             guard model.authoredHeader?.state != nil, let type = program.variableTypes[field.id],
@@ -254,7 +287,11 @@ struct SwiftEmitter {
         case .bool: return nativeBoolType
         case .string: return nativeStringValueType
         case .modelValue: return "_ModelValue"
-        case .controlLocation: return "_ControlLocation"
+        // The processes' locations are the author's `Position` cases: one enum when the model has one process.
+        case .controlLocation:
+            if let startingProcess { return positionType(of: startingProcess) }
+            guard authoredProcesses.count == 1 else { throw unsupported("a location shared by several processes' positions") }
+            return positionType(of: 0)
         // A nested type of a generic model sees the model's type parameter by name.
         case .parameter(let name): return CompiledValueType.memberIDModel(parameter: name).map { "SwiftTLA.MemberID<\($0)>" } ?? name
         case .named(let name):
@@ -655,7 +692,7 @@ struct SwiftEmitter {
                 throw unsupported("unresolved model value")
             }
             return "_ModelValue.\(caseName)"
-        case (.controlLocation(let id), .controlLocation): return "_ControlLocation.location\(id.ordinal)"
+        case (.controlLocation(let id), .controlLocation): return try positionLiteral(id)
         default: return try aggregateLiteral(value, as: type)
         }
     }
@@ -1236,12 +1273,6 @@ struct SwiftEmitter {
         activeFunctions: Set<ResolvedFunctionID> = []
     ) throws -> String {
         if let value = expressionValues[id] { return value }
-        if let outlineParameters {
-            if let name = outlineParameters[id.operation] { return name }
-        } else if expressionValues.isEmpty, substitutions.isEmpty,
-                  let index = program.expressionOutlining.uses[id] {
-            return try outlinedExpression(index, state: state)
-        }
         if case .choose = id.operation, isClosedChoice(id) {
             if let ordinal = closedChoices[id] { return "(try Self._closedChoice\(ordinal).get())" }
             let ordinal = closedChoices.count
@@ -1333,7 +1364,7 @@ struct SwiftEmitter {
             return try arithmeticExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .value(let value): return try literal(value, as: id.resultType)
         case .stateVariable(let variable): return try stateValue(variable, prefix: state)
-        case .controlLocation(let location): return "_ControlLocation.location\(location.ordinal)"
+        case .controlLocation(let location): return try positionLiteral(location)
         case .and, .or, .not:
             return try booleanExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .ifThenElse:
@@ -1402,38 +1433,6 @@ struct SwiftEmitter {
                 activeFunctions: activeFunctions)
         default: throw unsupported("contextExpression operation")
         }
-    }
-
-    /// Keep checked arithmetic in evaluation order without nesting Swift calls
-    /// according to the depth of the formal expression tree.
-    private mutating func outlinedExpression(_ index: Int, state: String) throws -> String {
-        let definition = program.expressionOutlining.definitions[index]
-        let name: String
-        if let existing = shared.outlines[index] {
-            name = existing
-        } else {
-            var helper = self
-            helper.expressionFragments = nil
-            helper.outlineParameters = Dictionary(uniqueKeysWithValues: definition.inputs.enumerated().map {
-                ($0.element.operation, "input\($0.offset)")
-            })
-            let parameters = try definition.inputs.enumerated().map {
-                "_ input\($0.offset): \(try swiftType($0.element.resultType))"
-            }
-            var statements: [String] = []
-            for (index, binding) in definition.bindings.enumerated() {
-                let name = "value\(index)"
-                let value = try helper.expression(binding.value)
-                statements.append("let \(name) = \(value)")
-                for use in binding.uses { helper.expressionValues[use] = name }
-            }
-            statements.append("return \(try helper.expression(definition.body))")
-            name = try sharedFunction("_nativeExpression", signature:
-                "(\(parameters.joined(separator: ", "))) throws -> \(swiftType(definition.body.resultType)) {\n\(statements.joined(separator: "\n"))\n}")
-            shared.outlines[index] = name
-        }
-        let arguments = try definition.inputs.map { try expression($0, state: state) }
-        return "(try \(name)(\(arguments.joined(separator: ", "))))"
     }
 
     private mutating func arithmeticExpression(
@@ -1542,8 +1541,7 @@ struct SwiftEmitter {
     private func canonicalSwiftStringOperand(
         _ operand: IRExpr, state: String, substitutions: [BinderID: String]
     ) -> String? {
-        guard operand.resultType == .string, expressionValues[operand] == nil,
-              outlineParameters == nil, program.expressionOutlining.uses[operand] == nil else { return nil }
+        guard operand.resultType == .string, expressionValues[operand] == nil else { return nil }
         switch operand.operation {
         case .stateVariable(let id):
             guard !state.isEmpty, storesAuthoredString(id), let member = stateMemberNames[id] else { return nil }

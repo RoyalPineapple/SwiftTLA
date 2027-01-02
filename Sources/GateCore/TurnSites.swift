@@ -29,6 +29,15 @@ struct TurnSites {
         return sites.refused
     }
 
+    /// The choice arms `step` reaches, in reading order, by the rule a process turn's arms follow. Each span is in the
+    /// coordinates of `step`'s own tree.
+    static func arms(in step: FunctionDeclSyntax, of model: StructDeclSyntax) -> [SourceSpan] {
+        guard let body = step.body else { return [] }
+        var sites = TurnSites(helpers: helpers(of: model), methods: methods(of: model), expressions: ExprReader(file: ""))
+        sites.read(body.statements)
+        return sites.arms
+    }
+
     /// Every instance method of the model, by name.
     static func methods(of declaration: StructDeclSyntax) -> [String: FunctionDeclSyntax] {
         let methods = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
@@ -216,6 +225,12 @@ struct TurnSites {
 }
 
 extension Gate {
+    /// The choice arms an `@Action` method reaches, in reading order, found as a process turn's are. Each span is in the
+    /// coordinates of `step`'s own tree.
+    package static func choiceArms(in step: FunctionDeclSyntax, of model: StructDeclSyntax) -> [SourceSpan] {
+        TurnSites.arms(in: step, of: model)
+    }
+
     /// How a call asserts. The turn's sites and the statement reader both ask this, so they find the same assertions.
     enum Assertion {
         /// `assert(test)`: the model's own `assert`, which the check sees and a running app keeps on.

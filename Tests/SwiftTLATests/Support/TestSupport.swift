@@ -11,18 +11,6 @@ func generatedMemberSource(for compilation: MacroCompilation) throws -> String {
     }
 }
 
-extension DeclTable {
-    func testVariableID(named name: String) -> VariableID? {
-        variables.first { $0.declaration.name == name }?.id
-    }
-}
-
-extension CompiledActionCatalog {
-    func testActionID(named name: String) -> ActionID? {
-        first { $0.declaration.name == name }?.id
-    }
-}
-
 private let externalPackageBuildLock = NSLock()
 
 func packageRoot() -> URL {
@@ -68,13 +56,43 @@ private let strictExternalConsumers: Set<String> = ["GeneratedTypedSurface", "In
 /// The clean build of that package from outside, through SwiftPM, runs once in CI's portable job.
 private func compileExternalConsumer(_ product: String, run: Bool, arguments: [String] = []) throws -> (status: Int32, output: String) {
     let directory = externalConsumerPackage.appendingPathComponent("Sources/\(product)")
-    let inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    var inputs = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
-    return try compileAgainstTestProducts(
+    // A target the package builds with the gate plugin goes through the gate, as it does in a client's package; the
+    // others are built without it, as the package builds them.
+    var gate: (bindings: URL?, refusals: String) = (nil, "")
+    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("external-consumer-gate-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: scratch) }
+    if try externalConsumerGatedTargets().contains(product) {
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+        gate = try generatedBindings(for: inputs, module: product, in: scratch)
+        if let bindings = gate.bindings { inputs.append(bindings) }
+    }
+    let compiled = try compileAgainstTestProducts(
         // Each product is top-level code, as SwiftPM compiles an executable target without `@main`.
         inputs: inputs, moduleName: product, parseAsLibrary: false,
         strict: strictExternalConsumers.contains(product),
         packageInternal: false, run: run, arguments: arguments)
+    return withRefusals(gate.refusals, compiled)
+}
+
+/// A failed build shows the gate plugin's refusals first, as a package's build does, ahead of the compiler's
+/// follow-on errors. A build that compiles keeps its own output: some clients here compile macro-expanded source,
+/// which no package hands the gate, and the gate's view of it is not what the test asks.
+private func withRefusals(_ refusals: String, _ compiled: (status: Int32, output: String)) -> (status: Int32, output: String) {
+    compiled.status == 0 ? compiled : (compiled.status, refusals + compiled.output)
+}
+
+/// The targets of the external consumer package that name the SwiftTLAGate plugin in its manifest.
+private func externalConsumerGatedTargets() throws -> Set<String> {
+    let manifest = try String(contentsOf: externalConsumerPackage.appendingPathComponent("Package.swift"), encoding: .utf8)
+    // Each target declaration runs from its `name:` to the next target's.
+    let declarations = manifest.components(separatedBy: "Target(").dropFirst()
+    return Set(declarations.compactMap { declaration -> String? in
+        guard declaration.contains("SwiftTLAGate"), let start = declaration.range(of: "name: \""),
+              let end = declaration[start.upperBound...].firstIndex(of: "\"") else { return nil }
+        return String(declaration[start.upperBound..<end])
+    })
 }
 
 func buildExternalConsumer(_ product: String) throws -> (status: Int32, output: String) {
@@ -161,22 +179,31 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
         try file.source.write(to: input, atomically: true, encoding: .utf8)
         return input
     }
-    if benchmark?.linksSwiftTLA != false, let bindings = try generatedBindings(for: inputs, module: "GeneratedConsumer", in: directory) {
-        inputs.append(bindings)
+    var refusals = ""
+    // Only a target with a model runs the gate plugin; plain Swift beside the tests builds as Swift alone.
+    if benchmark?.linksSwiftTLA != false, files.contains(where: { $0.source.contains("@TLAModel") }) {
+        let gate = try generatedBindings(for: inputs, module: "GeneratedConsumer", in: directory)
+        if let bindings = gate.bindings { inputs.append(bindings) }
+        refusals = gate.refusals
     }
-    return try compileAgainstTestProducts(
+    let compiled = try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
         packageInternal: packageInternal, run: run,
         benchmark: benchmark, recordBuild: recordBuild)
+    return withRefusals(refusals, compiled)
 }
 
 /// The bindings the gate plugin compiles into a target, written by `swifttla-export` as the plugin runs it: a client
-/// built here goes through the gate as a package's target does. Nil when the gate refuses the sources, so the compile
-/// shows the macro's own diagnostics.
-private func generatedBindings(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
+/// built here goes through the gate as a package's target does. When the gate refuses the sources there are no
+/// bindings, and `refusals` is what the gate said, which a package's build shows; the compile then shows the macro's
+/// own diagnostics after it.
+private func generatedBindings(
+    for inputs: [URL], module: String, in directory: URL
+) throws -> (bindings: URL?, refusals: String) {
     let bindings = directory.appendingPathComponent("SwiftTLABindings.swift")
     let run = try runGate(on: inputs, module: module, bindings: bindings, in: directory)
-    return run.status == 0 && FileManager.default.fileExists(atPath: bindings.path) ? bindings : nil
+    guard run.status == 0, FileManager.default.fileExists(atPath: bindings.path) else { return (nil, run.output) }
+    return (bindings, "")
 }
 
 /// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the target's operation bindings.
@@ -191,10 +218,10 @@ private func runGate(
                                            "--module", module] + arguments + inputs.map(\.path))
 }
 
-/// What the gate says of a client's files, as a package with the gate plugin would show it when it builds: the
-/// refusals, each at its authored line, with `status` 0 only when the gate accepts every model. `arguments` go to
-/// `swifttla-export` before the files, such as `--set name=value`.
-func runGateOnly(files: [(name: String, source: String)], arguments: [String] = []) throws -> (status: Int32, output: String) {
+/// What the gate says of a client's target made of `files`, and the Swift it writes for it, as the gate plugin runs it.
+func gateBindings(
+    files: [(name: String, source: String)], module: String = "GeneratedConsumer", arguments: [String] = []
+) throws -> (status: Int32, output: String, bindings: String) {
     let fm = FileManager.default
     let directory = fm.temporaryDirectory.appendingPathComponent("generated-consumer-gate-\(UUID().uuidString)")
     try fm.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -204,8 +231,17 @@ func runGateOnly(files: [(name: String, source: String)], arguments: [String] = 
         try file.source.write(to: input, atomically: true, encoding: .utf8)
         return input
     }
-    return try runGate(on: inputs, module: "GeneratedConsumer",
-                       bindings: directory.appendingPathComponent("SwiftTLABindings.swift"), in: directory, arguments: arguments)
+    let bindings = directory.appendingPathComponent("SwiftTLABindings.swift")
+    let run = try runGate(on: inputs, module: module, bindings: bindings, in: directory, arguments: arguments)
+    return (run.status, run.output, (try? String(contentsOf: bindings, encoding: .utf8)) ?? "")
+}
+
+/// What the gate says of a client's files, as a package with the gate plugin would show it when it builds: the
+/// refusals, each at its authored line, with `status` 0 only when the gate accepts every model. `arguments` go to
+/// `swifttla-export` before the files, such as `--set name=value`.
+func runGateOnly(files: [(name: String, source: String)], arguments: [String] = []) throws -> (status: Int32, output: String) {
+    let run = try gateBindings(files: files, arguments: arguments)
+    return (run.status, run.output)
 }
 
 private func compileAgainstTestProducts(
@@ -436,14 +472,18 @@ func compiledFixture<Model>(_ model: Model.Type, in path: String) throws -> Comp
     return try CompiledModel(contentsOf: source, declarationNamed: String(describing: model))
 }
 
-/// The compilation a fixture model's generated machine was built from: the syntax parser's
-/// reading of the model, not the runtime value of `Model.spec`.
-func syntaxSpecification<Model>(_ model: Model.Type, in path: String) throws -> LoweredModule {
-    try compiledFixture(model, in: path).specification
+/// The compilation identity the generated machine of `model` reports in its `_compilationIdentity` member.
+func generatedIdentity(of model: CompiledModel) throws -> CompilationIdentity {
+    try generatedIdentity(in: model.nativeMembers().map(\.description).joined(separator: "\n"))
 }
 
-/// The specification the syntax parser read from a fixture model: the value the generated
-/// machine was compiled from, not the runtime value of `Model.spec`.
-func syntaxSource<Model>(_ model: Model.Type, in path: String) throws -> TLASpec {
-    try compiledFixture(model, in: path).parsedSpecification
+/// The compilation identity in generated member source: the string literal of its `_compilationIdentity` member.
+func generatedIdentity(in swift: String) throws -> CompilationIdentity {
+    struct MissingIdentity: Error {}
+    guard let member = swift.range(of: "_compilationIdentity:") else { throw MissingIdentity() }
+    let rest = swift[member.upperBound...]
+    guard let open = rest.firstIndex(of: "\"") else { throw MissingIdentity() }
+    let value = rest[rest.index(after: open)...]
+    guard let close = value.firstIndex(of: "\"") else { throw MissingIdentity() }
+    return CompilationIdentity(value: String(value[..<close]))
 }

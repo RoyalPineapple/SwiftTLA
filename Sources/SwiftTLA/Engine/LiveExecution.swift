@@ -707,37 +707,49 @@ package struct LiveExecution {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.committed
-            }, LiveExecution._nativeFormalVisit0)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.everStopped
-            }, LiveExecution._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.failure
-            }, LiveExecution._nativeFormalVisit7)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.inputCommitted
-            }, LiveExecution._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, LiveExecution._nativeFormalVisit11)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(LiveExecution.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.prepared
-            }, LiveExecution._nativeFormalVisit1)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
@@ -859,13 +871,13 @@ package struct LiveExecution {
         case .commitInput:
             return FormalActionCall(name: "commitInput", arguments: [])
         case .prepare(count: let _count_4, previous: let _previous_6):
-            return FormalActionCall(name: "prepare", arguments: [SwiftTLA._nativeFormalInt(_count_4), try LiveExecution._nativeFormalValue12(_previous_6)])
+            return FormalActionCall(name: "prepare", arguments: [SwiftTLA._nativeFormalInt(_count_4), try LiveExecution._nativeFormalValue0(_previous_6)])
         case .commit(position: let _position_8):
             return FormalActionCall(name: "commit", arguments: [SwiftTLA._nativeFormalInt(_position_8)])
         case .finish:
             return FormalActionCall(name: "finish", arguments: [])
         case .fail(cause: let _cause_10):
-            return FormalActionCall(name: "fail", arguments: [try LiveExecution._nativeFormalValue13(_cause_10)])
+            return FormalActionCall(name: "fail", arguments: [try LiveExecution._nativeFormalValue1(_cause_10)])
         }
     }
 
@@ -953,16 +965,6 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-        case location5 = 5
-    }
-
-    @_documentation(visibility: internal)
     public mutating func _swiftTLAStartCopy() {
     }
 
@@ -976,63 +978,13 @@ package struct LiveExecution {
         }
     }
 
-    private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit1<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral2: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("actor"))
-
-    private static let _nativeFormalLiteral3: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("drain"))
-
-    private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("invalidReply"))
-
-    private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("none"))
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("session"))
-
-    private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Failure, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`actor`:
-            try out.literal(LiveExecution._nativeFormalLiteral2)
-        case .`drain`:
-            try out.literal(LiveExecution._nativeFormalLiteral3)
-        case .`invalidReply`:
-            try out.literal(LiveExecution._nativeFormalLiteral4)
-        case .`none`:
-            try out.literal(LiveExecution._nativeFormalLiteral5)
-        case .`session`:
-            try out.literal(LiveExecution._nativeFormalLiteral6)
-        }
-    }
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
-
-    private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stopped"))
-
-    private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`idle`:
-            try out.literal(LiveExecution._nativeFormalLiteral8)
-        case .`running`:
-            try out.literal(LiveExecution._nativeFormalLiteral9)
-        case .`stopped`:
-            try out.literal(LiveExecution._nativeFormalLiteral10)
-        }
-    }
-
-    private static func _nativeFormalValue12(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
         return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             })
     }
 
-    private static func _nativeFormalValue13(_ value: Failure) throws -> SwiftTLA.TLAValue {
+    private static func _nativeFormalValue1(_ value: Failure) throws -> SwiftTLA.TLAValue {
         return try { () throws -> SwiftTLA.TLAValue in
             switch value {
             case .`actor`:
@@ -1331,7 +1283,7 @@ package struct LiveExecution {
 
 
         public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
-            [(name: "committed", value: SwiftTLA._reportValue(_model.committed)), (name: "everStopped", value: SwiftTLA._reportValue(_model.everStopped)), (name: "failure", value: SwiftTLA._reportValue(_model.failure)), (name: "inputCommitted", value: SwiftTLA._reportValue(_model.inputCommitted)), (name: "phase", value: SwiftTLA._reportValue(_model.phase)), (name: "prepared", value: SwiftTLA._reportValue(_model.prepared))]
+            [(name: "committed", value: SwiftTLA._reportValue(_model.`committed`)), (name: "everStopped", value: SwiftTLA._reportValue(_model.`everStopped`)), (name: "failure", value: SwiftTLA._reportValue(_model.`failure`)), (name: "inputCommitted", value: SwiftTLA._reportValue(_model.`inputCommitted`)), (name: "phase", value: SwiftTLA._reportValue(_model.`phase`)), (name: "prepared", value: SwiftTLA._reportValue(_model.`prepared`))]
         }
         public static func _ownerProjection(_ _model: Model, exported: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
@@ -1350,16 +1302,16 @@ package struct LiveExecution {
         case `_inside_self`(LiveExecution.Action)
         case `_inside_scheduler`(SwiftTLA._CheckedSubject<Scheduler>.Action)
         case _input(Model.StepInput)
-        public static func begin(inDomain _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Self {
+        public static func begin(inDomain _a0: Bool) -> Self {
             ._input(.begin(inDomain: _a0))
         }
         public static var commitInput: Self {
             ._input(.commitInput)
         }
-        public static func prepare(count _a0: SwiftTLA.TLAValue.IntegerLiteralType, previous _a1: [SwiftTLA.TLAValue.IntegerLiteralType]) -> Self {
+        public static func prepare(count _a0: Int, previous _a1: [Int]) -> Self {
             ._input(.prepare(count: _a0, previous: _a1))
         }
-        public static func commit(position _a0: SwiftTLA.TLAValue.IntegerLiteralType) -> Self {
+        public static func commit(position _a0: Int) -> Self {
             ._input(.commit(position: _a0))
         }
         public static var finish: Self {
@@ -1838,7 +1790,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("bfa4400b1b86058d383dab87f20d61a91ae1f4903f0197727a6b804db8f875af", _build, [Scheduler.self])
+        return ("8f38ae766e5bed9df805f0728127be6bc090f2630fcdda8fc33908cdfd90007b", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

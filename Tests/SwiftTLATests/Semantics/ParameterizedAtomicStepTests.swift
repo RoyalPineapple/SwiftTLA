@@ -1,3 +1,4 @@
+import SwiftTLACheckedModel
 import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
@@ -6,11 +7,11 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct ParameterizedAtomicStepTests {
-    @Test("literal action domains retain empty-set types and discard duplicate set members", arguments: [
-        ("Set<Int>([])", 0), ("Set<Int>([1])", 1), ("Set<Int>([1, 1])", 1)
+    @Test("literal action domains keep their element type, including the empty set", arguments: [
+        "Set<Int>([])", "Set<Int>([1])", "Set<Int>([1, 1])"
     ])
-    func preservesLiteralSetSemantics(_ domain: String, _ count: Int) throws {
-        let program = try CompiledModel(source: """
+    func preservesLiteralSetSemantics(_ domain: String) throws {
+        let checked = try checkedModel(source: """
             @TLAModel
             struct LiteralDomain {
                 private(set) var value: Int = 0
@@ -19,11 +20,15 @@ struct ParameterizedAtomicStepTests {
                     value = member
                 }
             }
-            """, declarationNamed: "LiteralDomain").program
-        let action = try #require(program.behavior.actions.first)
-        let binding = try #require(action.bindings.first)
-        #expect(program.bindingTypes[binding.binder] == .int)
-        #expect(binding.literalMembers?.count == count)
+            """, declaration: "LiteralDomain")
+        let action = try #require(checked.actions.first)
+        let parameter = try #require(action.parameters.first)
+        #expect(parameter.type == .int)
+        guard case .members(let members) = parameter.domain else {
+            Issue.record("select's domain is \(parameter.domain)")
+            return
+        }
+        #expect(members.type == .set(.int))
     }
 
     @Test("independent action arguments preserve typed dispatch and ordered assignments")
@@ -86,20 +91,6 @@ struct ParameterizedAtomicStepTests {
     @Test("unequal action domains preserve positional bindings and an empty domain contributes no actions")
     func exploresThreeArgumentCartesianActions() throws {
         typealias Model = ThreeArgumentActionModel
-        let steps = try syntaxSource(Model.self, in: "ThreeArgumentActionFixtures.swift").sourceAtomicSteps
-        let transfer = try #require(steps.first { $0.model.label.name == "transfer" })
-        #expect(transfer.bindings.map(\.name) == ["source", "destination", "amount"])
-        #expect(try transfer.bindings.map { try evaluateClosed($0.domain) } == [
-            .set([.int(2)]), .set([.int(10), .int(20)]), .set([.int(100), .int(200), .int(300)])
-        ])
-        let write = AlgorithmStatementModel.set(target: .root("value"),
-            value: .add(.subtract(.variable("amount"), .variable("destination")), .variable("source")))
-        #expect(transfer.model.statements.last == write)
-        let blocked = try #require(steps.first { $0.model.label.name == "blocked" })
-        #expect(blocked.bindings.map(\.name) == ["source", "admitted"])
-        #expect(blocked.bindings.map(\.generatedSwiftType) == ["Int", "Bool"])
-        #expect(try blocked.bindings.map { try evaluateClosed($0.domain) } == [.set([.int(2)]), .set([])])
-
         let native = try ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: 7)
         let zero = CanonicalState(bindings: ["value": .integer(0)])
         let combinations = [10, 20].flatMap { destination in

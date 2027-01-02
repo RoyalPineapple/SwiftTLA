@@ -4,6 +4,7 @@ import SwiftSyntaxMacroExpansion
 import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
+import SwiftTLACompiler
 
 private func field(_ name: String, in block: MemberBlockSyntax) throws -> PatternBindingSyntax {
     let matches = block.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.flatMap(\.bindings)
@@ -158,27 +159,33 @@ struct LinkedStorageExpansionTests {
         // A client with a required link is checked inside its holder. It is registered as a
         // member, but has no standalone engine root. Its own door comes from the attached expansion.
         let checked = Gate.check(sources: [
-            ("Inventory.swift", inventory), ("Client.swift", source),
-            ("Store.swift", """
+            // A file is named by its module, as the macro's file ID names it, so both give the client one identity.
+            ("Fixtures/Inventory.swift", inventory), ("Fixtures/Client.swift", source),
+            ("Fixtures/Store.swift", """
             @TLAModel struct Store {
                 @Linked var stock = Inventory()
                 @Owned private(set) var client = Client(inventory: \\Self.$stock)
                 @Action mutating func refresh() throws { try client.refresh() }
             }
             """),
-        ])
+        ], attachedImports: ModelSourceCompiler.standardImports)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         #expect(checked.models.contains { $0.name.swift == "Store" })
         let record = try #require(checked.memberRecords.first { $0.name == "Client" })
         let demand = record.demandName(module: "Fixtures", operation: "refresh", link: "inventory")
         #expect(checked.demandDeclarations(module: "Fixtures").contains("var \(demand): Swift.Int { 1 }"))
-        let file = Parser.parse(source: source)
+        // The client names `Inventory`, which only the whole target declares, so its machine comes from the
+        // target read, as the build plugin writes it.
+        let imported = try #require(checked.importedModels.first { $0.record.name == "Client" })
+        let file = try #require(imported.declaration.root.as(SourceFileSyntax.self))
         let context = BasicMacroExpansionContext(sourceFiles: [
             file: .init(moduleName: "Fixtures", fullFilePath: "Client.swift")
         ])
-        let expanded = try MacroExpansionHost.expandEngineSource(file, in: context)
+        let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: imported.owner)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        #expect(expanded.contains(demand))
+        // With the target's effects in hand, the client's input carries the same room as the target's demand
+        // declaration, one slot on `inventory`, written as a number instead of the demand's name.
+        #expect(expanded.contains("return SwiftTLA.LinkSlots([0, 1])"), "\(expanded)")
         let generated = Parser.parse(source: expanded)
         try #require(!generated.hasError)
         let client = try #require(generated.statements.first?.item.as(StructDeclSyntax.self))
@@ -306,7 +313,7 @@ extension LinkedStorageExpansionTests {
                     paired += 1
                 }
             }
-            """)
+            """, with: ["@TLAModel struct Lamp { private(set) var on = false; @Action mutating func flip() { on = !on } }"])
         try expectMember("lamps", type: "[MemberID<Lamp>:Lamp]", in: owner)
     }
 

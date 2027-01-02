@@ -2,6 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
+import struct SwiftTLAExport.FormalNames
 
 extension SwiftBackend {
     /// Walk each value under the checked receiver role. Members supply their
@@ -43,7 +44,8 @@ extension SwiftBackend {
             let read = path.map { "model.\($0)" } ?? "0"
             reads.append((label, "try visitor.field(\(token(label)), { model in \(read) }) { \(write) }"))
         }
-        for item in model.fields {
+        let formalNames = try FormalNames(model)
+        for (index, item) in model.fields.enumerated() {
             let name = item.name.unescapedSwift
             switch item.storage {
             case .state:
@@ -51,7 +53,7 @@ extension SwiftBackend {
                     throw SourceParseDiagnostic(message: "Expose the checked field '\(name)' in the imported holder.",
                         source: declaration.name)
                 }
-                let label = item.name.tla ?? name
+                let label = formalNames.fields[index].text
                 if let visit = property.boundFieldVisit {
                     reads.append((label, "try Self.\(visit)(\(token(label)), into: &visitor)"))
                 } else {
@@ -72,8 +74,7 @@ extension SwiftBackend {
                   process.positions.cases.count == plan.turns.count + 1 else {
                 throw SourceParseDiagnostic(message: "This process needs bound frame storage.", source: declaration.name)
             }
-            let key = model.fields[process.position.index].name
-            let label = key.tla ?? key.unescapedSwift
+            let label = formalNames.fields[process.position.index].text
             let places = process.positions.cases.map { String(reflecting: $0.text) }
             let slot = "_swiftTLAPosition_" + process.name.unescapedSwift
             if plan.canOmitPosition {

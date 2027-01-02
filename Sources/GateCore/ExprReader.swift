@@ -42,6 +42,7 @@ struct ExprReader {
     }
 
     func refuse(_ node: some SyntaxProtocol, _ message: String) -> Refusal { Refusal(message: message, span: span(node)) }
+    func refuse(_ node: some SyntaxProtocol, _ reason: Refusal.Reason) -> Refusal { Refusal(reason, span: span(node)) }
 
     /// The surrounding type gives context to nil, empty collections and enum cases.
     func read(_ node: ExprSyntax, _ scope: inout Scope, expecting: ModelType? = nil) throws(Refusal) -> Expr {
@@ -114,8 +115,8 @@ struct ExprReader {
     }
 
     private func refuseDoorRead(_ name: String, in scope: Scope, at site: some SyntaxProtocol) throws(Refusal) {
-        if scope.isDoor(name) {
-            throw refuse(site, "An @Linked member runs independently. Check its state there, or handle its output here.")
+        if scope.isDoor(name), let member = scope.linkedMember(spelled: name) {
+            throw refuse(site, .linkedRead(member))
         }
     }
 
@@ -151,11 +152,11 @@ struct ExprReader {
                 if Name.unescaped(name) == "isIdle", scope.pendingDeliveryQueues != nil {
                     return try idleOnWires(node, &scope)
                 }
-                if Name.unescaped(name) == "pendingDeliveries" {
+                if ["pendingDeliveries", "isIdle"].contains(Name.unescaped(name)) {
                     throw refuse(node, Self.pendingDeliveryForm)
                 }
                 if name == Self.lastOutputs, let (field, type) = scope.outputs {
-                    guard readsArrival else { throw refuse(node, Self.lastOutputsOnlyInClaims) }
+                    guard readsArrival else { throw refuse(node, .lastOutputsOutsideInvariant) }
                     return .field(field, type, at: at)
                 }
                 if ["position", "positionDomain"].contains(name), let read = Self.processPositions(scope) {
@@ -165,7 +166,9 @@ struct ExprReader {
                 if namesModel(node, scope) {
                     throw refuse(node, "Call the model's own functions through `Self`, as `Self.name(...)`.")
                 }
-                var refusal = refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
+                if let member = scope.linkedMember(spelled: name) { throw refuse(node, .linkedRead(member)) }
+                if name == "self" { throw refuse(node, .selfAsValue) }
+                var refusal = refuse(node, .unknownName(name))
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
                 if reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id {
                     refusal.evidence = .missingName
@@ -298,6 +301,7 @@ struct ExprReader {
 
     private func enumCase(_ declared: ModelType.Enumeration, _ name: String, _ node: some SyntaxProtocol) throws(Refusal) -> Expr {
         guard let index = declared.emptyCaseIndex(named: name) else {
+            if name == "all", declared.recursive { throw refuse(node, .recursiveDomain(declared.name)) }
             throw refuse(node, "`\(declared.name)` has no case `\(name)`.")
         }
         let at = span(node)
@@ -342,10 +346,8 @@ struct ExprReader {
 
     /// What the move into a state said, in order, which only the checker knows: `lastOutputs == [.sent]`.
     static let lastOutputs = "lastOutputs"
-    static let lastOutputsOnlyInClaims = "`lastOutputs` is what the move into this state said, which only the checker "
-        + "knows. Read it only in an @Invariant."
 
-    private static let pendingDeliveryForm = "Read `pendingDeliveries.count` or `pendingDeliveries.isEmpty` in a claim of a model with its own wires."
+    private static let pendingDeliveryForm = Refusal.Reason.wireObservation
 
     private func pendingDeliveryReceiver(_ base: ExprSyntax, scope: Scope) -> Bool {
         if let reference = base.as(DeclReferenceExprSyntax.self), Name.unescaped(reference.baseName.text) == "pendingDeliveries" {
@@ -581,7 +583,7 @@ struct ExprReader {
         if name == "toHolder", let bound = try outputPlan(access, scope: &scope) { return bound }
         if readsNext, access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "next" {
             guard let (field, type) = scope.field(name) else {
-                throw refuse(access, "Read a stored state property through `next`.")
+                throw refuse(access, .nextReadsStoredProperty)
             }
             return .parameter(ParameterID(field.index), type, at: span(access))
         }
@@ -631,6 +633,7 @@ struct ExprReader {
                     return try idleOnWires(access, &scope)
                 }
                 if Name.unescaped(name) == "pendingDeliveries" { throw refuse(access, Self.pendingDeliveryForm) }
+                if let member = scope.linkedMember(spelled: name) { throw refuse(access, .linkedRead(member)) }
                 throw refuse(access, "`\(name)` is not a property of this model.")
             }
             return value
@@ -712,6 +715,7 @@ struct ExprReader {
             let at = span(access)
             return try apply(.halfOpenRange, [.int(0, at: at), try apply(.arrayCount, [value], access, at)], access, at)
         }
+        if name == "first", let kind = value.type.unorderedKind { throw refuse(access.declName, .unorderedFirst(kind: kind)) }
         guard let op = Subset.property(name, on: value.type) else {
             throw refuse(access.declName, "`.\(name)` on \(value.type) is not in the subset.")
         }
@@ -743,6 +747,13 @@ struct ExprReader {
             }
             let empty = try apply(.optionalIsNil, [optional], node, at)
             return token.text == "==" ? empty : try apply(.not, [empty], node, at)
+        }
+        // `list.min() ?? 0` is how Swift unwraps, but the subset has no `??`. Name the form it has.
+        if token.text == "??", let call = node.leftOperand.as(FunctionCallExprSyntax.self), call.arguments.isEmpty,
+           call.trailingClosure == nil, let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           ["min", "max"].contains(member.declName.baseName.text) {
+            let name = member.declName.baseName.text
+            throw refuse(call, "`\(name)()` gives an Optional, which a model value cannot be. Write `\(call.trimmedDescription)!`.")
         }
         guard let candidates = Subset.infix[token.text] else { throw refuse(token, "The operator `\(token.text)` is not in the subset.") }
         // Each side may need the other to say its type (`.red == light`, `x == []`).
@@ -785,7 +796,7 @@ struct ExprReader {
             return try specialize(template, name: name, at: call, scope: &scope)
         }
         guard !functions.isEmpty, call.trailingClosure == nil else {
-            throw refuse(call.calledExpression, "`\(name)` is not a function of this model that returns a value.")
+            throw refuse(call.calledExpression, .unknownFunction(name))
         }
         let labels = call.arguments.map { $0.label?.text }
         let candidates = functions.filter { $0.1.labels == labels }
@@ -1083,13 +1094,14 @@ struct ExprReader {
             }
             if name == "map" || name == "flatMap" || name == "compactMap" {
                 if case .set = receiver.type {
-                    throw refuse(access.declName, "`.\(name)` on a set gives an array in no fixed order; write `Set(values.\(name) { ... })`.")
+                    throw refuse(access.declName, .setCompactMap(name))
                 }
                 if name == "compactMap" {
                     return try compactMap(call, over: receiver, closure, &scope, element: expecting?.element)
                 }
                 return try mapped(over: receiver, closure, scope: &scope, whole: ExprSyntax(call), flatten: name == "flatMap")
             }
+            if name == "first", let kind = receiver.type.unorderedKind { throw refuse(access.declName, .unorderedFirst(kind: kind)) }
             guard let quantifier = Subset.closures[name] else { throw refuse(access.declName, "`.\(name) { }` is not in the subset.") }
             return try quantified(quantifier, over: receiver, closure, scope: &scope, whole: ExprSyntax(call))
         }
@@ -1327,12 +1339,12 @@ struct ExprReader {
 
     func apply(_ op: Op, _ operands: [Expr], _ node: some SyntaxProtocol, _ at: SourceSpan) throws(Refusal) -> Expr {
         do { return try Expr.apply(op, operands, at: at) } catch {
-            throw refuse(node, "This does not type-check in the subset: \(error.description).")
+            throw refuse(node, .typeMismatch(error.description))
         }
     }
 
     func malformed(_ node: some SyntaxProtocol, _ build: () throws(Expr.Malformed) -> Expr) throws(Refusal) -> Expr {
-        do { return try build() } catch { throw refuse(node, "This does not type-check in the subset: \(error.description).") }
+        do { return try build() } catch { throw refuse(node, .typeMismatch(error.description)) }
     }
 }
 
@@ -1344,6 +1356,17 @@ extension Expr {
         case .enumCase:
             if case .enumeration(let declared) = type { !declared.tagged } else { false }
         default: false
+        }
+    }
+}
+
+private extension ModelType {
+    /// `Set` or `Dictionary` for a collection whose members have no fixed order, which has no first member.
+    var unorderedKind: String? {
+        switch self {
+        case .set: "Set"
+        case .dictionary: "Dictionary"
+        default: nil
         }
     }
 }

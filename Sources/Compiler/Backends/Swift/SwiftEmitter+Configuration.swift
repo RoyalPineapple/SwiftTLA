@@ -3,18 +3,20 @@ import SwiftTLA
 
 extension SwiftEmitter {
     var machineParameters: String {
-        program.layout.parameters.isEmpty ? "" : "configuration: Configuration"
+        !hasSettings ? "" : "configuration: Configuration"
     }
 
     var machineArguments: String {
-        program.layout.parameters.isEmpty ? "" : "configuration: configuration"
+        !hasSettings ? "" : "configuration: configuration"
     }
 
     var machineCaptures: [String] {
-        program.layout.parameters.isEmpty ? [] : ["configuration"]
+        !hasSettings ? [] : ["configuration"]
     }
 
-    /// The configuration field `field` is stored as a Swift type other than the one generated code computes with.
+    /// The configuration field `field` is stored as a Swift type other than the one a lowered expression computes with.
+    /// Only lowered expressions read it: the `@In` check of a setting (`_validateConfiguration`) and a setting read inside
+    /// an action domain (NOTES-types.md). The projection and comparison of the configuration read the author's value.
     func needsConfigurationProjection(_ field: String) -> Bool {
         guard let authored = model.authoredConfigurationTypes[field],
               let parameter = program.layout.parameters.first(where: { $0.reference.name == field }),
@@ -23,67 +25,48 @@ extension SwiftEmitter {
         return authored != computedSwiftType(type)
     }
 
-    var projectsConfiguration: Bool {
-        program.layout.parameters.contains { needsConfigurationProjection($0.reference.name) }
-    }
-
     func nativeConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
         guard needsConfigurationProjection(field) else { return value }
         return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(try swiftType(type)))"
     }
 
+    /// The members the author's `Configuration` (declared by `@TLAModel` from the model's settings) calls: its identity,
+    /// its formal names, its projection and the `@In` check of its fields.
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {
-        guard !program.layout.parameters.isEmpty else { return [] }
+        guard hasSettings else { return [] }
+        guard model.authoredHeader?.configuration != nil else {
+            throw unsupported("settings without the Configuration that @TLAModel declares from the model's own settings")
+        }
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
         let parameters = program.layout.parameters
-        let isAuthored = model.authoredHeader?.configuration != nil
-        let inputs = Dictionary(uniqueKeysWithValues: parameters.map {
-            ($0.binder, isAuthored ? "input.`\($0.reference.name)`" : "_parameter\($0.binder.ordinal)")
-        })
+        let inputs = Dictionary(uniqueKeysWithValues: parameters.map { ($0.binder, "input.`\($0.reference.name)`") })
         let nativeInputs = Dictionary(uniqueKeysWithValues: try parameters.map { parameter in
             (parameter.binder, try nativeConfigurationValue(inputs[parameter.binder]!,
                 field: parameter.reference.name, type: program.bindingTypes[parameter.binder]!))
         })
-        let fields = try parameters.map {
-            "public let `\($0.reference.name)`: \(try swiftType(program.bindingTypes[$0.binder]!))"
-        }.joined(separator: "\n")
-        let arguments = try parameters.map {
-            "`\($0.reference.name)` \(inputs[$0.binder]!): \(try swiftType(program.bindingTypes[$0.binder]!))"
-        }.joined(separator: ", ")
-        let displayNames = parameters.map {
-            "\\Configuration.`\($0.reference.name)`: \(String(reflecting: $0.reference.displayLabel ?? $0.reference.name))"
-        }.joined(separator: ",\n")
         let formalNames = try parameters.map { parameter in
-            guard let formalName = program.binderNames[parameter.binder] else {
-                throw unsupported("unresolved configuration parameter: \(parameter.reference.name)")
-            }
-            return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), formalName: \(String(reflecting: formalName)))"
+            let formalName = try model.formalName(of: parameter)
+            return "\\Configuration.`\(parameter.reference.name)`: .init(swiftName: \(String(reflecting: parameter.reference.name)), "
+                + "formalName: \(String(reflecting: formalName)))"
         }.joined(separator: ",\n")
-        let owner = isAuthored ? "input" : "self"
-        let formalParameters = try parameters.map { parameter in
-            let name = String(reflecting: parameter.reference.name)
-            let type = program.bindingTypes[parameter.binder]!
-            let input = try nativeConfigurationValue(owner + ".`" + parameter.reference.name + "`",
-                field: parameter.reference.name, type: type)
-            let value = try formalValue(input, type: type)
-            return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(name))!, value: \(value))"
-        }.joined(separator: ",\n")
-        let checks = !isAuthored || !model.constrainedConfigurationFields.isEmpty
+        // Each setting is written from the author's stored value by its checked type.
+        // Its token is the setting's exported name.
+        let projection = zip(checkedSettings, model.formalNames.settings).map { setting, formal in
+            let name = setting.name.unescapedSwift
+            return "try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: formal.text)))!, "
+                + "input.`\(name)`, \(formalWrite(setting.type)))"
+        }.joined(separator: "\n")
         let settings = parameters.map { "\($0.reference.name): self.`\($0.reference.name)`" }.joined(separator: ", ")
         let storedConfiguration = includeStoredConfiguration ? """
-            public var configuration: Configuration { \(checks ? "try! " : "")Configuration(\(settings)) }
+            public var configuration: Configuration { \(model.constrainedConfigurationFields.isEmpty ? "" : "try! ")Configuration(\(settings)) }
             public var configurationForReport: \(nativeStringType)? { configuration._nativeReportFields }
             """ : ""
         var body: [String] = []
-        for parameter in parameters where !isAuthored || model.constrainedConfigurationFields.contains(parameter.reference.name) {
-            let value = inputs[parameter.binder]!
-            // A parameter without a domain is only given: the initializer stores it unchecked.
-            guard let domain = program.behavior.parameterDomains[parameter.binder] else {
-                if !isAuthored { body.append("self.`\(parameter.reference.name)` = \(value)") }
-                continue
-            }
+        // The lowered `@In` domain of a setting (NOTES-types.md: it should call a domain method the macro declares).
+        for parameter in parameters where model.constrainedConfigurationFields.contains(parameter.reference.name) {
+            guard let domain = program.behavior.parameterDomains[parameter.binder] else { continue }
             let membership = IRExpr(operation: .in, resultType: .bool, children: [
                 IRExpr(operation: .boundValue(parameter.binder),
                     resultType: program.bindingTypes[parameter.binder]!, children: []),
@@ -93,51 +76,31 @@ extension SwiftEmitter {
             guard \(try expression(membership, state: "", substitutions: nativeInputs)) else {
                 throw GeneratedMachineStateDiagnostic.typeMismatch(
                     path: \(String(reflecting: "configuration." + parameter.reference.name)),
-                    expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(value)))
+                    expected: "a member of the declared parameter domain", actual: \(nativeStringType)(describing: \(inputs[parameter.binder]!)))
             }
             """)
-            if !isAuthored { body.append("self.`\(parameter.reference.name)` = \(value)") }
         }
-        if isAuthored {
-            let validator = body.isEmpty ? "" : """
-            fileprivate static func _validateConfiguration(_ input: Configuration) throws {
-                \(body.joined(separator: "\n"))
-            }
-            """
-            return try fragments.declarations("""
-            \(validator)
-            fileprivate static var _configurationIdentity: String { \(String(reflecting: program.identity.value)) }
-            fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-                [\(formalNames)]
-            }
-            fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([\(formalParameters)])
-            }
-            \(storedConfiguration)
-            """)
+        let validator = body.isEmpty ? "" : """
+        fileprivate static func _validateConfiguration(_ input: Configuration) throws {
+            \(body.joined(separator: "\n"))
         }
-        var declarations = try fragments.declarations("""
-        public struct Configuration: GeneratedModelConfiguration {
-            public static var modelCompilationIdentity: \(nativeStringType)? { \(String(reflecting: program.identity.value)) }
-            public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([\(formalParameters)])
-            }
-            \(fields)
-            public static var displayNames: [PartialKeyPath<Configuration>: \(nativeStringType)] {
-                [\(displayNames)]
-            }
-            public static var fieldIdentities: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-                [\(formalNames)]
-            }
-            public init(\(arguments)) throws {
-                \(body.joined(separator: "\n"))
-            }
+        """
+        return try fragments.declarations("""
+        \(validator)
+        fileprivate static var _configurationIdentity: String { \(String(reflecting: program.identity.value)) }
+        fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
+            [\(formalNames)]
+        }
+        fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            try _visitConfiguration(input, into: &sink)
+            return try sink.projection()
+        }
+        fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+            _ input: Configuration, into sink: inout Sink) throws {
+            \(projection)
         }
         \(storedConfiguration)
         """)
-        try addStructuralIdentity(to: &declarations, fields: parameters.map {
-            (name: $0.reference.name, type: program.bindingTypes[$0.binder]!)
-        })
-        return declarations
     }
 }

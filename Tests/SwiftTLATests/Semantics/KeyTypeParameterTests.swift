@@ -6,16 +6,6 @@ import SwiftTLAGateCore
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
-/// The diagnostic the compiler gives for `source`, or nil when it compiles.
-private func diagnostic(_ source: String) throws -> CompilationDiagnostic? {
-    do {
-        _ = try ModelSourceCompiler.parseForExpansion(try modelDeclaration(source)).model
-        return nil
-    } catch let diagnostic as CompilationDiagnostic {
-        return diagnostic
-    }
-}
-
 /// The message the compiler gives for `source`, from either kind of source diagnostic.
 private func rejection(_ source: String) throws -> String? {
     do {
@@ -73,12 +63,6 @@ private func chainExport(_ configuration: KeyedChains<SwiftTLA.ModelValue>.Confi
 struct KeyTypeParameterTests {
     @Test("a model generic over its keys type-checks, and its state holds the key type")
     func genericModelTypeChecks() throws {
-        let compiled = try ModelSourceCompiler.parseForExpansion(try modelDeclaration(keyedVisitSource)).model
-        let types = Dictionary(uniqueKeysWithValues: compiled.program.layout.variables.map {
-            ($0.declaration.name, compiled.program.variableTypes[$0.id])
-        })
-        #expect(types["seen"] == .set(.parameter("Key")))
-        #expect(types["last"] == .array(.parameter("Key")))
         let model = try checkedModel(source: keyedVisitSource, declaration: "KeyedVisit")
         #expect(model.keyParameters == ["Key"])
         #expect(model.fields.map(\.type) == [.set(.key("Key")), .array(.key("Key"))])
@@ -276,9 +260,8 @@ struct KeyTypeParameterTests {
     func orderingRejected(comparison: String) throws {
         let source = try keyedVisit(replacing: "try #when(!seen.contains(key))",
                                     with: "try #when(!seen.contains(key) && \(comparison))")
-        let found = try #require(try diagnostic(source), "\(comparison)")
-        #expect(found.code == .unsupportedTypeParameterOperation, "\(found)")
-        #expect(found.actual.contains("type parameter Key supports equality only"), "\(found)")
+        // Swift's ordering operators read Int operands in the subset; a key is not one.
+        #expect(!gateRefusals(source: source).isEmpty, "\(comparison)")
     }
 
     @Test("arithmetic on keys is rejected: a key is not a number",
@@ -286,9 +269,7 @@ struct KeyTypeParameterTests {
     func arithmeticRejected(expression: String) throws {
         let source = try keyedVisit(replacing: "try #when(!seen.contains(key))",
                                     with: "try #when(!seen.contains(key) && \(expression))")
-        let found = try #require(try diagnostic(source), "\(expression)")
-        #expect(found.code == .unsupportedTypeParameterOperation, "\(found)")
-        #expect(found.actual.contains("type parameter Key supports equality only"), "\(found)")
+        #expect(!gateRefusals(source: source).isEmpty, "\(expression)")
     }
 
     @Test("an order made by iterating a set of keys with CHOOSE is rejected: the order is the set's, which the keys do not have")
@@ -296,9 +277,9 @@ struct KeyTypeParameterTests {
         let source = try keyedVisit(
             replacing: "last.append(key)",
             with: "last.append(#choose(from: keys) { other in !seen.contains(other) })")
-        let found = try #require(try diagnostic(source))
-        #expect(found.code == .orderDependentTypeParameterUse, "\(found)")
-        #expect(found.actual.contains("CHOOSE over a set of Key"), "\(found)")
+        let choose = try #require(source.range(of: "#choose(from: keys)"))
+        let line = source[..<choose.lowerBound].count { $0 == "\n" } + 1
+        #expect(try gateRefusals(in: source) == [GateRefusal(.typeMismatch, line: line)])
     }
 
     @Test("A model cannot hide a random draw over any key type", arguments: [("Key", "keys"), ("Int", "Set<Int>([1, 2])")])

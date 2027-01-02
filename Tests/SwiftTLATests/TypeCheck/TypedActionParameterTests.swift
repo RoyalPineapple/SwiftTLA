@@ -14,39 +14,20 @@ struct TypedActionParameterTests {
         let turn = try CheckedTurn(machine: BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
         #expect(try turn.definition("Next") == #"\E member \in {1, 2} : select(member)"#)
 
-        let specification = try syntaxSource(BoundOrderedAssignment.self, in: "TypedActionParameterFixtures.swift")
-        let step = try #require(specification.sourceAtomicSteps.first)
-        // The machine calls the author's `select` method: the varied programs keep the authored struct's surface.
         let fixture = testSourceFile("TypedActionParameterFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
-        let surface = try ModelSourceCompiler.parseForExpansion(declaration).model.surface
-        let sourceBinding = try #require(step.bindings.first)
         for members in [[2, 10], [-2, -1], [Int.min, 0], [Int.max, 0],
                         [-2_000_000_000, 0], [1_000_000_000_000_000_000, 0]] {
-            var varied = specification
-            varied.sourceAtomicSteps = [AtomicStep(model: step.model,
-                bindings: [ActionBinding(name: sourceBinding.name,
-                    domain: .value(.set(Set(members.map(TLAValue.int)))),
-                    generatedSwiftType: sourceBinding.generatedSwiftType)])]
-            let variedProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: varied.compile()))
-            let binding = try #require(variedProgram.behavior.actions.first?.bindings.first)
-            try #require(binding.literalMembers == nil)
-            do {
-                let values = members.map { $0 == .min ? "Int.min" : String($0) }.joined(separator: ", ")
-                let changed = declaration.trimmedDescription.replacingOccurrences(of: "[1, 2]", with: "[\(values)]")
-                let variant = try checkedModel(source: changed, declaration: "BoundOrderedAssignment").exported()
-                let wide = members.contains { $0.magnitude > Int32.max }
-                #expect(ConfiguredInt64.isDeclared(in: variant.tla) == wide)
-                let expected = members.map { wide ? ConfiguredInt64.literal($0) : String($0) }.joined(separator: ", ")
-                #expect(variant.tla.contains("Next == \\E member \\in {\(expected)} : select(member)\n"))
-                var emitter = SwiftEmitter(model: try MacroCompilation(program: variedProgram, surface: surface))
-                _ = try emitter.machineMembers()
-            } catch {
-                Issue.record("Valid quantified Int members \(members) failed their output check: \(error)")
-            }
+            let values = members.map { $0 == .min ? "Int.min" : String($0) }.joined(separator: ", ")
+            let changed = declaration.trimmedDescription.replacingOccurrences(of: "[1, 2]", with: "[\(values)]")
+            let variant = try checkedModel(source: changed, declaration: "BoundOrderedAssignment").exported()
+            let wide = members.contains { $0.magnitude > Int32.max }
+            #expect(ConfiguredInt64.isDeclared(in: variant.tla) == wide)
+            let expected = members.map { wide ? ConfiguredInt64.literal($0) : String($0) }.joined(separator: ", ")
+            #expect(variant.tla.contains("Next == \\E member \\in {\(expected)} : select(member)\n"))
         }
     }
 

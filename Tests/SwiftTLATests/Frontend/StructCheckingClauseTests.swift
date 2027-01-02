@@ -1,3 +1,4 @@
+import enum SwiftTLAGateCore.GateRule
 import Testing
 import UpstreamParity
 @_spi(Checking) @testable import SwiftTLA
@@ -70,19 +71,14 @@ struct StructCheckingClauseTests {
     func rejectsStateRead() throws {
         let source = """
         @TLAModel struct Bad {
-            var n = 0
+            private(set) var n = 0
             var empty: Bool { n == 0 }
             @Assumption var legal: Bool { empty }
             @TLAName("Inc") @Action mutating func inc() { n += 1 }
         }
         """
-        do {
-            _ = try CompiledModel(source: source, declarationNamed: "Bad")
-            Issue.record("Accepted a state-dependent assumption")
-        } catch let error as CompilationDiagnostic {
-            #expect(error.code == .stateDependentAssumption)
-            #expect(error.path == "assume[0]")
-        }
+        // The assumption on line 4 reads `empty`, which reads the state.
+        #expect(try gateRefusals(in: source) == [GateRefusal(.stateDependentAssumption, line: 4)])
     }
 
     @Test("Checking clauses are uniquely marked computed instance Booleans", arguments: [
@@ -95,7 +91,7 @@ struct StructCheckingClauseTests {
     func invalidShape(rule: String) {
         let source = """
         @TLAModel struct Bad {
-            var n = 0
+            private(set) var n = 0
             \(rule)
             @TLAName("Inc") @Action mutating func inc() { n += 1 }
         }

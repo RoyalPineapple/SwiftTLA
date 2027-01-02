@@ -114,4 +114,82 @@ struct SymmetryGateTests {
             """, file: "Mutable.swift")
         #expect(result.diagnostics.contains { $0.message.contains("sets of model values") })
     }
+
+    static func refusal(_ source: String) throws -> (message: String, text: String, line: Int) {
+        let result = Gate.check(source: source, file: "Symmetric.swift")
+        #expect(result.models.isEmpty)
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        return (diagnostic.message, String(decoding: Array(source.utf8)[diagnostic.span.utf8], as: UTF8.self), diagnostic.line)
+    }
+
+    @Test func aValueBelongsToOneSymmetry() throws {
+        let (message, text, line) = try Self.refusal("""
+            @TLAModel struct Symmetric {
+                enum Member: String, CaseIterable { case a, b }
+                private(set) var value = 0
+                @Symmetry var first: Set<Member> { Set(Member.allCases) }
+                @Symmetry var second: Set<Member> { Set(Member.allCases) }
+            }
+            """)
+        #expect(message == "`second` permutes `.a`, which the symmetry `first` permutes too. Each value belongs to one symmetry.")
+        #expect(text == "Set(Member.allCases)")
+        #expect(line == 5)
+    }
+
+    @Test func theTwoSetsOfASymmetryCannotShareAValue() throws {
+        let (message, text, line) = try Self.refusal("""
+            @TLAModel struct Symmetric {
+                @In([[1, 2], [1]]) let nodes: Set<Int>
+                @In([[2, 3]]) let data: Set<Int>
+                private(set) var value = 0
+                @Symmetry var groups: (Set<Int>, Set<Int>) { (nodes, data) }
+            }
+            """)
+        #expect(message == "Both sets of `groups` can hold `2`. The two sets are permuted separately, so no value can be in both.")
+        #expect(text == "data")
+        #expect(line == 5)
+    }
+
+    @Test(arguments: ["[[1], []]", "Set.all(subsetsOf: [1, 2])"])
+    func aSymmetricSetCannotBeEmpty(_ values: String) throws {
+        let (message, text, line) = try Self.refusal("""
+            @TLAModel struct Symmetric {
+                @In(\(values)) let members: Set<Int>
+                private(set) var value = 0
+                @Symmetry var group: Set<Int> { members }
+            }
+            """)
+        #expect(message == "`members` can be empty, and a symmetry permutes a nonempty set. Leave the empty set out of its `@In` values.")
+        #expect(text == "members")
+        #expect(line == 4)
+    }
+
+    /// A symmetry permutes atomic values; a set of arrays has none to swap.
+    @Test func aSymmetricSetHoldsAtomicValues() throws {
+        let (message, text, _) = try Self.refusal("""
+            @TLAModel struct Symmetric {
+                @In([[[1], [2]]]) let members: Set<[Int]>
+                private(set) var value = 0
+                @Symmetry var group: Set<[Int]> { members }
+            }
+            """)
+        #expect(message.contains("sets of model values, integers, strings or Booleans"))
+        #expect(text == "members")
+    }
+
+    @Test func disjointNonemptySetsAreAccepted() {
+        let result = Gate.check(source: """
+            @TLAModel struct Symmetric {
+                enum Member: String, CaseIterable { case a, b }
+                @In([[1], [1, 2]]) let nodes: Set<Int>
+                @In([[3]]) let data: Set<Int>
+                @In([[4, 5]]) let spare: Set<Int>
+                private(set) var value = 0
+                @Symmetry var groups: (Set<Int>, Set<Int>) { (nodes, data) }
+                @Symmetry var others: Set<Int> { spare }
+                @Symmetry var members: Set<Member> { Set(Member.allCases) }
+            }
+            """, file: "Symmetric.swift")
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+    }
 }

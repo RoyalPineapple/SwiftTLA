@@ -1,5 +1,6 @@
 import UpstreamParity
 import Testing
+import enum SwiftTLAGateCore.GateRule
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
@@ -28,19 +29,15 @@ struct StructQualifiedHelperTests {
     func rejectsRecursiveCallback() {
         let source = """
         @TLAModel struct QualifiedCycle {
-            var value = 0
+            private(set) var value = 0
             @TLAName("Advance") @Action mutating func advance() { value = Self.recur(value) }
             static func recur(_ value: Int) -> Int { Self.apply(value) { Self.recur($0 - 1) } }
             static func apply(_ value: Int, _ step: (Int) -> Int) -> Int { step(value) }
         }
         """
-        do {
-            _ = try CompiledModel(source: source, declarationNamed: "QualifiedCycle")
-            Issue.record("Accepted a Self-qualified recursive call inside a closure")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message.contains("it calls 'recur' inside a closure"))
-        } catch {
-            Issue.record("Expected a source diagnostic, got \(error)")
-        }
+        // `recur` on line 4 calls itself through `apply`'s closure; every helper in that cycle is refused.
+        let refusals = targetRefusals(in: source)
+        #expect(refusals.first == GateRefusal(.helperCycle, line: 4))
+        #expect(refusals.allSatisfy { $0.rule == .helperCycle })
     }
 }

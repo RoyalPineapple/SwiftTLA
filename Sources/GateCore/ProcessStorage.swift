@@ -125,7 +125,7 @@ extension Scope {
         }
         let turns = plan.turns.map { turn in
             Model.Process.Plan.Turn(method: turn.method, inputs: turn.inputs, resultKind: turn.resultKind,
-                payload: turn.payload, fairness: turn.fairness, frame: nil,
+                payload: turn.payload, fairness: turn.fairness, frame: nil, entry: turn.entry,
                 bindings: rewrite(turn.bindings, &self), result: turn.result.flatMap { sources[$0] }, conditional: turn.conditional,
                 completed: turn.completed, otherwise: turn.otherwise, absent: turn.absent, isImplicit: turn.isImplicit,
                 isServiceReply: turn.isServiceReply, assertions: turn.assertions,

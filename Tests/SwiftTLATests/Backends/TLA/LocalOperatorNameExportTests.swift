@@ -152,29 +152,6 @@ struct LocalOperatorNameExportTests {
         #expect(operands.map(\.type) == [.bool, .bool])
         #expect(checked.fields[field.index].name.swift == "count")
         #expect(comparison[1].kind == .int(1))
-
-        // The intermediate compiler still accepts a bare nullary operator reference.
-        // Exercise that path in an executable assignment and keep the mutation control.
-        let local = StateExpr.letIn([LocalOperator("item", body: .bool(true))], .variable("item"))
-        let compiled = try TLASpec(name: "ActionLocal", variables: [
-            .init(name: "count", initial: .int(0)), .init(name: "accepted", initial: .bool(false))
-        ], actions: [.init(name: "advance", body: .assign(.named("accepted"),
-            .and(local, .lessOrEqual(.variable("count"), .int(1)))))], invariants: []).compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        let count = try #require(compiled.layout.testVariableID(named: "count"))
-        let accepted = try #require(compiled.layout.testVariableID(named: "accepted"))
-        let action = try #require(program.behavior.actions.first)
-        var assignments: [IRExpr] = []
-        _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, role in
-            if case .assignmentValue(let target) = role, target == accepted { assignments.append(expression) }
-            return expression
-        }
-        try #require(assignments.count == 1)
-        for value in [1, 2] {
-            let evaluator = IREvaluator(variableValues: [count: .integer(value)],
-                operators: compiled.semantics.operators, functions: program.functions)
-            #expect(try evaluator.evaluate(assignments[0]) == .boolean(value == 1))
-        }
     }
 
     @Test("an invariant exports its local operator under a qualified name")

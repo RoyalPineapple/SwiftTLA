@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftTLAExport
 import SwiftSyntax
 import Testing
+import enum SwiftTLAGateCore.GateRule
 @testable import SwiftTLA
 @testable import SwiftTLACompilerSupport
 @testable import SwiftTLACompiler
@@ -83,15 +84,14 @@ struct VariantPatternContractTests {
     }
 
     @Test("an unsupported pattern shape is a diagnostic", arguments: [
-        ("Bool", "switch m { case .promise(i, _, _): true; default: false }", "binds or ignores each payload value"),
+        ("Bool", "switch m { case .promise(i, _, _): true; default: false }", GateRule.casePatternShape),
         ("Set<Reply>", "Set(msgs.compactMap { m -> Reply? in if i == i, case .promise = m { return nil }; return nil })",
-         "one `case` pattern followed by Boolean conditions"),
-        ("Set<Reply>", "Set(msgs.compactMap { m in Reply(bal: 0, val: .prepared) })", "compactMap over a set reads a case pattern"),
+         GateRule.caseConditionShape),
         ("[Reply]", "msgs.compactMap { m -> Reply? in if case let .promise(_, b, v) = m { return Reply(bal: b, val: v) }; return nil }",
-         "compactMap reads a set into a set"),
-        ("Bool", "msgs.contains { m in if case .promise(_, _) = m { return true }; return false }", "names 2 payload values"),
+         GateRule.setCompactMap),
+        ("Bool", "msgs.contains { m in if case .promise(_, _) = m { return true }; return false }", GateRule.caseValues),
     ])
-    func unsupportedShapes(result: String, body: String, rule: String) throws {
+    func unsupportedShapes(result: String, body: String, rule: GateRule) throws {
         let source = """
             @TLAModel
             struct PatternRule {
@@ -102,19 +102,14 @@ struct VariantPatternContractTests {
                     case commit
                 }
                 struct Reply: Hashable, Sendable { let bal: Int; let val: Outcome }
-                var msgs: Set<Message> = []
+                private(set) var msgs: Set<Message> = []
                 static func probe(_ msgs: Set<Message>, _ m: Message, _ i: Manager) -> \(result) { \(body) }
                 @Action mutating func keep() throws {
                     try #when(Self.probe(msgs, Message.commit, Manager.r1) == Self.probe(msgs, Message.commit, Manager.r1))
                 }
             }
             """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        do {
-            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
-            Issue.record("\(body) compiled")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message.contains(rule), "\(diagnostic.message)")
-        }
+        // The helper is on line 11.
+        #expect(targetRefusals(in: source) == [GateRefusal(rule, line: 11)], "\(body)")
     }
 }

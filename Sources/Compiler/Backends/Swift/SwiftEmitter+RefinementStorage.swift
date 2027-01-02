@@ -16,38 +16,21 @@ extension SwiftEmitter {
         var types = ["identity: ()"]
         var values = ["identity: ()"]
         var assignments: [VariableID: String] = [:]
-        var encode = "", decode = ""
         for (field, label) in zip(sorted, labels) {
             let name = variable(field.id)
             let storage = "carried." + label
             let type = program.variableTypes[field.id]!
-            if field.declaration.origin == .programCounter {
-                let locations = program.layout.controlLocations
-                let names = locations.map { "case .location\($0.id.ordinal): return \(String(reflecting: $0.formalName))" }
-                let cases = locations.map { "case \(String(reflecting: $0.formalName)): return .location\($0.id.ordinal)" }
-                encode = """
-                func label(_ value: _ControlLocation) -> \(nativeStringType) {
-                    switch value {
-                    \(names.joined(separator: "\n"))
-                    }
-                }
-                """
-                decode = """
-                func location(_ label: \(nativeStringType)) throws -> _ControlLocation {
-                    switch label {
-                    \(cases.joined(separator: "\n"))
-                    default: throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
-                    }
-                }
-                """
+            if case .position(let ordinal)? = processFields[field.id] {
+                // A position is carried by its label, the raw value of the author's `Position`.
+                let decode = positionDecoder(of: ordinal)
                 if case .dictionary(let key, _) = type {
                     types.append("\(label): [\(try swiftType(key)): \(nativeStringType)]")
-                    values.append("\(label): SwiftTLA._refinementFunction(\(name), key: { $0 }, value: label)")
-                    assignments[field.id] = "try SwiftTLA._refinementFunction(\(storage), key: { $0 }, value: location)"
+                    values.append("\(label): SwiftTLA._refinementFunction(\(name), key: { $0 }, value: { $0.rawValue })")
+                    assignments[field.id] = "try SwiftTLA._refinementFunction(\(storage), key: { $0 }, value: \(decode))"
                 } else {
                     types.append("\(label): \(nativeStringType)")
-                    values.append("\(label): label(\(name))")
-                    assignments[field.id] = "try location(\(storage))"
+                    values.append("\(label): \(name).rawValue")
+                    assignments[field.id] = "try (\(decode))(\(storage))"
                 }
             } else if field.declaration.origin == .procedureStack,
                       let stack = try carriedStack(type, source: name, stored: storage) {
@@ -55,8 +38,7 @@ extension SwiftEmitter {
                 values.append("\(label): \(stack.value)")
                 assignments[field.id] = stack.assignment
             } else {
-                let spelling = field.declaration.name == TransitionEffectCall.root
-                    ? "[SwiftTLA.TransitionEffectObservation]" : try swiftType(type)
+                let spelling = try hiddenFieldType(field)
                 types.append("\(label): \(spelling)")
                 values.append("\(label): \(name)")
                 assignments[field.id] = storage
@@ -66,12 +48,10 @@ extension SwiftEmitter {
         return RefinementStorage(snapshot: """
             typealias _Carried = (\(types.joined(separator: ", ")))
             var _swiftTLACarried: _Carried {
-                \(encode)
-                return (\(values.joined(separator: ", ")))
+                (\(values.joined(separator: ", ")))
             }
             """, factory: """
             static func _machineForRefinement(_ state: Self, carrying carried: _Carried\(parameters)) throws -> Self {
-                \(decode)
                 return \(bindingControls("state", ", " + stored))
             }
             """)
@@ -97,8 +77,10 @@ extension SwiftEmitter {
             let location = field.type == .controlLocation
             let spelling = location ? nativeStringType : try swiftType(field.type)
             types.append(labels[index] + ": " + spelling)
-            values.append(labels[index] + ": " + (location ? "label(\(input))" : input))
-            arguments.append(field.name + ": " + (location ? "try location(\(saved))" : saved))
+            values.append(labels[index] + ": " + (location ? "\(input).rawValue" : input))
+            // Only a model with one process calls a procedure that returns to its caller.
+            let decode = location ? positionDecoder(type: try swiftType(.controlLocation)) : ""
+            arguments.append(field.name + ": " + (location ? "try (\(decode))(\(saved))" : saved))
         }
         return ("[(\(types.joined(separator: ", ")))]",
             "\(source).map { frame in (\(values.joined(separator: ", "))) }",

@@ -20,6 +20,7 @@ extension ModelReader {
             checked.bindSteps(of: result.model)
         }
         checked.libraryBodies = libraryBodies
+        checked.unloadableRoles = unloadableRoles
         checked.usedSharedValues = usedSharedValues
         checked.serviceSteps = serviceSteps
         return checked
@@ -215,6 +216,8 @@ extension Gate {
         package let procedureNames: Set<String>
         /// Header spellings for the async twins, even when a step body refers to a sibling.
         package let stepResults: [String: StepResult]
+        /// The methods the gate writes for the machine: each step between two awaits or for a service call, and the
+        /// entry that calls a step with the author's argument text (`Model.Process.Plan.Entry`).
         package let implicitSteps: [String: FunctionDeclSyntax]
         /// The steps written for service calls, as the machine runs them: they ask the app's gateway on an actor.
         package var serviceSteps: [String: FunctionDeclSyntax] = [:]
@@ -226,6 +229,8 @@ extension Gate {
         /// The attached macro cannot resolve imported types or static helpers.
         /// The full target supplies their checked operation witnesses.
         package var needsTargetNames = false
+        /// The members whose owned state alone cannot rebuild them, so neither can the holder's.
+        package var unloadableRoles: Set<String> = []
         /// Body errors that stop the source driver too, even when it leaves the authoring rules to the macro.
         package var bodyErrors: [SwiftDiagnostics.Diagnostic] = []
 
@@ -290,14 +295,16 @@ extension Gate {
             switch refusal.evidence {
             case .unresolved, .targetName: false
             case .missingName: inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
-            case .writeOrder: true
+            case .writeOrder, .local: true
             }
         }.map(\.1)
         var checked = reader.declarationResult(header: header, result: result,
             receivers: receivers, definite: definite, unresolved: unresolved)
+        // A read that stops only at names this file cannot resolve is finished by the whole target's read, and so is
+        // one that resolved every name but still left out a body that reads them.
         checked.needsTargetNames = reader.needsTargetBody || zip(reader.refusals, unresolved).contains { refusal, issue in
             refusal.evidence == .targetName && !declaresMember(issue.node.trimmedDescription, in: declaration)
-        }
+        } || checked.model == nil && definite.isEmpty && !unresolved.isEmpty
         checked.continuationFits = reader.resolvedStorage
         return checked
     }
@@ -340,7 +347,7 @@ extension Gate {
         // A labeled attribute argument starts with its label. Only an
         // expression should grow the highlight beyond the first token.
         if !node.is(ExprSyntax.self) { node = token }
-        return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(message: refusal.message))
+        return SwiftDiagnostics.Diagnostic(node: node, position: position, message: BodyIssue(rule: refusal.rule, message: refusal.message))
     }
 
     /// The macro sees nested model declarations even when siblings in the
@@ -362,8 +369,9 @@ extension Gate {
     }
 
     private struct BodyIssue: DiagnosticMessage {
+        let rule: GateRule
         let message: String
-        var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: "model-body") }
+        var diagnosticID: MessageID { MessageID(domain: "SwiftTLA", id: rule.rawValue) }
         var severity: DiagnosticSeverity { .error }
     }
 }

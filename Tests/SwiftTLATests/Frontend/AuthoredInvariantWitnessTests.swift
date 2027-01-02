@@ -40,7 +40,6 @@ struct AuthoredInvariantWitnessTests {
         let source = try String(contentsOfFile: #filePath, encoding: .utf8)
         let original = try CompiledModel(fixtureSource: source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
         let moved = try CompiledModel(fixtureSource: "\n\n" + source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
-        #expect(original.program.identity == moved.program.identity)
         func exported(_ text: String) throws -> ExportedModule {
             let declaration = try CompiledModel.sourceDeclaration(in: text, named: "InvariantSourceModel")
             let checked = Gate.check(declaration: try #require(declaration.as(StructDeclSyntax.self)))

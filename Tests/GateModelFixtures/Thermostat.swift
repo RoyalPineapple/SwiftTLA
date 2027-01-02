@@ -1,0 +1,1 @@
+../GateTests/Models/Thermostat.swift

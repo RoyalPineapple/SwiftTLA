@@ -841,8 +841,19 @@ struct SimulationControl {
     }
 
     fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-        try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "traceCount")!, value: SwiftTLA._nativeFormalInt(input.`traceCount`)),
-                .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "maximumDepth")!, value: SwiftTLA._nativeFormalInt(input.`maximumDepth`))])
+        var sink = SwiftTLA._NativeProjectionCollector()
+        try _visitConfiguration(input, into: &sink)
+        return try sink.projection()
+    }
+
+    fileprivate static func _visitConfiguration<Sink: SwiftTLA._NativeProjectionSink>(
+        _ input: Configuration, into sink: inout Sink) throws {
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "traceCount")!, input.`traceCount`, { value, out in
+                try out.integer(value)
+            })
+        try sink.field(SwiftTLA._nativeFormalProjectionToken(validating: "maximumDepth")!, input.`maximumDepth`, { value, out in
+                try out.integer(value)
+            })
     }
 
     public var configuration: Configuration {
@@ -1178,55 +1189,73 @@ struct SimulationControl {
     ) throws(Visitor.Failure) {
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), { model in
                 model.depth
-            }, SimulationControl._nativeFormalVisit4)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), { model in
                 model.eligible
-            }, SimulationControl._nativeFormalVisit5)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), { model in
                 model.inspection
-            }, SimulationControl._nativeFormalVisit9)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), { model in
                 model.observedRawSinceLastStep
-            }, SimulationControl._nativeFormalVisit5)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), { model in
                 model.outcome
-            }, SimulationControl._nativeFormalVisit14)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), { model in
                 model.phase
-            }, SimulationControl._nativeFormalVisit21)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), { model in
                 model.rawSuccessorSeen
-            }, SimulationControl._nativeFormalVisit5)
+            }, { value, out in
+                try out.boolean(value)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), { model in
                 model.result
-            }, SimulationControl._nativeFormalVisit27)
+            }, { value, out in
+                try out.projected(value.tlaValue)
+            })
         if visitor.finished {
             return
         }
         try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), { model in
                 model.tracesDone
-            }, SimulationControl._nativeFormalVisit4)
+            }, { value, out in
+                try out.integer(value)
+            })
         if visitor.finished {
             return
         }
@@ -2192,29 +2221,6 @@ struct SimulationControl {
 
     public typealias Actor = SwiftTLA.MachineActor<Self>
 
-    @_documentation(visibility: internal)
-    public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
-        case location0 = 0
-        case location1 = 1
-        case location2 = 2
-        case location3 = 3
-        case location4 = 4
-        case location5 = 5
-        case location6 = 6
-        case location7 = 7
-        case location8 = 8
-        case location9 = 9
-        case location10 = 10
-        case location11 = 11
-        case location12 = 12
-        case location13 = 13
-        case location14 = 14
-        case location15 = 15
-        case location16 = 16
-        case location17 = 17
-        case location18 = 18
-    }
-
     public typealias SystemModel = SimulationControl
 
     public typealias SystemEffects = SwiftTLA.NoWiredEffects
@@ -2355,108 +2361,6 @@ struct SimulationControl {
                 return SwiftTLA._nativeFormalString("violation")
             }
         }()
-    }
-
-    private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.integer(value)
-    }
-
-    private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-        try out.boolean(value)
-    }
-
-    private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("searching"))
-
-    private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("selected"))
-
-    private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violation"))
-
-    private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Inspection, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`searching`:
-            try out.literal(SimulationControl._nativeFormalLiteral6)
-        case .`selected`:
-            try out.literal(SimulationControl._nativeFormalLiteral7)
-        case .`violation`:
-            try out.literal(SimulationControl._nativeFormalLiteral8)
-        }
-    }
-
-    private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("failed"))
-
-    private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noInitialStates"))
-
-    private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("returned"))
-
-    private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
-
-    private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Outcome, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`failed`:
-            try out.literal(SimulationControl._nativeFormalLiteral10)
-        case .`noInitialStates`:
-            try out.literal(SimulationControl._nativeFormalLiteral11)
-        case .`returned`:
-            try out.literal(SimulationControl._nativeFormalLiteral12)
-        case .`running`:
-            try out.literal(SimulationControl._nativeFormalLiteral13)
-        }
-    }
-
-    private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitting"))
-
-    private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-
-    private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("finishing"))
-
-    private static let _nativeFormalLiteral18: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("ready"))
-
-    private static let _nativeFormalLiteral19: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reporting"))
-
-    private static let _nativeFormalLiteral20: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walking"))
-
-    private static func _nativeFormalVisit21<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`admitting`:
-            try out.literal(SimulationControl._nativeFormalLiteral15)
-        case .`done`:
-            try out.literal(SimulationControl._nativeFormalLiteral16)
-        case .`finishing`:
-            try out.literal(SimulationControl._nativeFormalLiteral17)
-        case .`ready`:
-            try out.literal(SimulationControl._nativeFormalLiteral18)
-        case .`reporting`:
-            try out.literal(SimulationControl._nativeFormalLiteral19)
-        case .`walking`:
-            try out.literal(SimulationControl._nativeFormalLiteral20)
-        }
-    }
-
-    private static let _nativeFormalLiteral22: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadEnd"))
-
-    private static let _nativeFormalLiteral23: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadlock"))
-
-    private static let _nativeFormalLiteral24: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("maximumDepth"))
-
-    private static let _nativeFormalLiteral25: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("none"))
-
-    private static let _nativeFormalLiteral26: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("temporalViolation"))
-
-    private static func _nativeFormalVisit27<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TraceResult, _ out: inout __SwiftTLAProjectionSink) throws {
-        switch value {
-        case .`deadEnd`:
-            try out.literal(SimulationControl._nativeFormalLiteral22)
-        case .`deadlock`:
-            try out.literal(SimulationControl._nativeFormalLiteral23)
-        case .`maximumDepth`:
-            try out.literal(SimulationControl._nativeFormalLiteral24)
-        case .`none`:
-            try out.literal(SimulationControl._nativeFormalLiteral25)
-        case .`temporalViolation`:
-            try out.literal(SimulationControl._nativeFormalLiteral26)
-        case .`violation`:
-            try out.literal(SimulationControl._nativeFormalLiteral8)
-        }
     }
 
     @_documentation(visibility: internal)
@@ -3104,6 +3008,21 @@ struct SimulationControl {
         }
     }
 
+    static func _swiftTLAProjectAuthored<_Source, _Result, _Storage>(
+        _ _carry: (_Source) -> _Storage, _ _mapping: @escaping (_Source) throws -> Self, from _sample: _Source,
+        _ check: ([Self], (_Source) throws -> Self) throws -> _Result
+    ) throws -> _Result {
+        let _sampled = try _mapping(_sample)
+        let _configuration = Configuration(traceCount: _sampled.traceCount, maximumDepth: _sampled.maximumDepth)
+        return try check(Self.initialMachines(configuration: _configuration)) { _snapshot in
+            let _mapped = try _mapping(_snapshot)
+            guard _mapped.traceCount == _sampled.traceCount && _mapped.maximumDepth == _sampled.maximumDepth else {
+                throw SwiftTLA.ExplorationError.configurationMismatch
+            }
+            return Self(_swiftTLAFields: (), phase: _mapped.phase, outcome: _mapped.outcome, result: _mapped.result, eligible: _mapped.eligible, tracesDone: _mapped.tracesDone, depth: _mapped.depth, inspection: _mapped.inspection, rawSuccessorSeen: _mapped.rawSuccessorSeen, observedRawSinceLastStep: _mapped.observedRawSinceLastStep, configuration: _configuration)
+        }
+    }
+
     @_documentation(visibility: internal)
     public static var _swiftTLAGeneratedSwift: (
         digest: SwiftTLA.TLAValue.StringLiteralType, build: SwiftTLA.TLAValue.StringLiteralType, owned: [Any.Type])? {
@@ -3112,7 +3031,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("d6bfd08fecdc67f7ba280f70dcfcc605cf7aadeb448a144ffd39d2e639926067", _build, [])
+        return ("aa8c1e41e7fd63cf4f22195c00d1250456b7b5e6cab93ab7be688fdbe3f6bb66", _build, [])
     }
 
     @_documentation(visibility: internal)

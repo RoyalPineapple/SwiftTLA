@@ -1,6 +1,7 @@
 import ModelRunSupport
 import SwiftParser
 import SwiftSyntax
+import enum SwiftTLAGateCore.GateRule
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -40,13 +41,14 @@ struct StructInitialSelectionTests {
         #expect(start.body?.statements.first?.item.trimmedDescription == "try self.init(validating: PreferredSelectionFields.initial)")
     }
 
+    // A missing field is reported at its declaration (line 3); any other at the preferred start (line 5).
     @Test("The compiler rejects preferred starts with missing, foreign, or duplicate fields", arguments: [
-        ("right: 1", "Initialize every required State field and use only its stored field names."),
-        ("right: 1, left: 0, foreign: 0", "Initialize every required State field and use only its stored field names."),
-        ("RightFormal: 1, left: 0", "Initialize every required State field and use only its stored field names."),
-        ("right: 1, left: 0, left: 1", "Name each initial State field once.")
+        ("right: 1", GateRefusal(.preferredStartMissing, line: 3)),
+        ("right: 1, left: 0, foreign: 0", GateRefusal(.preferredStartUnknownField, line: 5)),
+        ("RightFormal: 1, left: 0", GateRefusal(.preferredStartUnknownField, line: 5)),
+        ("right: 1, left: 0, left: 1", GateRefusal(.preferredStartRepeatedField, line: 5))
     ])
-    func rejectsMalformedPreferredFieldBinding(arguments: String, message: String) throws {
+    func rejectsMalformedPreferredFieldBinding(arguments: String, refusal: GateRefusal) throws {
         let source = """
         @TLAModel struct Selection {
             @TLAName("RightFormal") private(set) var right: Int
@@ -56,13 +58,7 @@ struct StructInitialSelectionTests {
             @Action mutating func stay() throws { try #when(true) }
         }
         """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        do {
-            _ = try ModelSourceCompiler.parseForExpansion(declaration)
-            Issue.record("Accepted a malformed preferred start")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == message)
-        }
+        #expect(try gateRefusals(in: source) == [refusal])
     }
 }
 

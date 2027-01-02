@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftTLAExport
 import SwiftSyntax
 import Testing
+import enum SwiftTLAGateCore.GateRule
 @testable import SwiftTLA
 @testable import SwiftTLACompilerSupport
 @testable import SwiftTLACompiler
@@ -191,31 +192,18 @@ struct RecursiveDataContractTests {
             @TLAModel
             struct TreeStart {
                 indirect enum Tree: Hashable, Sendable { case leaf; case node(Tree, Tree) }
-                var tree: Tree = #anyOf(Tree.all)
+                private(set) var tree: Tree = #anyOf(Tree.all)
                 @Action mutating func keep() throws { try #when(true) }
             }
             """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        do {
-            _ = try ModelSourceCompiler.parseForExpansion(declaration).model
-            Issue.record("a start from every tree compiled")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message.contains("Tree has no finite domain of all its values"), "\(diagnostic.message)")
-            #expect(diagnostic.message.contains("explicit finite domain"), "\(diagnostic.message)")
-        }
+        // The start on line 4 chooses from `Tree.all`.
+        #expect(targetRefusals(in: source) == [GateRefusal(.recursiveDomain, line: 4)])
     }
 
     @Test("a Swift record that contains itself through an array is rejected during compilation")
     func rejectsRecursiveRecordShape() throws {
-        do {
-            _ = try CompiledModel(fixtureSource: RecursiveDataProbeSource.nestedNode,
-                declarationNamed: RecursiveDataProbeSource.nestedNodeName)
-            Issue.record("Expected compilation to reject the recursive Node record")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unsupportedGeneratedValueShape)
-            #expect(diagnostic.stage == .lowering)
-            #expect(diagnostic.path == "nativeMachine.types.Node")
-            #expect(diagnostic.actual == "recursive Swift record requires a finite nonrecursive field shape")
-        }
+        // `Node`'s own field on line 5 names `Node`; the gate refuses it there first.
+        let refusals = targetRefusals(in: RecursiveDataProbeSource.nestedNode)
+        #expect(refusals.first == GateRefusal(.typeOutsideSubset, line: 5))
     }
 }

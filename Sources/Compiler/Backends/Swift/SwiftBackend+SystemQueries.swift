@@ -18,7 +18,7 @@ extension SwiftBackend {
                 guard case .invariant = claim.kind else { continue }
                 readers.append("""
                     fileprivate static func _readInvariant\(index)(_ model: Model) -> \(nativeBoolType) {
-                        model.`\(claim.name)`
+                        \(SwiftBackend.claimRead(claim.name, on: "model", in: system))
                     }
                     """)
                 guard let access = InvariantQueries.access(claim.declaration.modifiers) else { continue }
@@ -33,6 +33,7 @@ extension SwiftBackend {
             let accessible = invariants.filter { ordinary.contains($0.getter) }
             let complete = model.map { model in
                 model.settings.isEmpty && system.members.allSatisfy { $0.configuration == nil }
+                    && system.unloadableRoles.isEmpty
                     && model.fields.allSatisfy { Self.owned($0.storage) }
             } ?? false
             let projection = try Self.projection(system, host: host, own: own, complete: complete, queries: !accessible.isEmpty)
