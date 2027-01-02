@@ -31,6 +31,8 @@ public func _runCheckInChild<Machine: StateMachine>(
     // checker and its owned searches outgrow that in unoptimized builds.
     // Enter once, before creating the child recorder or evaluating a start.
     let storageRoot = ReductionStorage.overrideRoot
+    // Before any model code runs: a test over an unordered collection tests every member (`_MemberOrder`).
+    _MemberOrder.testEveryMember()
     return CompilerStack.run {
         do {
             let recorder = ChildSite<Machine>()
@@ -562,6 +564,7 @@ enum ActionText {
 public func _runAssumptionsInChild(
     named model: String, assumptions names: [String], _ evaluate: @escaping @Sendable () throws -> AssumptionEvaluation
 ) -> Never {
+    _MemberOrder.testEveryMember()
     do {
         try CheckSetup(claims: names, claimsLeftOut: [], constraints: [], fairness: nil).write()
         let evaluation = try AssumptionPrints.$willEvaluate.withValue({ writeToStandardError("SWIFTTLA-ASSUMPTION " + $0 + "\n") }) {

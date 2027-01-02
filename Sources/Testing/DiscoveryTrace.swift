@@ -34,6 +34,7 @@ func recoveryTrace(location: CheckSite.Snapshot?, replaying: @Sendable (String) 
 public func _replayDiscovery<Machine: StateMachine>(
     _ receipt: String, for subject: Machine.Type, _ select: (Machine.Type, TLAStateProjection, [String: Int]) throws -> Machine?
 ) -> Never {
+    _MemberOrder.testEveryMember()
     do {
         guard let data = Data(base64Encoded: receipt) else { finishChild(.failed) }
         let path = try PropertyListDecoder().decode([DiscoveryReceipt].self, from: data)
