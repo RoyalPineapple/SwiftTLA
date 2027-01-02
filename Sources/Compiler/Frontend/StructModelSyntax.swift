@@ -367,14 +367,15 @@ package struct StructModelSyntax {
     /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
     /// it does where the author wrote it.
     /// The computed properties and plain helper methods that `root` reads, and what they read in turn, as local
-    /// declarations of a static method: each comes after what it reads, a property as its own value. A fixed domain runs
+    /// declarations of a static method: each comes after what it reads, a property as a lazy value. A fixed domain runs
     /// before any state exists, and the gate has checked that it reads only settings and constants.
     private func fixedLocals(reachedFrom root: Syntax) -> [String] {
-        let helpers = Dictionary(model.memberBlock.members.compactMap { item -> (String, FunctionDeclSyntax)? in
+        // Every overload of a name: the domain may call any of them.
+        let helpers = Dictionary(grouping: model.memberBlock.members.compactMap { item -> FunctionDeclSyntax? in
             guard let function = item.decl.as(FunctionDeclSyntax.self), function.attributes.isEmpty, function.body != nil,
                   !function.modifiers.contains(where: { ["static", "mutating"].contains($0.name.text) }) else { return nil }
-            return (function.name.sourceIdentifierName, function)
-        }, uniquingKeysWith: { first, _ in first })
+            return function
+        }, by: { $0.name.sourceIdentifierName })
         let properties = Dictionary(derived.map { ($0.name.sourceIdentifierName, $0.body) }, uniquingKeysWith: { first, _ in first })
         var emitted: Set<String> = [], declarations: [String] = []
         func visit(_ node: Syntax) {
@@ -387,11 +388,14 @@ package struct StructModelSyntax {
                 if let body = properties[name] {
                     emitted.insert(name)
                     visit(Syntax(body))
-                    declarations.append("let `\(name)` = { \(body.trimmedDescription) }()")
-                } else if let function = helpers[name] {
+                    // Lazy, as the property is: it runs only when read.
+                    declarations.append("lazy var `\(name)` = { \(body.trimmedDescription) }()")
+                } else if let overloads = helpers[name] {
                     emitted.insert(name)
-                    visit(Syntax(function))
-                    declarations.append(function.with(\.modifiers, []).with(\.leadingTrivia, []).trimmedDescription)
+                    for function in overloads {
+                        visit(Syntax(function))
+                        declarations.append(function.with(\.modifiers, []).with(\.leadingTrivia, []).trimmedDescription)
+                    }
                 }
             }
         }
