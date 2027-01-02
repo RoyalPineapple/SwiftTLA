@@ -204,6 +204,8 @@ struct ModelReader {
             if let problem = problems[node.id] { refusals.append(problem) }
         }
         let types = TypeReader(expressions: expressions)
+        // A library function is declared outside the model, so it never sees the model's own types.
+        let libraryTypes = TypeReader(expressions: expressions.hidingTypes(ownNames))
         var statements = StmtReader(expressions: expressions)
         var scope = Scope()
         var constants: [Model.Constant] = []
@@ -1012,6 +1014,7 @@ struct ModelReader {
         // Each pass has its own stack frame. A nested initializer or helper
         // does not need the temporaries of unrelated declarations on the stack.
         func readSignature(_ function: FunctionDeclSyntax) throws(Refusal) {
+            let types = owners[function.id] == nil ? types : libraryTypes
             if owners[function.id] != nil {
                 guard function.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
                     function.attributes.unknown(besides: [Vocabulary.rename]).isEmpty else {
@@ -1085,7 +1088,8 @@ struct ModelReader {
             if function.genericParameterClause != nil || function.signature.parameterClause.parameters.contains(where: {
                 $0.type.is(FunctionTypeSyntax.self)
             }) {
-                try scope.specializations.declare(function, owner: owners[function.id], reader: expressions)
+                try scope.specializations.declare(function, owner: owners[function.id],
+                    reader: owners[function.id] == nil ? expressions : expressions.hidingTypes(ownNames))
                 return
             }
             guard let body = function.body,
@@ -1398,7 +1402,7 @@ struct ModelReader {
                     scope.library = nil
                     scope.pendingDeliveryQueues = nil
                 }
-                var reader = expressions
+                var reader = scope.library == nil ? expressions : expressions.hidingTypes(ownNames)
                 if scope.library == nil { reader.selectedActions = steps } else { reader.selectedTurns = [] }
                 let qualified = scope.library.map { _ in
                     DeclarationNames.tlaDeclarationStem(declared.name.split(separator: ".").joined(separator: "_"))

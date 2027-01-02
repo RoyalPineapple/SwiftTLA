@@ -42,6 +42,19 @@ struct ExprReader {
     }
 
     func refuse(_ node: some SyntaxProtocol, _ message: String) -> Refusal { Refusal(message: message, span: span(node)) }
+
+    /// What a `@TLALibrary` function reads with: every type but `names`, the model's own nested types, which Swift
+    /// does not let another declaration see.
+    func hidingTypes(_ names: Set<String>) -> ExprReader {
+        var view = self
+        for name in names {
+            view.enums[name] = nil
+            view.records[name] = nil
+            view.aliases[name] = nil
+        }
+        view.nestedRecords.subtract(names)
+        return view
+    }
     func refuse(_ node: some SyntaxProtocol, _ reason: Refusal.Reason) -> Refusal { Refusal(reason, span: span(node)) }
 
     /// The surrounding type gives context to nil, empty collections and enum cases.
