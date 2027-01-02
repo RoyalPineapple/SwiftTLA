@@ -35,16 +35,12 @@ let package = Package(
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], path: "Sources/IntegerEncoding", swiftSettings: settings),
-        .target(name: "SwiftTLA", dependencies: [
-            "SwiftTLAFormalStrings", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
-            .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
-            .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
-        ], swiftSettings: settings),
+        .target(name: "SwiftTLA", dependencies: ["SwiftTLAFormalStrings"], swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: [
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
         ], path: "Sources/Macros", swiftSettings: settings),
         // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
-        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLACompilerStack", "SwiftTLAModelPluginMacro", crypto], path: "Sources/Testing", swiftSettings: settings),
+        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLACompilerStack", "SwiftTLAModelPluginMacro"], path: "Sources/Testing", swiftSettings: settings),
         // What the gate hands the export: a model with names resolved, types and spans on every node. Imports nothing.
         .target(name: "SwiftTLACompilerStack", path: "Sources/CompilerStack", swiftSettings: settings),
         .target(name: "SwiftTLACheckedModel", path: "Sources/CheckedModel", swiftSettings: settings),
@@ -89,7 +85,7 @@ let package = Package(
         .target(name: "GateModelFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"], path: "Tests/GateModelFixtures",
             swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
-        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAModelExpansion", "SwiftTLACompiler", "SwiftTLAGateCore", "SwiftTLACompilerSupport", "SwiftTLAExport", "SwiftTLACheckedModel", crypto], swiftSettings: settings),
+        .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAModelExpansion", "SwiftTLACompiler", "SwiftTLAGateCore", "SwiftTLACompilerSupport", "SwiftTLAExport", "SwiftTLACheckedModel"], swiftSettings: settings),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
@@ -129,7 +125,6 @@ let package = Package(
         ], path: "Sources/CompilerSupport", swiftSettings: settings),
         // Native generation uses the checked reader. SwiftTLAExport owns the formal output.
         .target(name: "SwiftTLACompiler", dependencies: [
-            crypto,
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             "SwiftTLA",
             "SwiftTLACompilerSupport",
@@ -281,6 +276,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
+            .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),

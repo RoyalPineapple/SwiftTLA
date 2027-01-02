@@ -2,7 +2,6 @@
 import Darwin
 import MachO
 #endif
-import Crypto
 import Foundation
 
 /// A linked child supplies its behavior at installation. Only code the owner
