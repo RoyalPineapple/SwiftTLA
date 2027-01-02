@@ -1,4 +1,5 @@
 import Foundation
+import enum SwiftTLAGateCore.Gate
 import PortTestScope
 import SwiftParser
 import SwiftSyntax
@@ -26,8 +27,7 @@ struct PublishedPortCompilerTests {
     }
 
     private func portDeclaration(_ path: String, named name: String) throws -> StructDeclSyntax {
-        let source = packageRoot().appendingPathComponent("Examples/Sources/UpstreamPorts/\(path)")
-        let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
+        let file = Parser.parse(source: try String(contentsOf: portSource(path), encoding: .utf8))
         return try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == name }, "\(path) must declare struct \(name)")
     }
@@ -37,13 +37,39 @@ struct PublishedPortCompilerTests {
         ("KeyValueStore/KVsnap.swift", "KVsnapModel"),
         ("LearnProofs/FindHighest.swift", "FindHighestModel"),
         ("dag-consensus/SailfishConsensus.swift", "SailfishConsensus"),
-        ("Paxos/TuringPaxos.swift", "TuringPaxosModel"),
-        ("allocator/SchedulingAllocator.swift", "SchedulingAllocatorModel"),
         ("braf/RandomAccessFile.swift", "RandomAccessFileModel")
     ])
     func portNativeMembers(_ path: String, _ declaration: String) throws {
         let model = try portDeclaration(path, named: declaration)
         let compiled = try CompiledModel(declaration: model, fileName: path)
+        try expectVisitOutcomes(in: compiled)
+    }
+
+    /// A refinement names models in other files of the target, so the gate reads those files too,
+    /// as the SwiftTLAGate plugin reads the whole target.
+    @Test("Published refinements emit native members with their target in scope", arguments: [
+        ("Paxos/TuringPaxos.swift", "TuringPaxosModel",
+         ["Paxos/TuringVoting.swift", "PaxosHowToWinATuringAward/TuringConsensus.swift"]),
+        ("allocator/SchedulingAllocator.swift", "SchedulingAllocatorModel", ["allocator/SimpleAllocator.swift"])
+    ])
+    func refinementNativeMembers(_ path: String, _ declaration: String, _ refined: [String]) throws {
+        let model = try portDeclaration(path, named: declaration)
+        let file = try #require(model.root.as(SourceFileSyntax.self))
+        let links = LinkedDeclarations(TLAStandardLibrary.linked)
+        let siblings = try refined.map { try String(contentsOf: portSource($0), encoding: .utf8) }
+        let read = Gate.checkedDeclaration(named: declaration, in: file, file: path,
+                                           linked: links.gateSourceTexts + siblings)
+        #expect(read.diagnostics.isEmpty, "\(read.diagnostics)")
+        let checked = try #require(read.declaration)
+        let compiled = try CompiledModel(declaration: model, fileName: path, links: links, checked: checked)
+        try expectVisitOutcomes(in: compiled)
+    }
+
+    private func portSource(_ path: String) -> URL {
+        packageRoot().appendingPathComponent("Examples/Sources/UpstreamPorts/\(path)")
+    }
+
+    private func expectVisitOutcomes(in compiled: CompiledModel) throws {
         let declarations = try compiled.nativeMembers()
         let visit = try #require(declarations.compactMap { $0.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "visitOutcomes" })
