@@ -193,7 +193,7 @@ values for the original's constants. Evidence goes to
 - With no map, fairness is part of the spec each run checks, and `SameEnabled`
   compares `ENABLED` directly. TLC cannot evaluate `ENABLED` through a
   non-identity map. So with a map, each weak fairness condition `WF_v(A)` of the
-  other side is written as `<>[](ENABLED (Next /\ <<A>>_v)) => []<><<A>>_v`,
+  other side is written as `<>[] ENABLED (Next /\ <<A>>_v) => []<> <<A>>_v`,
   where `Next` is the running side's own step. On a reachable state, "some
   step of the running side is an `A` step" is the same as "`A` is enabled",
   because the other run shows that every step of one side is a step of the
