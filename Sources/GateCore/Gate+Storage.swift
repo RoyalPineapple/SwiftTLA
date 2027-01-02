@@ -156,8 +156,17 @@ extension Gate {
             }
             self.member = member
             self.variable = variable
-            self.binding = binding
+            // An optional `var` with no value starts as nil, as Swift says: read it as `= nil`.
+            self.binding = Self.startsNil(variable, binding)
+                ? binding.with(\.initializer, InitializerClauseSyntax(value: NilLiteralExprSyntax())) : binding
             self.identifier = token
+        }
+
+        /// A stored `var` of optional type written with no value and no accessors, which Swift starts as nil.
+        static func startsNil(_ variable: VariableDeclSyntax, _ binding: PatternBindingSyntax) -> Bool {
+            guard variable.bindingSpecifier.tokenKind == .keyword(.var), binding.initializer == nil,
+                  binding.accessorBlock == nil else { return false }
+            return binding.typeAnnotation?.type.is(OptionalTypeSyntax.self) == true
         }
     }
 
