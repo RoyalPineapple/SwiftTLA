@@ -63,10 +63,17 @@ private final class UntranslatedSyntax: SyntaxVisitor {
     override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind { onlyTheGateReads = true; return .skipChildren }
     override func visit(_ node: ThrowStmtSyntax) -> SyntaxVisitorContinueKind { onlyTheGateReads = true; return .skipChildren }
     override func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { onlyTheGateReads = true; return .skipChildren }
+    /// A build condition: the check runs one build, and the app may run another.
+    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind { onlyTheGateReads = true; return .skipChildren }
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.text
         if other.contains(name) || Self.modelWords.contains(name) { onlyTheGateReads = true }
+        // `Int.max` and `MemoryLayout<T>.size` differ by platform; `values.max()` is a call and stays.
+        if Self.platformWords.contains(name), node.parent?.is(FunctionCallExprSyntax.self) != true,
+           node.parent?.as(MemberAccessExprSyntax.self).map({ $0.parent?.is(FunctionCallExprSyntax.self) != true }) ?? true {
+            onlyTheGateReads = true
+        }
         return .visitChildren
     }
 
@@ -124,6 +131,8 @@ private final class UntranslatedSyntax: SyntaxVisitor {
 
     /// Words the model's macros give a meaning: an assertion the checker reports, and the claims' views of history.
     private static let modelWords: Set<String> = ["assert", "previous", "lastOutputs"]
+    /// Reads of the platform, which the compiler folds to one platform's constant, and of where the code was built.
+    private static let platformWords: Set<String> = ["MemoryLayout", "bitWidth", "max", "min"]
 
     private static func isSelf(_ node: ExprSyntax) -> Bool {
         node.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self)

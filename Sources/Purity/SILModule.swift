@@ -9,8 +9,9 @@ struct SILModule {
     struct Function {
         var head: String
         var body: [Substring] = []
-        /// Whether the module defines it here, with a body, rather than declaring it.
-        var isDefined: Bool { body.contains { $0.hasPrefix("bb") } }
+        /// Whether the module defines it here, with a body, rather than declaring it. A body another module serialized
+        /// for inlining (`public_external`, `shared_external`) is that module's: it is judged by its signature.
+        var isDefined: Bool { !head.contains("_external ") && body.contains { $0.hasPrefix("bb") } }
     }
 
     struct Conformance: Hashable {

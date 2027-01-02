@@ -197,6 +197,13 @@ extension ModelExpansion {
         if let model = declaration.as(StructDeclSyntax.self) {
             lexical = AttemptMethods.members(in: model, context: context)
             lexical += try MacroExpansionHost.OwnedMacro.childAccess(in: model)
+            // Untranslated Swift may lean on a Set's order. `#check` runs it again on state rebuilt in new storage.
+            if let checked = checked?.model, checked.actions.contains(where: { if case .untranslated? = $0.body.last { true } else { false } }) {
+                let visibility = model.modifiers.contains { ["public", "open"].contains($0.name.text) } ? "public " : ""
+                let stored = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter { !$0.setting && !$0.isMember }
+                let rebuild = stored.map { "self.\($0.identifier.text) = SwiftTLA._rebuiltStorage(self.\($0.identifier.text), scale: scale)" }
+                lexical.append("\(raw: visibility)mutating func _swiftTLARebuildStorage(scale: Int) { \(raw: rebuild.joined(separator: "\n")) }")
+            }
             if checked != nil {
                 // The turn order the model's last run left. Every run starts from it (`_TurnMemory`); it is not state.
                 lexical.append("@_documentation(visibility: internal) public var _swiftTLATurns = SwiftTLA._TurnMemory()")

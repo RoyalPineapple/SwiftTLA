@@ -72,7 +72,10 @@ enum CheckReportText {
                 "Ran as compiled Swift, not translated to TLA+: " + list(actions),
                 "The purity scan checked that they reach only Swift whose source it walked or that is on its approved list",
                 "TLC checks the search, the claims and the guards, using this check's results for what these actions write"
-            ] + (report.untranslatedRuns.map { ["\($0) runs, each with a fresh hash seed, gave the same results"] } ?? [])))
+            ] + (report.untranslatedRuns.map {
+                ["Order sampled, not proven: \($0) runs with fresh hash seeds, and each state's actions again on "
+                    + "\(UntranslatedResultsTable.redos) copies with rebuilt Sets and Dictionaries, gave the same results"]
+            } ?? [])))
         }
         if case .crashed(let crash) = report.outcome {
             var crashLines = ["While running: " + (crash.during ?? "not known: no complete site from the check")]

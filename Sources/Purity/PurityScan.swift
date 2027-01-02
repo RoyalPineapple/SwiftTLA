@@ -18,6 +18,10 @@ public struct PurityScan {
     public struct Refusal: Hashable, Sendable, CustomStringConvertible {
         public let location: String?
         public let message: String
+        public init(location: String?, message: String) {
+            self.location = location
+            self.message = message
+        }
         public var description: String { (location.map { $0 + ": " } ?? "") + message }
     }
 
@@ -49,10 +53,16 @@ public struct PurityScan {
         ownTypes = Self.ownTypes(of: sil) { demangled[$0].flatMap { $0.isEmpty ? nil : $0 } ?? $0 }
     }
 
+    /// What a walk found: its refusals, and every function of the module it walked.
+    public struct Walked: Sendable {
+        public let refusals: [Refusal]
+        public let functions: Set<String>
+    }
+
     /// The refusals for everything the module's functions whose demangled signature `isRoot` accepts can run, with
     /// the standard-library conformances (`==`, `<`, `hash`, iteration) of every type the module declares, since
     /// generic code such as a Set's may run any of them.
-    public func refusals(from isRoot: (String) -> Bool) -> [Refusal] {
+    public func walk(from isRoot: (String) -> Bool) -> Walked {
         var walk = Walk(scan: self)
         for symbol in sil.functions.filter({ $0.value.isDefined }).keys.sorted() where isRoot(signature(symbol)) {
             walk.walk(symbol)
@@ -66,7 +76,36 @@ public struct PurityScan {
         for line in sil.cNames {
             walk.refuse(nil, "\(line.prefix { $0 != "\n" }) names a C function; the scan refuses calls by C name")
         }
-        return walk.refusals
+        return Walked(refusals: walk.refusals, functions: walk.walked)
+    }
+
+    /// A function's body without its source locations, scopes and comments: what it does, not where it came from.
+    public func body(of symbol: String) -> String? {
+        sil.functions[symbol].map { function in
+            function.body.map { line in
+                line.replacing(/, loc "[^"]*":\d+:\d+/, with: "").replacing(/, scope \d+/, with: "")
+                    .replacing(/\s*\/\/.*$/, with: "")
+            }.joined(separator: "\n")
+        }
+    }
+
+    /// The source lines each walked function spans, by file, from its instructions' locations.
+    public func sourceLines(of symbols: Set<String>) -> [String: [ClosedRange<Int>]] {
+        var spans: [String: [ClosedRange<Int>]] = [:]
+        for symbol in symbols.sorted() {
+            guard let function = sil.functions[symbol] else { continue }
+            var lines: [String: (Int, Int)] = [:]
+            for line in function.body {
+                for match in line.matches(of: /loc "([^"]+)":(\d+):\d+/) {
+                    guard let number = Int(match.2) else { continue }
+                    let file = String(match.1)
+                    let known = lines[file] ?? (number, number)
+                    lines[file] = (min(known.0, number), max(known.1, number))
+                }
+            }
+            for (file, range) in lines { spans[file, default: []].append(range.0...range.1) }
+        }
+        return spans
     }
 
     /// Whether a witness implements a standard-library protocol's requirement. Other protocols' requirements run only
@@ -74,6 +113,9 @@ public struct PurityScan {
     func isStandardWitness(_ symbol: String) -> Bool {
         signature(symbol).firstMatch(of: /^protocol witness for (?:static )?Swift\./) != nil
     }
+
+    /// A symbol's demangled name, or the symbol when the demangler cannot read it.
+    public func name(of symbol: String) -> String { signature(symbol) }
 
     func signature(_ symbol: String) -> String {
         let text = demangled[symbol] ?? ""

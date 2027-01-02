@@ -550,6 +550,7 @@ import Testing
     @Test(arguments: [
         ("private(set) var a = 0", "while a < 3 { a += 1 }", ["a"]),
         ("private(set) var a = 0", "a = a ^ 1", ["a"]),
+        ("private(set) var a = 0\n    private(set) var s: [Int] = [1]", "a = a ^ s.max()!", ["a", "s"]),  // a method on `s` may change it
         ("private(set) var s: Set<Int> = []", "s.removeAll()", ["s"]),
         ("private(set) var a = 0\n    private(set) var b = 0", "var t = a\n        t += 1\n        b = t", ["b"]),
         ("private(set) var values: [Int: Int] = [:]", "values = Dictionary(uniqueKeysWithValues: (1...2).map { [n = 7] item in (item, n) })",
@@ -582,6 +583,9 @@ import Testing
         ("private(set) var a = 0", "a = a ^ 1\n        assert(a == 1)"),
         ("private(set) var a = 0", "while a < 3 { a += 1 }\n        try #when(a == 3)"),
         ("private(set) var a = 0", "a = b"),
+        ("private(set) var a = 0", "#if DEBUG\n        a = a ^ 1\n        #else\n        a = a ^ 2\n        #endif"),
+        ("private(set) var a = 0", "a = a ^ MemoryLayout<Int>.size"),
+        ("private(set) var a = 0", "a = a ^ (Int.max & 1)"),
     ] as [(String, String)])
     func untranslatedSwiftKeepsTheGatesRefusal(fields: String, rest: String) {
         let source = "@TLAModel struct M {\n    \(fields)\n    @Action mutating func f() throws {\n        \(rest)\n    }\n}\n"

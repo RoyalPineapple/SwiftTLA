@@ -4,7 +4,7 @@ import Foundation
 struct Walk {
     let scan: PurityScan
     private(set) var refusals: [PurityScan.Refusal] = []
-    private var walked: Set<String> = []
+    private(set) var walked: Set<String> = []
     private var visiting: Set<String> = []
     /// Functions whose answer leans on order or hashing of a value their caller chooses: judged at each call.
     private var sensitive: Set<String> = []
