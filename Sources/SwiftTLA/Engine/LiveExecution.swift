@@ -1778,7 +1778,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("9ce601a5535dd9b3b1c0c424846832c5477866ff61c6742d70bb9dec38a08757", _build, [Scheduler.self])
+        return ("4f04c4363b51049028a029985b9ed8187c24704f77d09208c7f5565823bc8dbb", _build, [Scheduler.self])
     }
 
     @_documentation(visibility: internal)

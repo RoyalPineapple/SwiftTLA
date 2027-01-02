@@ -428,4 +428,3 @@ public struct Quintuple<First: TLAValueType, Second: TLAValueType, Third: TLAVal
 extension Quintuple: _SourceValueEquality {
   package func sourceEquals(_ other: Self) -> Bool { self == other }
 }
-
