@@ -183,7 +183,9 @@ struct LinkedStorageExpansionTests {
         ])
         let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: imported.owner)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        #expect(expanded.contains(demand))
+        // With the target's effects in hand, the client's input carries the same room as the target's demand
+        // declaration, one slot on `inventory`, written as a number instead of the demand's name.
+        #expect(expanded.contains("return SwiftTLA.LinkSlots([0, 1])"), "\(expanded)")
         let generated = Parser.parse(source: expanded)
         try #require(!generated.hasError)
         let client = try #require(generated.statements.first?.item.as(StructDeclSyntax.self))
