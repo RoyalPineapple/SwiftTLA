@@ -11,7 +11,7 @@
 # The original comes from the pinned fixtures named in Verification/FiniteGraph/cases.json. The port's export comes
 # from `tlc-validate oracle export`; its root module is renamed `Port`, and the SPECIFICATION, CONSTANT and
 # CONSTRAINT lines of its configuration are put in front of PortRefinesOriginal.cfg. Nothing else is changed.
-# A case matches only when both TLC runs finish with "No error has been found".
+# A case matches only when both TLC runs finish with "No error has been found" and print the same constants.
 #
 # Needs: VALIDATOR (the built tlc-validate), TLA2TOOLS_JAR (the pinned TLC jar), java on PATH, jq.
 set -euo pipefail
@@ -46,6 +46,14 @@ for id in "$@"; do
     cp "$here"/*.tla "$work/"
     cp "$here/OriginalRefinesPort.cfg" "$work/"
     { grep -E '^(SPECIFICATION|CONSTANT|CONSTRAINT)' "$port_cfg"; cat "$here/PortRefinesOriginal.cfg"; } > "$work/PortRefinesOriginal.cfg"
+    # A mutation test changes the prepared files here (scripts/test-against-original.sh); a real run never sets this.
+    if [[ -n "${AGAINST_ORIGINAL_MUTATION:-}" ]]; then (cd "$work" && bash -c "$AGAINST_ORIGINAL_MUTATION"); fi
+    # A wrapper that restates the port's fairness names the export's Spec it was written for; a changed Spec fails here.
+    written_for="$(sed -n 's/^\\\* PortSpec: //p' "$work/OriginalRefinesPort.tla")"
+    if [[ -n "$written_for" && "$(grep -m1 '^Spec ==' "$work/Port.tla" | sed 's/[[:space:]]*$//')" != "$written_for" ]]; then
+        echo "$id: the export's Spec is no longer the one OriginalRefinesPort.tla restates; update its fairness"
+        failed+=("$id"); continue
+    fi
     for run in PortRefinesOriginal OriginalRefinesPort; do
         (cd "$work" && java -XX:+UseParallelGC -cp "$TLA2TOOLS_JAR" tlc2.TLC -workers auto -config "$run.cfg" "$run.tla" \
             > "$run.out" 2>&1) || true
@@ -57,6 +65,15 @@ for id in "$@"; do
             failed+=("$id")
         fi
     done
+    # Both runs print the original's constants as they see them; the runs check the same sizes only if the two agree.
+    # TLC prints set members and record fields in its own order, so the prints are put in one spelling first.
+    sizes() { awk '/"SameConstantsEnd"/{exit} f; /"SameConstants"/{f=1; print}' "$work/$1.out" | "$root/scripts/tlc-value-canonical.py"; }
+    if [[ -z "$(sizes PortRefinesOriginal)" || "$(sizes PortRefinesOriginal)" != "$(sizes OriginalRefinesPort)" ]]; then
+        echo "$id: the two runs checked different constants"
+        echo "    port run:     $(sizes PortRefinesOriginal)"
+        echo "    original run: $(sizes OriginalRefinesPort)"
+        failed+=("$id")
+    fi
 done
 if [[ ${#failed[@]} -gt 0 ]]; then
     echo "not matched: $(printf '%s\n' "${failed[@]}" | sort -u | tr '\n' ' ')"

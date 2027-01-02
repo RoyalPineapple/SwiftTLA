@@ -1,8 +1,9 @@
 ---- MODULE OriginalRefinesPort ----
 \* Runs the original; checks every behaviour is one of the Swift port's. Same names and shapes: no map.
-EXTENDS AsynchInterface
+EXTENDS AsynchInterface, TLC
 CONSTANTS d1, d2, d3
 P == INSTANCE Port
+ASSUME PrintT(<<"SameConstants", <<Data>>>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

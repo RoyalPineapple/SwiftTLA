@@ -55,8 +55,10 @@ def variables(tla: str) -> set[str]:
 
 
 def constants(tla: str) -> set[str]:
-    """Every name in a CONSTANT or CONSTANTS declaration, which runs until the next definition or keyword."""
-    text = re.sub(r"\(\*.*?\*\)|\\\*[^\n]*", "", tla, flags=re.S)
+    """Every name in a CONSTANT or CONSTANTS declaration, which runs until a blank line, the next definition or keyword."""
+    # A line that holds only a comment is dropped whole, so it doesn't read as the blank line that ends a declaration.
+    text = re.sub(r"^[ \t]*\\\*[^\n]*\n", "", tla, flags=re.M)
+    text = re.sub(r"\(\*.*?\*\)|\\\*[^\n]*", "", text, flags=re.S)
     names = set()
     for m in re.finditer(r"^\s*CONSTANTS?\b(.*?)(?=^\s*$|^\S.*==|^\s*(?:CONSTANTS?|ASSUME|VARIABLES?|INSTANCE|LOCAL|-{4,}|={4,})\b)",
                          text, re.M | re.S):
@@ -145,12 +147,20 @@ def main() -> int:
     folder = ROOT / "Examples/Verification/AgainstOriginal" / case_id
     folder.mkdir(parents=True, exist_ok=True)
     port_steps, original_steps = step_agreement("", "O!"), step_agreement("P!", "")
+    # Both runs print the original's constants; the runner fails unless the two print the same values, so the two
+    # runs check the same sizes.
+    # A constant the original's own modules define (`XInit(v) == ...` for an instance's `CONSTANT XInit(_)`) is a
+    # definition, not a size, and is left out.
+    plain = sorted(c for c in constants(original_text) if c not in original_ops
+                   and not re.search(rf"^[ \t]*CONSTANTS?\b[^\n]*\b{c}[ \t]*\(", original_text, re.M) and re.fullmatch(r"[A-Za-z]\w*", c))
+    sizes = "ASSUME PrintT(<<\"SameConstants\", <<" + ", ".join(plain) + ">>>>) /\\ PrintT(\"SameConstantsEnd\")"
     claims_p = " /\\ ".join(f"({c} <=> O!{c})" for c in port_claims) or "TRUE"
     claims_o = " /\\ ".join(f"(P!{c} <=> {c})" for c in port_claims) or "TRUE"
     (folder / "PortRefinesOriginal.tla").write_text(f"""---- MODULE PortRefinesOriginal ----
 \\* Runs the Swift port's export; checks every behaviour is one of the original's. Same names and shapes: no map.
-EXTENDS Port
+EXTENDS Port, TLC
 O == INSTANCE {original_root}
+{sizes}
 OriginalSpec == {original_spec}
 SameEnabled == (ENABLED Next) <=> (ENABLED O!{original_next})
 SameClaims == {claims_p}
@@ -159,9 +169,10 @@ SameClaims == {claims_p}
 """)
     (folder / "OriginalRefinesPort.tla").write_text(f"""---- MODULE OriginalRefinesPort ----
 \\* Runs the original; checks every behaviour is one of the Swift port's. Same names and shapes: no map.
-EXTENDS {original_root}
+EXTENDS {original_root}, TLC
 {("CONSTANTS " + ", ".join(extra)) if extra else ""}
 P == INSTANCE Port
+{sizes}
 OriginalSpec == {original_side}
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED {original_next})

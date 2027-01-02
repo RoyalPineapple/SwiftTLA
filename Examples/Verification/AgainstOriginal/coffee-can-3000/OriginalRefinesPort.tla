@@ -1,8 +1,9 @@
 ---- MODULE OriginalRefinesPort ----
 \* Runs the original; checks every behaviour is one of the Swift port's. Same names and shapes: no map.
-EXTENDS CoffeeCan
+EXTENDS CoffeeCan, TLC
 
 P == INSTANCE Port
+ASSUME PrintT(<<"SameConstants", <<MaxBeanCount>>>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

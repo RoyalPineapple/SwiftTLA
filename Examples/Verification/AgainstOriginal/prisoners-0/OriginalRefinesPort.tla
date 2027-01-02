@@ -1,8 +1,9 @@
 ---- MODULE OriginalRefinesPort ----
 \* Runs the original; checks every behaviour is one of the Swift port's. Same names and shapes: no map.
-EXTENDS Prisoners
+EXTENDS Prisoners, TLC
 CONSTANTS Counter, p1, p2, p3, p4
 P == INSTANCE Port
+ASSUME PrintT(<<"SameConstants", <<Prisoner>>>>) /\ PrintT("SameConstantsEnd")
 OriginalSpec == Spec
 PortSpec == P!Spec
 SameEnabled == (ENABLED P!Next) <=> (ENABLED Next)

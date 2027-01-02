@@ -166,23 +166,35 @@ VALIDATOR=.build/debug/tlc-validate TLA2TOOLS_JAR=/path/to/tla2tools.jar \
 
 For each case the script exports the port with `tlc-validate oracle export`,
 renames its root module to `Port`, and runs TLC on both wrappers. A case holds
-only when both runs print "No error has been found". Evidence goes to
+only when both runs print "No error has been found" and both print the same
+values for the original's constants. Evidence goes to
 `.build/against-original/<case>/`.
 
 - `PortRefinesOriginal` extends the port's export and instantiates the
   original's model module as `O`, with each original variable given by the
-  map. It checks the original's spec as a property of the port's behaviors.
+  map. It checks the original's spec, fairness included, as a property of the
+  port's behaviors. It runs with the port's configuration.
 - `OriginalRefinesPort` extends the original's model module, so the original's
-  configuration applies unchanged, and instantiates `Port` as `P`. It checks the
-  port's spec as a property of the original's behaviors.
+  published configuration applies unchanged, and instantiates `Port` as `P`. It
+  checks the port's spec, fairness included, as a property of the original's
+  behaviors.
+- The two runs use two configurations, so each prints the original's constants
+  as it sees them (`SameConstants`). The script fails the case unless the two
+  agree: a port checked at a smaller size than the original's doesn't match.
 - Both check each claim the two specs share (`Inv <=> O!Inv`) in every state,
   each named step (`[][A(p) <=> O!A(p)]_vars`), and, with a map, that the map
   and its inverse round-trip on every reachable state, so a map that merges two
   values fails.
-- With no map, the wrappers also compare fairness directly through `ENABLED`.
-  TLC cannot evaluate `ENABLED` through a non-identity map, so with a map each
-  side's temporal claims are checked on the other side's behaviors, and each
-  run checks deadlock on its own graph.
+- With no map, fairness is part of the spec each run checks, and `SameEnabled`
+  compares `ENABLED` directly. TLC cannot evaluate `ENABLED` through a
+  non-identity map. So with a map, each weak fairness condition `WF_v(A)` of the
+  other side is written as `<>[](ENABLED (Next /\ <<A>>_v)) => []<><<A>>_v`,
+  where `Next` is the running side's own step. On a reachable state, "some
+  step of the running side is an `A` step" is the same as "`A` is enabled",
+  because the other run shows that every step of one side is a step of the
+  other. A wrapper that restates the port's fairness this way also copies the
+  export's `Spec` line into a `PortSpec:` comment, and the script fails the case
+  if the export's `Spec` changes.
 - Symmetry and `VIEW` are off in these runs. A `CONSTRAINT` is kept.
 
 `scripts/write-against-original.py <case> <export-directory>` writes the wrappers for a case
@@ -191,6 +203,11 @@ whose port and original have the same variables. A map is written by hand:
 `<Name>Map.tla` module beside the wrappers. See
 [`spanning`](../Examples/Verification/AgainstOriginal/spanning) and
 [`disruptor-spmc`](../Examples/Verification/AgainstOriginal/disruptor-spmc).
+
+`scripts/test-against-original.sh` plants mistakes that must not match: a
+spanning port with its fairness deleted, the same port with its `Spec` changed
+behind the wrapper's back, and a coffee-can port checked at a tenth of the
+original's size. The validation workflow runs it with the `spanning` case.
 
 To time the search itself, run `tlc-validate native check --case <id-or-all>
 --maximum-states <n>`. It runs the same exhaustive search and the same selected

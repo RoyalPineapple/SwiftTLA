@@ -330,6 +330,14 @@ jobs:
           PATH="$java_bin:$PATH" VALIDATOR=.build/validation-bin/tlc-validate \
             TLA2TOOLS_JAR="$FINITE_GRAPH_TOOL_ROOT/downloads/stock-tlc/tla2tools.jar" \
             scripts/check-against-original.sh "$CASE_ID"
+      - name: Check that planted mistakes don't match
+        # The mutation tests use spanning and coffee-can-100; run them once, with the spanning case.
+        if: ${{ inputs.case_id == 'spanning' }}
+        run: |
+          java_bin=$(dirname "$(find "$FINITE_GRAPH_TOOL_ROOT" -path '*/bin/java' -type f | head -1)")
+          PATH="$java_bin:$PATH" VALIDATOR=.build/validation-bin/tlc-validate \
+            TLA2TOOLS_JAR="$FINITE_GRAPH_TOOL_ROOT/downloads/stock-tlc/tla2tools.jar" \
+            scripts/test-against-original.sh
       - uses: actions/upload-artifact@v6
         if: always()
         with:

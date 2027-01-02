@@ -1,12 +1,16 @@
 ---- MODULE PortRefinesOriginal ----
 \* Runs the Swift port's export; checks every behaviour is one of the original's.
-EXTENDS Port, DisruptorMap
+EXTENDS Port, DisruptorMap, TLC
 ORing == RingToOriginal(ringbuffer, NULL)
 OPc == PcToOriginal(position_Writer, position_Reader)
 O == INSTANCE MCDisruptor_SPMC WITH ringbuffer <- ORing, pc <- OPc
-\* The original's configuration, in the port's constants.
-ASSUME MaxPublished = 10 /\ Writers = {w} /\ Readers = {r1, r2, r3} /\ Size = 4
+ASSUME PrintT(<<"SameConstants", <<MaxPublished, NULL, Readers, Size, Writers>>>>) /\ PrintT("SameConstantsEnd")
+\* TLC cannot work out ENABLED through a mapping, so the original's steps and its fairness are checked apart.
 OriginalSafety == O!Init /\ [][O!Next]_O!vars
+\* The original's weak fairness, with "the original's step is enabled" read as "some port step is that step". The two
+\* agree on every reachable state because OriginalRefinesPort shows each original step is a port step.
+OWF(A) == <>[](ENABLED (Next /\ <<A>>_O!vars)) => []<><<A>>_O!vars
+OriginalFairness == \A t \in Readers : OWF(O!BeginRead(t)) /\ OWF(O!EndRead(t))
 RoundTrip == /\ RingToPort(ORing, NULL) = ringbuffer
              /\ WritersToPort(OPc, Writers) = position_Writer /\ ReadersToPort(OPc, Readers) = position_Reader
 SameClaims == (NoDataRaces <=> O!NoDataRaces) /\ (stateConstraint <=> O!StateConstraint)
