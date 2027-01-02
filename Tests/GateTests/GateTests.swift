@@ -449,6 +449,10 @@ import Testing
         ("private(set) var count: Int", "Give the property its starting value here or in `init`.", "private(set) var count: Int"),
         ("private(set) var a = 0\n    var h: Int { a ^ 1 }", "The operator `^` is not in the subset.", "^"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
+        ("private(set) var x = 0\n    private(set) var y = 0\n    @Action mutating func f() { if x > 1 { if x == 3 { return }; y += 10 }; y += 1 }",
+            "This `return` ends the call from inside a nested block, with statements after that block. "
+                + "Write it as `guard condition else { return }` at the top of the body.",
+            "return"),
         ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`.", "n: Int"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
             "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",
@@ -559,7 +563,6 @@ import Testing
         ("private(set) var values = TotalMap(keys: [1], repeating: 0)", "values = values.mapValues { [n = 7] item in n + item }",
             ["values"]),
         ("private(set) var q = [1, 2]\n    private(set) var y = 0", "y = q.count + q.removeFirst()", ["q", "y"]),
-        ("private(set) var a = 0\n    private(set) var b = 0", "if a > 1 { if a == 3 { return }; b += 10 }\n        b += 1", ["b"]),
     ] as [(String, String, [String])])
     func swiftTheGateCannotTranslateRunsUntranslated(fields: String, rest: String, written: [String]) throws {
         let source = "@TLAModel struct M {\n    \(fields)\n    @Action mutating func f() throws {\n        try #when(true)\n        \(rest)\n    }\n}\n"

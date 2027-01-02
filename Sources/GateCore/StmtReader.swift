@@ -43,7 +43,7 @@ struct StmtReader {
             var reply: ReplyDispatch?
             var read: [Stmt]
             var attempt = scope
-            do {
+            do throws(Refusal) {
                 // A `return` inside an `if` or `switch` ends the whole call, so what follows that statement must not
                 // run on its path. Only the top-level forms below say so; refuse the rest rather than run what follows.
                 if offset + 1 < items.count, !Self.exitsEarly(item), let nested = Self.nestedReturn(in: Syntax(item)) {
