@@ -105,10 +105,13 @@ package struct RecordedChoice: Codable, Equatable, Sendable {
 
     package let inside: Int?
     package let values: [TLAValue]
+    /// What the author wrote for a choice, by its position, where the step names it: `waiting.first`.
+    package var labels: [Int: String] = [:]
 
-    package init(taken: [Int], sizes: [Int], values: [TLAValue] = [], inside: Int? = nil) {
+    package init(taken: [Int], sizes: [Int], values: [TLAValue] = [], inside: Int? = nil, labels: [Int: String] = [:]) {
         self.inside = inside
         self.values = values
+        self.labels = labels
         self.taken = taken
         self.sizes = sizes
     }
@@ -127,7 +130,7 @@ extension ChoiceScript {
             guard run.orders.indices.contains(position), let value = run.orders[position]?.binding(at: index) else { return nil }
             values.append(value)
         }
-        return RecordedChoice(taken: run.taken, sizes: run.sizes, values: values, inside: inside)
+        return RecordedChoice(taken: run.taken, sizes: run.sizes, values: values, inside: inside, labels: run.labels)
     }
 }
 

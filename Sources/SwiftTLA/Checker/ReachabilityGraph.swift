@@ -718,7 +718,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     // Retained graph positions are one-based, including parallel equal moves.
     fileprivate private(set) var turnReceipts: [Int: TurnReceipt] = [:]
     private var incomingReceipt: TurnReceipt?
-    private var choices: [Int: ChoiceReceipt] = [:]
+    fileprivate private(set) var choices: [Int: ChoiceReceipt] = [:]
     private var repeats: [Int: Int] = [:]
 
     mutating func close(_ source: Int) throws {
@@ -1147,6 +1147,9 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private var failedRefinementSlot: [Machine.Property: Int] = [:]
     private let arrivals: [Machine.Identity: CheckedEvidence<Machine>.Arrival]
     private let turnReceipts: [Int: TurnReceipt]
+    /// The choices a step made that the author's code names, such as `waiting.first`, by slot: the report's trace
+    /// says what each picked.
+    private let labelledChoices: [Int: RecordedChoice]
     /// The failing member of each quantified declaration, as bound before exploration.
     package private(set) var violatedTemporalIds: [Machine.Property: String] = [:]
     package private(set) var temporalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
@@ -1456,6 +1459,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.fingerprintCollided == true
         self.dependsOnLevel = dependsOnLevel
         turnReceipts = capture.facts.turnReceipts
+        labelledChoices = capture.facts.choices.filter { !$0.value.script.labels.isEmpty }.mapValues(\.script)
         arrivals = capture.facts.arrivals
         discovery = capture.facts.discovery
         var violations = capture.facts.violations
@@ -1579,6 +1583,11 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var path: [(action: Machine.Action?, state: Machine.Identity)] = [(nil, snapshots[route.path[0] - 1])]
         path += route.edges.map { (actions[$0 - 1], snapshots[topology.targets[$0 - 1] - 1]) }
         var receipts = turnReceipts.onPath(route.edges)
+        for (index, edge) in route.edges.enumerated() where receipts[index + 1] == nil {
+            if let choice = labelledChoices[edge] {
+                receipts[index + 1] = TurnReceipt(taken: [], inside: nil, outputs: [], choice: choice)
+            }
+        }
         if let boundary {
             if let receipt = arrivals[target]?.receipt { receipts[path.count] = receipt }
             path.append(boundary)

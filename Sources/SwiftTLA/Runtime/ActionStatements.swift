@@ -355,3 +355,15 @@ public enum Progress<Value: Sendable>: Sendable {
 extension Progress where Value == Void {
     public static func completed() -> Self { .completed(()) }
 }
+
+/// `first` on a `Set` or a `Dictionary` in a checked step: such a collection has no first member, so the check tries
+/// each one, as for `#oneOf`, and the app takes whichever its storage lists first. Empty gives `nil`.
+@_documentation(visibility: internal)
+@inlinable
+public func _anyMember<Elements: Collection>(
+    _ elements: Elements, _ label: String, choices: ChoiceScript?
+) throws(Refusal) -> Elements.Element? where Elements.Element: Sendable {
+    guard let script = choices, !elements.isEmpty else { return elements.first }
+    script.label(next: label)
+    return try _oneOf(elements, choices: script)
+}

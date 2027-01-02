@@ -96,12 +96,19 @@ package enum AttemptMethods {
         var copies = Set<String>()
         var services = Set<String>()
         var linked = Set<String>()
+        /// Stored fields whose values have no order: a `Set` or a `Dictionary`. `first` on one is a pick.
+        var unordered = Set<String>()
 
         init(_ model: some DeclGroupSyntax) {
             owner = model.as(StructDeclSyntax.self)?.name.sourceIdentifierName
             for item in model.memberBlock.members {
                 guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
                 if let service = Gate.ServiceProperty(variable) { services.insert(service.name) }
+                if let field = Gate.StoredProperty(item), !field.isMember,
+                   let type = field.binding.typeAnnotation?.type.trimmedDescription,
+                   type.hasPrefix("Set<") || type.hasPrefix("Dictionary<") || type.wholeMatch(of: /\[[^\[\]:]+:[^\[\]]+\]/) != nil {
+                    unordered.insert(field.name)
+                }
                 guard let field = Gate.StoredProperty(item), field.isMember else { continue }
                 if variable.attributes.contains(where: {
                     $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "Owned"
@@ -248,6 +255,29 @@ package enum AttemptMethods {
                 colon: .colonToken(trailingTrivia: .space), type: TypeSyntax("SwiftTLA._AuthoredAssertions?")))
             result.signature.parameterClause.parameters = FunctionParameterListSyntax(parameters)
             return result
+        }
+
+        /// `first` on a `Set` or a `Dictionary` field names no first member: the check tries each member.
+        override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
+            guard node.declName.baseName.text == "first", let base = node.base, let name = unorderedField(base) else {
+                return super.visit(node)
+            }
+            let label = StringLiteralExprSyntax(content: "\(base.trimmedDescription).first")
+            let pick: ExprSyntax = "(try SwiftTLA._anyMember(self.\(raw: name), \(label), choices: _swiftTLAChoices))"
+            return pick.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia)
+        }
+
+        private func unorderedField(_ base: ExprSyntax) -> String? {
+            if let reference = base.as(DeclReferenceExprSyntax.self), Gate.localBindingScope(reference.baseName) == nil {
+                let name = reference.baseName.sourceIdentifierName
+                return plan.roles.unordered.contains(name) ? name : nil
+            }
+            if let member = base.as(MemberAccessExprSyntax.self),
+               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+                let name = member.declName.baseName.sourceIdentifierName
+                return plan.roles.unordered.contains(name) ? name : nil
+            }
+            return nil
         }
 
         override func visit(_ node: MacroExpansionExprSyntax) -> ExprSyntax {

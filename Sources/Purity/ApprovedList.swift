@@ -57,6 +57,7 @@ extension PurityScan {
         static (extension in Swift):Swift.Comparable.> infix(A, A) -> Swift.Bool	value	default, calls the type's own <
         static (extension in Swift):Swift.Comparable.>= infix(A, A) -> Swift.Bool	value	default, calls the type's own <
         SwiftTLA._when(Swift.Bool, Swift.StaticString) throws(SwiftTLA.Refusal) -> ()	value	what #when expands to: refuses the step when false
+        SwiftTLA._anyMember<A where A: Swift.Collection, A.Element: Swift.Sendable>(_: A, _: Swift.String, choices: Swift.Optional<SwiftTLA.ChoiceScript>) throws(SwiftTLA.Refusal) -> Swift.Optional<A.Element>	value	what `first` on a Set or Dictionary becomes in a check: tries every member
         (extension in Swift):Swift.Collection.isEmpty : Swift.Bool	value	whether there are no elements
         Swift.Array.count : Swift.Int	value	number of elements
         Swift.Set.isEmpty : Swift.Bool	value	whether there are no members
@@ -71,6 +72,7 @@ extension PurityScan {
         (extension in Swift):Swift.RangeReplaceableCollection< where A: Swift.MutableCollection>.removeAll(where: (A.Swift.Sequence.Element) throws -> Swift.Bool) throws -> ()	walks	keeps the rest in order; runs the given closure, which is scanned
         Swift.Array.append(__owned A) -> ()	value	adds at the end
         Swift.Set.insert(__owned A) -> (inserted: Swift.Bool, memberAfterInsert: A)	hashes	adds a member
+        Swift.Set.remove(A) -> Swift.Optional<A>	hashes	removes a member
         Swift.Dictionary.subscript.setter : (A) -> Swift.Optional<B>	hashes	sets or removes an entry
         static (extension in Swift):Swift.Array<A where A: Swift.Equatable>.== infix(Swift.Array<A>, Swift.Array<A>) -> Swift.Bool	value	element by element, with the element's ==, which is scanned
         static Swift.Set.== infix(Swift.Set<A>, Swift.Set<A>) -> Swift.Bool	hashes	same members

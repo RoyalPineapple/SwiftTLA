@@ -928,6 +928,7 @@ struct StmtReader {
                 throw expressions.refuse(binding, "Write `if let name = optional`.")
             }
             let source = binding.initializer?.value ?? ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
+            if let picked = try firstOfSet(source, as: name, binding, tests, body, otherwise, &scope) { return picked }
             let pick = try choice(source, as: "_", expecting: nil, &scope)
             let optional = if let pick { pick.value } else { try expressions.read(source, &scope) }
             do {
@@ -947,6 +948,36 @@ struct StmtReader {
         default:
             throw expressions.refuse(only, "This kind of condition is not in the subset.")
         }
+    }
+
+    /// `if let name = field.first` on a `Set` field: a set has no first member, so this is a pick. When the set is
+    /// empty the else arm runs; otherwise each member continues the true arm once, as `#oneOf` does. The check's copy
+    /// of the action makes the same pick (`SwiftTLA._anyMember`).
+    private func firstOfSet(
+        _ source: ExprSyntax, as name: String, _ binding: OptionalBindingConditionSyntax,
+        _ tests: ArraySlice<ConditionElementSyntax>, _ body: (inout Scope) throws(Refusal) -> [Stmt], _ otherwise: [Stmt],
+        _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt]? {
+        guard let access = source.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "first",
+              let base = access.base else { return nil }
+        let isField = base.as(DeclReferenceExprSyntax.self).map { Gate.localBindingScope($0.baseName) == nil } ?? false
+            || base.as(MemberAccessExprSyntax.self)?.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self"
+        guard isField else { return nil }
+        let values = try expressions.read(base, &scope)
+        guard case .field = values.kind, case .set(let element) = values.type else { return nil }
+        let at = expressions.span(binding)
+        do {
+            let empty = try Expr.apply(.setIsEmpty, [values], at: at)
+            let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                let id = inner.bind(name, element, at: at)
+                return [.pick(id, values, at)] + (try conditions(tests.dropFirst(), body, otherwise, &inner))
+            }
+            return [.branch(empty, then: otherwise, else: then, at)]
+        } catch let error as Expr.Malformed {
+            throw expressions.refuse(binding, .typeMismatch(error.description))
+        } catch let error as Refusal {
+            throw error
+        } catch { throw expressions.refuse(binding, "This `if let` is not in the subset.") }
     }
 
     /// The place gets what `op` gives for its old value and `operands`.

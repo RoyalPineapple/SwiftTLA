@@ -146,6 +146,12 @@ enum CheckReportText {
             var line = "\(index). \(label): \(fields)"
             if index == trace.cycleStart { line += "  ← the cycle starts here" }
             result.append(line)
+            // `first` on a Set names no first member: the check tried each, and this step took this one.
+            if let choice = step.choice {
+                for (position, label) in choice.labels.sorted(by: { $0.key < $1.key }) where choice.values.indices.contains(position) {
+                    result.append("   `\(label)` picked \(choice.values[position].description)")
+                }
+            }
             if let events = step.turn?.events {
                 for item in events.delivered { result.append("   delivered " + message(item)) }
                 for item in events.queued { result.append("   queued " + message(item)) }
