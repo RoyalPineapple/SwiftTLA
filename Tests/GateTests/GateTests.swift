@@ -377,6 +377,25 @@ import Testing
         #expect(tla.contains("turn' = Mark_other(turn)"), "\(tla)")
     }
 
+    /// An enum member the model never reaches is not read, so code beside the model may use any Swift.
+    @Test func unusedEnumMemberIsNotRead() throws {
+        let source = """
+            @TLAModel struct Picker {
+                enum Style: Hashable, Sendable {
+                    case plain, bold
+                    var other: Style { self == .plain ? .bold : .plain }
+                    func render(_ text: String) -> any CustomStringConvertible { text }
+                }
+                private(set) var style = Style.plain
+
+                @Action mutating func flip() { style = style.other }
+            }
+            """
+        let tla = try Self.model(source).exported().tla
+        #expect(tla.contains("style' = Style_other(style)"), "\(tla)")
+        #expect(!tla.contains("Style_render"), "\(tla)")
+    }
+
     /// `d[k, default: v] += 1` stores the changed default when `k` is missing, as Swift does.
     @Test func dictionaryDefaultSubscriptChangesInPlace() throws {
         let source = """
