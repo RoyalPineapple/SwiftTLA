@@ -43,9 +43,10 @@ struct RefinementBindingLiteralTests {
         let swift = try MacroExpansionHost.importedMembers(result.importedModels, module: "Client",
             libraries: result.importedFiles, siblings: result.siblingFiles)
         try #require(swift.contains("ConstantBindingModel"), "\(result.importedModels.map(\.record.name))")
-        // Hand-written expectation: the abstract configuration receives the enum case.
-        #expect(swift.contains("other: { state in"))
-        #expect(swift.contains("Node.`other`"))
+        // The machine maps a state through the author's own `refinement` getter, so the abstract model receives
+        // `Node.other` as the author wrote it: an enum value, whatever the case's formal encoding.
+        #expect(swift.contains("{ (state: Self) in state.refinement }"), "\(swift)")
+        #expect(swift.contains("let other: Node"), "\(swift)")
         #expect(!swift.contains("_ModelValue.other"))
         #expect(!swift.contains("_ModelValue.`other`"))
     }

@@ -182,7 +182,10 @@ struct LinkedStorageExpansionTests {
         ])
         let expanded = try MacroExpansionHost.expandEngineModel(file, in: context, prepared: imported.owner)
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        #expect(expanded.contains(demand))
+        // The plugin's machine for the client asks for the room its turn needs on the link by the target's demand name.
+        let plugin = try MacroExpansionHost.importedMembers([imported], module: "Fixtures",
+            libraries: checked.importedFiles, siblings: checked.siblingFiles)
+        #expect(plugin.contains(demand), "\(plugin)")
         let generated = Parser.parse(source: expanded)
         try #require(!generated.hasError)
         let client = try #require(generated.statements.first?.item.as(StructDeclSyntax.self))

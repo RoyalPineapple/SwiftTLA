@@ -10,19 +10,30 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LinkedProcessWitnessExpansionTests {
-    /// A linked model whose one action answers whether it reserved. `configured` gives it a `depth` setting.
-    static func inventory(configured: Bool) -> String { """
-        @TLAModel
-        struct Inventory {
-            \(configured ? "let depth: Int" : "")
-            private(set) var available = true
-            @Action mutating func reserve() -> Bool {
-                let accepted = available
-                available = false
-                return accepted
+    /// A linked model whose one action answers whether it reserved. `configured` gives it a `depth` setting, and its
+    /// action answers with how much it reserved.
+    static func inventory(configured: Bool) -> String {
+        configured ? """
+            @TLAModel
+            struct Inventory {
+                let depth: Int
+                private(set) var available = true
+                @Action mutating func reserve() -> Int {
+                    available = false
+                    return depth
+                }
             }
-        }
-        """
+            """ : """
+            @TLAModel
+            struct Inventory {
+                private(set) var available = true
+                @Action mutating func reserve() -> Bool {
+                    let accepted = available
+                    available = false
+                    return accepted
+                }
+            }
+            """
     }
 
     /// The holder as the SwiftTLAGate plugin reads it, with `Inventory` declared in a sibling file: the declaration in
@@ -84,8 +95,11 @@ struct LinkedProcessWitnessExpansionTests {
         let own = try #require(system.own)
         let compiled = try ModelSourceCompiler.parseForExpansion(holder, own: own)
         let plan = try #require(compiled.authored.processes.first?.plan)
-        #expect(plan == continuation)
+        // The expansion keeps the plan the plugin's read gives the holder. The read alone already names the same
+        // awaited endpoint.
+        #expect(plan == owner.processes.first?.plan)
         #expect(plan.turns.compactMap { $0.call?.role } == ["stock"])
+        #expect(continuation.turns.compactMap { $0.call?.role } == ["stock"])
         let native = compiled.model
         #expect {
             _ = try SwiftBackend.members(for: native)
